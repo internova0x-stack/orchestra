@@ -2,6 +2,7 @@ import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "no
 import { promisify } from "node:util";
 import type { Sql } from "./db.ts";
 import { DEMO_TENANT, tenantId, useTenant, acrossClients } from "./tenant.ts";
+import { isCopy } from "./copy.ts";
 
 // Console sign-in and roles (Tomi, Nov 23: "build the roles and log in"). Each member of the bank's team has their
 // own account (email and password) and one role; what they can see and do follows the role, checked on the server
@@ -92,12 +93,14 @@ async function log(sql: Sql, staff: string | null, summary: string, kind: "ident
 /** True until the first account with a password exists: the sign-in page then offers to create it. Across all clients:
  * it is the platform's first start; later clients get their first admin from the back office. */
 async function needsSetupAcross(sql: Sql): Promise<boolean> {
+  if (isCopy()) return false; // a dedicated copy's first admin arrives by the invite link (lib/copy.ts)
   const [r] = await sql<{ n: number }[]>`select count(*)::int as n from staff_users where password_hash is not null and active`;
   return r.n === 0;
 }
 
 /** The first account, an operations admin. Only while no account has a password. */
 async function setupFirstAdminAcross(sql: Sql, input: { name?: unknown; email?: unknown; password?: unknown }) {
+  if (isCopy()) return { ok: false as const, error: "This copy's first admin uses the invite link the Orchestra team sends." };
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
   const email = cleanEmail(input.email);
   if (!name || !emailOk(email)) return { ok: false as const, error: "Give your name and a valid email." };

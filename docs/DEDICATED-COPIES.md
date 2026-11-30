@@ -1,26 +1,31 @@
-# Dedicated copies (Phase 3 of the shared platform plan) — PREVIEW, not yet agreed
+# Dedicated copies (Phase 3 of the shared platform plan)
 
 Decision (Tomi, Dec 1): one shared platform for most clients, with a dedicated copy per client as an enterprise feature
 (see `docs/BACKLOG.md`, "Shared platform and back office"). Phases 1 (clients on one platform) and 2 (the back office)
 are built. Phase 3 lets an enterprise client have its own copy of Orchestra: its own app, database and web address,
-with nobody else's records in it, while the Orchestra team still watches over it from the back office. Nothing here is
-built yet.
+with nobody else's records in it, while the Orchestra team still watches over it from the back office. Previewed and
+agreed by Tomi on Dec 1 ("Yes, start step 1"), with the decisions at the end.
 
 ## What a dedicated copy is
 
 - The same Orchestra code, deployed separately: its own Vercel project, its own Supabase database, its own address (for
   example support.northbank.com).
-- One institution only: its console, its customer app and its APIs. No Demo bank, no simulated bank, no back office in
-  it (the back office stays on the shared platform).
+- One institution only: its console and its APIs and channels. No Demo bank, no simulated bank, no customer test app,
+  no back office in it (the back office stays on the shared platform).
 - It sends the back office its **figures only** (activity, issues, usage and billing, its version), signed with a secret
   only that copy and the back office know. The back office never reads a dedicated copy's conversations: there is no
   "read a conversation" for those clients.
 
 ## Steps (each tested and pushed on its own; the shared platform works as before throughout)
 
-1. **Copy mode**: settings that turn a deployment into one institution's copy (`ORCHESTRA_COPY=1` and its institution's
-   details): the Demo bank, the simulated bank, Reset demo and the back office are off; first-time setup creates that
-   institution and its first operations admin through the same one-use invite.
+1. **Copy mode** (built Dec 1): `lib/copy.ts`. Settings `ORCHESTRA_COPY=1`, `ORCHESTRA_COPY_ID`, `_NAME`, `_MARKETS`, and for
+   the first admin `ORCHESTRA_COPY_INVITE` (a secret of 20+ characters), `_ADMIN_NAME`, `_ADMIN_EMAIL`. Every request
+   belongs to the copy's institution (`homeTenant()` in lib/tenant.ts). First start (and any start whose copy settings
+   changed, `copy_setup` in app_meta) creates the institution (hosting dedicated, onboarding), the standard rule set and
+   the first-admin invite (72 hours, the same `/invite/{secret}`) while it has no operations admin; never the Demo bank's
+   data. Off in a copy: Reset demo, the back office, the console's open first-time setup, the simulated bank and its
+   reference API, the customer test app and the demo testing routes (`notInCopy()`, 404); the console hides the Customer
+   app link (`/api/status` says `copy`). The Bank Connector must be the institution's own.
 2. **Reporting to the back office**: in the back office, adding a client as "dedicated" gives it a copy id and a signing
    secret (shown once). The copy sends its figures every hour to a signed address on the shared platform; a report that
    is late, unsigned or from an unknown copy is refused and noted.
@@ -32,12 +37,8 @@ built yet.
    a check at the end that the new copy answers and has reported.
 5. **Updates**: how a copy gets new versions (see decision 2), with each copy's version shown in the back office.
 
-## Decisions for Tomi before building
+## Decisions (Tomi, Dec 1)
 
-1. **Where copies run.** Recommended: in Orchestra's own Vercel and Supabase accounts, one project per client (we set it
-   up and run it). Alternative: in the client's own cloud account (they run it; slower to set up, and we need their
-   team for every change).
-2. **How a copy gets updates.** Recommended: automatically, with every release of the shared platform (each copy follows
-   the `main` branch). Alternative: only when Orchestra (or the client) approves a release for that copy.
-3. **Billing for a copy.** Recommended: the same plan rules as shared clients, plus a fixed monthly hosting charge set per
-   client. Alternative: the same as shared clients, with no extra charge.
+1. **Where copies run:** in Orchestra's own Vercel and Supabase accounts, one project per client; we set up and run it.
+2. **Updates:** automatically, with every release of the shared platform (each copy follows `main`).
+3. **Billing:** the same plan rules as shared clients, plus a fixed monthly hosting charge set per client.

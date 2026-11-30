@@ -2,6 +2,7 @@ import { money } from "@/lib/format.ts";
 import { db, dbProblem } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { isCopy, notInCopy } from "@/lib/copy.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
  * types in (Test Plan, "How to run a test"). Simulated people only.
  */
 async function handleGET() {
+  if (isCopy()) return notInCopy(); // a dedicated copy has no Demo bank, simulated bank or back office (lib/copy.ts)
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured", users: [] }, { status: 503 });
   const sql = db();
   try {

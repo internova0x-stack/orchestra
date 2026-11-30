@@ -3,6 +3,7 @@ import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { ingestInteraction, SAMPLE_TICKETS } from "@/lib/listen.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { isCopy, notInCopy } from "@/lib/copy.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,10 +11,12 @@ export const maxDuration = 60;
 
 /** Testing: play a helpdesk sending Orchestra a ticket (invented customers), as POST /api/v1/interactions would. */
 async function handleGET() {
+  if (isCopy()) return notInCopy(); // a dedicated copy has no Demo bank, simulated bank or back office (lib/copy.ts)
   return Response.json({ samples: SAMPLE_TICKETS.map((t, i) => ({ index: i, label: t.label })) });
 }
 
 async function handlePOST(req: Request) {
+  if (isCopy()) return notInCopy(); // a dedicated copy has no Demo bank, simulated bank or back office (lib/copy.ts)
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   const body = (await req.json().catch(() => null)) as { index?: number } | null;
   const t = SAMPLE_TICKETS[Number(body?.index)];

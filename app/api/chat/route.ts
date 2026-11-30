@@ -4,6 +4,7 @@ import { runTurn } from "@/lib/agent.ts";
 import type { StreamEvent } from "@/lib/tools.ts";
 import { CHANNELS, type Channel } from "@/lib/session.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { isCopy, notInCopy } from "@/lib/copy.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ function imageOk(i: unknown): boolean {
 
 /** One customer turn. Streams newline-delimited JSON events while Alexis works. */
 async function handlePOST(req: Request) {
+  if (isCopy()) return notInCopy(); // a dedicated copy has no Demo bank, simulated bank or back office (lib/copy.ts)
   const body = (await req.json().catch(() => null)) as {
     conversationId?: string;
     typingUserId?: string;

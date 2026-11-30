@@ -4,6 +4,7 @@ import { ensureSeeded } from "@/lib/seed.ts";
 import { simulatedBank } from "@/lib/bank/simulated.ts";
 import { serveBank } from "@/lib/bank/serve.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { isCopy, notInCopy } from "@/lib/copy.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ function authorised(req: Request): boolean {
 }
 
 async function handle(req: Request, { params }: { params: Promise<{ path: string[] }> }) {
+  if (isCopy()) return notInCopy(); // a dedicated copy has no Demo bank, simulated bank or back office (lib/copy.ts)
   if (!process.env.BANK_API_KEY) return Response.json({ error: "off", message: "The reference Bank API is off. Set BANK_API_KEY to turn it on." }, { status: 503 });
   if (!authorised(req)) return Response.json({ error: "unauthorized" }, { status: 401 });
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });

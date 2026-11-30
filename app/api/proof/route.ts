@@ -2,12 +2,14 @@ import { db } from "@/lib/db.ts";
 import { proofPdf } from "@/lib/proofPdf.ts";
 import type { ProofDoc } from "@/lib/tools.ts";
 import { tenantId, tenantRequest } from "@/lib/tenant.ts";
+import { isCopy, notInCopy } from "@/lib/copy.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Download a payment confirmation as a PDF, only from a conversation verified as a user of the same business. */
 async function handleGET(req: Request) {
+  if (isCopy()) return notInCopy(); // a dedicated copy has no Demo bank, simulated bank or back office (lib/copy.ts)
   const url = new URL(req.url);
   const ref = (url.searchParams.get("ref") ?? "").toUpperCase();
   const conversation = url.searchParams.get("conversation") ?? "";

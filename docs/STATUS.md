@@ -661,6 +661,18 @@ them (Tomi, Dec 1: "Hidden, Owner can open"). Admins can't read conversations: o
 the build, and in a browser (an Owner read a conversation with a reason; North Bank's admin saw it on her Team page).
 This completes the back office plan in docs/BACK-OFFICE.md. Next in the plan: Phase 3, dedicated copies (enterprise).
 
+## Dedicated copies, step 1: copy mode (Dec 1, Tomi: "Yes, start step 1"; Orchestra's own accounts, automatic updates,
+plan plus a hosting charge)
+
+A deployment can now be one institution's own dedicated copy, by its settings in Vercel: that institution is the only
+one; on its first start it gets the standard rule set and its first operations admin's invite link (the same one-use
+link as on the shared platform); there is no Demo bank, simulated bank, Reset demo, customer test app or back office in
+it (each says so plainly), and its Bank Connector must be its own. The shared platform is unchanged. Found on the way:
+the team-members test leaned on accounts left over from earlier test runs (the reason it failed once on a fresh database
+at the start of this work); it now sets up what it needs. Checked: a new test building a copy's database from scratch
+(162 pass, twice in a row), the build, and the built app run as a copy on a new database (invite accepted, the copy's own
+console, the back office and customer test app refused).
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

@@ -20,13 +20,21 @@ async function post(url: string, body: object, method = "POST") {
 }
 
 export default function BackOffice() {
-  const [state, setState] = useState<{ me: Me | null; needsSetup: boolean; consoleAdmin: string | null } | null>(null);
+  const [state, setState] = useState<{ me: Me | null; needsSetup: boolean; consoleAdmin: string | null; copy?: boolean } | null>(null);
   const load = useCallback(async () => {
     const j = await fetch("/api/back-office/auth", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
-    setState({ me: j.me ?? null, needsSetup: Boolean(j.needsSetup), consoleAdmin: j.consoleAdmin ?? null });
+    setState({ me: j.me ?? null, needsSetup: Boolean(j.needsSetup), consoleAdmin: j.consoleAdmin ?? null, copy: j.error === "not_in_copy" });
   }, []);
   useEffect(() => { load(); }, [load]);
   if (!state) return null;
+  if (state.copy) {
+    return (
+      <div className="login-page"><div className="login-stage"><div className="login-card panel">
+        <div className="wordmark">Orchestra <span>back office</span></div>
+        <p className="label">This is a dedicated copy for one institution. The back office lives only on the shared Orchestra platform.</p>
+      </div></div></div>
+    );
+  }
   if (!state.me) return <Outside needsSetup={state.needsSetup} consoleAdmin={state.consoleAdmin} onDone={load} />;
   if (state.me.must_change) return <Outside changePassword onDone={load} />;
   return <Inside me={state.me} onSignOut={load} />;

@@ -33,6 +33,9 @@ test("team members: set on the Team page; a supervisor assigns; new cases are sh
   // Team accounts survive a reseed (as Reset demo keeps them): start from the sample team's own teams.
   await sql!`update staff_users set teams = '{"Customer support","Payments team"}' where id = 'ife'`;
   await sql!`update staff_users set teams = '{"Payments team","Cards team"}' where id = 'bayo'`;
+  // The admin making changes is signed in, so has a password ("keep at least one admin" counts only those); without this the
+  // test leaned on accounts left over from earlier runs.
+  await sql!`update staff_users set password_hash = 'scrypt$00$00' where id = 'zainab'`;
   const zainab = { ...(await staffUser(sql!, "zainab"))!, email: null, must_change: false };
   const bayo = (await staffUser(sql!, "bayo"))!;
   const known = await teams(sql!);
