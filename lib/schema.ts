@@ -932,6 +932,16 @@ do $$ declare r record; begin
     execute format('alter table %I drop constraint %I', r.t, r.conname);
   end loop;
 end $$;
+-- Step 6 (Dec 1): a case's or an action's reference is unique within its client, so Reset demo can restart the demo
+-- client's numbering without clashing with another client's records.
+do $$ declare t text; begin
+  foreach t in array array['escalations','proofs','recalls','disputes','card_replacements','reversals','waivers','deferral_requests','claim_drafts'] loop
+    if (select array_length(conkey, 1) from pg_constraint where conname = t || '_pkey') = 1 then
+      execute format('alter table %I drop constraint %I', t, t || '_pkey');
+      execute format('alter table %I add primary key (tenant_id, reference)', t);
+    end if;
+  end loop;
+end $$;
 -- Step 5, the second wall (Dec 1; lib/wall.ts): the role the app's queries run as sees only the current client's rows.
 -- Each part may be refused by a host that doesn't allow it; the wall then stays off and the app works as before.
 do $$ begin

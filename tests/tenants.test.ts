@@ -741,3 +741,48 @@ test("code scan: every query on a client's records names its client, or is one o
   assert.deepEqual(problems, [], "queries on a client's records that don't name their client");
   assert.deepEqual(ACROSS.filter((a) => !used.has(a.join(" "))), [], "listed lookups that no longer exist (remove them from the list)");
 });
+
+// Step 6 (Dec 1): Reset demo resets the demo client only.
+test("Reset demo resets only the demo bank: another client's records, rules, team and settings stay as they were", { skip }, async () => {
+  const { randomUUID } = await import("node:crypto");
+  const { Rules } = await import("../lib/rules.ts");
+  await seed(sql!, new Date());
+  await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
+  const conv = randomUUID();
+  try {
+    await sql!`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, markets)
+      select 'northbank', id, category, name, kind, origin, '123', unit, source_url, sort, markets from rules where tenant_id = 'demo' and id = 'recall_cap_usd'`;
+    await sql!`insert into conversations (tenant_id, id, messages, last_activity) values ('northbank', ${conv}, '[{"role":"user","content":"hi"}]', now())`;
+    await sql!`insert into audit_log (tenant_id, conversation_id, kind, tool, summary) values ('northbank', ${conv}, 'lookup', 't', 'north activity')`;
+    // The same reference at both banks is fine: references are unique within a client.
+    await sql!`insert into escalations (tenant_id, reference, conversation_id, urgency, trigger, summary) values
+      ('northbank', 'ESC-1042', ${conv}, 'normal', 'records_missing_or_contradictory', '{}')`;
+    await sql!`insert into staff_users (tenant_id, id, name, email, role) values ('northbank', 'u-nora', 'Nora North', 'nora@north.example', 'support_agent')`;
+    // Some demo activity to be reset.
+    const demoConv = randomUUID();
+    await sql!`insert into conversations (id, messages, last_activity) values (${demoConv}, '[{"role":"user","content":"hi"}]', now())`;
+    await sql!`update rules set value = '2000' where tenant_id = 'demo' and id = 'recall_cap_usd'`;
+    const nextBefore = Number((await sql!`select last_value from escalation_seq`)[0].last_value);
+
+    await seed(sql!, new Date()); // Reset demo
+
+    // The demo bank is back to its starting data.
+    assert.equal((await sql!`select count(*)::int as n from conversations where id = ${demoConv}`)[0].n, 0);
+    assert.equal((await Rules.load(app!)).get("recall_cap_usd")!.value, "10000");
+    assert.ok((await sql!`select count(*)::int as n from businesses`)[0].n > 0, "the simulated bank is reloaded");
+    // North Bank's records are untouched.
+    assert.equal((await sql!`select count(*)::int as n from conversations where id = ${conv}`)[0].n, 1);
+    assert.equal((await sql!`select summary from audit_log where conversation_id = ${conv}`)[0].summary, "north activity");
+    assert.equal((await sql!`select count(*)::int as n from escalations where tenant_id = 'northbank'`)[0].n, 1);
+    assert.equal((await sql!`select value from rules where tenant_id = 'northbank' and id = 'recall_cap_usd'`)[0].value, "123");
+    assert.equal((await sql!`select count(*)::int as n from staff_users where id = 'u-nora'`)[0].n, 1);
+    // With another client on the platform, numbering keeps counting so no reference is handed out twice.
+    assert.ok(Number((await sql!`select last_value from escalation_seq`)[0].last_value) >= nextBefore);
+  } finally {
+    for (const t of ["escalations", "audit_log", "conversations", "staff_users", "rules"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
+    await sql!`delete from tenants where id = 'northbank'`;
+    await seed(sql!, new Date());
+  }
+  // With the demo bank alone again, Reset restarts the numbering as before.
+  assert.equal(Number((await sql!`select last_value from escalation_seq`)[0].last_value), 1042);
+});

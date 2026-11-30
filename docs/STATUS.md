@@ -563,6 +563,16 @@ scan (and that it catches a planted mistake), a restricted database user (wall o
 built app with the wall on (sign-in, Messages, Cases, Rules with an edit, Team, Dashboard, Plan and usage, API page,
 website chat, Reset demo; each request in 10 to 30 ms locally). Next: step 6, Reset demo resets only the demo bank.
 
+## Clients on one platform, step 6: Reset demo resets only the demo bank (Dec 1)
+
+Reset demo now touches only the demo bank: its conversations, cases, activity and rules go back to the starting data and
+the simulated bank is reloaded, while every other institution's conversations, cases, activity, rules, team and settings
+stay exactly as they were. Case and action references (like ESC-1042) are now unique within each institution, and while
+another institution is on the platform the numbering keeps counting instead of starting again, so no reference is ever
+handed out twice. With the demo bank alone, Reset behaves exactly as before. Checked: a new test (153 pass), the build,
+and Reset demo in the built app with a second institution present (its conversation kept, the demo's cleared).
+This completes Phase 1 of docs/MULTI-TENANCY.md. Next in the plan: Phase 2, the back office.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

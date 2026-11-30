@@ -216,8 +216,21 @@ async function seedAcross(sql: Sql, now = new Date()) {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function seedInto(tx: any, now: Date) {
   {
-    await tx.unsafe(`truncate ${TABLES_TO_WIPE.join(", ")} restart identity cascade`);
-    await tx.unsafe(`alter sequence escalation_seq restart with 1042; alter sequence complaint_seq restart with 211; alter sequence proof_seq restart with 4101; alter sequence recall_seq restart with 5001; alter sequence dispute_seq restart with 7001; alter sequence replacement_seq restart with 3301; alter sequence reversal_seq restart with 8101; alter sequence waiver_seq restart with 9201; alter sequence deferral_seq restart with 4401; alter sequence claim_seq restart with 6601; alter sequence bill_refund_seq restart with 2201;`);
+    // Reset demo resets the demo client only (docs/MULTI-TENANCY.md, step 6). With no other client on the platform it
+    // empties the tables and restarts the numbering, as it always has; with others, it deletes the demo client's rows
+    // from Orchestra's tables, empties the simulated bank's (the demo client's alone) and keeps every number counting,
+    // so no reference is handed out twice.
+    const [{ others }] = await tx`select exists (select 1 from tenants where id <> 'demo') as others`;
+    if (!others) {
+      await tx.unsafe(`truncate ${TABLES_TO_WIPE.join(", ")} restart identity cascade`);
+      await tx.unsafe(`alter sequence escalation_seq restart with 1042; alter sequence complaint_seq restart with 211; alter sequence proof_seq restart with 4101; alter sequence recall_seq restart with 5001; alter sequence dispute_seq restart with 7001; alter sequence replacement_seq restart with 3301; alter sequence reversal_seq restart with 8101; alter sequence waiver_seq restart with 9201; alter sequence deferral_seq restart with 4401; alter sequence claim_seq restart with 6601; alter sequence bill_refund_seq restart with 2201;`);
+    } else {
+      const clientTables = new Set((await tx`select table_name from information_schema.columns
+        where table_schema = 'public' and column_name = 'tenant_id'`).map((r: { table_name: string }) => r.table_name));
+      for (const t of TABLES_TO_WIPE) if (clientTables.has(t)) await tx`delete from ${tx(t)} where tenant_id = 'demo'`;
+      const bankTables = TABLES_TO_WIPE.filter((t) => !clientTables.has(t));
+      await tx.unsafe(`truncate ${bankTables.join(", ")} restart identity`);
+    }
 
     for (const b of BUSINESSES) {
       await tx`insert into businesses (id, name, country, registration_number, verification_status, verification_reason, verification_missing, verification_submitted_at)

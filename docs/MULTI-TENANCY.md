@@ -76,6 +76,12 @@ systems behind their Bank Connector.
    app works as before. Tests: the whole suite runs behind the wall; a wall test; a code scan of every string and
    template literal that touches a client table without naming tenant_id (with a short list of the lookups above).
    Found on the way: `lib/tools/watching.ts` read a case's owner with plain SQL strings that named no client (fixed).
-6. **The demo stays the demo:** Reset demo resets only the demo client.
+6. **The demo stays the demo** (built Dec 1): Reset demo resets the demo client only. With no other client on the
+   platform it does what it always did (empty the tables, restart the numbering). With others, it deletes the demo
+   client's rows from Orchestra's tables, empties the simulated bank's tables (the demo client's alone) and keeps every
+   number counting. References of cases and actions (escalations, proofs, recalls, disputes, card replacements,
+   reversals, waivers, deferral requests, claim drafts) are unique within a client (primary key client + reference).
+
+Phase 1 is complete (Dec 1).
 
 Then Phase 2 (the back office) and Phase 3 (dedicated copies reporting to it).
