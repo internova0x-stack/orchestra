@@ -1,6 +1,7 @@
 import { money } from "@/lib/format.ts";
 import { db, dbProblem } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
  * The customer picker: every sample business user, with the identity-check details a tester
  * types in (Test Plan, "How to run a test"). Simulated people only.
  */
-export async function GET() {
+async function handleGET() {
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured", users: [] }, { status: 503 });
   const sql = db();
   try {
@@ -55,3 +56,5 @@ export async function GET() {
   }));
   return Response.json({ users, payers }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = tenantRequest(handleGET);

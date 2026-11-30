@@ -3,6 +3,7 @@ import { ensureSeeded } from "@/lib/seed.ts";
 import { customerView } from "@/lib/takeover.ts";
 import { operations } from "@/lib/agent.ts";
 import { isWidgetConversation, liveWidget } from "@/lib/widget.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
  * While the widget is open: the team's side (who's handling it, replies, decisions), the service notice, and with
  * ?history=1 the chat so far (to pick it up again on the bank's next page). Never the activity log.
  */
-export async function GET(req: Request, { params }: { params: Promise<{ key: string; id: string }> }) {
+async function handleGET(req: Request, { params }: { params: Promise<{ key: string; id: string }> }) {
   const { key, id } = await params;
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   const sql = db();
@@ -52,3 +53,5 @@ function linesOf(messages: Stored[] | null): Line[] {
   });
   return out;
 }
+
+export const GET = tenantRequest(handleGET);

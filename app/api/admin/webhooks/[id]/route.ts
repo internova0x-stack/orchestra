@@ -2,12 +2,13 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db.ts";
 import { deliver, retryPending } from "@/lib/api/webhooks.ts";
 import { logAdmin, requireApiAdmin } from "@/lib/api/admin.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Send a test event to the endpoint, or retry its pending deliveries. */
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!process.env.DATABASE_URL) return Response.json({ ok: false }, { status: 503 });
   const sql = db();
@@ -31,7 +32,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 }
 
 /** Remove an endpoint (its deliveries go with it). */
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+async function handleDELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!process.env.DATABASE_URL) return Response.json({ ok: false }, { status: 503 });
   const sql = db();
@@ -41,3 +42,6 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   if (r.length) await logAdmin(sql, s.name, `webhook removed · ${r[0].url}`);
   return Response.json({ ok: r.length > 0 });
 }
+
+export const POST = tenantRequest(handlePOST);
+export const DELETE = tenantRequest(handleDELETE);

@@ -3,6 +3,7 @@ import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { simulatedBank } from "@/lib/bank/simulated.ts";
 import { serveBank } from "@/lib/bank/serve.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,4 +31,6 @@ async function handle(req: Request, { params }: { params: Promise<{ path: string
   return Response.json(out.body, { status: out.status, headers: { "Cache-Control": "no-store" } });
 }
 
-export { handle as GET, handle as POST };
+// The simulated bank is the demo client's stand-in, so this always runs as the demo client.
+export const GET = tenantRequest(handle);
+export const POST = tenantRequest(handle);

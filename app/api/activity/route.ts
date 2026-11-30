@@ -1,11 +1,12 @@
 import { requirePermission } from "@/lib/auth.ts";
 import { db } from "@/lib/db.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** The activity panel: a live view of the audit log for one conversation. */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const url = new URL(req.url);
   const conversation = url.searchParams.get("conversation") ?? "";
   const after = Number(url.searchParams.get("after") ?? 0) || 0;
@@ -20,3 +21,5 @@ export async function GET(req: Request) {
     order by id limit 200`.catch(() => []);
   return Response.json({ rows }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = tenantRequest(handleGET);

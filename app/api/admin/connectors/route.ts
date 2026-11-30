@@ -7,13 +7,14 @@ import { checkConnection, connectWithCredentials, connectorActivity, connectorSe
 import { FIELDS } from "@/lib/crm/credentials.ts";
 import { can } from "@/lib/auth.ts";
 import { SAMPLE_WEBHOOK } from "@/lib/crm/sandbox.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /** The CRM connectors offered to banks (Zendesk and HubSpot): settings, whether their credentials are set, and the sandbox's recent writes. */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ connectors: [] }, { status: 503 });
   const sql = db();
   const viewer = await requirePermission(sql, req, "api_view");
@@ -34,7 +35,7 @@ export async function GET(req: Request) {
 }
 
 /** Change a connector (supervisors), or send the sandbox's test ticket through it. */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ ok: false }, { status: 503 });
   const sql = db();
   const body = (await req.json().catch(() => ({}))) as { kind?: string; action?: string; mode?: string; write_back?: boolean; data_entry?: boolean; groups?: Record<string, string>; fields?: Record<string, unknown> };
@@ -63,3 +64,6 @@ export async function POST(req: Request) {
   }, s.name);
   return Response.json(out, { status: out.ok ? 200 : 409 });
 }
+
+export const GET = tenantRequest(handleGET);
+export const POST = tenantRequest(handlePOST);

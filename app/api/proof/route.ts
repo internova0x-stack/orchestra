@@ -1,12 +1,13 @@
 import { db } from "@/lib/db.ts";
 import { proofPdf } from "@/lib/proofPdf.ts";
 import type { ProofDoc } from "@/lib/tools.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Download a payment confirmation as a PDF, only from a conversation verified as a user of the same business. */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const url = new URL(req.url);
   const ref = (url.searchParams.get("ref") ?? "").toUpperCase();
   const conversation = url.searchParams.get("conversation") ?? "";
@@ -27,3 +28,5 @@ export async function GET(req: Request) {
     },
   });
 }
+
+export const GET = tenantRequest(handleGET);

@@ -1,11 +1,12 @@
 import { db } from "@/lib/db.ts";
 import { enableDemoTeam, requirePermission } from "@/lib/auth.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Let the sample team (invented people, one per role) sign in with one password the admin chooses, to try each role. */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ ok: false }, { status: 503 });
   const sql = db();
   const me = await requirePermission(sql, req, "team_manage");
@@ -14,3 +15,5 @@ export async function POST(req: Request) {
   const out = await enableDemoTeam(sql, me, body.password);
   return Response.json(out, { status: out.ok ? 200 : 400 });
 }
+
+export const POST = tenantRequest(handlePOST);

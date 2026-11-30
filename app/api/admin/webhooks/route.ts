@@ -4,12 +4,13 @@ import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { WEBHOOK_EVENTS, newSecret, webhookUrlProblem } from "@/lib/api/webhooks.ts";
 import { logAdmin, requireApiAdmin } from "@/lib/api/admin.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Webhook endpoints (the secret is never sent again) and the latest deliveries. */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ endpoints: [], deliveries: [], events: WEBHOOK_EVENTS }, { status: 503 });
   const sql = db();
   const viewer = await requirePermission(sql, req, "api_view");
@@ -22,7 +23,7 @@ export async function GET(req: Request) {
 }
 
 /** Add an endpoint. Its signing secret is in this response only. */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ ok: false }, { status: 503 });
   const sql = db();
   const body = (await req.json().catch(() => ({}))) as { url?: string; events?: string[]; staffId?: string };
@@ -39,3 +40,6 @@ export async function POST(req: Request) {
   await logAdmin(sql, s.name, `webhook added · ${url} · ${events.join(", ")}`);
   return Response.json({ ok: true, id, secret });
 }
+
+export const GET = tenantRequest(handleGET);
+export const POST = tenantRequest(handlePOST);

@@ -4,6 +4,7 @@ import { transcriptOf } from "@/lib/cases.ts";
 import { handBack, staffReply, takeOver } from "@/lib/takeover.ts";
 import { saveReview, translateConversation } from "@/lib/review.ts";
 import { runStaffAction, STAFF_ACTIONS } from "@/lib/staffActions.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 const UUID = /^[0-9a-f-]{36}$/i;
 
 /** One conversation's full chat history (text only, secrets already masked), its activity log and handoffs. */
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+async function handleGET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   if (!UUID.test(id)) return Response.json({ error: "not_found" }, { status: 404 });
@@ -39,7 +40,7 @@ const ERRORS: Record<string, string> = {
 };
 
 /** Take over, hand back, or reply to the customer as the signed-in member of the team. */
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   if (!UUID.test(id)) return Response.json({ error: "not_found" }, { status: 404 });
@@ -76,3 +77,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (err) return Response.json({ error: err, message: ERRORS[err] ?? "That didn't go through." }, { status: err === "not_found" ? 404 : 409 });
   return Response.json({ ok: true });
 }
+
+export const GET = tenantRequest(handleGET);
+export const POST = tenantRequest(handlePOST);

@@ -30,3 +30,116 @@ test("every record Orchestra keeps carries a client; today's records belong to t
   const [{ n }] = await sql!`select count(*)::int as n from rules where tenant_id <> 'demo'`;
   assert.equal(n, 0);
 });
+
+// Step 2 (Dec 1): the client is worked out on every way in, from the record that identifies the caller.
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { tenantRequest, useTenant, tenantSource } from "../lib/tenant.ts";
+
+test("tenant per request: each request starts as the demo client; what identifies the caller sets it, once", async () => {
+  const seen = await tenantRequest(async () => {
+    const start = [tenantId(), tenantSource()];
+    useTenant("northbank", "API key");
+    await new Promise((r) => setTimeout(r, 2));
+    useTenant("northbank", "sign-in"); // the same client again is fine
+    assert.throws(() => useTenant("demo", "widget key"), /another client/);
+    return [...start, tenantId(), tenantSource()];
+  })();
+  assert.deepEqual(seen, ["demo", null, "northbank", "API key"]);
+  // Two requests at once never see each other's client.
+  const both = await Promise.all(["bank-a", "bank-b"].map((t) => tenantRequest(async () => { useTenant(t, "API key"); await new Promise((r) => setTimeout(r, 5)); return tenantId(); })()));
+  assert.deepEqual(both, ["bank-a", "bank-b"]);
+  useTenant("northbank", "API key"); // outside a request: nothing happens
+  assert.equal(tenantId(), DEMO_TENANT);
+});
+
+test("every route handler under app/api runs in its own client scope", () => {
+  const files: string[] = [];
+  const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (f === "route.ts") files.push(p); } };
+  walk("app/api");
+  assert.ok(files.length > 50);
+  for (const f of files) {
+    const src = readFileSync(f, "utf8");
+    assert.doesNotMatch(src, /export (async )?function (GET|POST|PUT|PATCH|DELETE)\b/, `${f}: a handler not wrapped in tenantRequest`);
+    assert.doesNotMatch(src, /export \{[^}]*\bas (GET|POST|PUT|PATCH|DELETE)\b/, `${f}: a handler not wrapped in tenantRequest`);
+    const exported = [...src.matchAll(/export const (GET|POST|PUT|PATCH|DELETE) = (.*);/g)];
+    assert.ok(exported.length > 0, `${f} exports a handler`);
+    for (const m of exported) assert.match(m[2], /^tenantRequest\(/, `${f} ${m[1]}`);
+  }
+});
+
+test("the client comes from the sign-in, API key, widget key, email address, connector token and email link", { skip }, async () => {
+  const { checkApiKey, createApiKey } = await import("../lib/api/keys.ts");
+  const auth = await import("../lib/auth.ts");
+  const widgetLib = await import("../lib/widget.ts");
+  const em = await import("../lib/email/channel.ts");
+  const crm = await import("../lib/crm/service.ts");
+  const { staffUser } = await import("../lib/staff.ts");
+  await seed(sql!, new Date());
+  await sql!`insert into tenants (id, name, status) values ('northbank', 'North Bank (test)', 'onboarding') on conflict (id) do nothing`;
+  const bayo = (await staffUser(sql!, "bayo"))!;
+  const inRequest = <T>(fn: () => Promise<T>) => tenantRequest(async () => { const r = await fn(); return { r, tenant: tenantId(), source: tenantSource() }; })();
+  try {
+    // Console sign-in: the account's client, and accounts it adds belong to the same client.
+    const hash = await auth.hashPassword("north-bank-1");
+    await sql!`insert into staff_users (id, name, email, role, password_hash, tenant_id) values ('u-north', 'Nadia North', 'nadia@north.example', 'operations_admin', ${hash}, 'northbank')`;
+    const signed = await inRequest(() => auth.signIn(sql!, "nadia@north.example", "north-bank-1", null));
+    assert.equal(signed.tenant, "northbank");
+    const token = (signed.r as { token: string }).token;
+    const [sess] = await sql!`select tenant_id from staff_sessions where staff_id = 'u-north'`;
+    assert.equal(sess.tenant_id, "northbank");
+    const req = new Request("https://orc.example/api/cases", { headers: { cookie: `${auth.SESSION_COOKIE}=${token}` } });
+    const me = await inRequest(() => auth.requirePermission(sql!, req, "inbox_view"));
+    assert.deepEqual([me.tenant, me.source, (me.r as { tenant?: string }).tenant], ["northbank", "sign-in", "northbank"]);
+    const added = await inRequest(async () => auth.addMember(sql!, (me.r as Parameters<typeof auth.addMember>[1]), { name: "Nora North", email: "nora@north.example", role: "support_agent" }));
+    const [nora] = await sql!`select tenant_id from staff_users where id = ${(added.r as { id: string }).id}`;
+    assert.equal(nora.tenant_id, "northbank");
+
+    // API key: made by a northbank person, it identifies northbank.
+    const made = await tenantRequest(async () => { useTenant("northbank", "sign-in"); return createApiKey(sql!, "North CRM", "Nadia North"); })();
+    const byKey = await inRequest(() => checkApiKey(sql!, `Bearer ${made.key}`));
+    assert.deepEqual([byKey.tenant, byKey.source], ["northbank", "API key"]);
+    const badKey = await inRequest(() => checkApiKey(sql!, "Bearer orc_nope0000_xxxxxxxxxxxxxxxxxxxxxxxx"));
+    assert.deepEqual([badKey.r, badKey.tenant, badKey.source], [null, "demo", null], "an unknown key names no client");
+
+    // Widget key.
+    await sql!`delete from chat_widget`;
+    await widgetLib.saveWidget(sql!, bayo, { title: "Help", colour: "#123456", origins: "www.north.example" });
+    await widgetLib.setWidgetLive(sql!, bayo, true);
+    await sql!`update chat_widget set tenant_id = 'northbank'`;
+    const w = (await widgetLib.widget(sql!))!;
+    const byWidget = await inRequest(() => widgetLib.liveWidget(sql!, w.key));
+    assert.deepEqual([byWidget.tenant, byWidget.source], ["northbank", "widget key"]);
+
+    // Support email's inbound address.
+    await sql!`delete from email_channel`;
+    assert.ok((await em.startEmail(sql!, { address: "help@north.example", staff: bayo, baseUrl: "https://orc.example" })).ok);
+    await sql!`update email_channel set tenant_id = 'northbank'`;
+    const secret = (await em.emailChannel(sql!))!.inbound_secret;
+    const byEmail = await inRequest(() => em.inboundSecretOk(sql!, secret));
+    assert.deepEqual([byEmail.r, byEmail.tenant, byEmail.source], [true, "northbank", "support email address"]);
+    const wrongEmail = await inRequest(() => em.inboundSecretOk(sql!, "guess"));
+    assert.deepEqual([wrongEmail.r, wrongEmail.tenant], [false, "demo"]);
+
+    // A connector's webhook token.
+    const wt = await crm.webhookToken(sql!, "zendesk");
+    await sql!`update crm_connectors set tenant_id = 'northbank' where kind = 'zendesk'`;
+    const byHook = await inRequest(() => crm.webhookTokenOk(sql!, "zendesk", wt));
+    assert.deepEqual([byHook.r, byHook.tenant, byHook.source], [true, "northbank", "connector webhook"]);
+
+    // The one-use email form link: the conversation's client.
+    const [conv] = await sql!`insert into conversations (id, tenant_id, email_link_token, email_link_expires) values (gen_random_uuid(), 'northbank', 'north-link-token-0123456789', now() + interval '1 hour') returning id`;
+    const byLink = await inRequest(() => em.conversationForLink(sql!, "north-link-token-0123456789"));
+    assert.deepEqual([byLink.r?.id, byLink.tenant, byLink.source], [conv.id, "northbank", "email form link"]);
+  } finally {
+    // Leave the database as the other tests expect: everything belongs to the demo client.
+    for (const t of ["conversations", "staff_sessions", "login_attempts", "audit_log"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
+    await sql!`delete from staff_sessions where staff_id in (select id from staff_users where tenant_id = 'northbank')`;
+    await sql!`delete from staff_users where tenant_id = 'northbank'`;
+    await sql!`delete from api_keys where tenant_id = 'northbank'`;
+    await sql!`delete from chat_widget`;
+    await sql!`delete from email_channel`;
+    await sql!`delete from crm_connectors where tenant_id = 'northbank'`;
+    await sql!`delete from tenants where id = 'northbank'`;
+  }
+});

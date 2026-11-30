@@ -3,12 +3,13 @@ import { db } from "@/lib/db.ts";
 import { decide, type Decision } from "@/lib/staff.ts";
 import { transcriptOf } from "@/lib/cases.ts";
 import { moveTeam, pickUp, assignTo } from "@/lib/routing.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** One case: the handoff summary, the transcript (text only, secrets already masked) and the activity log. */
-export async function GET(req: Request, { params }: { params: Promise<{ ref: string }> }) {
+async function handleGET(req: Request, { params }: { params: Promise<{ ref: string }> }) {
   const { ref } = await params;
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   const sql = db();
@@ -36,7 +37,7 @@ const ROUTING_ERRORS: Record<string, string> = {
 };
 
 /** Approve or decline a prepared action, mark the case resolved, pick it up, or move it to another team. */
-export async function POST(req: Request, { params }: { params: Promise<{ ref: string }> }) {
+async function handlePOST(req: Request, { params }: { params: Promise<{ ref: string }> }) {
   const { ref } = await params;
   const body = (await req.json().catch(() => null)) as { decision?: Decision; note?: string; staffId?: string; route?: "pick_up" | "move" | "assign"; team?: string; assignee?: string } | null;
   if (body?.route === "assign") {
@@ -66,3 +67,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ ref: st
   const out = await decide(sql, ref.toUpperCase(), body.decision, body.note ?? null, staff);
   return Response.json(out, { status: out.ok ? 200 : out.error === "not_found" ? 404 : out.error === "supervisor_only" ? 403 : 409 });
 }
+
+export const GET = tenantRequest(handleGET);
+export const POST = tenantRequest(handlePOST);

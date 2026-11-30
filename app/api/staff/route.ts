@@ -4,12 +4,13 @@ import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { Rules } from "@/lib/rules.ts";
 import { flagOverdue, members, teams } from "@/lib/routing.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** The case list: open cases first (overdue first), newest first, with each case's team and who has it. */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured", cases: [] }, { status: 503 });
   const sql = db();
   const viewer = await requirePermission(sql, req, "staff_queue_view");
@@ -29,3 +30,5 @@ export async function GET(req: Request) {
   const switches = { route_auto_assign: rules.on("route_auto_assign"), route_overdue_raise: rules.on("route_overdue_raise") };
   return Response.json({ cases, teams: await teams(sql), members: await members(sql), myTeams: me?.teams ?? [], switches }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = tenantRequest(handleGET);

@@ -4,6 +4,7 @@ import { ensureSeeded } from "@/lib/seed.ts";
 import { FIXED_RULES } from "@/lib/ruleSet.ts";
 import { MARKETS, type Market } from "@/lib/rules.ts";
 import { pendingChanges } from "@/lib/ruleChanges.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
  * Every rule for the Rules screen, as it stands in one market (?market=US|UK|CA|EU|AE|NG) or for all markets, and
  * the changes waiting for approval. Source links stay in the database: never shown (owner, Nov 23).
  */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured", rules: [], fixed: FIXED_RULES, markets: MARKETS, pending: [] }, { status: 503 });
   const m = new URL(req.url).searchParams.get("market");
   const market: Market | null = MARKETS.some((x) => x.id === m) ? (m as Market) : null;
@@ -33,3 +34,5 @@ export async function GET(req: Request) {
     : [{ hidden: 0 }];
   return Response.json({ rules, hidden, fixed: FIXED_RULES, markets: MARKETS, pending: await pendingChanges(sql) }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = tenantRequest(handleGET);

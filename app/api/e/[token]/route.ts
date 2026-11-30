@@ -1,13 +1,14 @@
 import { db } from "@/lib/db.ts";
 import { sendToAlexis } from "@/lib/api/channel.ts";
 import { conversationForLink, deliverAlexisReply } from "@/lib/email/channel.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /** The private form page from an email: what's needed now (the identity check, a Yes/Cancel or a code). */
-export async function GET(_req: Request, { params }: { params: Promise<{ token: string }> }) {
+async function handleGET(_req: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   const c = await conversationForLink(db(), token);
@@ -16,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
 }
 
 /** The customer's answer: it goes to Alexis like any turn, and her reply is emailed and shown on the page. */
-export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
+async function handlePOST(req: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!process.env.DATABASE_URL || !process.env.ANTHROPIC_API_KEY) return Response.json({ error: "not_configured" }, { status: 503 });
   const sql = db();
@@ -35,3 +36,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   await deliverAlexisReply(sql, c.id, reply);
   return Response.json({ ok: true, reply: reply.reply, more: reply.needs.length > 0 });
 }
+
+export const GET = tenantRequest(handleGET);
+export const POST = tenantRequest(handlePOST);

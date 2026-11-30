@@ -5,6 +5,7 @@ import { ENV_NEEDED, freshdesk, fromEnv, hubspot, salesforce, zendesk } from "./
 import { sandboxFetch } from "./sandbox.ts";
 import { cleanCreds, connectorFor, describeCreds, newWebhookToken, openCreds, sealCreds } from "./credentials.ts";
 import { timingSafeEqual } from "node:crypto";
+import { useTenant } from "../tenant.ts";
 
 // Running the connectors: which one is on (off, sandbox or live), the team → group mapping, and the flow from the
 // helpdesk's webhook to listen mode and back: read the ticket, analyse it, write the result into the ticket.
@@ -130,10 +131,12 @@ export async function webhookToken(sql: Sql, kind: CrmKind): Promise<string> {
 
 /** Whether a webhook call carries this connector's token (compared in constant time). */
 export async function webhookTokenOk(sql: Sql, kind: CrmKind, token: string): Promise<boolean> {
-  const [row] = await sql<{ webhook_token: string | null }[]>`select webhook_token from crm_connectors where kind = ${kind}`;
+  const [row] = await sql<{ webhook_token: string | null; tenant_id: string }[]>`select webhook_token, tenant_id from crm_connectors where kind = ${kind}`;
   if (!row?.webhook_token || !token) return false;
   const a = Buffer.from(row.webhook_token), b = Buffer.from(token);
-  return a.length === b.length && timingSafeEqual(a, b);
+  const ok = a.length === b.length && timingSafeEqual(a, b);
+  if (ok) useTenant(row.tenant_id, "connector webhook");
+  return ok;
 }
 
 export async function saveConnector(sql: Sql, kind: CrmKind, s: Partial<Pick<ConnectorSettings, "mode" | "write_back" | "data_entry" | "groups">>, by: string) {

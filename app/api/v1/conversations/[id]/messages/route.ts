@@ -2,6 +2,7 @@ import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { requireKey, UUID } from "@/lib/api/auth.ts";
 import { sendToAlexis } from "@/lib/api/channel.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ export const maxDuration = 60;
  * Channel API: send the customer's message (or their answer to the identity check, a confirmation or a
  * code) and get Alexis's reply. Only after the API key and the conversation are checked.
  */
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!process.env.DATABASE_URL || !process.env.ANTHROPIC_API_KEY) return Response.json({ error: "not_configured" }, { status: 503 });
   const sql = db();
@@ -35,3 +36,5 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   });
   return Response.json(out);
 }
+
+export const POST = tenantRequest(handlePOST);

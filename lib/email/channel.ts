@@ -5,6 +5,7 @@ import { openConversation, sendToAlexis, type ChannelReply } from "../api/channe
 import { loadConversation } from "../session.ts";
 import { storeForTeam } from "../agent.ts";
 import { postmark, postmarkReady, practiceRecords, type DnsRecord, type OutgoingEmail } from "./provider.ts";
+import { useTenant } from "../tenant.ts";
 
 // The email channel (Tomi, Nov 23: "email connections can be done now"; "Forward and send"). A bank forwards its
 // support address to Orchestra's private inbound address; Orchestra replies from that address once its domain's DNS
@@ -17,6 +18,7 @@ export interface EmailChannel {
   practice: boolean; domain_id: number | null; records: DnsRecord[]; test_received_at: Date | null; test_from: string | null;
   test_subject: string | null; confirm_code: string | null; confirm_link: string | null; dns_checked_at: Date | null;
   dns_verified_at: Date | null; mode: "drafts" | "replies"; live: boolean; live_at: Date | null; connected_by: string | null;
+  tenant_id: string;
 }
 
 type Fetch = typeof fetch;
@@ -135,7 +137,9 @@ export async function inboundSecretOk(sql: Sql, secret: string): Promise<boolean
   const c = await emailChannel(sql);
   if (!c || !secret) return false;
   const a = Buffer.from(c.inbound_secret), b = Buffer.from(secret);
-  return a.length === b.length && timingSafeEqual(a, b);
+  const ok = a.length === b.length && timingSafeEqual(a, b);
+  if (ok) useTenant(c.tenant_id, "support email address");
+  return ok;
 }
 
 // ---------------------------------------------------------------- receiving
@@ -310,8 +314,9 @@ export async function practiceIncoming(sql: Sql, input: { from: string; subject:
 
 export async function conversationForLink(sql: Sql, t: string) {
   if (!t || t.length < 16) return null;
-  const [conv] = await sql<{ id: string }[]>`select id from conversations where email_link_token = ${t} and email_link_expires > now()`;
+  const [conv] = await sql<{ id: string; tenant_id: string }[]>`select id, tenant_id from conversations where email_link_token = ${t} and email_link_expires > now()`;
   if (!conv) return null;
+  useTenant(conv.tenant_id, "email form link");
   const loaded = await loadConversation(sql, conv.id);
   if (!loaded) return null;
   const need = loaded.pending_identity_tool_id ? { type: "identity" as const }

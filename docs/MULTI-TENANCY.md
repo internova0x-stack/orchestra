@@ -15,8 +15,12 @@ systems behind their Bank Connector.
 
 1. **Foundation** (built Dec 1): `tenants` (the demo client "Demo bank"), `tenant_id` on the 31 tables Orchestra keeps,
    defaulting to `demo`; `lib/tenant.ts` (`withTenant`, `tenantId`, AsyncLocalStorage). Behaviour unchanged.
-2. **Resolve the client on every way in:** console sign-in (staff accounts belong to a client), API keys, the widget key,
-   the support email address, webhooks from connectors, the customer app (demo only); each request runs in `withTenant`.
+2. **Resolve the client on every way in** (built Dec 1): every route handler is wrapped in `tenantRequest` (a test checks
+   all of them), which starts each request as the demo client; what identifies the caller names its client from its own
+   record with `useTenant`: the console sign-in (`staff_users.tenant_id`; new accounts and sessions take it), an API key
+   (new keys take the maker's client), the widget key, the support email's inbound secret, a connector's webhook token,
+   the email form link (the conversation's client). The customer app, the sample customers and the simulated bank's
+   reference API stay the demo client's. A request that would name two different clients is refused.
 3. **Scope every query**, module by module, each with a two-client test that the other client's rows never appear:
    rules and rule changes (primary key becomes client + rule); conversations, the audit log and Messages; cases, routing
    and team members; actions (recalls, disputes, reversals, waivers, deferrals, proofs, claims, watches, outbox);

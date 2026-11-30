@@ -1,11 +1,12 @@
 import { db } from "@/lib/db.ts";
 import { requirePermission } from "@/lib/auth.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Which bank Orchestra talks to (the Bank Connector API): the simulated bank, or a real one from Vercel's settings. */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({}, { status: 503 });
   const sql = db();
   const viewer = await requirePermission(sql, req, "api_view");
@@ -20,3 +21,5 @@ export async function GET(req: Request) {
     referenceServer: key ? "on" : "off (set BANK_API_KEY to serve /api/bank/v1)",
   }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = tenantRequest(handleGET);

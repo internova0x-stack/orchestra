@@ -3,6 +3,7 @@ import { ensureSeeded } from "@/lib/seed.ts";
 import { runTurn } from "@/lib/agent.ts";
 import type { StreamEvent } from "@/lib/tools.ts";
 import { CHANNELS, type Channel } from "@/lib/session.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ function imageOk(i: unknown): boolean {
 }
 
 /** One customer turn. Streams newline-delimited JSON events while Alexis works. */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const body = (await req.json().catch(() => null)) as {
     conversationId?: string;
     typingUserId?: string;
@@ -74,3 +75,5 @@ export async function POST(req: Request) {
   });
   return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
 }
+
+export const POST = tenantRequest(handlePOST);

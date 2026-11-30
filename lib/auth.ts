@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { Sql } from "./db.ts";
+import { tenantId, useTenant } from "./tenant.ts";
 
 // Console sign-in and roles (Tomi, Nov 23: "build the roles and log in"). Each member of the bank's team has their
 // own account (email and password) and one role; what they can see and do follows the role, checked on the server
@@ -49,7 +50,7 @@ export const PERMISSIONS = {
 export type Permission = keyof typeof PERMISSIONS;
 export const can = (role: Role, p: Permission) => (PERMISSIONS[p] as readonly Role[]).includes(role);
 
-export interface Staff { id: string; name: string; email: string | null; role: Role; must_change: boolean }
+export interface Staff { id: string; name: string; email: string | null; role: Role; must_change: boolean; /** The client the account belongs to (docs/MULTI-TENANCY.md). */ tenant?: string }
 
 export const SESSION_COOKIE = "orc_session";
 const IDLE_MS = 12 * 3_600_000;
@@ -118,15 +119,16 @@ export async function signIn(sql: Sql, emailRaw: unknown, password: unknown, ua:
   if (!email || typeof password !== "string") return generic;
   const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from login_attempts where email = ${email} and not ok and at > now() - interval '15 minutes'`;
   if (n >= 5) return { ok: false as const, error: "Too many attempts. Wait 15 minutes, or ask an admin to reset your password." };
-  const [u] = await sql<{ id: string; name: string; password_hash: string | null; active: boolean }[]>`select id, name, password_hash, active from staff_users where email = ${email}`;
+  const [u] = await sql<{ id: string; name: string; password_hash: string | null; active: boolean; tenant_id: string }[]>`select id, name, password_hash, active, tenant_id from staff_users where email = ${email}`;
   const ok = Boolean(u?.active) && (await checkPassword(password, u?.password_hash ?? null));
+  if (ok) useTenant(u.tenant_id, "sign-in");
   await sql`insert into login_attempts (email, ok) values (${email}, ${ok})`;
   if (!ok) {
     await log(sql, null, `console sign-in failed · ${email.replace(/^(.).*(@.*)$/, "$1•••$2")}`, "refusal");
     return generic;
   }
   const token = randomBytes(32).toString("base64url");
-  await sql`insert into staff_sessions (token_hash, staff_id, user_agent, expires_at) values (${sha(token)}, ${u.id}, ${(ua ?? "").slice(0, 200)}, ${new Date(Date.now() + MAX_MS)})`;
+  await sql`insert into staff_sessions (token_hash, staff_id, user_agent, expires_at, tenant_id) values (${sha(token)}, ${u.id}, ${(ua ?? "").slice(0, 200)}, ${new Date(Date.now() + MAX_MS)}, ${u.tenant_id})`;
   await sql`update staff_users set last_login_at = now() where id = ${u.id}`;
   await log(sql, u.name, `${u.name} signed in to the console`);
   return { ok: true as const, token };
@@ -147,12 +149,13 @@ export { tokenFrom };
 export async function currentStaff(sql: Sql, req: Request): Promise<Staff | null> {
   const token = tokenFrom(req);
   if (!token) return null;
-  const [s] = await sql<(Staff & { last_seen: Date; expires_at: Date; active: boolean })[]>`
-    select u.id, u.name, u.email, u.role, u.must_change, u.active, s.last_seen, s.expires_at
+  const [s] = await sql<(Staff & { last_seen: Date; expires_at: Date; active: boolean; tenant_id: string })[]>`
+    select u.id, u.name, u.email, u.role, u.must_change, u.active, u.tenant_id, s.last_seen, s.expires_at
     from staff_sessions s join staff_users u on u.id = s.staff_id where s.token_hash = ${sha(token)}`;
   if (!s || !s.active || new Date(s.expires_at) < new Date() || Date.now() - new Date(s.last_seen).getTime() > IDLE_MS) return null;
+  useTenant(s.tenant_id, "sign-in");
   if (Date.now() - new Date(s.last_seen).getTime() > 60_000) await sql`update staff_sessions set last_seen = now() where token_hash = ${sha(token)}`;
-  return { id: s.id, name: s.name, email: s.email, role: s.role, must_change: s.must_change };
+  return { id: s.id, name: s.name, email: s.email, role: s.role, must_change: s.must_change, tenant: s.tenant_id };
 }
 
 /**
@@ -213,7 +216,8 @@ export async function addMember(sql: Sql, by: Staff, input: { name?: unknown; em
   if (taken) return { ok: false as const, error: "Someone already has that email." };
   const temp = tempPassword();
   const id = `u-${randomBytes(4).toString("hex")}`;
-  await sql`insert into staff_users (id, name, email, role, password_hash, must_change, teams) values (${id}, ${name}, ${email}, ${input.role as Role}, ${await hashPassword(temp)}, true, ${t.teams})`;
+  // A new account belongs to the client of the person adding it (an email is one account across all clients).
+  await sql`insert into staff_users (id, name, email, role, password_hash, must_change, teams, tenant_id) values (${id}, ${name}, ${email}, ${input.role as Role}, ${await hashPassword(temp)}, true, ${t.teams}, ${by.tenant ?? tenantId()})`;
   await log(sql, by.name, `account added · ${name} · ${ROLE_NAME[input.role as Role]}${t.teams.length ? ` · ${t.teams.join(", ")}` : ""}`, "rule_edit");
   return { ok: true as const, id, tempPassword: temp };
 }

@@ -5,6 +5,7 @@ import { openConversation } from "./api/channel.ts";
 import { bank } from "./bank/index.ts";
 import { Rules } from "./rules.ts";
 import { openCreds, sealCreds } from "./crm/credentials.ts";
+import { useTenant } from "./tenant.ts";
 
 // The website chat widget (Tomi, Nov 25: "build the chat widget"). A bank pastes one script tag on its website or in
 // its app's web view (public/widget.js). The script puts a button in the corner and opens the chat in a frame served
@@ -18,7 +19,7 @@ import { openCreds, sealCreds } from "./crm/credentials.ts";
 
 export interface Widget {
   key: string; title: string; colour: string; origins: string[];
-  secret_sealed: string | null; secret_last4: string | null; live: boolean; updated_at: string;
+  secret_sealed: string | null; secret_last4: string | null; live: boolean; updated_at: string; tenant_id: string;
 }
 
 export const DEFAULT_TITLE = "Support";
@@ -27,7 +28,7 @@ export const DEFAULT_COLOUR = "#4F3BF3";
 export const TOKEN_MAX_SECONDS = 3600;
 
 export async function widget(sql: Sql): Promise<Widget | null> {
-  const [w] = await sql<Widget[]>`select key, title, colour, origins, secret_sealed, secret_last4, live, updated_at from chat_widget where id = 1`;
+  const [w] = await sql<Widget[]>`select key, title, colour, origins, secret_sealed, secret_last4, live, updated_at, tenant_id from chat_widget where id = 1`;
   return w ?? null;
 }
 
@@ -35,7 +36,9 @@ export async function widget(sql: Sql): Promise<Widget | null> {
 export async function liveWidget(sql: Sql, key: string): Promise<Widget | null> {
   if (!/^wk_[A-Za-z0-9_-]{8,64}$/.test(key)) return null;
   const w = await widget(sql);
-  return w && w.live && w.key === key ? w : null;
+  if (!(w && w.live && w.key === key)) return null;
+  useTenant(w.tenant_id, "widget key");
+  return w;
 }
 
 /** For the API page. The signing secret itself is never sent back, only its last 4. */

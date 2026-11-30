@@ -1,6 +1,7 @@
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { DEMO_FAILURES as SCENARIOS, notifyFailure } from "@/lib/proactive.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,11 +11,11 @@ export const dynamic = "force-dynamic";
  * customer, as the Events API would. All records are the simulated bank's invented ones.
  */
 
-export async function GET() {
+async function handleGET() {
   return Response.json({ scenarios: SCENARIOS.map(({ id, user, label }) => ({ id, user, label })) });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   const body = (await req.json().catch(() => null)) as { scenario?: string } | null;
   const s = SCENARIOS.find((x) => x.id === body?.scenario);
@@ -25,3 +26,6 @@ export async function POST(req: Request) {
   await sql`insert into audit_log (kind, tool, summary) values ('rule', 'events_api', ${`simulated event · ${s.type} · ${r.sent ? "customer messaged" : `no message (${r.why.replace(/_/g, " ")})`}`})`;
   return Response.json(r);
 }
+
+export const GET = tenantRequest(handleGET);
+export const POST = tenantRequest(handlePOST);

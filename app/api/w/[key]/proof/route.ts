@@ -2,12 +2,13 @@ import { db } from "@/lib/db.ts";
 import { proofPdf } from "@/lib/proofPdf.ts";
 import type { ProofDoc } from "@/lib/tools.ts";
 import { isWidgetConversation, liveWidget } from "@/lib/widget.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** A payment confirmation from a widget conversation, only for a customer verified as a user of the same business. */
-export async function GET(req: Request, { params }: { params: Promise<{ key: string }> }) {
+async function handleGET(req: Request, { params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
   const url = new URL(req.url);
   const ref = (url.searchParams.get("ref") ?? "").toUpperCase();
@@ -27,3 +28,5 @@ export async function GET(req: Request, { params }: { params: Promise<{ key: str
     headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="payment-confirmation-${ref}.pdf"`, "Cache-Control": "no-store" },
   });
 }
+
+export const GET = tenantRequest(handleGET);

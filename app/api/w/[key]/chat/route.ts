@@ -3,6 +3,7 @@ import { ensureSeeded } from "@/lib/seed.ts";
 import { runTurn } from "@/lib/agent.ts";
 import type { StreamEvent } from "@/lib/tools.ts";
 import { isWidgetConversation, liveWidget } from "@/lib/widget.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ const imageOk = (i: unknown) => {
 };
 
 /** One customer turn from the website chat, streamed as newline-delimited JSON (as the customer app's). */
-export async function POST(req: Request, { params }: { params: Promise<{ key: string }> }) {
+async function handlePOST(req: Request, { params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
   const body = (await req.json().catch(() => null)) as {
     conversationId?: string; message?: string; confirm?: boolean; code?: string;
@@ -58,3 +59,5 @@ export async function POST(req: Request, { params }: { params: Promise<{ key: st
   });
   return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
 }
+
+export const POST = tenantRequest(handlePOST);
