@@ -1057,6 +1057,15 @@ create table if not exists ops_copies (
   last_refused_at timestamptz,
   last_refused text
 );
+-- Dedicated copies step 4 (Dec 1): the setup guide's address, and the first-admin invite it prepared (sealed, so the link
+-- can be shown again once the copy answers).
+alter table ops_copies add column if not exists copy_url text;
+alter table ops_copies add column if not exists invite_sealed text;
+alter table ops_copies add column if not exists admin_name text;
+alter table ops_copies add column if not exists admin_email text;
+alter table ops_copies add column if not exists prepared_at timestamptz;
+alter table ops_copies add column if not exists checked_at timestamptz;
+alter table ops_copies add column if not exists check_result text;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
     revoke all on ops_copies from orchestra_tenant;
