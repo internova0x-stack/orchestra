@@ -9,6 +9,7 @@ import { staffUser, type StaffUser } from "./staff.ts";
 import { routeCase } from "./routing.ts";
 import { emitEvent } from "./api/webhooks.ts";
 import { money } from "./format.ts";
+import { tenantId } from "./tenant.ts";
 
 // Staff actions (Tomi, Nov 23: "build it now"): a member of the team takes the same account actions as Alexis
 // from the console, on a conversation they have taken over. The same tools run with the same checks and the
@@ -129,7 +130,7 @@ export async function runStaffAction(
     if (money_.amount > dualLimit) {
       const [ok] = await sql<{ approved_by: string }[]>`
         select e.action->>'approved_by' as approved_by from escalations e
-        where e.conversation_id = ${conv.id} and e.status = 'approved' and e.action->>'type' = 'staff_action' and e.action->>'key' = ${key}
+        where e.tenant_id = ${tenantId()} and e.conversation_id = ${conv.id} and e.status = 'approved' and e.action->>'type' = 'staff_action' and e.action->>'key' = ${key}
         order by e.decided_at desc limit 1`;
       if (!ok) return requestSecondApproval(sql, conv, user.business_id, staff, tool, rawInput, key, amount, rules);
       approvedBy = ok.approved_by;
@@ -141,10 +142,10 @@ export async function runStaffAction(
   const confirm = emitted.find((e) => e.type === "confirm") as { action: string; consequence: string } | undefined;
   if (confirm) {
     // The customer answers in their app; remember who asked and exactly what, so their yes runs this action.
-    const [c] = await sql<{ pending_action: PendingAction | null }[]>`select pending_action from conversations where id = ${conv.id}`;
+    const [c] = await sql<{ pending_action: PendingAction | null }[]>`select pending_action from conversations where tenant_id = ${tenantId()} and id = ${conv.id}`;
     if (c.pending_action) {
       const p: PendingAction = { ...c.pending_action, staff: { id: staff.id, name: staff.name, role: staff.role, approvedBy }, input: rawInput, action: confirm.action, consequence: confirm.consequence };
-      await sql`update conversations set pending_action = ${sql.json(p as never)} where id = ${conv.id}`;
+      await sql`update conversations set pending_action = ${sql.json(p as never)} where tenant_id = ${tenantId()} and id = ${conv.id}`;
     }
     return { status: "waiting_customer", action: confirm.action };
   }
@@ -162,7 +163,7 @@ export async function runStaffAction(
 /** Above the second limit: the action waits in the Staff queue for another supervisor. */
 async function requestSecondApproval(sql: Sql, conv: Conversation, holderId: string, staff: StaffUser, tool: string, input: Record<string, unknown>, key: string, amount: string, rules: Rules): Promise<StaffActionResult> {
   const [open] = await sql<{ reference: string }[]>`
-    select reference from escalations where conversation_id = ${conv.id} and status = 'open' and action->>'type' = 'staff_action' and action->>'key' = ${key}`;
+    select reference from escalations where tenant_id = ${tenantId()} and conversation_id = ${conv.id} and status = 'open' and action->>'type' = 'staff_action' and action->>'key' = ${key}`;
   if (open) return { status: "needs_second_approval", reference: open.reference, message: `Already waiting for a second supervisor (${open.reference}).` };
   const label = STAFF_ACTIONS[tool].label;
   const [{ n }] = await sql<{ n: string }[]>`select nextval('escalation_seq')::text as n`;
@@ -177,10 +178,10 @@ async function requestSecondApproval(sql: Sql, conv: Conversation, holderId: str
   };
   const route = await routeCase(sql, conv.id, "staff_action_approval", rules);
   const action = { type: "staff_action", key, tool, input, label, amount, requested_by: staff.name, requested_by_id: staff.id };
-  await sql`insert into escalations (reference, conversation_id, business_id, user_id, urgency, trigger, summary, respond_by, action, team)
-    values (${reference}, ${conv.id}, ${holderId}, ${conv.verified_user_id}, 'high', 'staff_action_approval', ${sql.json(summary)}, ${new Date(Date.now() + 4 * 3_600_000)}, ${sql.json(action as never)}, ${route.team})`;
-  await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary, staff)
-    values (${conv.id}, ${`staff-approval-${reference}`}, 'handoff', 'staff_action', ${`staff_action · ${label.toLowerCase()} · ${amount} · ${reference} waiting for a second supervisor`}, ${staff.name})`;
+  await sql`insert into escalations (tenant_id, reference, conversation_id, business_id, user_id, urgency, trigger, summary, respond_by, action, team)
+    values (${tenantId()}, ${reference}, ${conv.id}, ${holderId}, ${conv.verified_user_id}, 'high', 'staff_action_approval', ${sql.json(summary)}, ${new Date(Date.now() + 4 * 3_600_000)}, ${sql.json(action as never)}, ${route.team})`;
+  await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary, staff)
+    values (${tenantId()}, ${conv.id}, ${`staff-approval-${reference}`}, 'handoff', 'staff_action', ${`staff_action · ${label.toLowerCase()} · ${amount} · ${reference} waiting for a second supervisor`}, ${staff.name})`;
   await emitEvent(sql, "case.created", { reference, conversation_id: conv.id, urgency: "high", team: route.team, trigger: "staff_action_approval", summary, action });
   return { status: "needs_second_approval", reference, message: `${amount} needs a second supervisor's approval. It's in Cases as ${reference}; run the action again once it's approved.` };
 }
@@ -191,17 +192,17 @@ export async function answerStaffAction(sql: Sql, conv: Conversation, yes: boole
   if (!p?.staff || p.confirmed) return null;
   const staff = await staffUser(sql, p.staff.id);
   if (!staff || conv.taken_over_by !== staff.name) {
-    await sql`update conversations set pending_action = null where id = ${conv.id}`;
+    await sql`update conversations set pending_action = null where tenant_id = ${tenantId()} and id = ${conv.id}`;
     return null;
   }
-  const log = (summary: string) => sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary, staff)
-    values (${conv.id}, ${`staff-answer-${Date.now()}`}, ${yes ? "approval" : "refusal"}, ${p.tool}, ${summary}, ${staff.name})`;
+  const log = (summary: string) => sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary, staff)
+    values (${tenantId()}, ${conv.id}, ${`staff-answer-${Date.now()}`}, ${yes ? "approval" : "refusal"}, ${p.tool}, ${summary}, ${staff.name})`;
   if (!yes) {
-    await sql`update conversations set pending_action = null where id = ${conv.id}`;
+    await sql`update conversations set pending_action = null where tenant_id = ${tenantId()} and id = ${conv.id}`;
     await log(`${p.tool} · ${p.record} · the customer cancelled`);
     return { status: "refused", message: "The customer cancelled." };
   }
-  await sql`update conversations set pending_action = ${sql.json({ ...p, confirmed: true } as never)} where id = ${conv.id}`;
+  await sql`update conversations set pending_action = ${sql.json({ ...p, confirmed: true } as never)} where tenant_id = ${tenantId()} and id = ${conv.id}`;
   await log(`${p.tool} · ${p.record} · the customer said yes in the app`);
   return runStaffAction(sql, conv.id, staff, p.tool, (p.input ?? {}) as Record<string, unknown>);
 }
@@ -214,12 +215,12 @@ export async function answerStaffCode(sql: Sql, conv: Conversation, code: string
   const attempts = pc.attempts + 1;
   const ctx = { sql, conv, user: null, toolUseId: pc.tool_use_id, staff: pc.staff };
   if (ok) {
-    await sql`update conversations set stronger_verified_at = ${now}, pending_code = null where id = ${conv.id}`;
+    await sql`update conversations set stronger_verified_at = ${now}, pending_code = null where tenant_id = ${tenantId()} and id = ${conv.id}`;
     await audit(ctx, { kind: "identity", tool: "send_one_time_code", summary: "send_one_time_code · code confirmed · stronger check passed" });
     return "passed";
   }
   const ended = attempts >= 3;
-  await sql`update conversations set pending_code = ${ended ? null : sql.json({ ...pc, attempts } as never)} where id = ${conv.id}`;
+  await sql`update conversations set pending_code = ${ended ? null : sql.json({ ...pc, attempts } as never)} where tenant_id = ${tenantId()} and id = ${conv.id}`;
   await audit(ctx, { kind: ended ? "refusal" : "identity", tool: "send_one_time_code", summary: `send_one_time_code · wrong code (${attempts} of 3)${ended ? " · check failed" : ""}` });
   return ended ? "failed" : "retry";
 }

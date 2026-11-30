@@ -1,5 +1,6 @@
 import type { Sql } from "./db.ts";
 import { DEFAULT_HOURS, parseClock, parseDays, type BusinessHours } from "./time.ts";
+import { tenantId } from "./tenant.ts";
 
 export interface Rule {
   id: string;
@@ -51,8 +52,9 @@ export class Rules {
   static async load(sql: Sql, market?: Market | null): Promise<Rules> {
     const rows = market
       ? await sql<Rule[]>`select r.id, r.category, r.name, r.kind, r.origin, coalesce(o.value, r.value) as value, r.unit
-          from rules r left join rule_overrides o on o.rule_id = r.id and o.market = ${market}`
-      : await sql<Rule[]>`select id, category, name, kind, origin, value, unit from rules`;
+          from rules r left join rule_overrides o on o.tenant_id = r.tenant_id and o.rule_id = r.id and o.market = ${market}
+          where r.tenant_id = ${tenantId()}`
+      : await sql<Rule[]>`select id, category, name, kind, origin, value, unit from rules where tenant_id = ${tenantId()}`;
     return new Rules(new Map(rows.map((r) => [r.id, r])));
   }
 

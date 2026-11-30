@@ -2,6 +2,7 @@ import { requirePermission } from "@/lib/auth.ts";
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { conversationMessages, openConversation, sendToAlexis } from "@/lib/api/channel.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export const maxDuration = 60;
 // It only touches conversations it opened itself.
 const TEST_REF = "API test page";
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   const sql = db();
   const s = await requirePermission(sql, req, "api_view");
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
   }
 
   const id = String(body.conversation_id ?? "");
-  const [c] = /^[0-9a-f-]{36}$/i.test(id) ? await sql<{ external_ref: string | null }[]>`select external_ref from conversations where id = ${id} and mode = 'customer'` : [];
+  const [c] = /^[0-9a-f-]{36}$/i.test(id) ? await sql<{ external_ref: string | null }[]>`select external_ref from conversations where tenant_id = ${tenantId()} and id = ${id} and mode = 'customer'` : [];
   if (!c || c.external_ref !== TEST_REF) return Response.json({ status: 404, body: { error: "not_found" } });
 
   if (body.action === "send") {
@@ -52,3 +53,5 @@ export async function POST(req: Request) {
   if (body.action === "get") return Response.json({ status: 200, body: await conversationMessages(sql, id) });
   return Response.json({ status: 400, body: { error: "bad_request" } });
 }
+
+export const POST = tenantRequest(handlePOST);

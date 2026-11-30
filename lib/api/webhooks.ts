@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import type { Sql } from "../db.ts";
+import { tenantId, withTenant } from "../tenant.ts";
 
 // Webhooks (the Orchestra API, Nov 23): Orchestra tells a bank's other systems (a CRM, a helpdesk, a
 // channel provider) what happened. Each delivery is signed: the header Orchestra-Signature is
@@ -43,8 +44,8 @@ export function setWebhookFetcher(f: Fetcher | null) { fetcher = f ?? fetch; }
 /** Send one delivery now. Never throws: the outcome is recorded on the delivery. */
 export async function deliver(sql: Sql, deliveryId: number): Promise<void> {
   const [d] = await sql<{ id: number; payload: unknown; url: string; secret: string; attempts: number }[]>`
-    select d.id, d.payload, e.url, e.secret, d.attempts from webhook_deliveries d join webhook_endpoints e on e.id = d.endpoint_id
-    where d.id = ${deliveryId} and d.status <> 'delivered'`;
+    select d.id, d.payload, e.url, e.secret, d.attempts from webhook_deliveries d join webhook_endpoints e on e.tenant_id = d.tenant_id and e.id = d.endpoint_id
+    where d.tenant_id = ${tenantId()} and d.id = ${deliveryId} and d.status <> 'delivered'`;
   if (!d) return;
   const body = JSON.stringify(d.payload);
   let status = 0;
@@ -69,16 +70,19 @@ export async function deliver(sql: Sql, deliveryId: number): Promise<void> {
   const ok = status >= 200 && status < 300;
   await sql`update webhook_deliveries set attempts = attempts + 1, last_status = ${status || null}, last_error = ${error},
     status = ${ok ? "delivered" : d.attempts + 1 >= 5 ? "failed" : "pending"}, delivered_at = ${ok ? new Date() : null}
-    where id = ${d.id}`.catch(() => {});
+    where tenant_id = ${tenantId()} and id = ${d.id}`.catch(() => {});
 }
 
 /** Run work after the response where the platform allows it (Next's after()), otherwise straight away. */
 export async function later(work: () => Promise<void>) {
+  // The work runs for the client of the request that asked for it, whenever the platform runs it.
+  const t = tenantId();
+  const bound = () => withTenant(t, work);
   try {
     const { after } = await import("next/server");
-    after(work);
+    after(bound);
   } catch {
-    void work().catch(() => {});
+    void bound().catch(() => {});
   }
 }
 
@@ -89,7 +93,7 @@ export async function later(work: () => Promise<void>) {
 export async function emitEvent(sql: Sql, event: WebhookEvent, data: Record<string, unknown>): Promise<void> {
   // A team member's reply in an email conversation goes out by email from the bank's support address.
   if (event === "message.created" && data.from === "team" && typeof data.conversation_id === "string" && typeof data.text === "string") {
-    const [c] = await sql<{ origin: string | null }[]>`select origin from conversations where id = ${data.conversation_id}`.catch(() => []);
+    const [c] = await sql<{ origin: string | null }[]>`select origin from conversations where tenant_id = ${tenantId()} and id = ${data.conversation_id}`.catch(() => []);
     if (c?.origin === "email") await later(async () => { const { sendEmail } = await import("../email/channel.ts"); await sendEmail(sql, data.conversation_id as string, data.text as string); });
   }
   // Data entry into the bank's CRM follows the same events (lib/crm/dataEntry.ts), after the response.
@@ -97,13 +101,13 @@ export async function emitEvent(sql: Sql, event: WebhookEvent, data: Record<stri
     await later(async () => { const { dataEntryOnEvent } = await import("../crm/dataEntry.ts"); await dataEntryOnEvent(sql, event, data); });
   }
   try {
-    const endpoints = await sql<{ id: string }[]>`select id from webhook_endpoints where active and ${event} = any(events)`;
+    const endpoints = await sql<{ id: string }[]>`select id from webhook_endpoints where tenant_id = ${tenantId()} and active and ${event} = any(events)`;
     if (!endpoints.length) return;
     const payload = { id: `evt_${randomUUID()}`, type: event, created: new Date().toISOString(), data };
     const ids: number[] = [];
     for (const e of endpoints) {
-      const [r] = await sql<{ id: number }[]>`insert into webhook_deliveries (endpoint_id, event_id, event, payload)
-        values (${e.id}, ${payload.id}, ${event}, ${sql.json(payload as never)}) returning id`;
+      const [r] = await sql<{ id: number }[]>`insert into webhook_deliveries (tenant_id, endpoint_id, event_id, event, payload)
+        values (${tenantId()}, ${e.id}, ${payload.id}, ${event}, ${sql.json(payload as never)}) returning id`;
       ids.push(r.id);
     }
     await later(async () => { for (const id of ids) await deliver(sql, id); });
@@ -114,7 +118,7 @@ export async function emitEvent(sql: Sql, event: WebhookEvent, data: Record<stri
 
 /** Retry deliveries still pending (fewer than 5 attempts), oldest first. */
 export async function retryPending(sql: Sql, limit = 20): Promise<number> {
-  const rows = await sql<{ id: number }[]>`select id from webhook_deliveries where status = 'pending' and attempts > 0 order by id limit ${limit}`;
+  const rows = await sql<{ id: number }[]>`select id from webhook_deliveries where tenant_id = ${tenantId()} and status = 'pending' and attempts > 0 order by id limit ${limit}`;
   for (const r of rows) await deliver(sql, r.id);
   return rows.length;
 }

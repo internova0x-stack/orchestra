@@ -3,6 +3,7 @@ import type { Sql } from "./db.ts";
 import { SCHEMA, TABLES_TO_WIPE } from "./schema.ts";
 import { RETIRED_RULES, RULE_MARKETS, RULE_SET, SEED_OVERRIDES } from "./ruleSet.ts";
 import { fromLocal, lastWeekday, local, subtractBusinessDays } from "./time.ts";
+import { acrossClients } from "./tenant.ts";
 
 // The simulated bank. Every date is an offset from `now`, so "inside its window" and "late" stay
 // true on whatever day the demo runs. The records named in docs/TESTS.md are fixed; the rest is
@@ -204,7 +205,7 @@ function feesAndConversions(now: Date, transfers: Transfer[]) {
 }
 
 /** Wipe everything and load the starting data. Used by Reset demo and on first run. */
-export async function seed(sql: Sql, now = new Date()) {
+async function seedAcross(sql: Sql, now = new Date()) {
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(4207)`;
     await tx.unsafe(SCHEMA);
@@ -215,8 +216,21 @@ export async function seed(sql: Sql, now = new Date()) {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function seedInto(tx: any, now: Date) {
   {
-    await tx.unsafe(`truncate ${TABLES_TO_WIPE.join(", ")} restart identity cascade`);
-    await tx.unsafe(`alter sequence escalation_seq restart with 1042; alter sequence complaint_seq restart with 211; alter sequence proof_seq restart with 4101; alter sequence recall_seq restart with 5001; alter sequence dispute_seq restart with 7001; alter sequence replacement_seq restart with 3301; alter sequence reversal_seq restart with 8101; alter sequence waiver_seq restart with 9201; alter sequence deferral_seq restart with 4401; alter sequence claim_seq restart with 6601; alter sequence bill_refund_seq restart with 2201;`);
+    // Reset demo resets the demo client only (docs/MULTI-TENANCY.md, step 6). With no other client on the platform it
+    // empties the tables and restarts the numbering, as it always has; with others, it deletes the demo client's rows
+    // from Orchestra's tables, empties the simulated bank's (the demo client's alone) and keeps every number counting,
+    // so no reference is handed out twice.
+    const [{ others }] = await tx`select exists (select 1 from tenants where id <> 'demo') as others`;
+    if (!others) {
+      await tx.unsafe(`truncate ${TABLES_TO_WIPE.join(", ")} restart identity cascade`);
+      await tx.unsafe(`alter sequence escalation_seq restart with 1042; alter sequence complaint_seq restart with 211; alter sequence proof_seq restart with 4101; alter sequence recall_seq restart with 5001; alter sequence dispute_seq restart with 7001; alter sequence replacement_seq restart with 3301; alter sequence reversal_seq restart with 8101; alter sequence waiver_seq restart with 9201; alter sequence deferral_seq restart with 4401; alter sequence claim_seq restart with 6601; alter sequence bill_refund_seq restart with 2201;`);
+    } else {
+      const clientTables = new Set((await tx`select table_name from information_schema.columns
+        where table_schema = 'public' and column_name = 'tenant_id'`).map((r: { table_name: string }) => r.table_name));
+      for (const t of TABLES_TO_WIPE) if (clientTables.has(t)) await tx`delete from ${tx(t)} where tenant_id = 'demo'`;
+      const bankTables = TABLES_TO_WIPE.filter((t) => !clientTables.has(t));
+      await tx.unsafe(`truncate ${bankTables.join(", ")} restart identity`);
+    }
 
     for (const b of BUSINESSES) {
       await tx`insert into businesses (id, name, country, registration_number, verification_status, verification_reason, verification_missing, verification_submitted_at)
@@ -321,7 +335,7 @@ export const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).update(JSON.st
  * request behind them, so the common case is one quick read: the schema version is current and the
  * bank is seeded, nothing to do.
  */
-export function ensureSeeded(sql: Sql): Promise<void> {
+function ensureSeededAcross(sql: Sql): Promise<void> {
   if (!ready.__orchestraReady) {
     ready.__orchestraReady = (async () => {
       try {
@@ -340,20 +354,22 @@ export function ensureSeeded(sql: Sql): Promise<void> {
         const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from rules`;
         if (n === 0) await seedInto(tx, new Date());
         else {
-          // Rules added in a new version reach a database seeded before them; edited values are kept.
+          // Rules added in a new version reach a database seeded before them, for every client; edited values are kept.
           let sort = 0;
-          const added = new Set<string>();
+          const added: { tenant_id: string; id: string }[] = [];
           for (const r of RULE_SET) {
-            const ins = await tx`insert into rules (id, category, name, kind, origin, value, unit, source_url, sort)
-              values (${r.id}, ${r.category}, ${r.name}, ${r.kind}, ${r.origin}, ${r.value}, ${r.unit ?? null}, ${r.source_url ?? null}, ${sort++})
-              on conflict (id) do nothing returning id`;
-            if (ins.length) added.add(r.id);
+            const ins = await tx<{ tenant_id: string; id: string }[]>`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort)
+              select t.id, ${r.id}, ${r.category}, ${r.name}, ${r.kind}, ${r.origin}, ${r.value}, ${r.unit ?? null}, ${r.source_url ?? null}, ${sort++} from tenants t
+              on conflict (tenant_id, id) do nothing returning tenant_id, id`;
+            added.push(...ins);
           }
           await tx`delete from rules where id = any(${RETIRED_RULES})`;
           await setRuleMarkets(tx);
           // A new rule's market values come with it; a market value someone removed stays removed.
-          for (const o of SEED_OVERRIDES.filter((x) => added.has(x.rule))) {
-            await tx`insert into rule_overrides (rule_id, market, value, updated_by) values (${o.rule}, ${o.market}, ${o.value}, 'Seed') on conflict do nothing`;
+          for (const a of added) {
+            for (const o of SEED_OVERRIDES.filter((x) => x.rule === a.id)) {
+              await tx`insert into rule_overrides (tenant_id, rule_id, market, value, updated_by) values (${a.tenant_id}, ${o.rule}, ${o.market}, ${o.value}, 'Seed') on conflict do nothing`;
+            }
           }
         }
         await tx`insert into app_meta (key, value) values ('schema_version', ${SCHEMA_VERSION})
@@ -648,4 +664,30 @@ async function setRuleMarkets(tx: any) {
   for (const [id, markets] of Object.entries(RULE_MARKETS)) {
     await tx`update rules set markets = ${markets} where id = ${id}`;
   }
+}
+
+/** Across all clients (lib/tenant.ts acrossClients): seed is how a request's client is found, or sets the database up. */
+export const seed: typeof seedAcross = (...a) => acrossClients(() => seedAcross(...a));
+
+/** Across all clients (lib/tenant.ts acrossClients): ensureSeeded is how a request's client is found, or sets the database up. */
+export const ensureSeeded: typeof ensureSeededAcross = (...a) => acrossClients(() => ensureSeededAcross(...a));
+
+/**
+ * A new client's rules (back office, step 2): the standard rule set with its sample values and per-market values, as the
+ * Demo bank starts. Runs across clients (lib/tenant.ts) as setup; does nothing for a client that already has rules.
+ */
+export async function seedClientRules(sql: Sql, tenant: string) {
+  await acrossClients(() => sql.begin(async (tx) => {
+    const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from rules where tenant_id = ${tenant}`;
+    if (n > 0) return;
+    let sort = 0;
+    for (const r of RULE_SET) {
+      await tx`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, updated_by)
+        values (${tenant}, ${r.id}, ${r.category}, ${r.name}, ${r.kind}, ${r.origin}, ${r.value}, ${r.unit ?? null}, ${r.source_url ?? null}, ${sort++}, 'Standard rule set')`;
+    }
+    for (const [id, markets] of Object.entries(RULE_MARKETS)) await tx`update rules set markets = ${markets} where tenant_id = ${tenant} and id = ${id}`;
+    for (const o of SEED_OVERRIDES) {
+      await tx`insert into rule_overrides (tenant_id, rule_id, market, value, updated_by) values (${tenant}, ${o.rule}, ${o.market}, ${o.value}, 'Standard rule set') on conflict do nothing`;
+    }
+  }));
 }

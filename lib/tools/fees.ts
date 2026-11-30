@@ -4,6 +4,7 @@ import type { Rules } from "../rules.ts";
 import { money } from "../format.ts";
 import { dateTime } from "../time.ts";
 import { bank } from "../bank/index.ts";
+import { tenantId } from "../tenant.ts";
 
 // Use case 5 (the rest): waiving a fee. Use case 15 (the rest): account limits and tiers.
 
@@ -24,7 +25,7 @@ export const waiveFee = {
     const id = input.fee_id.trim().toUpperCase();
     const [fee] = await bank(ctx.sql).listFees(user.business_id, { id });
     if (!fee || fee.kind !== "fee") return refuse(ctx, T, input, "No fee with that id on this account.", "fee not found");
-    const [done] = await ctx.sql<{ reference: string }[]>`select reference from waivers where fee_id = ${fee.id}`;
+    const [done] = await ctx.sql<{ reference: string }[]>`select reference from waivers where tenant_id = ${tenantId()} and fee_id = ${fee.id}`;
     if (done) {
       await audit(ctx, { kind: "refusal", tool: T, summary: `${T} · refused: already waived ${done.reference}`, input, refusal_reason: "Duplicate waiver" });
       return { ok: false, reference: done.reference, reason: `This fee was already waived (${done.reference}). Show that it's been reversed.` };
@@ -32,7 +33,7 @@ export const waiveFee = {
     if (!fee.waivable) return refuse(ctx, T, input, "This fee isn't one that can be waived. Explain it plainly; if they think it was charged wrongly, escalate.", "fee not waivable");
     const limit = rules.num("waiver_limit", 1);
     const [{ n }] = await ctx.sql<{ n: number }[]>`
-      select count(*)::int as n from waivers where holder_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 365 * 86_400_000)}`;
+      select count(*)::int as n from waivers where tenant_id = ${tenantId()} and holder_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 365 * 86_400_000)}`;
     if (n >= limit && !ctx.staffAction) {
       return refuse(ctx, T, input, `The customer has used this year's goodwill waiver (${limit} per 12 months). Decline politely without suggesting they did anything wrong, and escalate if they think the fee was charged in error.`, "waiver already used this year");
     }
@@ -47,8 +48,8 @@ export const waiveFee = {
     const reference = `WVR-${seq}`;
     const refunded = await bank(ctx.sql).refundFee(user.business_id, fee.id, { reference, requested_by: "Alexis", reason: "goodwill waiver" }, `fee-refund-${fee.id}`);
     if (!refunded.accepted) return refuse(ctx, T, input, "The bank didn't accept the refund. Escalate so a person looks at the fee.", `bank refused: ${refunded.status}`);
-    await ctx.sql`insert into waivers (reference, fee_id, holder_id, conversation_id, amount, currency)
-      values (${reference}, ${fee.id}, ${user.business_id}, ${ctx.conv.id}, ${fee.amount}, ${fee.currency})`;
+    await ctx.sql`insert into waivers (tenant_id, reference, fee_id, holder_id, conversation_id, amount, currency)
+      values (${tenantId()}, ${reference}, ${fee.id}, ${user.business_id}, ${ctx.conv.id}, ${fee.amount}, ${fee.currency})`;
     await audit(ctx, { kind: "action", tool: T, summary: `${T} · ${fee.id} · ${amount} waived`, input, result: { reference } });
     return { ok: true, reference, data: { reference, refunded: amount, fee: fee.description, charged: dateTime(new Date(fee.charged_at)), note: "Say it's been reversed and shows as a refund." } };
   },

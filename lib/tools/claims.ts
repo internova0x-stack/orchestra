@@ -7,6 +7,7 @@ import { watch } from "../updates.ts";
 import { emitEvent } from "../api/webhooks.ts";
 import { bank } from "../bank/index.ts";
 import { routeCase, autoAssign } from "../routing.ts";
+import { tenantId } from "../tenant.ts";
 
 // Use case 18: back-office claim and evidence drafting. Alexis gathers the facts from the records
 // and the case history into a draft for another bank, a processor or a card scheme, marks anything
@@ -31,7 +32,7 @@ const input = z.object({
 /** The facts the case history already holds: each lookup and action in this conversation. */
 async function caseHistory(ctx: ToolCtx): Promise<string[]> {
   const rows = await ctx.sql<{ summary: string; created_at: Date }[]>`
-    select summary, created_at from audit_log where conversation_id = ${ctx.conv.id} and kind in ('lookup','action','handoff')
+    select summary, created_at from audit_log where tenant_id = ${tenantId()} and conversation_id = ${ctx.conv.id} and kind in ('lookup','action','handoff')
     order by id limit 20`;
   return rows.map((r) => `${dateTime(new Date(r.created_at))}: ${r.summary}`);
 }
@@ -53,9 +54,9 @@ export const draftClaimPack = {
 
     if (i.kind === "recall") {
       // The recall is Orchestra's record; the payout comes from the bank.
-      const [byRecall] = await ctx.sql<{ transfer_id: string }[]>`select transfer_id from recalls where reference = ${ref} and business_id = ${user.business_id}`;
+      const [byRecall] = await ctx.sql<{ transfer_id: string }[]>`select transfer_id from recalls where tenant_id = ${tenantId()} and reference = ${ref} and business_id = ${user.business_id}`;
       const [transfer] = await bank(ctx.sql).searchTransfers(user.business_id, { reference: byRecall?.transfer_id ?? ref });
-      const [recall] = transfer ? await ctx.sql<{ reference: string; status: string }[]>`select reference, status from recalls where transfer_id = ${transfer.id}` : [];
+      const [recall] = transfer ? await ctx.sql<{ reference: string; status: string }[]>`select reference, status from recalls where tenant_id = ${tenantId()} and transfer_id = ${transfer.id}` : [];
       const t = transfer ? { ...transfer, recall: recall?.reference ?? null, recall_status: recall?.status ?? null } : null;
       if (!t) return refuse(ctx, T, i, "No payout or recall with that reference on this account.", "not found");
       subject = t.recall ?? t.id;
@@ -75,7 +76,7 @@ export const draftClaimPack = {
     } else if (i.kind === "chargeback") {
       // The dispute is Orchestra's record; the transaction comes from the bank.
       const [dispute] = await ctx.sql<{ reference: string; transaction_id: string; amount: string; currency: string; reason: string }[]>`
-        select reference, transaction_id, amount, currency, reason from disputes where reference = ${ref} and holder_id = ${user.business_id}`;
+        select reference, transaction_id, amount, currency, reason from disputes where tenant_id = ${tenantId()} and reference = ${ref} and holder_id = ${user.business_id}`;
       const [tx] = dispute ? await bank(ctx.sql).searchCardTransactions(user.business_id, { id: dispute.transaction_id }) : [];
       const d = dispute && tx ? { ...dispute, descriptor: tx.descriptor, merchant_name: tx.merchant_name, location: tx.location, at: tx.at, card_last4: tx.card_last4 } : null;
       if (!d) return refuse(ctx, T, i, "No dispute with that reference on this account. Open the dispute first.", "not found");
@@ -113,7 +114,7 @@ export const draftClaimPack = {
       };
     }
 
-    const [existing] = await ctx.sql<{ reference: string }[]>`select reference from claim_drafts where subject = ${subject} and kind = ${i.kind}`;
+    const [existing] = await ctx.sql<{ reference: string }[]>`select reference from claim_drafts where tenant_id = ${tenantId()} and subject = ${subject} and kind = ${i.kind}`;
     if (existing) {
       await audit(ctx, { kind: "refusal", tool: T, summary: `${T} · refused: already drafted ${existing.reference}`, input: i, refusal_reason: "Duplicate claim draft" });
       return { ok: false, reference: existing.reference, reason: `A claim draft for this already exists (${existing.reference}) on the Cases screen.` };
@@ -123,8 +124,8 @@ export const draftClaimPack = {
     const [{ n }] = await ctx.sql<{ n: string }[]>`select nextval('escalation_seq')::text as n`;
     const escalation = `ESC-${n}`;
     const urgent = deadline != null && deadline.getTime() - ctx.now.getTime() < 7 * 86_400_000;
-    await ctx.sql`insert into claim_drafts (reference, kind, subject, holder_id, conversation_id, escalation_reference, to_party, draft, deadline)
-      values (${reference}, ${i.kind}, ${subject}, ${user.business_id}, ${ctx.conv.id}, ${escalation}, ${draft!.to}, ${ctx.sql.json(draft as never)}, ${deadline})`;
+    await ctx.sql`insert into claim_drafts (tenant_id, reference, kind, subject, holder_id, conversation_id, escalation_reference, to_party, draft, deadline)
+      values (${tenantId()}, ${reference}, ${i.kind}, ${subject}, ${user.business_id}, ${ctx.conv.id}, ${escalation}, ${draft!.to}, ${ctx.sql.json(draft as never)}, ${deadline})`;
     // The draft reaches staff as a case in the queue, with the draft attached.
     const summary = {
       reference: escalation, urgency: urgent ? "high" : "normal",
@@ -134,8 +135,8 @@ export const draftClaimPack = {
       told: "The team will pursue it with the other party and the customer will be updated.", flags: draft!.missing.length ? ["Draft has missing or uncertain items"] : ["None"],
     };
     const route = await routeCase(ctx.sql, ctx.conv.id, "claim_draft", rules);
-    await ctx.sql`insert into escalations (reference, conversation_id, business_id, user_id, urgency, trigger, summary, respond_by, action, team)
-      values (${escalation}, ${ctx.conv.id}, ${user.business_id}, ${user.id}, ${summary.urgency}, 'claim_draft', ${ctx.sql.json(summary)}, ${deadline}, ${ctx.sql.json({ type: "claim", reference } as never)}, ${route.team})`;
+    await ctx.sql`insert into escalations (tenant_id, reference, conversation_id, business_id, user_id, urgency, trigger, summary, respond_by, action, team)
+      values (${tenantId()}, ${escalation}, ${ctx.conv.id}, ${user.business_id}, ${user.id}, ${summary.urgency}, 'claim_draft', ${ctx.sql.json(summary)}, ${deadline}, ${ctx.sql.json({ type: "claim", reference } as never)}, ${route.team})`;
     await emitEvent(ctx.sql, "case.created", { reference: escalation, conversation_id: ctx.conv.id, urgency: summary.urgency, team: route.team, category: route.category, trigger: "claim_draft", respond_by: deadline?.toISOString() ?? null, customer: { user_id: user.id, holder_id: user.business_id }, summary, action: { type: "claim", reference } });
     await autoAssign(ctx.sql, escalation, route.team, rules);
     await watch(ctx.sql, { conversationId: ctx.conv.id, holderId: user.business_id, userId: user.id, kind: "case", reference: escalation, label: `claim with ${draft!.to.split(",")[0]}`, status: "open", expectedBy: deadline });

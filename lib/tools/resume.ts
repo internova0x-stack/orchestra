@@ -3,6 +3,7 @@ import { audit, refuse, type Tier, type ToolCtx, type ToolResult } from "../tool
 import type { Rules } from "../rules.ts";
 import { currentStatus, type WatchKind } from "../updates.ts";
 import { dateTime } from "../time.ts";
+import { tenantId } from "../tenant.ts";
 
 // Operations (Nov 23): a customer comes back in a new conversation with a case reference. Alexis finds
 // the case on their account (never someone else's) and picks it up from where it stands: no need to
@@ -26,7 +27,7 @@ export const findCase = {
     const user = ctx.user!;
     const [e] = await ctx.sql<{ reference: string; urgency: string; status: string; trigger: string; summary: { request?: string; did?: string; told?: string }; respond_by: Date | null; resolution: string | null; decided_at: Date | null; created_at: Date }[]>`
       select reference, urgency, status, trigger, summary, respond_by, resolution, decided_at, created_at from escalations
-      where reference = ${ref} and business_id = ${user.business_id}`;
+      where tenant_id = ${tenantId()} and reference = ${ref} and business_id = ${user.business_id}`;
     if (e) {
       const data = {
         reference: e.reference, type: "Case with the support team", opened: dateTime(new Date(e.created_at)),
@@ -39,7 +40,7 @@ export const findCase = {
       return { ok: true, reference: e.reference, data };
     }
     const [w] = await ctx.sql<{ kind: WatchKind; reference: string; label: string; expected_by: Date | null; created_at: Date }[]>`
-      select kind, reference, label, expected_by, created_at from case_watches where reference = ${ref} and holder_id = ${user.business_id}`;
+      select kind, reference, label, expected_by, created_at from case_watches where tenant_id = ${tenantId()} and reference = ${ref} and holder_id = ${user.business_id}`;
     if (w) {
       const status = (await currentStatus(ctx.sql, w.kind, w.reference)) ?? "unknown";
       const data = {

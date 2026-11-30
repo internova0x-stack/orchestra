@@ -1,12 +1,13 @@
 import { db } from "@/lib/db.ts";
 import { proofPdf } from "@/lib/proofPdf.ts";
 import type { ProofDoc } from "@/lib/tools.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Download a payment confirmation as a PDF, only from a conversation verified as a user of the same business. */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const url = new URL(req.url);
   const ref = (url.searchParams.get("ref") ?? "").toUpperCase();
   const conversation = url.searchParams.get("conversation") ?? "";
@@ -14,9 +15,9 @@ export async function GET(req: Request) {
   if (!process.env.DATABASE_URL) return new Response("Not configured", { status: 503 });
   const rows = await db()<{ details: ProofDoc }[]>`
     select p.details from proofs p
-    join conversations c on c.id = ${conversation}
+    join conversations c on c.id = ${conversation} and c.tenant_id = ${tenantId()}
     join business_users u on u.id = c.verified_user_id
-    where p.reference = ${ref} and p.business_id = u.business_id`;
+    where p.tenant_id = c.tenant_id and p.reference = ${ref} and p.business_id = u.business_id`;
   if (!rows[0]) return new Response("Not found", { status: 404 });
   const bytes = await proofPdf(rows[0].details);
   return new Response(Buffer.from(bytes), {
@@ -27,3 +28,5 @@ export async function GET(req: Request) {
     },
   });
 }
+
+export const GET = tenantRequest(handleGET);

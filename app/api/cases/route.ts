@@ -4,12 +4,13 @@ import { ensureSeeded } from "@/lib/seed.ts";
 import { ALL_CATEGORIES, caseCounts, listCases } from "@/lib/cases.ts";
 import { later } from "@/lib/api/webhooks.ts";
 import { recordResolved } from "@/lib/crm/dataEntry.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Every customer conversation with its category, status and urgency, and the counts at the top. */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured", cases: [] }, { status: 503 });
   const sql = db();
   const viewer = await requirePermission(sql, req, "inbox_view");
@@ -20,3 +21,5 @@ export async function GET(req: Request) {
   await later(async () => { await recordResolved(sql).catch((err) => console.error("data entry", err)); });
   return Response.json({ cases, counts: caseCounts(cases), categories: ALL_CATEGORIES }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = tenantRequest(handleGET);

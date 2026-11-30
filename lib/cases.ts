@@ -1,5 +1,6 @@
 import type { Sql } from "./db.ts";
 import { SESSION_IDLE_MINUTES } from "./config.ts";
+import { tenantId } from "./tenant.ts";
 
 // The Cases screen: every customer conversation, not only the ones handed to a person. Category,
 // status and urgency are worked out from what is already recorded (the audit log, the handoffs and
@@ -175,17 +176,17 @@ export async function listCases(sql: Sql, now = new Date()): Promise<CaseRow[]> 
       rv.rating as review_rating, rv.note as review_note, rv.reviewed_by,
       c.verified_user_id is not null as verified,
       coalesce(v.full_name, t.full_name) as customer, coalesce(vb.name, tb.name) as business,
-      (select array_agg(a.tool order by a.id) from audit_log a where a.conversation_id = c.id and a.tool is not null) as tools
+      (select array_agg(a.tool order by a.id) from audit_log a where a.tenant_id = c.tenant_id and a.conversation_id = c.id and a.tool is not null) as tools
     from conversations c
       left join business_users v on v.id = c.verified_user_id left join businesses vb on vb.id = v.business_id
       left join business_users t on t.id = c.typing_user_id left join businesses tb on tb.id = t.business_id
-      left join conversation_reviews rv on rv.conversation_id = c.id
-    where c.mode = 'customer' and (jsonb_array_length(c.messages) > 0 or (c.origin = 'alexis' and (c.proactive->>'delivered')::boolean))
+      left join conversation_reviews rv on rv.tenant_id = c.tenant_id and rv.conversation_id = c.id
+    where c.tenant_id = ${tenantId()} and c.mode = 'customer' and (jsonb_array_length(c.messages) > 0 or (c.origin = 'alexis' and (c.proactive->>'delivered')::boolean))
     order by c.last_activity desc
     limit 300`;
   const handoffs = await sql<(Handoff & { conversation_id: string; trigger: string })[]>`
     select reference, conversation_id, urgency, status, action, trigger, created_at from escalations
-    where conversation_id is not null`;
+    where tenant_id = ${tenantId()} and conversation_id is not null`;
   const byConv = new Map<string, (Handoff & { trigger: string })[]>();
   for (const h of handoffs) byConv.set(h.conversation_id, [...(byConv.get(h.conversation_id) ?? []), h]);
 

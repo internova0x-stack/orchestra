@@ -50,6 +50,8 @@ export async function proxy(request: NextRequest) {
   if (pathname.startsWith("/api/bank/v1/") || pathname.startsWith("/api/v1/")) return NextResponse.next();
   // The private form page a customer opens from an email (it checks its own link token).
   if (pathname.startsWith("/e/") || pathname.startsWith("/api/e/")) return NextResponse.next();
+  // The first-admin invite (back office, step 3): the institution's admin doesn't have the site password; the link is the key.
+  if (pathname.startsWith("/invite/") || pathname.startsWith("/api/invite/")) return NextResponse.next();
   const cookie = request.cookies.get(PASS_COOKIE)?.value;
   if (cookie && cookie === (await passToken(password))) return needsSignIn(request) ?? NextResponse.next();
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "password_required" }, { status: 401 });

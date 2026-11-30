@@ -851,6 +851,204 @@ alter table login_attempts add column if not exists tenant_id text not null defa
 create index if not exists login_attempts_tenant on login_attempts (tenant_id);
 alter table audit_log add column if not exists tenant_id text not null default 'demo' references tenants(id);
 create index if not exists audit_log_tenant on audit_log (tenant_id);
+-- Step 3, rules (Dec 1): a rule is one client's. Its key becomes client + rule, and a market value points at its client's
+-- rule. Run once: after it the rules key has two columns.
+do $$ begin
+  if (select count(*) from pg_index i, unnest(i.indkey) k where i.indrelid = 'rules'::regclass and i.indisprimary) = 1 then
+    alter table rule_overrides drop constraint if exists rule_overrides_rule_id_fkey;
+    alter table rule_overrides drop constraint if exists rule_overrides_pkey;
+    alter table rules drop constraint rules_pkey;
+    alter table rules add primary key (tenant_id, id);
+    alter table rule_overrides add primary key (tenant_id, rule_id, market);
+    alter table rule_overrides add constraint rule_overrides_rule_fkey foreign key (tenant_id, rule_id) references rules (tenant_id, id) on delete cascade;
+  end if;
+end $$;
+create index if not exists rule_changes_tenant_rule on rule_changes (tenant_id, rule_id);
+-- Step 3, actions (Dec 1): one recall, dispute, reversal, waiver or proof per record and one watch per case, within each
+-- client (two banks can use the same record ids). The links to the simulated bank's tables stay until step 4.
+alter table recalls drop constraint if exists recalls_transfer_id_key;
+create unique index if not exists recalls_tenant_transfer on recalls (tenant_id, transfer_id);
+alter table disputes drop constraint if exists disputes_transaction_id_key;
+create unique index if not exists disputes_tenant_transaction on disputes (tenant_id, transaction_id);
+alter table reversals drop constraint if exists reversals_payment_id_key;
+create unique index if not exists reversals_tenant_payment on reversals (tenant_id, payment_id);
+alter table waivers drop constraint if exists waivers_fee_id_key;
+create unique index if not exists waivers_tenant_fee on waivers (tenant_id, fee_id);
+alter table proofs drop constraint if exists proofs_transfer_id_key;
+create unique index if not exists proofs_tenant_transfer on proofs (tenant_id, transfer_id);
+alter table case_watches drop constraint if exists case_watches_kind_reference_key;
+create unique index if not exists case_watches_tenant_case on case_watches (tenant_id, kind, reference);
+-- Step 3, channels (Dec 1): one website chat and one support email per client instead of one in all.
+alter table chat_widget drop constraint if exists chat_widget_id_check;
+alter table email_channel drop constraint if exists email_channel_id_check;
+do $$ begin
+  if exists (select 1 from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+             where c.conname = 'chat_widget_pkey' and a.attname = 'id') then
+    alter table chat_widget drop constraint chat_widget_pkey;
+    alter table chat_widget add primary key (tenant_id);
+  end if;
+  if exists (select 1 from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+             where c.conname = 'email_channel_pkey' and a.attname = 'id') then
+    alter table email_channel drop constraint email_channel_pkey;
+    alter table email_channel add primary key (tenant_id);
+  end if;
+end $$;
+create unique index if not exists email_channel_inbound_secret on email_channel (inbound_secret);
+-- Step 3, API keys, webhooks, events and connectors (Dec 1): one connector per product per client, and the bank's event
+-- ids are applied once per client.
+do $$ begin
+  if exists (select 1 from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+             where c.conname = 'crm_connectors_pkey' and a.attname = 'kind' and array_length(c.conkey, 1) = 1) then
+    alter table crm_connectors drop constraint crm_connectors_pkey;
+    alter table crm_connectors add primary key (tenant_id, kind);
+  end if;
+  if exists (select 1 from pg_constraint c where c.conname = 'api_events_received_pkey' and array_length(c.conkey, 1) = 1) then
+    alter table api_events_received drop constraint api_events_received_pkey;
+    alter table api_events_received add primary key (tenant_id, id);
+  end if;
+end $$;
+create unique index if not exists crm_connectors_webhook_token on crm_connectors (webhook_token);
+-- Step 4, each client's own Bank Connector (Dec 1): its address and key (sealed, lib/bank/clientBank.ts).
+create table if not exists bank_connectors (
+  tenant_id text primary key references tenants(id),
+  base_url text not null,
+  key_sealed text not null,
+  key_last4 text not null,
+  connected_by text not null,
+  connected_at timestamptz not null default now(),
+  last_ok_at timestamptz,
+  last_error text,
+  last_error_at timestamptz
+);
+-- Orchestra's own records no longer point at the simulated bank's tables (a real client's payouts, cards and customers
+-- live in its own systems). Reset demo still clears both together.
+do $$ declare r record; begin
+  for r in select c.conrelid::regclass::text as t, c.conname from pg_constraint c
+    where c.contype = 'f' and c.confrelid::regclass::text in
+      ('businesses','business_users','transfers','transactions','payments','fees','cards','loans')
+      and c.conrelid::regclass::text in ('card_replacements','case_watches','claim_drafts','conversations','deferral_requests',
+        'disputes','escalations','outbox','proofs','recalls','reversals','waivers')
+  loop
+    execute format('alter table %I drop constraint %I', r.t, r.conname);
+  end loop;
+end $$;
+-- Step 6 (Dec 1): a case's or an action's reference is unique within its client, so Reset demo can restart the demo
+-- client's numbering without clashing with another client's records.
+do $$ declare t text; begin
+  foreach t in array array['escalations','proofs','recalls','disputes','card_replacements','reversals','waivers','deferral_requests','claim_drafts'] loop
+    if (select array_length(conkey, 1) from pg_constraint where conname = t || '_pkey') = 1 then
+      execute format('alter table %I drop constraint %I', t, t || '_pkey');
+      execute format('alter table %I add primary key (tenant_id, reference)', t);
+    end if;
+  end loop;
+end $$;
+-- Back office step 3, onboarding (Dec 1): the one-use first-admin invite (only its hash is kept) and the checklist items
+-- the Orchestra team ticks by hand. Created before the wall below so it covers them from the first run.
+create table if not exists client_invites (
+  id bigserial primary key,
+  tenant_id text not null references tenants(id) on delete cascade,
+  token_hash text not null unique,
+  name text not null,
+  email text not null,
+  created_by text not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  cancelled_at timestamptz
+);
+create table if not exists client_onboarding (
+  tenant_id text not null references tenants(id) on delete cascade,
+  item text not null,
+  done_by text not null,
+  done_at timestamptz not null default now(),
+  primary key (tenant_id, item)
+);
+-- Step 5, the second wall (Dec 1; lib/wall.ts): the role the app's queries run as sees only the current client's rows.
+-- Each part may be refused by a host that doesn't allow it; the wall then stays off and the app works as before.
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
+    create role orchestra_tenant nologin;
+  end if;
+exception when others then raise notice 'orchestra_tenant role not created: %', sqlerrm;
+end $$;
+do $$ begin
+  execute format('grant orchestra_tenant to %I', current_user);
+exception when others then raise notice 'orchestra_tenant not granted: %', sqlerrm;
+end $$;
+do $$ declare t record; begin
+  if not exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then return; end if;
+  grant usage on schema public to orchestra_tenant;
+  grant select, insert, update, delete on all tables in schema public to orchestra_tenant;
+  grant usage, select, update on all sequences in schema public to orchestra_tenant;
+  for t in select table_name from information_schema.columns
+    where table_schema = 'public' and column_name = 'tenant_id'
+      and table_name in (select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE')
+  loop
+    -- A row written without a client takes the transaction's client (the demo client outside the wall).
+    execute format('alter table %I alter column tenant_id set default coalesce(nullif(current_setting(''orchestra.tenant'', true), ''''), ''demo'')', t.table_name);
+    execute format('alter table %I enable row level security', t.table_name);
+    if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = t.table_name and policyname = 'client_wall') then
+      execute format('create policy client_wall on %I to orchestra_tenant using (tenant_id = current_setting(''orchestra.tenant'', true)) with check (tenant_id = current_setting(''orchestra.tenant'', true))', t.table_name);
+    end if;
+  end loop;
+exception when others then raise notice 'database wall not set up: %', sqlerrm;
+end $$;
+-- The back office (Phase 2, docs/BACK-OFFICE.md), step 1: the Orchestra team's own accounts, sessions, sign-in attempts and
+-- the access log. They belong to no client, and the role the banks' requests run as can't read them at all.
+-- Back office step 2 (Dec 1): pausing a client keeps what it was paused from, when, by whom and why.
+alter table tenants add column if not exists paused_from text;
+alter table tenants add column if not exists paused_at timestamptz;
+alter table tenants add column if not exists paused_by text;
+alter table tenants add column if not exists pause_reason text;
+alter table tenants add column if not exists created_by text;
+create table if not exists ops_users (
+  id text primary key,
+  name text not null,
+  email text not null unique,
+  role text not null,
+  password_hash text,
+  must_change boolean not null default false,
+  active boolean not null default true,
+  created_by text,
+  created_at timestamptz not null default now(),
+  last_login_at timestamptz
+);
+create table if not exists ops_sessions (
+  token_hash text primary key,
+  ops_user_id text not null references ops_users(id) on delete cascade,
+  user_agent text,
+  created_at timestamptz not null default now(),
+  last_seen timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+create table if not exists ops_login_attempts (
+  id bigserial primary key,
+  email text not null,
+  ok boolean not null,
+  at timestamptz not null default now()
+);
+create index if not exists ops_login_attempts_email on ops_login_attempts (email, at);
+-- The Onboarding role became Admin (Tomi, Dec 1: "Make the onboarding role admin and have all rights").
+alter table ops_users drop constraint if exists ops_users_role_check;
+update ops_users set role = 'admin' where role = 'onboarding';
+alter table ops_users add constraint ops_users_role_check check (role in ('owner','admin','support','finance'));
+create table if not exists ops_access_log (
+  id bigserial primary key,
+  ops_user_id text,
+  who text not null,
+  action text not null,
+  tenant_id text references tenants(id) on delete set null,
+  detail text,
+  at timestamptz not null default now()
+);
+create index if not exists ops_access_log_at on ops_access_log (at desc);
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
+    revoke all on ops_users, ops_sessions, ops_login_attempts, ops_access_log from orchestra_tenant;
+    revoke all on sequence ops_login_attempts_id_seq, ops_access_log_id_seq from orchestra_tenant;
+  end if;
+exception when others then raise notice 'back office tables not closed to orchestra_tenant: %', sqlerrm;
+end $$;
 
 `;
 

@@ -8,6 +8,7 @@ import { MARKETS, type Market } from "./rules.ts";
 import { randomUUID } from "node:crypto";
 import { proposeChange, proposeConflict } from "./ruleChanges.ts";
 import type { StaffUser } from "./staff.ts";
+import { tenantId } from "./tenant.ts";
 
 // Rules from a policy document (Tomi, Nov 23): Claude reads the document against the current rule list
 // and proposes changes, each with the sentence it came from. Nothing goes live: every proposal waits on
@@ -44,7 +45,7 @@ If nothing in the document changes a rule, return an empty changes list.`;
 
 export async function extractFromPolicy(sql: Sql, file: Upload, staff: StaffUser) {
   const rules = await sql<{ id: string; category: string; name: string; kind: string; value: string; unit: string | null }[]>`
-    select id, category, name, kind, value, unit from rules order by sort`;
+    select id, category, name, kind, value, unit from rules where tenant_id = ${tenantId()} order by sort`;
   const list = rules.map((r) => `${r.id} | ${r.category} | ${r.name} | ${r.kind} | current: ${r.value}${r.unit ? ` ${r.unit}` : ""}`).join("\n");
   const doc: Anthropic.ContentBlockParam =
     file.media_type === "application/pdf"

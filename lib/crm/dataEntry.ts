@@ -8,6 +8,7 @@ import { listCases, transcriptOf } from "../cases.ts";
 import { recordUsage } from "../usage.ts";
 import { CRM_KINDS, CRM_NAME, offered, type CrmKind, type NewTicket } from "./contract.ts";
 import { connector, connectorSettings, noteHealth } from "./service.ts";
+import { tenantId } from "../tenant.ts";
 
 // Data entry (Tomi, Nov 23: "then 3"). For the CRM connectors with "Data entry" on, Orchestra keeps the bank's CRM
 // up to date about the conversations it handles itself, so nobody re-types them:
@@ -62,14 +63,14 @@ const render = (n: CaseNotes, extra: string[] = []) => [
 ].join("\n");
 
 async function material(sql: Sql, conversationId: string) {
-  const [c] = await sql<{ messages: never }[]>`select messages from conversations where id = ${conversationId}`;
+  const [c] = await sql<{ messages: never }[]>`select messages from conversations where tenant_id = ${tenantId()} and id = ${conversationId}`;
   const lines = transcriptOf(c?.messages ?? null);
-  const activity = (await sql<{ summary: string }[]>`select summary from audit_log where conversation_id = ${conversationId} order by id`).map((r) => r.summary);
+  const activity = (await sql<{ summary: string }[]>`select summary from audit_log where tenant_id = ${tenantId()} and conversation_id = ${conversationId} order by id`).map((r) => r.summary);
   return { lines, activity, text: ["Conversation:", ...lines.map((l) => `${l.who}: ${l.text}`), "", "Activity log:", ...activity].join("\n") };
 }
 
 async function requester(sql: Sql, conversationId: string): Promise<NewTicket["requester"]> {
-  const [c] = await sql<{ verified_user_id: string | null; typing_user_id: string | null }[]>`select verified_user_id, typing_user_id from conversations where id = ${conversationId}`;
+  const [c] = await sql<{ verified_user_id: string | null; typing_user_id: string | null }[]>`select verified_user_id, typing_user_id from conversations where tenant_id = ${tenantId()} and id = ${conversationId}`;
   const id = c?.verified_user_id;
   if (!id) return { name: null, email: null, phone: null };
   const u = await bank(sql).getUser(id);
@@ -89,17 +90,17 @@ async function targets(sql: Sql) {
 }
 
 async function log(sql: Sql, conversationId: string | null, summary: string, kind: "action" | "error" = "action") {
-  await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary) values (${conversationId}, ${`crm-entry-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`}, ${kind}, 'crm_data_entry', ${summary})`;
+  await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary) values (${tenantId()}, ${conversationId}, ${`crm-entry-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`}, ${kind}, 'crm_data_entry', ${summary})`;
 }
 
 /** Open the CRM ticket for a conversation, or add to the one already open. */
 async function upsert(sql: Sql, conversationId: string, make: () => Promise<{ ticket: NewTicket | null; note: string }>, opts: { solve?: boolean; reason: string }) {
-  const [conv] = await sql<{ origin: string | null }[]>`select origin from conversations where id = ${conversationId}`;
+  const [conv] = await sql<{ origin: string | null }[]>`select origin from conversations where tenant_id = ${tenantId()} and id = ${conversationId}`;
   if (!conv || conv.origin === "listen") return [];
   const done: { kind: CrmKind; ticket: string }[] = [];
   let built: { ticket: NewTicket | null; note: string } | null = null;
   for (const { conn, settings } of await targets(sql)) {
-    const [rec] = await sql<{ ticket_id: string }[]>`select ticket_id from crm_records where conversation_id = ${conversationId} and kind = ${conn.kind}`;
+    const [rec] = await sql<{ ticket_id: string }[]>`select ticket_id from crm_records where tenant_id = ${tenantId()} and conversation_id = ${conversationId} and kind = ${conn.kind}`;
     try {
       if (rec?.ticket_id === "pending") continue; // another refresh is writing it right now
       const b = (built ??= await make());
@@ -109,17 +110,17 @@ async function upsert(sql: Sql, conversationId: string, make: () => Promise<{ ti
         done.push({ kind: conn.kind, ticket: rec.ticket_id });
       } else if (b.ticket) {
         // Claim it first, so two refreshes at once never open two tickets for one conversation.
-        const claimed = await sql`insert into crm_records (conversation_id, kind, ticket_id, reason) values (${conversationId}, ${conn.kind}, 'pending', ${opts.reason}) on conflict do nothing returning 1`;
+        const claimed = await sql`insert into crm_records (tenant_id, conversation_id, kind, ticket_id, reason) values (${tenantId()}, ${conversationId}, ${conn.kind}, 'pending', ${opts.reason}) on conflict do nothing returning 1`;
         if (!claimed.length) continue;
         const t = { ...b.ticket, groupId: b.ticket.groupId ? settings.groups[b.ticket.groupId] ?? null : null };
         let id: string;
         try {
           id = await conn.createTicket(t);
         } catch (err) {
-          await sql`delete from crm_records where conversation_id = ${conversationId} and kind = ${conn.kind} and ticket_id = 'pending'`;
+          await sql`delete from crm_records where tenant_id = ${tenantId()} and conversation_id = ${conversationId} and kind = ${conn.kind} and ticket_id = 'pending'`;
           throw err;
         }
-        await sql`update crm_records set ticket_id = ${id} where conversation_id = ${conversationId} and kind = ${conn.kind}`;
+        await sql`update crm_records set ticket_id = ${id} where tenant_id = ${tenantId()} and conversation_id = ${conversationId} and kind = ${conn.kind}`;
         await log(sql, conversationId, `${CRM_NAME[conn.kind]} ticket ${id} created · ${opts.reason} · case notes written${t.status === "solved" ? " · solved" : ""}`);
         await noteHealth(sql, conn.kind, true);
         done.push({ kind: conn.kind, ticket: id });
@@ -155,9 +156,9 @@ export async function dataEntryOnEvent(sql: Sql, event: string, data: Record<str
       }), { reason: `handoff ${ref}` });
     }
     if (event === "case.updated" && typeof data.reference === "string") {
-      const [e] = await sql<{ conversation_id: string | null }[]>`select conversation_id from escalations where reference = ${data.reference}`;
+      const [e] = await sql<{ conversation_id: string | null }[]>`select conversation_id from escalations where tenant_id = ${tenantId()} and reference = ${data.reference}`;
       if (!e?.conversation_id) return;
-      const [rec] = await sql`select 1 from crm_records where conversation_id = ${e.conversation_id}`;
+      const [rec] = await sql`select 1 from crm_records where tenant_id = ${tenantId()} and conversation_id = ${e.conversation_id}`;
       if (!rec) return; // only tickets data entry opened get the later steps
       const what = data.overdue ? `passed its response target with nobody on it${data.urgency ? `; urgency now ${String(data.urgency)}` : ""}`
         : data.assigned_to ? `picked up by ${String(data.assigned_to)}`
@@ -179,7 +180,7 @@ export async function recordResolved(sql: Sql, opts: { notes?: NoteWriter; limit
   if (!(await targets(sql)).length) return 0;
   const rows = (await listCases(sql, opts.now)).filter((r) => r.status === "Resolved by Alexis" && !r.listen);
   if (!rows.length) return 0;
-  const recorded = new Set((await sql<{ conversation_id: string }[]>`select distinct conversation_id from crm_records`).map((r) => r.conversation_id));
+  const recorded = new Set((await sql<{ conversation_id: string }[]>`select distinct conversation_id from crm_records where tenant_id = ${tenantId()}`).map((r) => r.conversation_id));
   let n = 0;
   for (const r of rows.filter((x) => !recorded.has(x.id)).slice(0, opts.limit ?? 3)) {
     await upsert(sql, r.id, async () => {

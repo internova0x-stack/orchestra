@@ -6,6 +6,7 @@ import { money } from "../format.ts";
 import { addBusinessDays, dateTime, dayMonthYear, longDate } from "../time.ts";
 import { bank } from "../bank/index.ts";
 import type { Loan, MerchantPayout } from "../bank/contract.ts";
+import { tenantId } from "../tenant.ts";
 
 // Use case 7: loans. Use case 8: merchant payouts and holds.
 
@@ -74,7 +75,7 @@ export const requestDeferral = {
     const l = await findLoan(ctx, input.loan_id);
     if (!l) return refuse(ctx, T, input, "No loan on this account.", "no loan");
     if (l.status === "default") return refuse(ctx, T, input, "This loan is in default, so a deferral can't be requested here. Hand off to the specialist team without judgment.", "loan in default");
-    const [open] = await ctx.sql<{ reference: string; decision_by: Date }[]>`select reference, decision_by from deferral_requests where loan_id = ${l.id} and status = 'requested'`;
+    const [open] = await ctx.sql<{ reference: string; decision_by: Date }[]>`select reference, decision_by from deferral_requests where tenant_id = ${tenantId()} and loan_id = ${l.id} and status = 'requested'`;
     if (open) {
       await audit(ctx, { kind: "refusal", tool: T, summary: `${T} · refused: already requested ${open.reference}`, input, refusal_reason: "Duplicate deferral" });
       return { ok: false, reference: open.reference, reason: `A deferral request is already with the lending team (${open.reference}), decision by ${longDate(new Date(open.decision_by))}. Give that reference; don't log another.` };
@@ -90,8 +91,8 @@ export const requestDeferral = {
     await ruleRead(ctx, rules, "deferral_decision_days");
     const [{ seq }] = await ctx.sql<{ seq: string }[]>`select nextval('deferral_seq')::text as seq`;
     const reference = `DEF-${seq}`;
-    await ctx.sql`insert into deferral_requests (reference, loan_id, holder_id, conversation_id, months, decision_by)
-      values (${reference}, ${l.id}, ${user.business_id}, ${ctx.conv.id}, ${months}, ${decisionBy})`;
+    await ctx.sql`insert into deferral_requests (tenant_id, reference, loan_id, holder_id, conversation_id, months, decision_by)
+      values (${tenantId()}, ${reference}, ${l.id}, ${user.business_id}, ${ctx.conv.id}, ${months}, ${decisionBy})`;
     await audit(ctx, { kind: "action", tool: T, summary: `${T} · ${l.id} · ${reference} logged for the lending team`, input, result: { reference } });
     await watch(ctx.sql, { conversationId: ctx.conv.id, holderId: user.business_id, userId: user.id, kind: "deferral", reference, label: `request to defer a payment on your ${l.product.toLowerCase()}`, status: "requested", expectedBy: decisionBy });
     return { ok: true, reference, data: { reference, decision_by: longDate(decisionBy), note: "Say it's a request, not an approval; the team decides by that date. Then hand off (trigger loan_hardship) so the specialist team has the case." } };

@@ -15,6 +15,7 @@ import { appendTurn } from "./takeover.ts";
 import { draftReply } from "./drafting.ts";
 import { emitEvent } from "./api/webhooks.ts";
 import { recordUsage } from "./usage.ts";
+import { tenantId } from "./tenant.ts";
 
 // Listen mode (Tomi, Nov 23: "build the listen mode first"). Orchestra listens to the conversations a bank already
 // has in its helpdesk or CRM (Zendesk, Freshdesk, Salesforce, HubSpot, a support mailbox), not only the chats it
@@ -143,7 +144,7 @@ export async function ingestInteraction(sql: Sql, input: InteractionIn, opts: { 
   const now = opts.now ?? new Date();
 
   const [existing] = await sql<{ id: string; messages: never[]; listen: ListenState }[]>`
-    select id, messages, listen from conversations where listen->>'source' = ${input.source} and listen->>'external_id' = ${extId}`;
+    select id, messages, listen from conversations where tenant_id = ${tenantId()} and listen->>'source' = ${input.source} and listen->>'external_id' = ${extId}`;
   const id = existing?.id ?? randomUUID();
   let messages = (existing?.messages ?? []) as Parameters<typeof appendTurn>[0];
   const state: ListenState = existing?.listen ?? {
@@ -176,13 +177,13 @@ export async function ingestInteraction(sql: Sql, input: InteractionIn, opts: { 
   }
 
   if (existing) {
-    await sql`update conversations set messages = ${sql.json(messages as never)}, listen = ${sql.json(state as never)}, last_activity = ${now} where id = ${id}`;
+    await sql`update conversations set messages = ${sql.json(messages as never)}, listen = ${sql.json(state as never)}, last_activity = ${now} where tenant_id = ${tenantId()} and id = ${id}`;
   } else {
-    await sql`insert into conversations (id, typing_user_id, channel, origin, listen, messages, last_activity, created_at)
-      values (${id}, ${state.match?.user_id ?? null}, 'helpdesk', 'listen', ${sql.json(state as never)}, ${sql.json(messages as never)}, ${now}, ${now})`;
+    await sql`insert into conversations (tenant_id, id, typing_user_id, channel, origin, listen, messages, last_activity, created_at)
+      values (${tenantId()}, ${id}, ${state.match?.user_id ?? null}, 'helpdesk', 'listen', ${sql.json(state as never)}, ${sql.json(messages as never)}, ${now}, ${now})`;
   }
-  await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary)
-    values (${id}, ${`listen-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`}, 'lookup', 'listen',
+  await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary)
+    values (${tenantId()}, ${id}, ${`listen-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`}, 'lookup', 'listen',
             ${`listen · ${SOURCE_NAME[input.source]} ${extId} · ${added} new message${added === 1 ? "" : "s"}${state.match ? ` · matched ${state.match.name} by ${state.match.how.replace("_", " ")}` : " · customer not matched"}`})`;
   // Only a new customer message needs a fresh analysis; an agent's reply in the helpdesk is just recorded.
   const newFromCustomer = msgs.some((m) => m.from === "customer") && added > 0;
@@ -192,7 +193,7 @@ export async function ingestInteraction(sql: Sql, input: InteractionIn, opts: { 
 }
 
 async function analyse(sql: Sql, id: string, state: ListenState, rulesAll: Rules, opts: { classify?: Classifier; draft?: boolean; now?: Date }) {
-  const [c] = await sql<{ messages: never }[]>`select messages from conversations where id = ${id}`;
+  const [c] = await sql<{ messages: never }[]>`select messages from conversations where tenant_id = ${tenantId()} and id = ${id}`;
   const lines = transcriptOf(c.messages);
   const text = [state.subject ? `Subject: ${state.subject}` : "", ...lines.slice(-12).map((l) => `${l.who === "Customer" ? "Customer" : `Agent (${l.who})`}: ${l.text}`)].filter(Boolean).join("\n");
   let a: AnalysisOut;
@@ -219,9 +220,9 @@ async function analyse(sql: Sql, id: string, state: ListenState, rulesAll: Rules
     draft = d && "draft" in d ? d.draft : null;
   }
   const analysis = { ...a, team, findings, draft, by, at: (opts.now ?? new Date()).toISOString() };
-  await sql`update conversations set listen = listen || ${sql.json({ analysis } as never)} where id = ${id}`;
-  await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary, result)
-    values (${id}, ${`listen-analysis-${Date.now()}`}, 'handoff', 'listen',
+  await sql`update conversations set listen = listen || ${sql.json({ analysis } as never)} where tenant_id = ${tenantId()} and id = ${id}`;
+  await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary, result)
+    values (${tenantId()}, ${id}, ${`listen-analysis-${Date.now()}`}, 'handoff', 'listen',
             ${`listen · ${a.category} · ${a.urgency} · to ${team}${a.fraud_signal ? " · fraud signal" : ""}${findings.length ? ` · ${findings.length} record${findings.length === 1 ? "" : "s"} looked up` : ""}${draft ? " · reply drafted" : ""}`},
             ${sql.json({ summary: a.summary, findings } as never)})`;
   await emitEvent(sql, "interaction.analyzed", {

@@ -459,3 +459,209 @@ bank"), a client tag on every record Orchestra keeps (31 tables; all of today's 
 request context that says which client a request is for. Nothing a person sees changes yet. Checked: two new tests (139
 pass) and the build. Next: step 2, working out the client on every way in (sign-in, API keys, widget, email).
 
+## Clients on one platform, step 2 of 6 (Dec 1)
+
+Every way into Orchestra now works out which client the request is for, from the record that identifies the caller: the
+console sign-in (each staff account belongs to a client; accounts an admin adds and their sessions belong to the same
+one), an API key (a new key belongs to the client of the person who made it), the website chat's key, the support email's
+inbound address, a helpdesk connector's webhook address and the one-use email form link. The customer app and the
+simulated bank stay the demo client's. Every route handler runs in its own client scope (a test checks all 61), and a
+request that would belong to two clients is refused. Nothing a person sees changes: everything still belongs to the demo
+client. Checked: three new tests (142 pass), the build, and the built app answering on a local database. Next: step 3,
+scoping each module's queries to the client.
+
+## Clients on one platform, step 3 (first part: rules) (Dec 1)
+
+Each client now has its own rules: values, per-market values, waiting changes, history and the teams the routing rules
+name. A change made for one client goes live for that client only, and a waiting change can't be seen or decided by
+another client's staff. Existing databases upgrade by themselves (the rules' key becomes client + rule; values kept).
+Nothing a person sees changes. Checked: a new two-client test (143 pass), an upgrade of a database made by the previous
+version, first-time setup of a fresh one, and the build. Next in step 3: conversations, the audit log and Messages.
+
+## Clients on one platform, step 3 (second part: conversations, the activity log and Messages) (Dec 1)
+
+Each client's conversations, activity log and reviews are its own: Messages lists only that client's conversations, and a
+conversation from another client can't be opened, taken over, reviewed, replied to or erased; retention and "Delete data"
+only touch the client's own records. Nothing a person sees changes. Checked: a new two-client test (144 pass), the build,
+and the built app on a fresh database (first admin set up, signed in, Messages and a conversation's activity shown). Next
+in step 3: cases, routing and team members.
+
+## Clients on one platform, step 3 (third part: cases, routing and team members) (Dec 1)
+
+Each client's cases and team are its own: the Cases screen and a case show only the client's cases; picking up, assigning,
+moving, approving or resolving another client's case finds nothing; new cases are shared out only to the client's own team
+members, and only they can be assigned; the Team page lists and changes only the client's accounts (another client's admin
+can't change them), and "keep at least one admin" counts per client. Signing in still works across the platform (an email
+is one account). Checked: a new two-client test (145 pass), the build, and the built app (signed in; Cases, a case and the
+Team page). Next in step 3: actions (recalls, disputes, reversals, waivers, deferrals, proofs, claims, watches, outbox).
+
+## Clients on one platform, step 3 (fourth part: actions) (Dec 1)
+
+Each client's recalls, disputes, reversals, fee waivers, payment deferrals, proofs of payment, claims, card replacements,
+watched cases and sent messages are its own. "Only one per record" now holds within each client: two banks can each make
+a recall or a proof for a payout with the same id, and a second attempt at the same bank still returns the first
+reference. A bank's status event can only update its own recall, dispute or reversal, and the limits per customer count
+only the bank's own actions. Existing databases upgrade by themselves. Checked: a new two-client test that runs the real
+tools (146 pass), the build, and the built app upgrading an existing database. Next in step 3: channels (website chat and
+support email: one per client instead of one in all).
+
+## Clients on one platform, step 3 (fifth part: channels) (Dec 1)
+
+Each client now has its own website chat and its own support email, instead of one of each for the whole platform. Each
+bank's chat has its own key, title, colour, websites and signing secret; a visitor's chat opened with a bank's key belongs
+to that bank. Each bank's support address has its own private forwarding address, and an email arriving there belongs to
+that bank. Pausing, removing or disconnecting one bank's channel leaves the others alone. Existing setups carry over to the
+demo bank by themselves. Checked: a new two-client test (147 pass), the build, and the built app (website chat set up and
+made live in the console, then opened by its key and a chat started).
+Next in step 3: API keys, webhooks, events and the helpdesk connectors.
+
+## Clients on one platform, step 3 (sixth part: API keys, webhooks, events and helpdesk connectors) (Dec 1)
+
+Each client's API keys, webhook addresses and their delivery history, the bank events it has received and its helpdesk
+connectors are its own. The API page lists only the client's own keys and webhooks, and one client can't revoke another's
+key; an event at one bank is sent only to that bank's webhook addresses; the same event id from two banks is applied at
+each; each bank has its own Zendesk (or other helpdesk) settings and its own webhook address. A key or a helpdesk address
+still tells Orchestra which bank is calling. Existing setups carry over to the demo bank by themselves. Checked: a new
+two-client test (148 pass), the build, and the built app (API key created on the API page, a conversation opened with it
+through the Channel API, keys and webhooks listed). Next: billing and data protection, the last part of step 3.
+
+## Clients on one platform, step 3 done (last part: billing and data protection) (Dec 1)
+
+Each client's AI usage is recorded against it and its monthly bill counts only its own usage and conversations; the
+hourly clean-up of old conversations runs on each client's own clock. With this, step 3 is complete: every one of the 31
+kinds of record Orchestra keeps is read and changed only for the client a request belongs to. The only lookups that still
+search every client are the ones that find out which client a request belongs to (sign-in, an API key, the website chat's
+key, the support email's address, a helpdesk's webhook address, the email form link). Checked: a new two-client test
+(149 pass; twelve two-client tests in all), the build, and the built app (Plan and usage, Dashboard, Messages and Cases,
+retention recorded for the demo client). Next: step 4, each client's own Bank Connector.
+
+## Clients on one platform, step 4: each client's own Bank Connector (Dec 1)
+
+Each institution connects its own bank on the API page (Bank Connector → "Connect your bank"): its technical team gives
+the base address of their Bank Connector API and a key; Orchestra checks them with one harmless lookup before saving,
+stores the key encrypted and only ever shows its last 4. "Check the connection" and "Disconnect" are there too, and a
+failing check shows the connector as needing attention. Alexis then reads and acts through that bank only. An institution
+that hasn't connected its bank is refused plainly ("not connected"); it never sees the simulated bank's invented records.
+The demo bank is unchanged: the simulated bank (or Vercel's settings, if set). Orchestra's own records (recalls, cases…)
+no longer depend on the simulated bank's tables. Checked: a new test (connect checks: https only, public addresses only,
+a refused key stores nothing, the key sealed and never sent back; not connected is refused; Alexis's tools reading another
+bank through its own connector), 150 pass, the build, and in a browser (the panel, and an unreachable address refused with
+a plain message). Still to come for real clients: customer names in Messages and the proof download read the simulated
+bank. Next: step 5, the second wall in the database.
+
+## Clients on one platform, step 5: the second wall in the database (Dec 1)
+
+The database itself now keeps each institution's records apart: every query the app makes runs as a restricted
+database role that can only see and write rows of the institution the request belongs to, so even a query that forgets
+to say which institution finds nothing of anyone else's. The only lookups that see every institution are the ones that
+work out who is asking (sign-in, an API key, the website chat's key, the support email's address, a helpdesk's address,
+the email link) and setting up or resetting the database. If a database host doesn't allow the restricted role, the wall
+switches itself off (one line in the logs) and the app works exactly as before. A new test scans all the code for queries
+on an institution's records that don't name the institution; it found one (watching a case read its owner without
+naming the institution), now fixed. Checked: the whole test suite now runs behind the wall (152 pass), a wall test, the
+scan (and that it catches a planted mistake), a restricted database user (wall off, app working), the build, and the
+built app with the wall on (sign-in, Messages, Cases, Rules with an edit, Team, Dashboard, Plan and usage, API page,
+website chat, Reset demo; each request in 10 to 30 ms locally). Next: step 6, Reset demo resets only the demo bank.
+
+## Clients on one platform, step 6: Reset demo resets only the demo bank (Dec 1)
+
+Reset demo now touches only the demo bank: its conversations, cases, activity and rules go back to the starting data and
+the simulated bank is reloaded, while every other institution's conversations, cases, activity, rules, team and settings
+stay exactly as they were. Case and action references (like ESC-1042) are now unique within each institution, and while
+another institution is on the platform the numbering keeps counting instead of starting again, so no reference is ever
+handed out twice. With the demo bank alone, Reset behaves exactly as before. Checked: a new test (153 pass), the build,
+and Reset demo in the built app with a second institution present (its conversation kept, the demo's cleared).
+This completes Phase 1 of docs/MULTI-TENANCY.md. Next in the plan: Phase 2, the back office.
+
+## Back office, step 1: the Orchestra team's sign-in and roles (Dec 1, Tomi: "Yes, start step 1")
+
+The back office at `/back-office` is the Orchestra team's own place, with its own accounts, separate from every bank's
+support console: a console account can't open it and a back-office account isn't a console account. Four roles: Owner,
+Onboarding, Support and Finance. The first Owner can only be created by someone signed in to the console as an operations
+admin of the Demo bank, and only once. Owners add the rest of the Orchestra team (a temporary password shown once,
+replaced at first sign-in), change roles, switch people off and reset passwords; there is always at least one Owner.
+Sessions end after 4 hours idle or 24 hours; five wrong passwords lock the email for 15 minutes. The access log records
+every sign-in, failed sign-in, sign-out, password change and team change. The banks' database role can't read any of the
+back office's tables. Checked: a new test (154 pass), the build, and in a browser (the page before set-up, the first Owner
+created after signing in to the console, a Support member added with a temporary password, the team list and the access
+log). Next: step 2, clients.
+
+## Back office, step 2: clients (Dec 1)
+
+The back office now lists every institution on the platform (kind, markets, status, whether its Bank Connector is
+connected, its team accounts and last customer activity, never its customers' conversations) with a page for each;
+opening a page is written to the access log. Owners and Onboarding add an institution (it starts in onboarding with the
+standard rule set and its market values), edit it, and pause it with a reason: its Alexis stops answering, every message
+waits for its own team, and its console shows "Orchestra has paused this institution". Resume returns it to the status it
+had. The console's status bar now reads the signed-in person's own institution (it used to always read the demo bank's).
+Checked: a new test (155 pass; a customer message to a paused institution waits for its team), the build, and in a browser
+(an institution added, opened and paused, with each step in the access log). Next: step 3, onboarding.
+
+## Back office: the Onboarding role is now Admin (Dec 1, Tomi: "Make the onboarding role admin and have all rights")
+
+Admin has every right in the back office (clients and their onboarding, usage and billing, the Orchestra team, the access
+log) except one: only an Owner can make someone an Owner or change, switch off or reset an Owner's account (Tomi chose
+this). Anyone who had the Onboarding role became an Admin automatically. Checked: a new test (156 pass), the build, and
+through the app (an Admin opened clients, the team and the access log, and was refused switching off the Owner).
+
+## Back office, step 3: onboarding (Dec 1)
+
+Each client's page in the back office now has its onboarding checklist, worked out from the client's own records: first
+admin signed in, Bank Connector connected and working, rules reviewed (the Orchestra team ticks this, or it is done when
+the client changes a rule), team invited, a channel set up, a test conversation. "Go live" works once every item is done.
+The first-admin invite: enter their name and work email, and the back office shows a one-use link, valid for 72 hours, to
+copy and send; opening it, they choose a password and arrive in their own institution's console as its first operations
+admin. A new invite replaces an unused one; a used, expired or replaced link explains itself. Every step is in the access
+log. Found on the way and fixed: another institution's operations admin could see and press Reset demo, which resets the
+Demo bank; it is now only for the Demo bank's own staff. Checked: a new test (157 pass), the build, and in a browser (an
+institution resumed, its invite created, accepted in a separate browser, its admin in North Bank's own console with the Bank
+Connector "not connected", the link refused a second time, the checklist updated).
+
+## Back office, step 4: activity and performance (Dec 1)
+
+The back office now opens on Activity: for every institution together, the clients (and how many are live), conversations
+this month and last, the share resolved by Alexis and how many were handed to a team, cases open and overdue, time saved,
+and a bar for each of the last 7 days; then a row per institution. Each institution's page shows its own figures too. They
+are exactly the figures its own console Dashboard shows (the test checks they match), worked out inside that institution so
+the database wall applies, and never include a conversation. Viewing the overview is in the access log. Checked: a new test
+(158 pass), the build, and in a browser. One older test (policy upload, Select all) failed once and passed when run again:
+it looks intermittent and is unrelated to this change; to watch.
+
+## Back office, step 5: issues (Dec 1)
+
+The back office now opens on Issues: what needs the Orchestra team's attention, at each institution and for the platform,
+most serious first ("Act now", "Check", "Note"). It reads what the app already records: AI service errors in the last day
+and conversations left waiting because of them; a Bank Connector failing its check, or a live institution without one;
+webhook deliveries that failed or are being retried; an institution paused, its Alexis switched off or outage mode on;
+overdue cases; and the database wall being off. Each institution's page lists its own. Only short descriptions and counts,
+never a conversation; viewing them all is in the access log. Checked: a new test planting one of each at a second
+institution (159 pass), the build, and in a browser.
+
+## Back office, step 6: usage and billing (Dec 1)
+
+The back office now has Usage and billing: for a chosen month, every institution's bill exactly as its own Plan and usage
+page shows it (its plan from its Rules screen, sample values until agreed; its conversations; its measured AI usage):
+conversations, resolved by Alexis and handed to a team, platform fee, usage, the bill, AI cost (or "they pay" when the
+institution pays its AI provider) and Orchestra's margin; with totals per currency, never added across currencies.
+Owners, Admins and Finance see it; Finance sees only this. Viewing it is in the access log. Checked: a new test (two
+institutions, two currencies; each bill equals its own Plan and usage; 160 pass), the build, and in a browser as Finance.
+
+## Back office: Admins read conversations too (Dec 1, Tomi: "admins should be able to read conversations")
+
+Admins, like Owners, can read an institution's customer conversation, always after writing a reason that is logged and
+shown to the institution's admins. Support and Finance still can't.
+
+## Back office, step 7: the access log (Dec 1). Phase 2 complete.
+
+Each institution's operations admins now see, on their Team page, what the Orchestra team did at their institution: who
+opened their page, paused or resumed them, sent their invite, and so on. An Orchestra Owner can read one of an
+institution's customer conversations only after writing why: first a list with no content (when, channel, category,
+status), then the conversation and its activity. Both steps are logged with the reason, and the institution's admins see
+them (Tomi, Dec 1: "Hidden, Owner can open"). Admins can't read conversations: only Owners. Checked: a new test (161 pass),
+the build, and in a browser (an Owner read a conversation with a reason; North Bank's admin saw it on her Team page).
+This completes the back office plan in docs/BACK-OFFICE.md. Next in the plan: Phase 3, dedicated copies (enterprise).
+
+## Step 8's full run with the real model: still to do
+
+Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),
+and on the live site Reset demo and S6 need a console sign-in.

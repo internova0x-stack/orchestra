@@ -1,5 +1,6 @@
 import type { Sql } from "../db.ts";
 import type { CrmKind } from "./contract.ts";
+import { tenantId } from "../tenant.ts";
 
 // The sandbox: a stand-in for each CRM's API, inside Orchestra, so a connector can be tried end to end without a real
 // account (and tested). It answers the same requests the connector sends, with each product's JSON shapes, from a few
@@ -22,7 +23,7 @@ export const SANDBOX_TICKETS: Record<CrmKind, Ticket> = {
 };
 
 async function record(sql: Sql, kind: CrmKind, method: string, path: string, body: unknown) {
-  await sql`insert into crm_sandbox_calls (kind, method, path, body) values (${kind}, ${method}, ${path}, ${body === undefined ? null : sql.json(body as never)})`;
+  await sql`insert into crm_sandbox_calls (tenant_id, kind, method, path, body) values (${tenantId()}, ${kind}, ${method}, ${path}, ${body === undefined ? null : sql.json(body as never)})`;
 }
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });

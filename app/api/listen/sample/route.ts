@@ -2,17 +2,18 @@ import { requirePermission } from "@/lib/auth.ts";
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { ingestInteraction, SAMPLE_TICKETS } from "@/lib/listen.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /** Testing: play a helpdesk sending Orchestra a ticket (invented customers), as POST /api/v1/interactions would. */
-export async function GET() {
+async function handleGET() {
   return Response.json({ samples: SAMPLE_TICKETS.map((t, i) => ({ index: i, label: t.label })) });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   const body = (await req.json().catch(() => null)) as { index?: number } | null;
   const t = SAMPLE_TICKETS[Number(body?.index)];
@@ -26,3 +27,6 @@ export async function POST(req: Request) {
   const out = await ingestInteraction(sql, { ...ticket, external_id: `${t.external_id}-${Date.now().toString(36).slice(-4).toUpperCase()}` });
   return Response.json(out, { status: out.ok ? 200 : 400 });
 }
+
+export const GET = tenantRequest(handleGET);
+export const POST = tenantRequest(handlePOST);

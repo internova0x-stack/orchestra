@@ -1,0 +1,55 @@
+import { db } from "@/lib/db.ts";
+import { ensureSeeded } from "@/lib/seed.ts";
+import { changeOpsPassword, currentOps, opsCookie, opsNeedsSetup, opsSignIn, opsSignOut, OPS_ROLE_NAME, OPS_PERMISSIONS, opsCan, setupFirstOwner } from "@/lib/backoffice/auth.ts";
+import { currentStaff } from "@/lib/auth.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/** Who is signed in to the back office (and what they may do), or whether it still needs its first Owner. */
+async function handleGET(req: Request) {
+  if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
+  const sql = db();
+  await ensureSeeded(sql);
+  const me = await currentOps(sql, req);
+  const needsSetup = me ? false : await opsNeedsSetup(sql);
+  // For the first Owner: whether this browser is signed in to the console as a Demo bank operations admin.
+  const consoleAdmin = needsSetup ? await currentStaff(sql, req).then((s) => (s && s.role === "operations_admin" && (s.tenant ?? "demo") === "demo" ? s.name : null)) : null;
+  return Response.json({
+    needsSetup, consoleAdmin,
+    me: me ? { ...me, roleName: OPS_ROLE_NAME[me.role], can: Object.fromEntries(Object.keys(OPS_PERMISSIONS).map((p) => [p, opsCan(me.role, p as keyof typeof OPS_PERMISSIONS)])) } : null,
+  }, { headers: { "Cache-Control": "no-store" } });
+}
+
+/** Sign in, set up the first Owner, sign out, or change one's own password. */
+async function handlePOST(req: Request) {
+  if (!process.env.DATABASE_URL) return Response.json({ ok: false, error: "The database isn't connected." }, { status: 503 });
+  const origin = req.headers.get("origin");
+  if (origin && origin !== new URL(req.url).origin) return Response.json({ ok: false, error: "forbidden" }, { status: 403 });
+  const sql = db();
+  await ensureSeeded(sql);
+  const body = (await req.json().catch(() => ({}))) as { action?: string; name?: unknown; email?: unknown; password?: unknown; current?: unknown; next?: unknown };
+  if (body.action === "signout") {
+    await opsSignOut(sql, req);
+    return Response.json({ ok: true }, { headers: { "Set-Cookie": opsCookie("", req, 0) } });
+  }
+  if (body.action === "password") {
+    const me = await currentOps(sql, req);
+    if (!me) return Response.json({ ok: false, error: "Sign in to the back office first." }, { status: 401 });
+    const out = await changeOpsPassword(sql, me, body.current, body.next);
+    return Response.json(out, { status: out.ok ? 200 : 400 });
+  }
+  if (body.action === "setup") {
+    const out = await setupFirstOwner(sql, req, body);
+    if (!out.ok) return Response.json(out, { status: 400 });
+  } else if (body.action !== "signin") {
+    return Response.json({ ok: false, error: "Unknown action." }, { status: 400 });
+  }
+  const s = await opsSignIn(sql, body.email, body.password, req.headers.get("user-agent"));
+  if (!s.ok) return Response.json(s, { status: 401 });
+  return Response.json({ ok: true }, { headers: { "Set-Cookie": opsCookie(s.token, req) } });
+}
+
+export const GET = tenantRequest(handleGET);
+export const POST = tenantRequest(handlePOST);

@@ -7,13 +7,14 @@ import { checkConnection, connectWithCredentials, connectorActivity, connectorSe
 import { FIELDS } from "@/lib/crm/credentials.ts";
 import { can } from "@/lib/auth.ts";
 import { SAMPLE_WEBHOOK } from "@/lib/crm/sandbox.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /** The CRM connectors offered to banks (Zendesk and HubSpot): settings, whether their credentials are set, and the sandbox's recent writes. */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ connectors: [] }, { status: 503 });
   const sql = db();
   const viewer = await requirePermission(sql, req, "api_view");
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
   await ensureSeeded(sql);
   const list = (await connectorSettings(sql)).filter((c) => offered(c.kind));
   const week = await sql<{ source: string; n: number }[]>`
-    select listen->>'source' as source, count(*)::int as n from conversations where listen is not null and created_at > now() - interval '7 days' group by 1`;
+    select listen->>'source' as source, count(*)::int as n from conversations where tenant_id = ${tenantId()} and listen is not null and created_at > now() - interval '7 days' group by 1`;
   // The webhook address carries a secret: only people who manage the API page see it.
   const manager = can(viewer.role, "api_manage");
   const connectors = await Promise.all(list.map(async (c) => ({
@@ -34,7 +35,7 @@ export async function GET(req: Request) {
 }
 
 /** Change a connector (supervisors), or send the sandbox's test ticket through it. */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ ok: false }, { status: 503 });
   const sql = db();
   const body = (await req.json().catch(() => ({}))) as { kind?: string; action?: string; mode?: string; write_back?: boolean; data_entry?: boolean; groups?: Record<string, string>; fields?: Record<string, unknown> };
@@ -63,3 +64,6 @@ export async function POST(req: Request) {
   }, s.name);
   return Response.json(out, { status: out.ok ? 200 : 409 });
 }
+
+export const GET = tenantRequest(handleGET);
+export const POST = tenantRequest(handlePOST);

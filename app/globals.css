@@ -948,3 +948,38 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 @media (max-width: 760px) { .routing-page { padding: var(--space-4); } }
 .dash-table.routing-table th, .dash-table.routing-table td, .dash-table.routing-table thead th:not(:first-child) { text-align: left; }
 .dash-table.routing-table td:nth-child(2) { width: 280px; }
+
+/* The back office (app/back-office): the Orchestra team's own pages, outside the console frame. */
+.bo-page { min-height: 100vh; min-height: 100dvh; background: var(--surface-page); }
+.bo-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--edge); flex-wrap: wrap; }
+.bo-head .wordmark, .login-card .wordmark span { font-family: var(--font-heading); }
+.bo-who { display: flex; align-items: center; gap: var(--space-3); }
+.bo-wrap { overflow-x: auto; }
+.bo-table { width: 100%; border-collapse: collapse; font-size: var(--size-sm); }
+.bo-table th, .bo-table td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--edge); vertical-align: middle; }
+.bo-table thead th { color: var(--text-2); font-weight: 600; font-size: var(--size-xs); }
+.bo-actions { text-align: right; white-space: nowrap; }
+.bo-actions .btn + .btn { margin-left: var(--space-2); }
+@media (max-width: 640px) { .bo-head { padding: var(--space-3) var(--space-4); } }
+.bo-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.bo-row .dev-h { margin: var(--space-4) 0 0; }
+.bo-panel { padding: var(--space-4); display: grid; gap: var(--space-3); }
+.bo-panel label { display: grid; gap: var(--space-1); }
+.bo-checks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.bo-link { background: none; border: 0; padding: 0; color: var(--text-1); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.bo-selected td { background: var(--surface-100); }
+.bo-onb { display: grid; gap: var(--space-3); border-top: 1px solid var(--edge); padding-top: var(--space-3); }
+.bo-checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.bo-checklist li { display: grid; grid-template-columns: 24px 1fr auto; gap: var(--space-2); align-items: start; }
+.bo-tick { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--edge); display: inline-flex; align-items: center; justify-content: center; font-size: var(--size-xs); }
+.bo-checklist li.done .bo-tick { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-line); }
+.bo-how { display: block; }
+.bo-link-code { word-break: break-all; }
+.bo-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); }
+.bo-stats > div { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--edge); border-radius: var(--radius-md); }
+.bo-stats b { font: 700 24px/32px var(--font-heading); }
+.bo-days { display: flex; align-items: flex-end; gap: var(--space-3); height: 72px; }
+.bo-day { display: grid; justify-items: center; gap: var(--space-1); }
+.bo-bar { width: 24px; min-height: 2px; background: var(--brand-accent); border-radius: 3px 3px 0 0; }
+.bo-issues { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.bo-issues li { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2); align-items: baseline; }

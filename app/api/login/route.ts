@@ -1,10 +1,11 @@
 import { PASS_COOKIE, passToken } from "@/lib/sitePassword";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Check the shared password and remember this device for 30 days. */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const password = process.env.SITE_PASSWORD;
   const body = (await req.json().catch(() => null)) as { password?: string } | null;
   if (!password) return Response.json({ ok: true });
@@ -18,3 +19,5 @@ export async function POST(req: Request) {
   res.headers.append("Set-Cookie", `${PASS_COOKIE}=${await passToken(password)}; Path=/; Max-Age=${30 * 86400}; HttpOnly; SameSite=Lax${secure}`);
   return res;
 }
+
+export const POST = tenantRequest(handlePOST);

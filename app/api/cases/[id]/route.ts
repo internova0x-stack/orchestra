@@ -4,6 +4,7 @@ import { transcriptOf } from "@/lib/cases.ts";
 import { handBack, staffReply, takeOver } from "@/lib/takeover.ts";
 import { saveReview, translateConversation } from "@/lib/review.ts";
 import { runStaffAction, STAFF_ACTIONS } from "@/lib/staffActions.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 const UUID = /^[0-9a-f-]{36}$/i;
 
 /** One conversation's full chat history (text only, secrets already masked), its activity log and handoffs. */
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+async function handleGET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   if (!UUID.test(id)) return Response.json({ error: "not_found" }, { status: 404 });
@@ -19,10 +20,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const viewer = await requirePermission(sql, req, "inbox_view");
   if (viewer instanceof Response) return viewer;
   const [c] = await sql`select c.id, c.messages, c.proactive, c.listen, c.taken_over_by, c.awaiting_team, c.language, r.rating, r.note, r.reviewed_by
-    from conversations c left join conversation_reviews r on r.conversation_id = c.id where c.id = ${id} and c.mode = 'customer'`;
+    from conversations c left join conversation_reviews r on r.tenant_id = c.tenant_id and r.conversation_id = c.id where c.tenant_id = ${tenantId()} and c.id = ${id} and c.mode = 'customer'`;
   if (!c) return Response.json({ error: "not_found" }, { status: 404 });
-  const activity = await sql`select id, kind, summary, staff, created_at from audit_log where conversation_id = ${id} order by id`;
-  const handoffs = await sql`select reference, urgency, status, trigger, created_at from escalations where conversation_id = ${id} order by created_at`;
+  const activity = await sql`select id, kind, summary, staff, created_at from audit_log where tenant_id = ${tenantId()} and conversation_id = ${id} order by id`;
+  const handoffs = await sql`select reference, urgency, status, trigger, created_at from escalations where tenant_id = ${tenantId()} and conversation_id = ${id} order by created_at`;
   return Response.json({
     // A conversation Alexis started opens with her failure message.
     listen: c.listen ? { source: c.listen.source, externalId: c.listen.external_id, match: c.listen.match, analysis: c.listen.analysis ?? null } : null,
@@ -39,7 +40,7 @@ const ERRORS: Record<string, string> = {
 };
 
 /** Take over, hand back, or reply to the customer as the signed-in member of the team. */
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   if (!UUID.test(id)) return Response.json({ error: "not_found" }, { status: 404 });
@@ -76,3 +77,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (err) return Response.json({ error: err, message: ERRORS[err] ?? "That didn't go through." }, { status: err === "not_found" ? 404 : 409 });
   return Response.json({ ok: true });
 }
+
+export const GET = tenantRequest(handleGET);
+export const POST = tenantRequest(handlePOST);

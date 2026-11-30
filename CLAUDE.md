@@ -67,12 +67,12 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   Never take a staff id from the request body: the signed-in person comes from the session.
 - Support email (Nov 23, Tomi: "Forward and send"): `lib/email/` (`provider.ts` Postmark, checked against its docs: inbound
   address + InboundHookUrl, domains API for the DKIM TXT and Return-Path CNAME, POST /email; practice mode without
-  `POSTMARK_SERVER_TOKEN` + `POSTMARK_ACCOUNT_TOKEN`; `channel.ts`: `email_channel` (one row), steps receive → DNS → live,
+  `POSTMARK_SERVER_TOKEN` + `POSTMARK_ACCOUNT_TOKEN`; `channel.ts`: `email_channel` (one row per client), steps receive → DNS → live,
   `handleInbound` from `/api/v1/email/inbound/{secret}` (threading by headers, else sender + subject; auto-replies and
   loops dropped; drafts first = `awaiting_team 'email_drafts'`, or Alexis replies), team replies emailed from
   `emitEvent('message.created')`, forms as a one-use 24-hour link to `/e/{token}` (outside the site password and the
   console frame). API page → Channels → Support email (`/api/admin/email`). Email conversations have `origin = 'email'`.
-- Website chat widget (Nov 25, Tomi: "build the chat widget"): `lib/widget.ts`, one `chat_widget` row (key `wk_…`, title, colour,
+- Website chat widget (Nov 25, Tomi: "build the chat widget"): `lib/widget.ts`, one `chat_widget` row per client (key `wk_…`, title, colour,
   listed websites, signing secret sealed like CRM credentials, live switch; kept by Reset demo). The bank pastes
   `public/widget.js` (a button in a shadow root, the chat in a frame of `/w/{key}`, `app/w/[key]`); `proxy.ts` lets `/w/`,
   `/api/w/` and `/widget.js` through and sets `frame-ancestors 'self'` + the listed websites on `/w/` (read from
@@ -97,9 +97,24 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   elsewhere) → `rules.markets` (set on every upgrade); the Rules screen with a market chosen leaves out other markets' rules
   and empty categories (`hidden` count); Alexis's tools still read every rule.
 - Clients on one platform (Tomi, Dec 1: shared platform, dedicated copies as an enterprise feature; plan and steps in
-  `docs/MULTI-TENANCY.md`): step 1 built: `tenants` ("demo" = Demo bank), `tenant_id` (default 'demo') on the 31 tables
-  Orchestra keeps, `lib/tenant.ts` (`withTenant`, `tenantId`). Queries aren't scoped yet; a new query on those tables
-  must name its client once step 3 reaches its module.
+  `docs/MULTI-TENANCY.md`): steps 1 to 6 built (Phase 1 complete; step 6: Reset demo resets only the demo client, references unique per client): `tenants` ("demo" = Demo bank), `tenant_id` (default 'demo') on the 31
+  tables Orchestra keeps, `lib/tenant.ts` (`withTenant`, `tenantId`; every route handler is
+  `export const POST = tenantRequest(handlePOST)`, a test checks; `useTenant` names the client in currentStaff/signIn,
+  checkApiKey, liveWidget, inboundSecretOk, webhookTokenOk, conversationForLink). Step 3 (scope every query) is built
+  for rules (`rules` keyed by tenant_id + id), conversations, audit_log, conversation_reviews, escalations and staff_users
+  (not sign-in/sessions/login attempts, which find the client), and the actions (recalls, disputes, reversals, waivers,
+  deferral_requests, proofs, claim_drafts, card_replacements, case_watches, outbox; one per record per client), and the
+  channels (chat_widget, email_channel keyed by client; liveWidget and inboundSecretOk find the client by key or secret),
+  and API keys, webhooks, events and CRM (crm_connectors keyed by client + kind; checkApiKey and webhookTokenOk find the
+  client; `later()` keeps the client for after-response work), and ai_usage, billing and retention (per-client hourly marker). Step 5: `db()` is walled (lib/wall.ts, row-level
+  security as role `orchestra_tenant` per query); a lookup that must see every client is awaited inside `acrossClients`;
+  the code-scan test in tests/tenants.test.ts fails on any query of a client table that doesn't name tenant_id: every query on
+  them says `tenant_id = ${tenantId()}` (inserts carry it, joins match on it; only the lookups that find a request's client
+  look across clients). The other modules aren't scoped yet, and a new query on any client table must name its client.
+- Back office (Phase 2, plan and decisions in `docs/BACK-OFFICE.md`; Tomi agreed Dec 1): `/back-office`, the Orchestra
+  team's own sign-in (`lib/backoffice/auth.ts`: `ops_users`/`ops_sessions`/`ops_access_log`, roles owner, admin (all but `owners_manage`), support, finance and `OPS_PERMISSIONS`,
+  `requireOps` in every `/api/back-office/*` route; a console account never opens it). Steps 1 (sign-in), 2 (clients: `lib/backoffice/clients.ts`; pausing makes `operations()` report Alexis off for that client) 3 (onboarding: `lib/backoffice/onboarding.ts`, checklist, one-use `/invite/{token}` for the first admin) 4 (activity: `lib/backoffice/activity.ts`, each client's Dashboard figures inside `withTenant`) 5 (issues: `lib/backoffice/issues.ts`) 6 (usage and billing: `lib/backoffice/billing.ts`, each client's `billing()`, totals per currency) and 7 (access log: `lib/backoffice/access.ts`; a client's operations admins see it on their Team page; Owners and Admins read a conversation only with a reason, `conversations_open`) built, Phase 2 complete; Reset demo only for Demo bank staff (`canFor`); every back-office query
+  runs across clients, and its tables are closed to the banks' database role.
 - Data protection (Tomi, Nov 27: banks won't expose regulated data): the Bank Connector sends only last 4 digits
   (`recipient_account_last4`, `customer_ref_last4`; never full account or card numbers, CVVs or PINs). "What Alexis can see"
   switches (`see_*` rules, `lib/dataAccess.ts` `DATA_KINDS` → tools): off = refused in `runTool` before the bank is asked
@@ -155,7 +170,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
 - Bank Connector API (`lib/bank/`): tools reach every bank record and action (customer, contact, payouts, incoming
   payments, verification, balances, fees, restrictions, cards, card transactions, payments and timelines, loans,
   merchant payouts and holds, bills, USSD) through `bank(sql)`, never with their own SQL for those records; Orchestra's
-  own case records (disputes, reversals, deferrals, waivers, recalls, escalations) stay local; `BANK_API_URL` + `BANK_API_KEY` switch to a real bank; `/api/bank/v1` is the reference
+  own case records (disputes, reversals, deferrals, waivers, recalls, escalations) stay local; each client's own connector (API page → Bank Connector, `bank_connectors`, key sealed; `lib/bank/clientBank.ts`), and for the demo client only `BANK_API_URL` + `BANK_API_KEY`, else the simulated bank; a client without one is refused; `/api/bank/v1` is the reference
   implementation; `public/openapi/bank-connector-v1.yaml` is the contract (a test keeps it in step with the server).
   API page: `/developers`.
 - Orchestra API (`lib/api/`, `/api/v1`, `public/openapi/orchestra-api-v1.yaml`): Channel API (`channel.ts`), Events API

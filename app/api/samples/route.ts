@@ -2,6 +2,7 @@ import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { money } from "@/lib/format.ts";
 import { dateTime } from "@/lib/time.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
  * Three more for verification (Tomi, Nov 27): a rejected document (David), a missing ownership document (Sam,
  * Harbour and Vine), and a screenshot claiming approval that the records contradict (David).
  */
-export async function GET() {
+async function handleGET() {
   if (!process.env.DATABASE_URL) return Response.json({ samples: [] }, { status: 503 });
   const sql = db();
   await ensureSeeded(sql);
@@ -74,3 +75,5 @@ export async function GET() {
   ];
   return Response.json({ samples }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = tenantRequest(handleGET);

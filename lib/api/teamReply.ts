@@ -1,6 +1,7 @@
 import type { Sql } from "../db.ts";
 import { handBack, staffReply, takeOver } from "../takeover.ts";
 import type { StaffUser } from "../staff.ts";
+import { tenantId } from "../tenant.ts";
 
 // CRM team replies (Tomi, Nov 23): an agent working in the bank's CRM or helpdesk answers the customer there,
 // and the reply reaches the customer through Orchestra on their channel, exactly like a reply typed in the
@@ -26,14 +27,14 @@ export async function teamReply(sql: Sql, conversationId: string, body: { name?:
     const err = await staffReply(sql, conversationId, staff, text);
     if (err === "empty") return { error: "empty", message: "The reply was empty." };
     if (err) return { error: "taken_over_by_someone_else", message: "Another member of the team is handling this conversation." };
-    await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary, staff)
-      values (${conversationId}, ${`crm-${Date.now()}`}, 'action', 'team_reply_api', ${`reply from ${name} arrived from ${keyName} (Orchestra API)`}, ${name})`;
+    await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary, staff)
+      values (${tenantId()}, ${conversationId}, ${`crm-${Date.now()}`}, 'action', 'team_reply_api', ${`reply from ${name} arrived from ${keyName} (Orchestra API)`}, ${name})`;
   }
   if (handBackAfter) {
     const err = await handBack(sql, conversationId, staff);
     if (err === "not_found") return { error: "not_found", message: "No such conversation." };
     if (err === "taken_over_by_someone_else") return { error: "taken_over_by_someone_else", message: "Another member of the team is handling this conversation." };
   }
-  const [c] = await sql<{ taken_over_by: string | null }[]>`select taken_over_by from conversations where id = ${conversationId}`;
+  const [c] = await sql<{ taken_over_by: string | null }[]>`select taken_over_by from conversations where tenant_id = ${tenantId()} and id = ${conversationId}`;
   return { ok: true, handled_by: c?.taken_over_by ?? null };
 }

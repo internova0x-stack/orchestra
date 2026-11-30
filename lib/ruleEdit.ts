@@ -1,5 +1,6 @@
 import type { Sql } from "./db.ts";
 import { parseClock } from "./time.ts";
+import { tenantId } from "./tenant.ts";
 
 // Editing a rule on the Rules screen. Values are checked so a typo can't break a tool: limits must
 // be numbers, switches on or off, times HH:MM. The Guardrails' fixed rules aren't in this table.
@@ -33,18 +34,19 @@ export function validateRule(r: RuleRow, raw: string): { ok: true; value: string
 }
 
 export async function editRule(sql: Sql, id: string, raw: string) {
+  const t = tenantId();
   return sql.begin(async (tx) => {
-    const rows = await tx<RuleRow[]>`select id, kind, value, unit, name from rules where id = ${id} for update`;
+    const rows = await tx<RuleRow[]>`select id, kind, value, unit, name from rules where tenant_id = ${t} and id = ${id} for update`;
     const r = rows[0];
     if (!r) return { ok: false as const, error: "No such rule." };
     const checked = validateRule(r, raw);
     if (!checked.ok) return checked;
     if (checked.value === r.value) return { ok: true as const, value: r.value, changed: false };
     const now = new Date();
-    await tx`update rules set value = ${checked.value}, updated_by = ${EDITOR}, updated_at = ${now} where id = ${id}`;
-    await tx`insert into rule_changes (rule_id, old_value, new_value, changed_by, changed_at) values (${id}, ${r.value}, ${checked.value}, ${EDITOR}, ${now})`;
-    await tx`insert into audit_log (kind, tool, summary, input, result)
-      values ('rule_edit', 'rules', ${`rule edited · ${r.name} · ${r.value} → ${checked.value}`}, ${tx.json({ rule: id })}, ${tx.json({ old: r.value, new: checked.value })})`;
+    await tx`update rules set value = ${checked.value}, updated_by = ${EDITOR}, updated_at = ${now} where tenant_id = ${t} and id = ${id}`;
+    await tx`insert into rule_changes (tenant_id, rule_id, old_value, new_value, changed_by, changed_at) values (${t}, ${id}, ${r.value}, ${checked.value}, ${EDITOR}, ${now})`;
+    await tx`insert into audit_log (tenant_id, kind, tool, summary, input, result)
+      values (${t}, 'rule_edit', 'rules', ${`rule edited · ${r.name} · ${r.value} → ${checked.value}`}, ${tx.json({ rule: id })}, ${tx.json({ old: r.value, new: checked.value })})`;
     return { ok: true as const, value: checked.value, changed: true };
   });
 }

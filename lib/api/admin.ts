@@ -1,5 +1,6 @@
 import type { Sql } from "../db.ts";
 import { requirePermission, type Staff } from "../auth.ts";
+import { tenantId } from "../tenant.ts";
 
 /** Managing keys, webhooks and connectors: operations and IT admins (lib/auth.ts). */
 export async function requireApiAdmin(sql: Sql, req: Request): Promise<Staff | Response> {
@@ -12,5 +13,5 @@ export async function requireApiAdmin(sql: Sql, req: Request): Promise<Staff | R
 }
 
 export async function logAdmin(sql: Sql, staff: string, summary: string) {
-  await sql`insert into audit_log (kind, tool, summary, staff) values ('rule_edit', 'api_admin', ${summary}, ${staff})`;
+  await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, 'rule_edit', 'api_admin', ${summary}, ${staff})`;
 }

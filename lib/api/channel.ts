@@ -7,6 +7,7 @@ import { transcriptOf } from "../cases.ts";
 import { GREETINGS } from "../greeting.ts";
 import { CHANNELS, LANGUAGES, createConversation, type Channel } from "../session.ts";
 import type { StreamEvent } from "../tools.ts";
+import { tenantId } from "../tenant.ts";
 
 // The Channel API (the Orchestra API, Nov 23): a bank's app, a WhatsApp provider or a mailbox brings its
 // customers' messages to Alexis and gets the replies back, as JSON. The same turn as the customer app:
@@ -43,10 +44,10 @@ export async function openConversation(
   await createConversation(sql, id, verified, channel, input.subject ?? null);
   await sql`update conversations set language = ${language}, external_ref = ${input.external_ref?.slice(0, 200) ?? null}, origin = coalesce(${input.origin ?? null}, origin)
     ${verified ? sql`, verified_user_id = ${verified}, verified_at = now(), last_activity = now()` : sql``}
-    where id = ${id}`;
+    where tenant_id = ${tenantId()} and id = ${id}`;
   if (verified) {
-    await sql`insert into audit_log (conversation_id, user_id, tool_use_id, kind, tool, summary)
-      values (${id}, ${verified}, ${`api-${id}`}, 'identity', 'verify_identity', ${`verified by the bank (signed in to its ${input.via ? "website" : "app"}) · ${input.via ?? "Channel API"}`})`;
+    await sql`insert into audit_log (tenant_id, conversation_id, user_id, tool_use_id, kind, tool, summary)
+      values (${tenantId()}, ${id}, ${verified}, ${`api-${id}`}, 'identity', 'verify_identity', ${`verified by the bank (signed in to its ${input.via ? "website" : "app"}) · ${input.via ?? "Channel API"}`})`;
   }
   // Where the customer is, as the bank's app or website knows it before sign-in: steers general answers only.
   if (!verified) await setStatedCountry(sql, id, input.country, "app");
@@ -78,7 +79,7 @@ export async function sendToAlexis(
       case "error": text += (text ? "\n\n" : "") + e.message; break;
     }
   };
-  const [c] = await sql<{ typing_user_id: string | null }[]>`select typing_user_id from conversations where id = ${conversationId} and mode = 'customer'`;
+  const [c] = await sql<{ typing_user_id: string | null }[]>`select typing_user_id from conversations where tenant_id = ${tenantId()} and id = ${conversationId} and mode = 'customer'`;
   await runTurn(sql, {
     conversationId, typingUserId: c?.typing_user_id ?? null,
     message: typeof body.text === "string" ? body.text.slice(0, 4000) : undefined,
@@ -92,7 +93,7 @@ export async function sendToAlexis(
 /** The conversation so far, for a channel that polls (team replies arrive here and as message.created webhooks). */
 export async function conversationMessages(sql: Sql, conversationId: string) {
   const [c] = await sql<{ messages: never; taken_over_by: string | null; awaiting_team: string | null; channel: string }[]>`
-    select messages, taken_over_by, awaiting_team, channel from conversations where id = ${conversationId} and mode = 'customer'`;
+    select messages, taken_over_by, awaiting_team, channel from conversations where tenant_id = ${tenantId()} and id = ${conversationId} and mode = 'customer'`;
   if (!c) return null;
   return {
     conversation_id: conversationId,

@@ -2,13 +2,14 @@ import { can, requirePermission } from "@/lib/auth.ts";
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { checkDns, disconnectEmail, emailView, practiceIncoming, setEmailLive, startEmail } from "@/lib/email/channel.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /** The email channel on the API page: where its setup stands. */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ connected: false }, { status: 503 });
   const sql = db();
   const viewer = await requirePermission(sql, req, "api_view");
@@ -18,7 +19,7 @@ export async function GET(req: Request) {
 }
 
 /** Set it up, check DNS, go live, change mode, disconnect; in practice mode, play a forwarded email. */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ ok: false }, { status: 503 });
   const sql = db();
   const s = await requirePermission(sql, req, "api_manage");
@@ -38,3 +39,6 @@ export async function POST(req: Request) {
     : { ok: false as const, error: "bad_request" };
   return Response.json(out, { status: out.ok ? 200 : 400 });
 }
+
+export const GET = tenantRequest(handleGET);
+export const POST = tenantRequest(handlePOST);

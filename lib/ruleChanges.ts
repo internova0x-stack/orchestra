@@ -2,6 +2,7 @@ import type { Sql } from "./db.ts";
 import { can } from "./auth.ts";
 import { validateRule } from "./ruleEdit.ts";
 import { MARKETS, type Market } from "./rules.ts";
+import { tenantId } from "./tenant.ts";
 import type { StaffUser } from "./staff.ts";
 
 // Rules management (Tomi, Nov 23): every change goes through here.
@@ -46,23 +47,24 @@ const marketName = (m: Market | null) => (m ? MARKETS.find((x) => x.id === m)?.n
 async function current(sql: Sql, ruleId: string, market: Market | null): Promise<{ value: string; own: boolean } | null> {
   const [r] = await sql<{ value: string; own: string | null }[]>`
     select r.value, o.value as own from rules r
-      left join rule_overrides o on o.rule_id = r.id and o.market = ${market ?? "none"}
-    where r.id = ${ruleId}`;
+      left join rule_overrides o on o.tenant_id = r.tenant_id and o.rule_id = r.id and o.market = ${market ?? "none"}
+    where r.tenant_id = ${tenantId()} and r.id = ${ruleId}`;
   if (!r) return null;
   return market && r.own != null ? { value: r.own, own: true } : { value: r.value, own: false };
 }
 
 async function apply(tx: Sql, ruleId: string, market: Market | null, value: string | null, by: string) {
   const now = new Date();
-  if (!market) await tx`update rules set value = ${value!}, updated_by = ${by}, updated_at = ${now} where id = ${ruleId}`;
-  else if (value == null) await tx`delete from rule_overrides where rule_id = ${ruleId} and market = ${market}`;
-  else await tx`insert into rule_overrides (rule_id, market, value, updated_by, updated_at) values (${ruleId}, ${market}, ${value}, ${by}, ${now})
-    on conflict (rule_id, market) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at`;
+  const t = tenantId();
+  if (!market) await tx`update rules set value = ${value!}, updated_by = ${by}, updated_at = ${now} where tenant_id = ${t} and id = ${ruleId}`;
+  else if (value == null) await tx`delete from rule_overrides where tenant_id = ${t} and rule_id = ${ruleId} and market = ${market}`;
+  else await tx`insert into rule_overrides (tenant_id, rule_id, market, value, updated_by, updated_at) values (${t}, ${ruleId}, ${market}, ${value}, ${by}, ${now})
+    on conflict (tenant_id, rule_id, market) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at`;
 }
 
 async function log(tx: Sql, summary: string, input: unknown, result: unknown, staff: string) {
-  await tx`insert into audit_log (kind, tool, summary, input, result, staff, approver)
-    values ('rule_edit', 'rules', ${summary}, ${tx.json(input as never)}, ${tx.json(result as never)}, ${staff}, null)`;
+  await tx`insert into audit_log (tenant_id, kind, tool, summary, input, result, staff, approver)
+    values (${tenantId()}, 'rule_edit', 'rules', ${summary}, ${tx.json(input as never)}, ${tx.json(result as never)}, ${staff}, null)`;
 }
 
 export type ProposeResult =
@@ -79,7 +81,7 @@ export async function proposeChange(
 ): Promise<ProposeResult> {
   return sql.begin(async (tx) => {
     const [rule] = await tx<{ id: string; kind: string; value: string; unit: string | null; name: string }[]>`
-      select id, kind, value, unit, name from rules where id = ${input.ruleId} for update`;
+      select id, kind, value, unit, name from rules where tenant_id = ${tenantId()} and id = ${input.ruleId} for update`;
     if (!rule) return { ok: false as const, error: "No such rule." };
     if (input.value == null && !input.market) return { ok: false as const, error: "A value is needed." };
     let value: string | null = null;
@@ -91,13 +93,13 @@ export async function proposeChange(
     const now = await current(tx as unknown as Sql, rule.id, input.market);
     if (value != null && value === now!.value && (now!.own || !input.market)) return { ok: false as const, error: "That's already the value." };
     if (value == null && !now!.own) return { ok: false as const, error: `${marketName(input.market)} already uses the default value.` };
-    const [waiting] = await tx<{ id: number }[]>`select id from rule_changes where rule_id = ${rule.id} and status = 'pending' and market is not distinct from ${input.market}`;
+    const [waiting] = await tx<{ id: number }[]>`select id from rule_changes where tenant_id = ${tenantId()} and rule_id = ${rule.id} and status = 'pending' and market is not distinct from ${input.market}`;
     if (waiting) return { ok: false as const, error: "A change to this rule is already waiting for approval. Approve or decline it first." };
     const live = can(input.staff.role, "rules_approve") && !input.review;
     const big = Boolean(input.upload) && isBig(now!.value, value);
     const [{ id }] = await tx<{ id: number }[]>`
-      insert into rule_changes (rule_id, old_value, new_value, changed_by, changed_at, market, status, source, note, decided_by, decided_at, upload_id, document, page, big)
-      values (${rule.id}, ${now!.own || !input.market ? now!.value : null}, ${value}, ${input.staff.name}, now(), ${input.market}, ${live ? "live" : "pending"},
+      insert into rule_changes (tenant_id, rule_id, old_value, new_value, changed_by, changed_at, market, status, source, note, decided_by, decided_at, upload_id, document, page, big)
+      values (${tenantId()}, ${rule.id}, ${now!.own || !input.market ? now!.value : null}, ${value}, ${input.staff.name}, now(), ${input.market}, ${live ? "live" : "pending"},
         ${input.source ?? "Rules screen"}, ${input.note ?? null}, ${live ? input.staff.name : null}, ${live ? new Date() : null},
         ${input.upload?.id ?? null}, ${input.upload?.document ?? null}, ${input.upload?.page ?? null}, ${big})
       returning id`;
@@ -119,7 +121,7 @@ export async function proposeConflict(
 ): Promise<{ ok: true; change: number } | { ok: false; error: string }> {
   return sql.begin(async (tx) => {
     const [rule] = await tx<{ id: string; kind: string; value: string; unit: string | null; name: string }[]>`
-      select id, kind, value, unit, name from rules where id = ${input.ruleId} for update`;
+      select id, kind, value, unit, name from rules where tenant_id = ${tenantId()} and id = ${input.ruleId} for update`;
     if (!rule) return { ok: false as const, error: "No such rule." };
     const options: ConflictOption[] = [];
     for (const o of input.options) {
@@ -127,12 +129,12 @@ export async function proposeConflict(
       if (checked.ok && !options.some((x) => x.value === checked.value)) options.push({ value: checked.value, quote: o.quote.slice(0, 500), page: o.page || null });
     }
     if (options.length < 2) return { ok: false as const, error: "The document's values for this rule don't actually differ." };
-    const [waiting] = await tx<{ id: number }[]>`select id from rule_changes where rule_id = ${rule.id} and status = 'pending' and market is not distinct from ${input.market}`;
+    const [waiting] = await tx<{ id: number }[]>`select id from rule_changes where tenant_id = ${tenantId()} and rule_id = ${rule.id} and status = 'pending' and market is not distinct from ${input.market}`;
     if (waiting) return { ok: false as const, error: "A change to this rule is already waiting for approval. Approve or decline it first." };
     const now = await current(tx as unknown as Sql, rule.id, input.market);
     const [{ id }] = await tx<{ id: number }[]>`
-      insert into rule_changes (rule_id, old_value, new_value, changed_by, changed_at, market, status, source, note, upload_id, document, conflict)
-      values (${rule.id}, ${now!.own || !input.market ? now!.value : null}, null, ${input.staff.name}, now(), ${input.market}, 'pending',
+      insert into rule_changes (tenant_id, rule_id, old_value, new_value, changed_by, changed_at, market, status, source, note, upload_id, document, conflict)
+      values (${tenantId()}, ${rule.id}, ${now!.own || !input.market ? now!.value : null}, null, ${input.staff.name}, now(), ${input.market}, 'pending',
         ${`Policy: ${input.upload.document}`}, null, ${input.upload.id}, ${input.upload.document}, ${tx.json(options as never)})
       returning id`;
     await log(tx as unknown as Sql, `rule conflict found · ${rule.name} · ${options.map((o) => o.value).join(" vs ")}${input.market ? ` in ${marketName(input.market)}` : ""} · from Policy: ${input.upload.document}`,
@@ -149,7 +151,7 @@ export async function resolveConflict(sql: Sql, changeId: number, staff: StaffUs
   if (!can(staff.role, "rules_approve")) return { ok: false, error: "Only a supervisor or an operations admin can approve or decline rule changes." };
   return sql.begin(async (tx) => {
     const [c] = await tx<ChangeRow[]>`
-      select c.*, r.name as rule_name from rule_changes c join rules r on r.id = c.rule_id where c.id = ${changeId} for update of c`;
+      select c.*, r.name as rule_name from rule_changes c join rules r on r.tenant_id = c.tenant_id and r.id = c.rule_id where c.tenant_id = ${tenantId()} and c.id = ${changeId} for update of c`;
     if (!c) return { ok: false as const, error: "That change isn't there any more." };
     if (c.status !== "pending") return { ok: false as const, error: "That change has already been decided." };
     if (!c.conflict) return { ok: false as const, error: "That change isn't a conflict." };
@@ -158,7 +160,7 @@ export async function resolveConflict(sql: Sql, changeId: number, staff: StaffUs
     const now = await current(tx as unknown as Sql, c.rule_id, c.market);
     const keep = now?.value === pick.value;
     await tx`update rule_changes set new_value = ${pick.value}, page = ${pick.page}, note = ${pick.quote}, status = ${keep ? "declined" : "live"},
-      decided_by = ${staff.name}, decided_at = now() where id = ${changeId}`;
+      decided_by = ${staff.name}, decided_at = now() where tenant_id = ${tenantId()} and id = ${changeId}`;
     if (!keep) await apply(tx as unknown as Sql, c.rule_id, c.market, pick.value, staff.name);
     await log(tx as unknown as Sql, `rule conflict resolved · ${c.rule_name} · ${keep ? `kept ${pick.value}` : `${now?.value ?? "default"} → ${pick.value}`}${c.market ? ` in ${marketName(c.market)}` : ""} · options were ${c.conflict.map((o) => o.value).join(" vs ")}`,
       { rule: c.rule_id, market: c.market, change: changeId }, { status: keep ? "declined" : "live", value: pick.value }, staff.name);
@@ -173,7 +175,7 @@ export async function resolveConflict(sql: Sql, changeId: number, staff: StaffUs
 export async function decideMany(sql: Sql, ids: number[], staff: StaffUser, approve: boolean) {
   if (!can(staff.role, "rules_approve")) return { ok: false as const, error: "Only a supervisor or an operations admin can approve or decline rule changes." };
   const unique = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))].slice(0, 500);
-  const rows = await sql<{ id: number; big: boolean; conflict: unknown }[]>`select id, big, conflict from rule_changes where id = any(${unique})`;
+  const rows = await sql<{ id: number; big: boolean; conflict: unknown }[]>`select id, big, conflict from rule_changes where tenant_id = ${tenantId()} and id = any(${unique})`;
   const done: number[] = [], skipped: { id: number; reason: string }[] = [];
   for (const id of unique) {
     const r = rows.find((x) => Number(x.id) === id);
@@ -191,11 +193,11 @@ export async function decideChange(sql: Sql, changeId: number, staff: StaffUser,
   if (!can(staff.role, "rules_approve")) return { ok: false, error: "Only a supervisor or an operations admin can approve or decline rule changes." };
   return sql.begin(async (tx) => {
     const [c] = await tx<ChangeRow[]>`
-      select c.*, r.name as rule_name from rule_changes c join rules r on r.id = c.rule_id where c.id = ${changeId} for update of c`;
+      select c.*, r.name as rule_name from rule_changes c join rules r on r.tenant_id = c.tenant_id and r.id = c.rule_id where c.tenant_id = ${tenantId()} and c.id = ${changeId} for update of c`;
     if (!c) return { ok: false as const, error: "That change isn't there any more." };
     if (c.status !== "pending") return { ok: false as const, error: "That change has already been decided." };
     if (c.conflict && approve) return { ok: false as const, error: "The document gives more than one value: pick the one the bank means." };
-    await tx`update rule_changes set status = ${approve ? "live" : "declined"}, decided_by = ${staff.name}, decided_at = now() where id = ${changeId}`;
+    await tx`update rule_changes set status = ${approve ? "live" : "declined"}, decided_by = ${staff.name}, decided_at = now() where tenant_id = ${tenantId()} and id = ${changeId}`;
     if (approve) await apply(tx as unknown as Sql, c.rule_id, c.market, c.new_value, staff.name);
     const what = c.new_value == null ? `back to the default in ${marketName(c.market)}` : `${c.new_value}${c.market ? ` in ${marketName(c.market)}` : ""}`;
     await log(tx as unknown as Sql, `rule change ${approve ? "approved" : "declined"} · ${c.rule_name} · ${what} · proposed by ${c.changed_by}`,
@@ -206,12 +208,12 @@ export async function decideChange(sql: Sql, changeId: number, staff: StaffUser,
 
 /** Changes waiting for approval, oldest first. */
 export async function pendingChanges(sql: Sql): Promise<ChangeRow[]> {
-  return sql<ChangeRow[]>`select c.*, r.name as rule_name from rule_changes c join rules r on r.id = c.rule_id where c.status = 'pending' order by c.id`;
+  return sql<ChangeRow[]>`select c.*, r.name as rule_name from rule_changes c join rules r on r.tenant_id = c.tenant_id and r.id = c.rule_id where c.tenant_id = ${tenantId()} and c.status = 'pending' order by c.id`;
 }
 
 /** One rule's history, newest first. */
 export async function ruleHistory(sql: Sql, ruleId: string): Promise<ChangeRow[]> {
-  return sql<ChangeRow[]>`select c.*, r.name as rule_name from rule_changes c join rules r on r.id = c.rule_id where c.rule_id = ${ruleId} order by c.id desc limit 50`;
+  return sql<ChangeRow[]>`select c.*, r.name as rule_name from rule_changes c join rules r on r.tenant_id = c.tenant_id and r.id = c.rule_id where c.tenant_id = ${tenantId()} and c.rule_id = ${ruleId} order by c.id desc limit 50`;
 }
 
 /**
@@ -220,13 +222,13 @@ export async function ruleHistory(sql: Sql, ruleId: string): Promise<ChangeRow[]
  * approving it.
  */
 export async function ruleImpact(sql: Sql, ruleId: string) {
-  const [rule] = await sql<{ name: string }[]>`select name from rules where id = ${ruleId}`;
+  const [rule] = await sql<{ name: string }[]>`select name from rules where tenant_id = ${tenantId()} and id = ${ruleId}`;
   if (!rule) return [];
   return sql<{ conversation_id: string; used: string; at: Date; customer: string | null; business: string | null; country: string | null }[]>`
     select distinct on (a.conversation_id) a.conversation_id, a.summary as used, a.created_at as at,
       u.full_name as customer, b.name as business, b.country
     from audit_log a
-      join conversations c on c.id = a.conversation_id and c.mode = 'customer'
+      join conversations c on c.id = a.conversation_id and c.mode = 'customer' and c.tenant_id = a.tenant_id and a.tenant_id = ${tenantId()}
       left join business_users u on u.id = c.verified_user_id left join businesses b on b.id = u.business_id
     where a.kind = 'rule' and (a.input->>'rule' = ${ruleId} or a.summary like ${`rule · ${rule.name} · %`})
     order by a.conversation_id, a.created_at desc

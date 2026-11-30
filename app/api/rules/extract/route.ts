@@ -2,6 +2,7 @@ import { requirePermission } from "@/lib/auth.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { db } from "@/lib/db.ts";
 import { extractFromPolicy } from "@/lib/policyExtract.ts";
+import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ export const maxDuration = 120;
 const TYPES = ["application/pdf", "text/plain", "text/markdown"];
 
 /** Read an uploaded policy document into proposed rule changes, each waiting for a supervisor. */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const body = (await req.json().catch(() => null)) as { staffId?: string; file?: { name?: string; media_type?: string; data?: string } } | null;
   const f = body?.file;
   if (!f || typeof f.data !== "string" || !TYPES.includes(f.media_type ?? "") || f.data.length > 4_300_000) {
@@ -29,3 +30,5 @@ export async function POST(req: Request) {
     return Response.json({ ok: false, error: msg }, { status: 502 });
   }
 }
+
+export const POST = tenantRequest(handlePOST);

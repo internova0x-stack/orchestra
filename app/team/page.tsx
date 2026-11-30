@@ -129,6 +129,7 @@ export default function TeamPage() {
         </table>
       </div>
 
+      <OrchestraAccess />
       <h3 className="dev-h">What each role can do</h3>
       <dl className="summary">
         {roles.map((r) => <div key={r.id}><dt>{r.name}</dt><dd>{roleName(r.id) && r.about}</dd></div>)}
@@ -141,5 +142,31 @@ export default function TeamPage() {
         <button className="btn" type="submit" disabled={!demoPw}>Let the sample team sign in</button>
       </form>
     </div>
+  );
+}
+
+/**
+ * What the Orchestra team did at this institution (back office access log, Dec 1): shown to operations admins only. It
+ * includes any customer conversation an Orchestra Owner read, with the reason they wrote.
+ */
+function OrchestraAccess() {
+  const [entries, setEntries] = useState<{ id: number; who: string; action: string; detail: string | null; at: string }[] | null>(null);
+  useEffect(() => {
+    fetch("/api/orchestra-access", { cache: "no-store" }).then(async (r) => { if (r.ok) setEntries((await r.json()).entries ?? []); }).catch(() => {});
+  }, []);
+  if (!entries) return null;
+  return (
+    <>
+      <h3 className="dev-h">Orchestra team access</h3>
+      <p className="label">What the Orchestra team did for your institution in its back office, including any customer conversation one of its Owners or Admins read, and the reason they gave.</p>
+      {entries.length === 0 ? <p className="label">Nothing yet.</p> : (
+        <div className="team-wrap">
+          <table className="bo-table">
+            <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Detail</th></tr></thead>
+            <tbody>{entries.map((e) => <tr key={e.id}><td>{when(e.at)}</td><td>{e.who}</td><td>{e.action}</td><td>{e.detail ?? ""}</td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
+    </>
   );
 }

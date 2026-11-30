@@ -18,7 +18,11 @@ interface Conn {
 interface Key { id: string; name: string; prefix: string; created_by: string; created_at: string; last_used_at: string | null; revoked_at: string | null }
 interface Endpoint { id: string; url: string; events: string[]; active: boolean; created_by: string; created_at: string }
 interface Delivery { id: number; endpoint_id: string; url: string; event: string; status: string; attempts: number; last_status: number | null; last_error: string | null; created_at: string }
-interface Bank { mode: "simulated" | "live"; host: string | null; urlSet: boolean; keySet: boolean; lookupsWeek: number; referenceServer: string }
+interface Bank {
+  mode: "simulated" | "live" | "none"; source: "client" | "env" | "simulated" | "none"; demo: boolean; host: string | null; urlSet: boolean; keySet: boolean;
+  lookupsWeek: number; referenceServer: string;
+  own: { url: string; keyLast4: string; connectedBy: string; connectedAt: string; lastOkAt: string | null; lastError: string | null; lastErrorAt: string | null } | null;
+}
 
 type Tab = "all" | "channels" | "connectors" | "webhooks" | "keys";
 type Tone = "warn" | "ok" | "info" | "muted";
@@ -136,12 +140,15 @@ export default function Integrations() {
     const out: Item[] = [];
     if (bankInfo) {
       const live = bankInfo.mode === "live";
-      const half = bankInfo.urlSet !== bankInfo.keySet;
+      const none = bankInfo.mode === "none";
+      const failing = Boolean(bankInfo.own?.lastError);
+      const half = bankInfo.source !== "client" && bankInfo.demo && bankInfo.urlSet !== bankInfo.keySet;
       out.push({
         id: "bank", tab: "connectors", name: "Bank Connector", letter: "B", tile: 5,
-        sub: `Bank records and actions · ${live ? `your bank at ${bankInfo.host}` : "the simulated bank (invented data)"} · ${bankInfo.lookupsWeek} lookup${bankInfo.lookupsWeek === 1 ? "" : "s"} this week`,
-        state: half ? "attention" : "active", chip: half ? { text: "Settings incomplete", tone: "warn" } : live ? { text: "✓ Live", tone: "ok" } : { text: "Simulated", tone: "info" },
-        primary: half ? { label: "Set up", run: () => open("bank") } : null,
+        sub: `Bank records and actions · ${none ? "not connected yet" : live ? `your bank at ${bankInfo.host}` : "the simulated bank (invented data)"} · ${bankInfo.lookupsWeek} lookup${bankInfo.lookupsWeek === 1 ? "" : "s"} this week`,
+        state: half || none || failing ? "attention" : "active",
+        chip: none ? { text: "Not connected", tone: "warn" } : failing ? { text: "Can't reach it", tone: "warn" } : half ? { text: "Settings incomplete", tone: "warn" } : live ? { text: "✓ Live", tone: "ok" } : { text: "Simulated", tone: "info" },
+        primary: none || half ? { label: "Set up", run: () => open("bank") } : failing && canManage ? { label: "Reconnect", run: () => call("/api/admin/bank", { action: "check" }, "POST", () => "✓ The bank answered: working.") } : null,
         menu: [{ label: "Settings", run: () => open("bank") }, { label: "Download the OpenAPI file", run: () => window.open("/openapi/bank-connector-v1.yaml") }],
       });
     }
@@ -305,7 +312,7 @@ export default function Integrations() {
         )}
         {adding === "key" && <AddKey busy={busy} onAdd={async (name) => { const j = await call("/api/admin/keys", { name }, "POST", () => "Key created."); if (j) setSecret({ label: "New API key.", value: String(j.key) }); }} />}
         {adding === "webhook" && <AddWebhook events={events} busy={busy} onAdd={async (url, evs) => { const j = await call("/api/admin/webhooks", { url, events: evs }, "POST", () => "Endpoint added."); if (j) setSecret({ label: "Signing secret for the new endpoint.", value: String(j.secret) }); }} />}
-        {!adding && selected === "bank" && bankInfo && <BankPanel b={bankInfo} />}
+        {!adding && selected === "bank" && bankInfo && <BankPanel b={bankInfo} canManage={canManage} busy={busy} act={(body, ok) => call("/api/admin/bank", body, "POST", ok)} />}
         {!adding && selected.startsWith("crm:") && (() => {
           const c = conns.find((x) => `crm:${x.kind}` === selected);
           return c ? <CrmPanel c={c} canManage={canManage} busy={busy} act={(body, ok) => crm(c.kind, body as { mode?: string }, ok)} onReload={() => load()} onConnect={(fields) => connectCrm(c.kind, c.name, fields)} /> : null;
@@ -661,23 +668,46 @@ function EmailPanel({ e, canManage, busy, act, onReload }: {
   );
 }
 
-function BankPanel({ b }: { b: Bank }) {
+function BankPanel({ b, canManage, busy, act }: { b: Bank; canManage: boolean; busy: boolean; act: (body: Record<string, unknown>, ok: (j: Record<string, unknown>) => string | null) => Promise<unknown> }) {
+  const [url, setUrl] = useState("");
+  const [key, setKey] = useState("");
+  const talking = b.source === "client" ? b.host : b.source === "env" ? `${b.host} (from Vercel's settings)` : b.source === "simulated" ? "The simulated bank in this app's database" : "Nobody yet: not connected";
   return (
     <div>
-      <PanelHead letter="B" tile={5} name="Bank Connector" sub={b.mode === "live" ? `Live · your bank at ${b.host}` : "The simulated bank (invented data)"} />
+      <PanelHead letter="B" tile={5} name="Bank Connector" sub={b.mode === "live" ? `Live · your bank at ${b.host}` : b.mode === "none" ? "Not connected yet" : "The simulated bank (invented data)"} />
       <p className="label">How Orchestra reads the bank&apos;s records and asks it to act: one published contract the bank implements once. Every check (identity, ownership, review holds, caps, approvals, confirmation) stays in Orchestra.</p>
       <dl className="summary">
-        <div><dt>Talking to</dt><dd>{b.mode === "live" ? b.host : "The simulated bank in this app's database"}</dd></div>
-        <div><dt>BANK_API_URL</dt><dd>{b.urlSet ? "set" : "not set"}</dd></div>
-        <div><dt>BANK_API_KEY</dt><dd>{b.keySet ? "set" : "not set"}</dd></div>
-        <div><dt>Reference server</dt><dd>{b.referenceServer}</dd></div>
+        <div><dt>Talking to</dt><dd>{talking}</dd></div>
+        {b.own && <div><dt>API key</dt><dd>ending {b.own.keyLast4}, stored encrypted</dd></div>}
+        {b.own && <div><dt>Connected</dt><dd>{when(b.own.connectedAt)} by {b.own.connectedBy}</dd></div>}
+        {b.own && <div><dt>Last check</dt><dd>{b.own.lastError ? `${b.own.lastError} (${when(b.own.lastErrorAt)})` : `working (${when(b.own.lastOkAt)})`}</dd></div>}
+        {b.demo && !b.own && <div><dt>Reference server</dt><dd>{b.referenceServer}</dd></div>}
       </dl>
-      <h4 className="int-lbl">Switch to a real bank</h4>
-      <ol className="dev-list">
-        <li>The bank gives you its base address (for example <span className="ref">https://bank.example/orchestra/v1</span>) and an API key.</li>
-        <li>In Vercel, add <span className="ref">BANK_API_URL</span> and <span className="ref">BANK_API_KEY</span> (Settings, Environment Variables), then redeploy.</li>
-        <li>Remove them to go back to the simulated bank.</li>
-      </ol>
+      {b.own ? (
+        canManage && (
+          <div className="dev-row">
+            <button className="btn" disabled={busy} onClick={() => act({ action: "check" }, () => "✓ The bank answered: working.")}>Check the connection</button>
+            <button className="btn int-danger" disabled={busy} onClick={() => { if (window.confirm("Disconnect the bank? Alexis can't look anything up until it is connected again.")) void act({ action: "disconnect" }, () => "Bank Connector disconnected; the stored key was deleted."); }}>Disconnect</button>
+          </div>
+        )
+      ) : (
+        <>
+          <h4 className="int-lbl">{b.demo ? "Connect a real bank" : "Connect your bank"}</h4>
+          <ol className="dev-list">
+            <li>Your bank&apos;s technical team implements the Bank Connector API (download the OpenAPI file below) and gives you its base address (for example <span className="ref">https://bank.example/orchestra/v1</span>) and an API key.</li>
+            <li>Paste both here. Orchestra checks them with one harmless lookup before saving; the key is stored encrypted and never shown again.</li>
+          </ol>
+          {canManage ? (
+            <div className="int-form">
+              <label><span className="label">Base address</span>
+                <span className="int-input"><input type="url" placeholder="https://bank.example/orchestra/v1" value={url} onChange={(e) => setUrl(e.target.value)} /></span></label>
+              <label><span className="label">API key</span>
+                <span className="int-input"><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></span></label>
+              <button className="btn btn-primary" disabled={busy || !url || !key} onClick={async () => { const j = await act({ action: "connect", url, key }, (r) => `✓ Connected to ${String(r.host)}.`); if (j) { setUrl(""); setKey(""); } }}>Check and connect</button>
+            </div>
+          ) : <p className="label">An operations or IT admin connects the bank.</p>}
+        </>
+      )}
       <a className="btn" href="/openapi/bank-connector-v1.yaml" download>Download the OpenAPI file</a>
     </div>
   );

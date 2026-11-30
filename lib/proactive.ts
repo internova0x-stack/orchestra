@@ -8,6 +8,7 @@ import { parseClock } from "./time.ts";
 import { TZ_OFFSET_HOURS } from "./config.ts";
 import { windowRule } from "./tools/payments.ts";
 import { emitEvent } from "./api/webhooks.ts";
+import { tenantId } from "./tenant.ts";
 
 // Proactive failure messages (Tomi, Nov 23: "build #2"). When the bank reports that a customer's payment failed
 // (Events API: card.declined, transfer.returned, payment.failed_debited), Alexis tells the customer at once, with
@@ -73,7 +74,7 @@ async function compose(sql: Sql, b: BankConnector, type: FailureType, holder: st
     const [tx] = await b.searchCardTransactions(holder, { id: String(d.transaction_id ?? "") });
     if (!tx) return { why: "not_found" };
     // A customer who has reported payments that weren't theirs gets nothing automatic.
-    const [fraud] = await sql`select 1 from disputes where holder_id = ${holder} and reason = 'not_mine' and status in ('open','investigating')`;
+    const [fraud] = await sql`select 1 from disputes where tenant_id = ${tenantId()} and holder_id = ${holder} and reason = 'not_mine' and status in ('open','investigating')`;
     if (fraud) return { why: "fraud" };
     return {
       ref: tx.id,
@@ -117,11 +118,11 @@ export async function notifyFailure(sql: Sql, type: FailureType, data: Record<st
   if (await reviewHeld(b, user.holder_id)) return { sent: false, why: "review_hold" };
   const out = await compose(sql, b, type, user.holder_id, data, rules);
   if ("why" in out) return { sent: false, why: out.why };
-  const [dup] = await sql`select 1 from conversations where proactive->>'type' = ${type} and proactive->>'ref' = ${out.ref}`;
+  const [dup] = await sql`select 1 from conversations where tenant_id = ${tenantId()} and proactive->>'type' = ${type} and proactive->>'ref' = ${out.ref}`;
   if (dup) return { sent: false, why: "duplicate" };
   const cap = rules.num("proactive_daily_cap", 2);
   const [{ n }] = await sql<{ n: number }[]>`
-    select count(*)::int as n from conversations where origin = 'alexis' and typing_user_id = ${user.id} and created_at > ${new Date(now.getTime() - 86_400_000)}`;
+    select count(*)::int as n from conversations where tenant_id = ${tenantId()} and origin = 'alexis' and typing_user_id = ${user.id} and created_at > ${new Date(now.getTime() - 86_400_000)}`;
   if (n >= cap) return { sent: false, why: "daily_cap" };
   const contact = await b.getContact(user.id);
   if (!contact?.phone) return { sent: false, why: "no_phone" };
@@ -129,18 +130,18 @@ export async function notifyFailure(sql: Sql, type: FailureType, data: Record<st
   const held = quietUntil(now, rules);
   const id = randomUUID();
   const text = `Hi ${user.first_name}, this is Alexis, the AI assistant at your bank. ${out.text}`;
-  await sql`insert into conversations (id, typing_user_id, channel, origin, proactive)
-    values (${id}, ${user.id}, 'app', 'alexis', ${sql.json({ type, ref: out.ref, text, send_at: (held ?? now).toISOString(), delivered: !held } as never)})`;
-  await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary)
-    values (${id}, ${`proactive-${id}`}, 'action', 'proactive_message', ${`proactive_message · ${type} · ${out.ref} · ${held ? `held for quiet hours until ${held.toISOString().slice(11, 16)} UTC` : "sent"}`})`;
+  await sql`insert into conversations (tenant_id, id, typing_user_id, channel, origin, proactive)
+    values (${tenantId()}, ${id}, ${user.id}, 'app', 'alexis', ${sql.json({ type, ref: out.ref, text, send_at: (held ?? now).toISOString(), delivered: !held } as never)})`;
+  await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary)
+    values (${tenantId()}, ${id}, ${`proactive-${id}`}, 'action', 'proactive_message', ${`proactive_message · ${type} · ${out.ref} · ${held ? `held for quiet hours until ${held.toISOString().slice(11, 16)} UTC` : "sent"}`})`;
   if (!held) await deliver(sql, id, user.holder_id, user.id, contact.phone, text, type, out.ref, now);
   return held ? { sent: true, conversationId: id, text, heldUntil: held.toISOString() } : { sent: true, conversationId: id, text };
 }
 
 async function deliver(sql: Sql, conversationId: string, holder: string, userId: string, phone: string, text: string, type: string, ref: string, now: Date) {
   const sentTo = `•••• ${phone.replace(/\D/g, "").slice(-4)}`;
-  await sql`insert into outbox (holder_id, user_id, channel, sent_to, body, sent_at, conversation_id) values (${holder}, ${userId}, 'App notification and text message', ${sentTo}, ${text}, ${now}, ${conversationId})`;
-  await sql`update conversations set proactive = proactive || ${sql.json({ delivered: true } as never)}, last_activity = ${now} where id = ${conversationId}`;
+  await sql`insert into outbox (tenant_id, holder_id, user_id, channel, sent_to, body, sent_at, conversation_id) values (${tenantId()}, ${holder}, ${userId}, 'App notification and text message', ${sentTo}, ${text}, ${now}, ${conversationId})`;
+  await sql`update conversations set proactive = proactive || ${sql.json({ delivered: true } as never)}, last_activity = ${now} where tenant_id = ${tenantId()} and id = ${conversationId}`;
   await emitEvent(sql, "customer.notified", { holder_id: holder, user_id: userId, conversation_id: conversationId, kind: type, reference: ref, text, sent_to: sentTo });
 }
 
@@ -148,7 +149,7 @@ async function deliver(sql: Sql, conversationId: string, holder: string, userId:
 export async function deliverDue(sql: Sql, now = new Date()) {
   const due = await sql<{ id: string; typing_user_id: string; proactive: { type: string; ref: string; text: string } }[]>`
     select id, typing_user_id, proactive from conversations
-    where origin = 'alexis' and (proactive->>'delivered')::boolean is not true and (proactive->>'send_at')::timestamptz <= ${now}`;
+    where tenant_id = ${tenantId()} and origin = 'alexis' and (proactive->>'delivered')::boolean is not true and (proactive->>'send_at')::timestamptz <= ${now}`;
   for (const c of due) {
     const u = await bank(sql).getUser(c.typing_user_id);
     const contact = u ? await bank(sql).getContact(u.id) : null;
@@ -162,7 +163,7 @@ export async function notificationsFor(sql: Sql, userId: string, now = new Date(
   await deliverDue(sql, now);
   return sql<{ id: string; text: string; type: string; at: string; replied: boolean }[]>`
     select id, proactive->>'text' as text, proactive->>'type' as type, proactive->>'send_at' as at, jsonb_array_length(messages) > 0 as replied
-    from conversations where origin = 'alexis' and typing_user_id = ${userId} and (proactive->>'delivered')::boolean
+    from conversations where tenant_id = ${tenantId()} and origin = 'alexis' and typing_user_id = ${userId} and (proactive->>'delivered')::boolean
       and created_at > ${new Date(now.getTime() - 7 * 86_400_000)}
     order by created_at desc limit 10`;
 }

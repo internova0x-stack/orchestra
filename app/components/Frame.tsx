@@ -40,14 +40,14 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [toast, setToast] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
-  const [service, setService] = useState<{ alexisOn: boolean; outage: string | null }>({ alexisOn: true, outage: null });
+  const [service, setService] = useState<{ alexisOn: boolean; outage: string | null; paused?: boolean }>({ alexisOn: true, outage: null });
   const [me, setMe] = useState<Me | null>(null);
   // The sidebar folds to its icons; the choice is kept on this device.
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => { try { setCollapsed(localStorage.getItem("orchestra-sidebar") === "collapsed"); } catch {} }, []);
   const toggleSidebar = () => setCollapsed((c) => { try { localStorage.setItem("orchestra-sidebar", c ? "open" : "collapsed"); } catch {} return !c; });
   const [perms, setPerms] = useState<string[]>([]);
-  const outside = path.startsWith("/customer") || path.startsWith("/e/") || path.startsWith("/w/") || path === "/try-widget" || path === "/login" || path === "/signin";
+  const outside = path.startsWith("/customer") || path.startsWith("/back-office") || path.startsWith("/invite/") || path.startsWith("/e/") || path.startsWith("/w/") || path === "/try-widget" || path === "/login" || path === "/signin";
 
   // Who is signed in, and what their role allows. Not signed in: to the sign-in page.
   useEffect(() => {
@@ -191,9 +191,10 @@ export default function Frame({ children }: { children: React.ReactNode }) {
           </header>
           {(!service.alexisOn || service.outage) && (
             <div className="service-bar" role="status">
-              {!service.alexisOn && <span><b>Alexis is switched off.</b> Every customer message waits for the team in Messages.</span>}
+              {service.paused ? <span><b>Orchestra has paused this institution.</b> Alexis isn&apos;t answering: every customer message waits for the team in Messages. Contact the Orchestra team to resume.</span>
+                : !service.alexisOn && <span><b>Alexis is switched off.</b> Every customer message waits for the team in Messages.</span>}
               {service.outage && <span><b>Outage mode is on.</b> Customers see: “{service.outage}”</span>}
-              <Link href="/rules?category=Operations">Change in Rules › Operations</Link>
+              {!service.paused && <Link href="/rules?category=Operations">Change in Rules › Operations</Link>}
             </div>
           )}
           <main className="page">

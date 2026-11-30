@@ -2,6 +2,7 @@ import type { Sql } from "./db.ts";
 import { listCases, type CaseRow } from "./cases.ts";
 import { buildDashboard } from "./dashboard.ts";
 import { Rules } from "./rules.ts";
+import { tenantId } from "./tenant.ts";
 
 // Platform fee plus usage (Tomi, Nov 23): what an institution pays Orchestra each month, worked out from the
 // month's conversations and the plan on the Rules screen ("Billing", sample values). A monthly platform fee covers
@@ -71,7 +72,7 @@ export async function billing(sql: Sql, month?: string | null, now = new Date())
   const [u] = await sql<{ calls: number; i: string; o: string; cr: string; cw: string }[]>`
     select count(*)::int as calls, coalesce(sum(input_tokens),0)::text as i, coalesce(sum(output_tokens),0)::text as o,
       coalesce(sum(cache_read_tokens),0)::text as cr, coalesce(sum(cache_write_tokens),0)::text as cw
-    from ai_usage where created_at >= ${start} and created_at < ${end}`;
+    from ai_usage where tenant_id = ${tenantId()} and created_at >= ${start} and created_at < ${end}`;
   const rules = await Rules.load(sql);
   const months = [...new Set([current, ...all.map((r) => monthOf(r.started))])].sort().reverse().slice(0, 12);
   return {

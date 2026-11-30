@@ -3,6 +3,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import postgres from "postgres";
+import { walled } from "../lib/wall.ts";
 import { randomUUID } from "node:crypto";
 import { seed } from "../lib/seed.ts";
 import { runTool, type StreamEvent, type ToolCtx, type ToolResult } from "../lib/tools.ts";
@@ -15,7 +16,8 @@ import { DATA_KINDS, dataKindOf } from "../lib/dataAccess.ts";
 import { RULE_SET } from "../lib/ruleSet.ts";
 
 const url = process.env.TEST_DATABASE_URL;
-const sql = url ? postgres(url, { prepare: false, onnotice: () => {} }) : null;
+// Behind the database wall (lib/wall.ts), as the app runs: every query sees only the demo client.
+const sql = url ? walled(postgres(url, { prepare: false, onnotice: () => {} })) : null;
 const skip = !sql && "TEST_DATABASE_URL not set";
 after(async () => { await sql?.end(); });
 

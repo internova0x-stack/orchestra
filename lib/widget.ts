@@ -5,6 +5,7 @@ import { openConversation } from "./api/channel.ts";
 import { bank } from "./bank/index.ts";
 import { Rules } from "./rules.ts";
 import { openCreds, sealCreds } from "./crm/credentials.ts";
+import { tenantId, useTenant, acrossClients } from "./tenant.ts";
 
 // The website chat widget (Tomi, Nov 25: "build the chat widget"). A bank pastes one script tag on its website or in
 // its app's web view (public/widget.js). The script puts a button in the corner and opens the chat in a frame served
@@ -18,7 +19,7 @@ import { openCreds, sealCreds } from "./crm/credentials.ts";
 
 export interface Widget {
   key: string; title: string; colour: string; origins: string[];
-  secret_sealed: string | null; secret_last4: string | null; live: boolean; updated_at: string;
+  secret_sealed: string | null; secret_last4: string | null; live: boolean; updated_at: string; tenant_id: string;
 }
 
 export const DEFAULT_TITLE = "Support";
@@ -27,15 +28,18 @@ export const DEFAULT_COLOUR = "#4F3BF3";
 export const TOKEN_MAX_SECONDS = 3600;
 
 export async function widget(sql: Sql): Promise<Widget | null> {
-  const [w] = await sql<Widget[]>`select key, title, colour, origins, secret_sealed, secret_last4, live, updated_at from chat_widget where id = 1`;
+  const [w] = await sql<Widget[]>`select key, title, colour, origins, secret_sealed, secret_last4, live, updated_at, tenant_id from chat_widget where tenant_id = ${tenantId()}`;
   return w ?? null;
 }
 
 /** The widget by its public key, only while it's live. */
-export async function liveWidget(sql: Sql, key: string): Promise<Widget | null> {
+async function liveWidgetAcross(sql: Sql, key: string): Promise<Widget | null> {
   if (!/^wk_[A-Za-z0-9_-]{8,64}$/.test(key)) return null;
-  const w = await widget(sql);
-  return w && w.live && w.key === key ? w : null;
+  // Across all clients: the key is how a widget request's client is found.
+  const [w] = await sql<Widget[]>`select key, title, colour, origins, secret_sealed, secret_last4, live, updated_at, tenant_id from chat_widget where key = ${key}`;
+  if (!(w && w.live)) return null;
+  useTenant(w.tenant_id, "widget key");
+  return w;
 }
 
 /** For the API page. The signing secret itself is never sent back, only its last 4. */
@@ -78,9 +82,9 @@ export async function saveWidget(sql: Sql, staff: StaffUser, input: { title?: un
   if (!o.ok) return o;
   const was = await widget(sql);
   if (was) {
-    await sql`update chat_widget set title = ${title}, colour = ${colour.toUpperCase()}, origins = ${o.origins}, updated_at = now() where id = 1`;
+    await sql`update chat_widget set title = ${title}, colour = ${colour.toUpperCase()}, origins = ${o.origins}, updated_at = now() where tenant_id = ${tenantId()}`;
   } else {
-    await sql`insert into chat_widget (id, key, title, colour, origins) values (1, ${newKey()}, ${title}, ${colour.toUpperCase()}, ${o.origins})`;
+    await sql`insert into chat_widget (tenant_id, key, title, colour, origins) values (${tenantId()}, ${newKey()}, ${title}, ${colour.toUpperCase()}, ${o.origins})`;
   }
   await log(sql, `Website chat · ${was ? "settings saved" : "set up"}: "${title}", ${o.origins.length ? o.origins.join(", ") : "no websites yet"}`, staff.name);
   return { ok: true as const };
@@ -91,7 +95,7 @@ export async function newSigningSecret(sql: Sql, staff: StaffUser) {
   const w = await widget(sql);
   if (!w) return { ok: false as const, error: "Set up the widget first." };
   const secret = `wsec_${randomBytes(24).toString("base64url")}`;
-  await sql`update chat_widget set secret_sealed = ${sealCreds({ secret })}, secret_last4 = ${secret.slice(-4)}, updated_at = now() where id = 1`;
+  await sql`update chat_widget set secret_sealed = ${sealCreds({ secret })}, secret_last4 = ${secret.slice(-4)}, updated_at = now() where tenant_id = ${tenantId()}`;
   await log(sql, `Website chat · ${w.secret_sealed ? "signing secret replaced (the old one no longer works)" : "signing secret created"}`, staff.name);
   return { ok: true as const, secret };
 }
@@ -99,7 +103,7 @@ export async function newSigningSecret(sql: Sql, staff: StaffUser) {
 export async function setWidgetLive(sql: Sql, staff: StaffUser, live: boolean) {
   const w = await widget(sql);
   if (!w) return { ok: false as const, error: "Set up the widget first." };
-  await sql`update chat_widget set live = ${live}, updated_at = now() where id = 1`;
+  await sql`update chat_widget set live = ${live}, updated_at = now() where tenant_id = ${tenantId()}`;
   await log(sql, `Website chat · ${live ? "live: the chat opens on the listed websites" : "paused: the chat button no longer appears"}`, staff.name);
   return { ok: true as const };
 }
@@ -107,14 +111,14 @@ export async function setWidgetLive(sql: Sql, staff: StaffUser, live: boolean) {
 /** Removes the widget and its key: the script tag stops working everywhere. Conversations stay. */
 export async function removeWidget(sql: Sql, staff: StaffUser) {
   const w = await widget(sql);
-  await sql`delete from chat_widget`;
+  await sql`delete from chat_widget where tenant_id = ${tenantId()}`;
   if (w) await log(sql, "Website chat · removed: its script tag no longer works", staff.name);
   return { ok: true as const };
 }
 
 async function log(sql: Sql, summary: string, staff: string) {
-  await sql`insert into audit_log (tool_use_id, kind, tool, summary, staff)
-    values (${`widget-${Date.now()}-${randomBytes(3).toString("hex")}`}, 'action', 'widget', ${summary.slice(0, 500)}, ${staff})`;
+  await sql`insert into audit_log (tenant_id, tool_use_id, kind, tool, summary, staff)
+    values (${tenantId()}, ${`widget-${Date.now()}-${randomBytes(3).toString("hex")}`}, 'action', 'widget', ${summary.slice(0, 500)}, ${staff})`;
 }
 
 // ---------------------------------------------------------------- signed-in customers
@@ -176,7 +180,7 @@ export async function startConversation(sql: Sql, w: Widget, input: { token?: un
   const rules = await Rules.load(sql);
   const max = rules.num("widget_conversations_per_hour", 10);
   const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from conversations
-    where widget_visitor = ${input.visitor} and created_at > now() - interval '1 hour'`;
+    where tenant_id = ${tenantId()} and widget_visitor = ${input.visitor} and created_at > now() - interval '1 hour'`;
   if (n >= max) return { ok: false, error: "too_many" };
   let customer: string | null = null;
   let signedIn: string | null = null;
@@ -194,13 +198,16 @@ export async function startConversation(sql: Sql, w: Widget, input: { token?: un
     ...(customer ? { verified_user_id: customer } : {}),
   });
   if ("error" in opened) return { ok: false, error: "bad_token" };
-  await sql`update conversations set widget_visitor = ${input.visitor} where id = ${opened.conversation_id}`;
+  await sql`update conversations set widget_visitor = ${input.visitor} where tenant_id = ${tenantId()} and id = ${opened.conversation_id}`;
   return { ok: true, conversation_id: opened.conversation_id, greeting: opened.greeting, signedIn };
 }
 
 /** Whether this conversation was started by the widget (the only ones its routes may touch). */
 export async function isWidgetConversation(sql: Sql, id: string): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
-  const [c] = await sql<{ origin: string | null }[]>`select origin from conversations where id = ${id} and mode = 'customer'`;
+  const [c] = await sql<{ origin: string | null }[]>`select origin from conversations where tenant_id = ${tenantId()} and id = ${id} and mode = 'customer'`;
   return c?.origin === "widget";
 }
+
+/** Across all clients (lib/tenant.ts acrossClients): liveWidget is how a request's client is found, or sets the database up. */
+export const liveWidget: typeof liveWidgetAcross = (...a) => acrossClients(() => liveWidgetAcross(...a));
