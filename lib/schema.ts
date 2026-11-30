@@ -972,6 +972,52 @@ do $$ declare t record; begin
   end loop;
 exception when others then raise notice 'database wall not set up: %', sqlerrm;
 end $$;
+-- The back office (Phase 2, docs/BACK-OFFICE.md), step 1: the Orchestra team's own accounts, sessions, sign-in attempts and
+-- the access log. They belong to no client, and the role the banks' requests run as can't read them at all.
+create table if not exists ops_users (
+  id text primary key,
+  name text not null,
+  email text not null unique,
+  role text not null check (role in ('owner','onboarding','support','finance')),
+  password_hash text,
+  must_change boolean not null default false,
+  active boolean not null default true,
+  created_by text,
+  created_at timestamptz not null default now(),
+  last_login_at timestamptz
+);
+create table if not exists ops_sessions (
+  token_hash text primary key,
+  ops_user_id text not null references ops_users(id) on delete cascade,
+  user_agent text,
+  created_at timestamptz not null default now(),
+  last_seen timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+create table if not exists ops_login_attempts (
+  id bigserial primary key,
+  email text not null,
+  ok boolean not null,
+  at timestamptz not null default now()
+);
+create index if not exists ops_login_attempts_email on ops_login_attempts (email, at);
+create table if not exists ops_access_log (
+  id bigserial primary key,
+  ops_user_id text,
+  who text not null,
+  action text not null,
+  tenant_id text references tenants(id) on delete set null,
+  detail text,
+  at timestamptz not null default now()
+);
+create index if not exists ops_access_log_at on ops_access_log (at desc);
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
+    revoke all on ops_users, ops_sessions, ops_login_attempts, ops_access_log from orchestra_tenant;
+    revoke all on sequence ops_login_attempts_id_seq, ops_access_log_id_seq from orchestra_tenant;
+  end if;
+exception when others then raise notice 'back office tables not closed to orchestra_tenant: %', sqlerrm;
+end $$;
 
 `;
 

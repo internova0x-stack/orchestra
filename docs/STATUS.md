@@ -573,6 +573,19 @@ handed out twice. With the demo bank alone, Reset behaves exactly as before. Che
 and Reset demo in the built app with a second institution present (its conversation kept, the demo's cleared).
 This completes Phase 1 of docs/MULTI-TENANCY.md. Next in the plan: Phase 2, the back office.
 
+## Back office, step 1: the Orchestra team's sign-in and roles (Dec 1, Tomi: "Yes, start step 1")
+
+The back office at `/back-office` is the Orchestra team's own place, with its own accounts, separate from every bank's
+support console: a console account can't open it and a back-office account isn't a console account. Four roles: Owner,
+Onboarding, Support and Finance. The first Owner can only be created by someone signed in to the console as an operations
+admin of the Demo bank, and only once. Owners add the rest of the Orchestra team (a temporary password shown once,
+replaced at first sign-in), change roles, switch people off and reset passwords; there is always at least one Owner.
+Sessions end after 4 hours idle or 24 hours; five wrong passwords lock the email for 15 minutes. The access log records
+every sign-in, failed sign-in, sign-out, password change and team change. The banks' database role can't read any of the
+back office's tables. Checked: a new test (154 pass), the build, and in a browser (the page before set-up, the first Owner
+created after signing in to the console, a Support member added with a temporary password, the team list and the access
+log). Next: step 2, clients.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

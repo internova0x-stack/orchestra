@@ -1,9 +1,9 @@
-# The back office (Phase 2 of the shared platform plan) — PREVIEW, not yet agreed
+# The back office (Phase 2 of the shared platform plan)
 
 Decision (Tomi, Dec 1): one shared platform for many clients, with dedicated copies as an enterprise feature (see
 `docs/BACKLOG.md`, "Shared platform and back office"). Phase 1, clients on one platform, is built (`docs/MULTI-TENANCY.md`).
-Phase 2 is the back office: the Orchestra team's own place to set clients up and watch over them. Each phase is previewed
-and agreed before it is built; this is the preview. Nothing here is built yet.
+Phase 2 is the back office: the Orchestra team's own place to set clients up and watch over them. Previewed and agreed by
+Tomi on Dec 1 ("Yes, start step 1"), with the decisions recorded at the end.
 
 ## Who uses it, and what it never shows
 
@@ -20,9 +20,14 @@ Roles (one per person):
 
 ## Steps (each one tested and pushed on its own; the banks' console works as before throughout)
 
-1. **Sign-in and roles for the Orchestra team**: `/back-office` with its own accounts, sessions and password rules (the
-   same strength as the console's), the first Owner set up the same way the console's first admin was, the access log
-   from the start.
+1. **Sign-in and roles for the Orchestra team** (built Dec 1): `/back-office` (outside the console frame) with its own
+   accounts (`ops_users`, roles owner, onboarding, support, finance; `OPS_PERMISSIONS` in `lib/backoffice/auth.ts`,
+   checked by `requireOps` on every back-office route), sessions (`ops_sessions`, cookie `orc_ops_session`, SameSite=Strict,
+   4 hours idle or 24 hours), sign-in attempts (5 wrong in 15 minutes lock the email) and the access log (`ops_access_log`).
+   The first Owner only by a Demo bank operations admin signed in to the console, and only while there is none. Owners add,
+   change, switch off and reset Orchestra team members (temporary passwords, changed at first sign-in; an Owner always
+   remains). These tables belong to no client and are closed to the banks' database role; back-office queries run across
+   clients. Routes: `/api/back-office/auth`, `/team`, `/team/{id}`, `/log`.
 2. **Clients**: the list of clients (name, kind, markets, plan, shared or dedicated, status: onboarding, listening, live,
    paused) and a page per client; add a client; pause or resume one (a paused client's Alexis stops answering and its
    console shows why).
@@ -42,11 +47,11 @@ Roles (one per person):
 
 Then Phase 3 (dedicated copies reporting their figures here).
 
-## Decisions for Tomi before building
+## Decisions (Tomi, Dec 1)
 
-1. **Customer conversations in the back office.** Recommended: hidden; an Owner can open one only with a written reason,
-   which is logged and shown to that bank's admins. Alternative: never shown at all (figures only).
-2. **The first-admin invite.** Recommended: the back office shows the one-use link to copy and send yourself (works today).
-   Alternative: Orchestra emails it (needs the email service set up with a real address first).
-3. **Where it lives.** Recommended: `/back-office` on the same site, with its own sign-in. Alternative: its own address
-   (for example back-office.yourdomain.com), which needs a domain set up in Vercel.
+1. **Customer conversations:** hidden; an Owner can open one only with a written reason, which is logged and shown to that
+   bank's admins.
+2. **The first-admin invite:** the back office shows the one-use link to copy and send.
+3. **Where it lives:** `/back-office` on the same site, with its own sign-in.
+4. **The first Owner** (a build decision, step 1): created only by someone signed in to the console as an operations admin
+   of the Demo bank (the Orchestra team's own), and only while the back office has no Owner. A first visitor can't claim it.
