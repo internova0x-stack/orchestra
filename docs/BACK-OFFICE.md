@@ -64,8 +64,8 @@ Roles (one per person):
    Admins and Finance (Finance sees only this). Viewing it is in the access log.
 7. **The access log** (built Dec 1): `lib/backoffice/access.ts`. Each institution's operations admins see what the Orchestra
    team did at their institution on their Team page ("Orchestra team access", console permission `orchestra_access_view`,
-   `/api/orchestra-access`). An Owner reads a customer conversation only after writing a reason (back office permission
-   `conversations_open`, Owners only; `/api/back-office/clients/{id}/conversations`): first a list with no content (when,
+   `/api/orchestra-access`). An Owner or Admin reads a customer conversation only after writing a reason (back office permission
+   `conversations_open`, Owners and Admins (Tomi, Dec 1: "admins should be able to read conversations"); `/api/back-office/clients/{id}/conversations`): first a list with no content (when,
    channel, category, status), then one conversation with its activity; both are logged with the reason and the
    institution's admins see them.
 

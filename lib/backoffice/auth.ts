@@ -15,7 +15,7 @@ export type OpsRole = (typeof OPS_ROLES)[number];
 export const OPS_ROLE_NAME: Record<OpsRole, string> = { owner: "Owner", admin: "Admin", support: "Support", finance: "Finance" };
 export const OPS_ROLE_ABOUT: Record<OpsRole, string> = {
   owner: "Everything, and the only role that can make someone an Owner or change an Owner's account.",
-  admin: "Everything an Owner does (clients, onboarding, usage and billing, the Orchestra team, the access log), except making someone an Owner, changing an Owner's account or reading a customer conversation.",
+  admin: "Everything an Owner does (clients, onboarding, usage and billing, the Orchestra team, the access log), except making someone an Owner or changing an Owner's account.",
   support: "Reads figures and issues for every client; changes nothing.",
   finance: "Reads usage and billing for every client.",
 };
@@ -30,8 +30,9 @@ export const OPS_PERMISSIONS = {
   access_log_view: ["owner", "admin"],
   /** Making someone an Owner, or changing, switching off or resetting an Owner's account (Tomi, Dec 1). */
   owners_manage: ["owner"],
-  /** Reading a client's customer conversation, with a written reason the client's admins see (Tomi, Dec 1). */
-  conversations_open: ["owner"],
+  /** Reading a client's customer conversation, with a written reason the client's admins see (Tomi, Dec 1: Owners, then
+   * "admins should be able to read conversations"). */
+  conversations_open: ["owner", "admin"],
 } satisfies Record<string, OpsRole[]>;
 export type OpsPermission = keyof typeof OPS_PERMISSIONS;
 export const opsCan = (role: OpsRole, p: OpsPermission) => (OPS_PERMISSIONS[p] as readonly OpsRole[]).includes(role);

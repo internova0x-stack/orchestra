@@ -646,6 +646,11 @@ institution pays its AI provider) and Orchestra's margin; with totals per curren
 Owners, Admins and Finance see it; Finance sees only this. Viewing it is in the access log. Checked: a new test (two
 institutions, two currencies; each bill equals its own Plan and usage; 160 pass), the build, and in a browser as Finance.
 
+## Back office: Admins read conversations too (Dec 1, Tomi: "admins should be able to read conversations")
+
+Admins, like Owners, can read an institution's customer conversation, always after writing a reason that is logged and
+shown to the institution's admins. Support and Finance still can't.
+
 ## Back office, step 7: the access log (Dec 1). Phase 2 complete.
 
 Each institution's operations admins now see, on their Team page, what the Orchestra team did at their institution: who

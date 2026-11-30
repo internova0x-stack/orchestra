@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Owners only, always with a written reason (logged and shown to the client's admins): { reason } lists the client's
+ * Owners and Admins, always with a written reason (logged and shown to the client's admins): { reason } lists the client's
  * conversations without their content; { reason, id } reads one.
  */
 async function handlePOST(req: Request, { params }: { params: Promise<{ id: string }> }) {

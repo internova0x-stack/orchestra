@@ -5,7 +5,7 @@ import { logAccess, type OpsUser } from "./auth.ts";
 
 // The access log (docs/BACK-OFFICE.md, step 7). Every back-office action already writes `ops_access_log`; here:
 // - each institution's operations admins read the entries about their institution in their own console;
-// - an Owner reads a customer conversation only after writing a reason (Tomi, Dec 1: "Hidden, Owner can open"): first a
+// - an Owner or Admin reads a customer conversation only after writing a reason (Tomi, Dec 1): first a
 //   list with no content (when, channel, status, category), then one conversation; both are logged with the reason, and
 //   the institution's admins see them.
 
@@ -19,7 +19,7 @@ export async function orchestraAccessHere(sql: Sql, limit = 100) {
     select id, who, action, detail, at from ops_access_log where tenant_id = ${t} order by id desc limit ${Math.min(Math.max(limit, 1), 500)}`);
 }
 
-/** An Owner, with a reason, lists a client's conversations: when, channel, status and category only, never content. */
+/** An Owner or Admin, with a reason, lists a client's conversations: when, channel, status and category only, never content. */
 export async function listConversationsFor(sql: Sql, by: OpsUser, tenant: string, reason: unknown) {
   const why = cleanReason(reason);
   if (why.length < REASON_MIN) return { ok: false as const, error: "Write why you need to look (at least a few words). The client's admins will see it." };
@@ -33,7 +33,7 @@ export async function listConversationsFor(sql: Sql, by: OpsUser, tenant: string
   };
 }
 
-/** An Owner, with a reason, reads one conversation of a client: what was said and the activity. Logged with the reason. */
+/** An Owner or Admin, with a reason, reads one conversation of a client: what was said and the activity. Logged with the reason. */
 export async function readConversationFor(sql: Sql, by: OpsUser, tenant: string, id: string, reason: unknown) {
   const why = cleanReason(reason);
   if (why.length < REASON_MIN) return { ok: false as const, error: "Write why you need to look (at least a few words). The client's admins will see it." };

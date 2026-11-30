@@ -158,7 +158,7 @@ function OrchestraAccess() {
   return (
     <>
       <h3 className="dev-h">Orchestra team access</h3>
-      <p className="label">What the Orchestra team did for your institution in its back office, including any customer conversation one of its Owners read, and the reason they gave.</p>
+      <p className="label">What the Orchestra team did for your institution in its back office, including any customer conversation one of its Owners or Admins read, and the reason they gave.</p>
       {entries.length === 0 ? <p className="label">Nothing yet.</p> : (
         <div className="team-wrap">
           <table className="bo-table">

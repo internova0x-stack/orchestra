@@ -407,7 +407,7 @@ function ClientPanel({ c, act0, issues, canRead, canManage, kindName, statuses, 
       {!editing && act0 && <ClientFigures a={act0} />}
       {!editing && <Onboarding c={c} canManage={canManage} onLive={onReload} />}
       {!editing && canRead && <ReadConversation c={c} />}
-      <p className="label">Customer conversations aren&apos;t shown here{canRead ? " unless an Owner gives a reason below" : ""}. Opening this page is in the access log.</p>
+      <p className="label">Customer conversations aren&apos;t shown here{canRead ? " unless you give a reason below" : ""}. Opening this page is in the access log.</p>
       {canManage && !editing && (
         c.status === "paused" ? (
           <div className="dev-row"><button className="btn btn-primary" onClick={() => act({ action: "resume" }, `${c.name} resumed: its Alexis answers again.`)}>Resume</button></div>
@@ -667,7 +667,7 @@ function BillingSection() {
 
 interface ConvMeta { id: string; started: string; lastActivity: string; channel: string; status: string; category: string; messages: number }
 
-/** Owners only: read a customer conversation after writing why (logged; the client's admins see it). */
+/** Owners and Admins: read a customer conversation after writing why (logged; the client's admins see it). */
 function ReadConversation({ c }: { c: Client }) {
   const [reason, setReason] = useState("");
   const [list, setList] = useState<ConvMeta[] | null>(null);
@@ -683,7 +683,7 @@ function ReadConversation({ c }: { c: Client }) {
   }
   return (
     <div className="bo-onb">
-      <h4 className="int-lbl">Read a customer conversation (Owners)</h4>
+      <h4 className="int-lbl">Read a customer conversation (Owners and Admins)</h4>
       <p className="label">Only when you need to, for example a complaint or an error to investigate. Write why first: the reason is in the access log and {c.name}&apos;s admins see it in their console.</p>
       <div className="dev-row">
         <input className="filter-input dev-input" placeholder="Why do you need to look?" aria-label="Reason for reading a conversation" value={reason} onChange={(e) => setReason(e.target.value)} />

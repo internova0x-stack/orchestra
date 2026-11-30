@@ -164,7 +164,7 @@ test("back office Admin: every right except making someone an Owner or changing 
   await raw!`delete from ops_users`;
   try {
     for (const p of Object.keys(bo.OPS_PERMISSIONS) as (keyof typeof bo.OPS_PERMISSIONS)[]) {
-      assert.equal(bo.opsCan("admin", p), p !== "owners_manage" && p !== "conversations_open", p);
+      assert.equal(bo.opsCan("admin", p), p !== "owners_manage", p);
       assert.equal(bo.opsCan("owner", p), true, p);
     }
     // An account that had the old Onboarding role becomes an Admin when the app upgrades.
@@ -397,7 +397,7 @@ test("usage and billing: each client's month as its own Plan and usage shows it,
 });
 
 // Step 7 (Dec 1): the access log, and reading a conversation with a reason.
-test("access log: an Owner reads a conversation only with a reason; the client's operations admins see it, no one else does", { skip }, async () => {
+test("access log: an Owner or Admin reads a conversation only with a reason; the client's operations admins see it, no one else does", { skip }, async () => {
   const cl = await import("../lib/backoffice/clients.ts");
   const ac = await import("../lib/backoffice/access.ts");
   const bo = await import("../lib/backoffice/auth.ts");
@@ -415,7 +415,7 @@ test("access log: an Owner reads a conversation only with a reason; the client's
     await raw!`insert into audit_log (tenant_id, conversation_id, kind, tool, summary) values (${T}, ${conv}, 'lookup', 'list_transactions', 'list_transactions · 2 found')`;
 
     // Owners only; never without a reason.
-    assert.ok(bo.opsCan("owner", "conversations_open") && !bo.opsCan("admin", "conversations_open") && !bo.opsCan("support", "conversations_open"));
+    assert.ok(bo.opsCan("owner", "conversations_open") && bo.opsCan("admin", "conversations_open") && !bo.opsCan("support", "conversations_open") && !bo.opsCan("finance", "conversations_open"));
     assert.match((await ac.listConversationsFor(sql!, owner, T, "check")).error!, /Write why/);
     // The list has no content.
     const list = await ac.listConversationsFor(sql!, owner, T, "Customer complaint about a double charge");
