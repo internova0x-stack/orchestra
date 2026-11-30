@@ -54,3 +54,14 @@ export function useTenant(tenant: string | null | undefined, source: string): vo
   s.tenant = t;
   s.source = s.source ?? source;
 }
+
+// Lookups that must see every client: the ones that find out which client a request belongs to (sign-in, an API key,
+// the widget key, the email's inbound secret, a connector's webhook token, the email form link) and setting up or
+// resetting the database. Inside `acrossClients` the database wall (lib/wall.ts) is not applied.
+const across = new AsyncLocalStorage<boolean>();
+export function acrossClients<T>(fn: () => T): T {
+  return across.run(true, fn);
+}
+export function isAcrossClients(): boolean {
+  return across.getStore() === true;
+}

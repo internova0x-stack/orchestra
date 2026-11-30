@@ -65,8 +65,17 @@ systems behind their Bank Connector.
    without a connector is refused ("not connected"), never shown the simulated bank. Orchestra's own records no longer
    have database links to the simulated bank's tables (24 dropped). Still to come for real clients: names in Messages
    and the proof download read the customer from the simulated bank's tables (they come back empty for a real client).
-5. **A second wall in the database:** row-level security on every client table, set per transaction, so a query that
-   forgets its client finds nothing; plus a test that scans the code for client tables queried without a client.
+5. **A second wall in the database** (built Dec 1): row-level security on the 32 client tables (policy `client_wall`
+   for the role `orchestra_tenant`: rows whose tenant_id equals the transaction's `orchestra.tenant`; a row written
+   without a client takes it). `db()` is `walled(postgres(...))` (lib/wall.ts): each top-level query runs in a short
+   transaction that sets the request's client and switches to that role (nested fragments still work; `sql.begin` and
+   `sql.unsafe` too). `acrossClients(fn)` (lib/tenant.ts) skips it, only for the lookups that find a request's client
+   (sign-in, sessions, login attempts, first setup, the email-taken check, API keys, widget key, email inbound secret,
+   connector webhook token, email form link) and for setup / Reset demo; a query must be awaited inside it. If the
+   database won't let the app use the role (a restricted host), the wall stays off, says so once in the logs, and the
+   app works as before. Tests: the whole suite runs behind the wall; a wall test; a code scan of every string and
+   template literal that touches a client table without naming tenant_id (with a short list of the lookups above).
+   Found on the way: `lib/tools/watching.ts` read a case's owner with plain SQL strings that named no client (fixed).
 6. **The demo stays the demo:** Reset demo resets only the demo client.
 
 Then Phase 2 (the back office) and Phase 3 (dedicated copies reporting to it).

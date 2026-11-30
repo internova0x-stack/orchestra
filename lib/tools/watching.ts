@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, refuse, type Tier, type ToolCtx, type ToolResult } from "../toolkit.ts";
 import type { Rules } from "../rules.ts";
 import { currentStatus, watch, type WatchKind } from "../updates.ts";
+import { tenantId } from "../tenant.ts";
 
 // Use case 17: Alexis can watch a case the customer is waiting on (cases Alexis opens are watched
 // automatically) and tell them they'll be updated without having to ask.
@@ -12,11 +13,11 @@ const watchInput = z.object({
 });
 
 const OWNER = {
-  reversal: "select holder_id as owner from reversals where reference = $1",
-  recall: "select business_id as owner from recalls where reference = $1",
-  dispute: "select holder_id as owner from disputes where reference = $1",
-  deferral: "select holder_id as owner from deferral_requests where reference = $1",
-  case: "select business_id as owner from escalations where reference = $1",
+  reversal: "select holder_id as owner from reversals where tenant_id = $2 and reference = $1",
+  recall: "select business_id as owner from recalls where tenant_id = $2 and reference = $1",
+  dispute: "select holder_id as owner from disputes where tenant_id = $2 and reference = $1",
+  deferral: "select holder_id as owner from deferral_requests where tenant_id = $2 and reference = $1",
+  case: "select business_id as owner from escalations where tenant_id = $2 and reference = $1",
 } as const;
 
 export const watchCase = {
@@ -30,7 +31,7 @@ export const watchCase = {
     const kind = input.kind as WatchKind;
     const reference = kind === "verification" ? user.business_id : input.reference.trim().toUpperCase();
     if (kind !== "verification") {
-      const rows = (await ctx.sql.unsafe(OWNER[kind as keyof typeof OWNER], [reference])) as unknown as { owner: string }[];
+      const rows = (await ctx.sql.unsafe(OWNER[kind as keyof typeof OWNER], [reference, tenantId()])) as unknown as { owner: string }[];
       if (rows[0]?.owner !== user.business_id) return refuse(ctx, "watch_case", input, "No case with that reference on this account.", "case not found");
     }
     const status = await currentStatus(ctx.sql, kind, reference);

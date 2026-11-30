@@ -5,7 +5,7 @@ import { openConversation, sendToAlexis, type ChannelReply } from "../api/channe
 import { loadConversation } from "../session.ts";
 import { storeForTeam } from "../agent.ts";
 import { postmark, postmarkReady, practiceRecords, type DnsRecord, type OutgoingEmail } from "./provider.ts";
-import { tenantId, useTenant } from "../tenant.ts";
+import { tenantId, useTenant, acrossClients } from "../tenant.ts";
 
 // The email channel (Tomi, Nov 23: "email connections can be done now"; "Forward and send"). A bank forwards its
 // support address to Orchestra's private inbound address; Orchestra replies from that address once its domain's DNS
@@ -133,7 +133,7 @@ async function log(sql: Sql, conversationId: string | null, kind: "action" | "er
 }
 
 /** Whether a call to the inbound address carries the channel's secret. */
-export async function inboundSecretOk(sql: Sql, secret: string): Promise<boolean> {
+async function inboundSecretOkAcross(sql: Sql, secret: string): Promise<boolean> {
   if (!secret) return false;
   // Across all clients: the secret in the inbound address is how an email's client is found.
   const [c] = await sql<{ inbound_secret: string; tenant_id: string }[]>`select inbound_secret, tenant_id from email_channel where inbound_secret = ${secret}`;
@@ -314,7 +314,7 @@ export async function practiceIncoming(sql: Sql, input: { from: string; subject:
 
 // ---------------------------------------------------------------- the private form page (/e/<token>)
 
-export async function conversationForLink(sql: Sql, t: string) {
+async function conversationForLinkAcross(sql: Sql, t: string) {
   if (!t || t.length < 16) return null;
   const [conv] = await sql<{ id: string; tenant_id: string }[]>`select id, tenant_id from conversations where email_link_token = ${t} and email_link_expires > now()`;
   if (!conv) return null;
@@ -327,3 +327,9 @@ export async function conversationForLink(sql: Sql, t: string) {
     : null;
   return { id: conv.id, need };
 }
+
+/** Across all clients (lib/tenant.ts acrossClients): inboundSecretOk is how a request's client is found, or sets the database up. */
+export const inboundSecretOk: typeof inboundSecretOkAcross = (...a) => acrossClients(() => inboundSecretOkAcross(...a));
+
+/** Across all clients (lib/tenant.ts acrossClients): conversationForLink is how a request's client is found, or sets the database up. */
+export const conversationForLink: typeof conversationForLinkAcross = (...a) => acrossClients(() => conversationForLinkAcross(...a));

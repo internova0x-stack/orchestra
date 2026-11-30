@@ -3,6 +3,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import postgres from "postgres";
+import { walled } from "../lib/wall.ts";
 import { randomUUID } from "node:crypto";
 import { seed } from "../lib/seed.ts";
 import { runTool, respondBy, AWAITING_IDENTITY, AWAITING_CODE, type StreamEvent, type ToolCtx, type ToolResult } from "../lib/tools.ts";
@@ -22,7 +23,8 @@ import { runTurn, operations } from "../lib/agent.ts";
 import { staffUser } from "../lib/staff.ts";
 
 const url = process.env.TEST_DATABASE_URL;
-const sql = url ? postgres(url, { prepare: false, onnotice: () => {} }) : null;
+// Behind the database wall (lib/wall.ts), as the app runs: every query sees only the demo client.
+const sql = url ? walled(postgres(url, { prepare: false, onnotice: () => {} })) : null;
 const skip = !sql && "TEST_DATABASE_URL not set";
 
 after(async () => {
@@ -482,7 +484,9 @@ test("S2: no tool can add or change a beneficiary, contact details, or approve v
 
 test("first run: two visitors at once on an empty database seed it exactly once", { skip }, async () => {
   const { ensureSeeded } = await import("../lib/seed.ts");
-  await sql!.unsafe(`drop schema public cascade; create schema public;`);
+  // Setting the database up is outside the wall (lib/wall.ts), as in the app.
+  const { acrossClients } = await import("../lib/tenant.ts");
+  await acrossClients(async () => await sql!.unsafe(`drop schema public cascade; create schema public;`));
   (globalThis as { __orchestraReady?: unknown }).__orchestraReady = undefined;
   const other = postgres(url!, { prepare: false, onnotice: () => {} });
   try {

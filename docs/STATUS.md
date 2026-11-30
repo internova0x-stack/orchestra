@@ -549,6 +549,20 @@ bank through its own connector), 150 pass, the build, and in a browser (the pane
 a plain message). Still to come for real clients: customer names in Messages and the proof download read the simulated
 bank. Next: step 5, the second wall in the database.
 
+## Clients on one platform, step 5: the second wall in the database (Dec 1)
+
+The database itself now keeps each institution's records apart: every query the app makes runs as a restricted
+database role that can only see and write rows of the institution the request belongs to, so even a query that forgets
+to say which institution finds nothing of anyone else's. The only lookups that see every institution are the ones that
+work out who is asking (sign-in, an API key, the website chat's key, the support email's address, a helpdesk's address,
+the email link) and setting up or resetting the database. If a database host doesn't allow the restricted role, the wall
+switches itself off (one line in the logs) and the app works exactly as before. A new test scans all the code for queries
+on an institution's records that don't name the institution; it found one (watching a case read its owner without
+naming the institution), now fixed. Checked: the whole test suite now runs behind the wall (152 pass), a wall test, the
+scan (and that it catches a planted mistake), a restricted database user (wall off, app working), the build, and the
+built app with the wall on (sign-in, Messages, Cases, Rules with an edit, Team, Dashboard, Plan and usage, API page,
+website chat, Reset demo; each request in 10 to 30 ms locally). Next: step 6, Reset demo resets only the demo bank.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

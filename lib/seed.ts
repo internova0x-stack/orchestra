@@ -3,6 +3,7 @@ import type { Sql } from "./db.ts";
 import { SCHEMA, TABLES_TO_WIPE } from "./schema.ts";
 import { RETIRED_RULES, RULE_MARKETS, RULE_SET, SEED_OVERRIDES } from "./ruleSet.ts";
 import { fromLocal, lastWeekday, local, subtractBusinessDays } from "./time.ts";
+import { acrossClients } from "./tenant.ts";
 
 // The simulated bank. Every date is an offset from `now`, so "inside its window" and "late" stay
 // true on whatever day the demo runs. The records named in docs/TESTS.md are fixed; the rest is
@@ -204,7 +205,7 @@ function feesAndConversions(now: Date, transfers: Transfer[]) {
 }
 
 /** Wipe everything and load the starting data. Used by Reset demo and on first run. */
-export async function seed(sql: Sql, now = new Date()) {
+async function seedAcross(sql: Sql, now = new Date()) {
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(4207)`;
     await tx.unsafe(SCHEMA);
@@ -321,7 +322,7 @@ export const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).update(JSON.st
  * request behind them, so the common case is one quick read: the schema version is current and the
  * bank is seeded, nothing to do.
  */
-export function ensureSeeded(sql: Sql): Promise<void> {
+function ensureSeededAcross(sql: Sql): Promise<void> {
   if (!ready.__orchestraReady) {
     ready.__orchestraReady = (async () => {
       try {
@@ -651,3 +652,9 @@ async function setRuleMarkets(tx: any) {
     await tx`update rules set markets = ${markets} where id = ${id}`;
   }
 }
+
+/** Across all clients (lib/tenant.ts acrossClients): seed is how a request's client is found, or sets the database up. */
+export const seed: typeof seedAcross = (...a) => acrossClients(() => seedAcross(...a));
+
+/** Across all clients (lib/tenant.ts acrossClients): ensureSeeded is how a request's client is found, or sets the database up. */
+export const ensureSeeded: typeof ensureSeededAcross = (...a) => acrossClients(() => ensureSeededAcross(...a));

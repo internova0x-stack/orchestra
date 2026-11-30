@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { Sql } from "./db.ts";
-import { tenantId, useTenant } from "./tenant.ts";
+import { tenantId, useTenant, acrossClients } from "./tenant.ts";
 
 // Console sign-in and roles (Tomi, Nov 23: "build the roles and log in"). Each member of the bank's team has their
 // own account (email and password) and one role; what they can see and do follows the role, checked on the server
@@ -87,13 +87,13 @@ async function log(sql: Sql, staff: string | null, summary: string, kind: "ident
 
 /** True until the first account with a password exists: the sign-in page then offers to create it. Across all clients:
  * it is the platform's first start; later clients get their first admin from the back office. */
-export async function needsSetup(sql: Sql): Promise<boolean> {
+async function needsSetupAcross(sql: Sql): Promise<boolean> {
   const [r] = await sql<{ n: number }[]>`select count(*)::int as n from staff_users where password_hash is not null and active`;
   return r.n === 0;
 }
 
 /** The first account, an operations admin. Only while no account has a password. */
-export async function setupFirstAdmin(sql: Sql, input: { name?: unknown; email?: unknown; password?: unknown }) {
+async function setupFirstAdminAcross(sql: Sql, input: { name?: unknown; email?: unknown; password?: unknown }) {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
   const email = cleanEmail(input.email);
   if (!name || !emailOk(email)) return { ok: false as const, error: "Give your name and a valid email." };
@@ -114,7 +114,7 @@ export async function setupFirstAdmin(sql: Sql, input: { name?: unknown; email?:
 }
 
 /** Sign in: a session token to set as the cookie, or a reason that never says whether the email exists. */
-export async function signIn(sql: Sql, emailRaw: unknown, password: unknown, ua: string | null) {
+async function signInAcross(sql: Sql, emailRaw: unknown, password: unknown, ua: string | null) {
   const email = cleanEmail(emailRaw);
   const generic = { ok: false as const, error: "That email and password don't match an account." };
   if (!email || typeof password !== "string") return generic;
@@ -137,7 +137,7 @@ export async function signIn(sql: Sql, emailRaw: unknown, password: unknown, ua:
   return { ok: true as const, token };
 }
 
-export async function signOut(sql: Sql, token: string | null) {
+async function signOutAcross(sql: Sql, token: string | null) {
   if (token) await sql`delete from staff_sessions where token_hash = ${sha(token)}`;
 }
 
@@ -149,7 +149,7 @@ const tokenFrom = (req: Request) => {
 export { tokenFrom };
 
 /** The signed-in member of the team, or null. Sessions end after 12 hours idle or 7 days. */
-export async function currentStaff(sql: Sql, req: Request): Promise<Staff | null> {
+async function currentStaffAcross(sql: Sql, req: Request): Promise<Staff | null> {
   const token = tokenFrom(req);
   if (!token) return null;
   const [s] = await sql<(Staff & { last_seen: Date; expires_at: Date; active: boolean; tenant_id: string })[]>`
@@ -215,7 +215,8 @@ export async function addMember(sql: Sql, by: Staff, input: { name?: unknown; em
   if (!ROLES.includes(input.role as Role)) return { ok: false as const, error: "Choose a role." };
   const t = input.teams === undefined ? { ok: true as const, teams: [] as string[] } : cleanTeams(input.teams, known);
   if (!t.ok) return { ok: false as const, error: t.error };
-  const [taken] = await sql`select 1 from staff_users where email = ${email}`;
+  // Across all clients: an email is one account on the whole platform.
+  const [taken] = await acrossClients(async () => await sql`select 1 from staff_users where email = ${email}`);
   if (taken) return { ok: false as const, error: "Someone already has that email." };
   const temp = tempPassword();
   const id = `u-${randomBytes(4).toString("hex")}`;
@@ -270,3 +271,18 @@ export async function enableDemoTeam(sql: Sql, by: Staff, password: unknown) {
   await log(sql, by.name, `demo team signed-in enabled · ${rows.length} sample accounts`, "rule_edit");
   return { ok: true as const, count: rows.length };
 }
+
+/** Across all clients (lib/tenant.ts acrossClients): needsSetup is how a request's client is found, or sets the database up. */
+export const needsSetup: typeof needsSetupAcross = (...a) => acrossClients(() => needsSetupAcross(...a));
+
+/** Across all clients (lib/tenant.ts acrossClients): setupFirstAdmin is how a request's client is found, or sets the database up. */
+export const setupFirstAdmin: typeof setupFirstAdminAcross = (...a) => acrossClients(() => setupFirstAdminAcross(...a));
+
+/** Across all clients (lib/tenant.ts acrossClients): signIn is how a request's client is found, or sets the database up. */
+export const signIn: typeof signInAcross = (...a) => acrossClients(() => signInAcross(...a));
+
+/** Across all clients (lib/tenant.ts acrossClients): signOut is how a request's client is found, or sets the database up. */
+export const signOut: typeof signOutAcross = (...a) => acrossClients(() => signOutAcross(...a));
+
+/** Across all clients (lib/tenant.ts acrossClients): currentStaff is how a request's client is found, or sets the database up. */
+export const currentStaff: typeof currentStaffAcross = (...a) => acrossClients(() => currentStaffAcross(...a));

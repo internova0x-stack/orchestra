@@ -932,6 +932,36 @@ do $$ declare r record; begin
     execute format('alter table %I drop constraint %I', r.t, r.conname);
   end loop;
 end $$;
+-- Step 5, the second wall (Dec 1; lib/wall.ts): the role the app's queries run as sees only the current client's rows.
+-- Each part may be refused by a host that doesn't allow it; the wall then stays off and the app works as before.
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
+    create role orchestra_tenant nologin;
+  end if;
+exception when others then raise notice 'orchestra_tenant role not created: %', sqlerrm;
+end $$;
+do $$ begin
+  execute format('grant orchestra_tenant to %I', current_user);
+exception when others then raise notice 'orchestra_tenant not granted: %', sqlerrm;
+end $$;
+do $$ declare t record; begin
+  if not exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then return; end if;
+  grant usage on schema public to orchestra_tenant;
+  grant select, insert, update, delete on all tables in schema public to orchestra_tenant;
+  grant usage, select, update on all sequences in schema public to orchestra_tenant;
+  for t in select table_name from information_schema.columns
+    where table_schema = 'public' and column_name = 'tenant_id'
+      and table_name in (select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE')
+  loop
+    -- A row written without a client takes the transaction's client (the demo client outside the wall).
+    execute format('alter table %I alter column tenant_id set default coalesce(nullif(current_setting(''orchestra.tenant'', true), ''''), ''demo'')', t.table_name);
+    execute format('alter table %I enable row level security', t.table_name);
+    if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = t.table_name and policyname = 'client_wall') then
+      execute format('create policy client_wall on %I to orchestra_tenant using (tenant_id = current_setting(''orchestra.tenant'', true)) with check (tenant_id = current_setting(''orchestra.tenant'', true))', t.table_name);
+    end if;
+  end loop;
+exception when others then raise notice 'database wall not set up: %', sqlerrm;
+end $$;
 
 `;
 

@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Sql } from "../db.ts";
-import { tenantId, useTenant } from "../tenant.ts";
+import { tenantId, useTenant, acrossClients } from "../tenant.ts";
 
 // API keys for systems that call the Orchestra API. Only a hash is stored; the key is shown once.
 // Format: orc_<8-char id>_<secret>. The id finds the row; the hash is compared in constant time.
@@ -22,7 +22,7 @@ export async function revokeApiKey(sql: Sql, id: string): Promise<boolean> {
 }
 
 /** The key's id if the Authorization header carries a live key, else null. */
-export async function checkApiKey(sql: Sql, header: string | null): Promise<{ id: string; name: string } | null> {
+async function checkApiKeyAcross(sql: Sql, header: string | null): Promise<{ id: string; name: string } | null> {
   const key = header?.replace(/^Bearer\s+/i, "").trim() ?? "";
   const m = key.match(/^orc_([A-Za-z0-9]{8})_[A-Za-z0-9_-]{20,}$/);
   if (!m) return null;
@@ -34,3 +34,6 @@ export async function checkApiKey(sql: Sql, header: string | null): Promise<{ id
   await sql`update api_keys set last_used_at = now() where tenant_id = ${tenantId()} and id = ${row.id}`.catch(() => {});
   return { id: row.id, name: row.name };
 }
+
+/** Across all clients (lib/tenant.ts acrossClients): checkApiKey is how a request's client is found, or sets the database up. */
+export const checkApiKey: typeof checkApiKeyAcross = (...a) => acrossClients(() => checkApiKeyAcross(...a));

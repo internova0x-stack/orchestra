@@ -3,6 +3,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import postgres from "postgres";
+import { walled } from "../lib/wall.ts";
 import { createHmac } from "node:crypto";
 import { seed } from "../lib/seed.ts";
 import { staffUser } from "../lib/staff.ts";
@@ -12,7 +13,8 @@ import {
 } from "../lib/widget.ts";
 
 const url = process.env.TEST_DATABASE_URL;
-const sql = url ? postgres(url, { prepare: false, onnotice: () => {} }) : null;
+// Behind the database wall (lib/wall.ts), as the app runs: every query sees only the demo client.
+const sql = url ? walled(postgres(url, { prepare: false, onnotice: () => {} })) : null;
 const skip = !sql && "TEST_DATABASE_URL not set";
 
 before(async () => { if (sql) { await seed(sql, new Date()); await sql`delete from chat_widget`; } });

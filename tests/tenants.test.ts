@@ -2,11 +2,14 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import postgres from "postgres";
+import { walled } from "../lib/wall.ts";
 import { seed } from "../lib/seed.ts";
 import { DEMO_TENANT, tenantId, withTenant } from "../lib/tenant.ts";
 
 const url = process.env.TEST_DATABASE_URL;
 const sql = url ? postgres(url, { prepare: false, onnotice: () => {} }) : null;
+// Setup writes rows for two clients with `sql` (outside the wall); Orchestra's own code runs behind it (`app`, lib/wall.ts).
+const app = sql ? walled(sql) : null;
 const skip = !sql && "TEST_DATABASE_URL not set";
 after(async () => { await sql?.end(); });
 
@@ -19,7 +22,7 @@ test("tenant context: the demo client outside a request; the request's client in
 });
 
 test("every record Orchestra keeps carries a client; today's records belong to the demo client", { skip }, async () => {
-  await seed(sql!, new Date());
+  await seed(app!, new Date());
   const [demo] = await sql!`select name, status from tenants where id = 'demo'`;
   assert.deepEqual({ ...demo }, { name: "Demo bank", status: "live" });
   const tagged = await sql!<{ table_name: string }[]>`
@@ -75,61 +78,61 @@ test("the client comes from the sign-in, API key, widget key, email address, con
   const em = await import("../lib/email/channel.ts");
   const crm = await import("../lib/crm/service.ts");
   const { staffUser } = await import("../lib/staff.ts");
-  await seed(sql!, new Date());
+  await seed(app!, new Date());
   await sql!`insert into tenants (id, name, status) values ('northbank', 'North Bank (test)', 'onboarding') on conflict (id) do nothing`;
-  const bayo = (await staffUser(sql!, "bayo"))!;
+  const bayo = (await staffUser(app!, "bayo"))!;
   const inRequest = <T>(fn: () => Promise<T>) => tenantRequest(async () => { const r = await fn(); return { r, tenant: tenantId(), source: tenantSource() }; })();
   try {
     // Console sign-in: the account's client, and accounts it adds belong to the same client.
     const hash = await auth.hashPassword("north-bank-1");
     await sql!`insert into staff_users (id, name, email, role, password_hash, tenant_id) values ('u-north', 'Nadia North', 'nadia@north.example', 'operations_admin', ${hash}, 'northbank')`;
-    const signed = await inRequest(() => auth.signIn(sql!, "nadia@north.example", "north-bank-1", null));
+    const signed = await inRequest(() => auth.signIn(app!, "nadia@north.example", "north-bank-1", null));
     assert.equal(signed.tenant, "northbank");
     const token = (signed.r as { token: string }).token;
     const [sess] = await sql!`select tenant_id from staff_sessions where staff_id = 'u-north'`;
     assert.equal(sess.tenant_id, "northbank");
     const req = new Request("https://orc.example/api/cases", { headers: { cookie: `${auth.SESSION_COOKIE}=${token}` } });
-    const me = await inRequest(() => auth.requirePermission(sql!, req, "inbox_view"));
+    const me = await inRequest(() => auth.requirePermission(app!, req, "inbox_view"));
     assert.deepEqual([me.tenant, me.source, (me.r as { tenant?: string }).tenant], ["northbank", "sign-in", "northbank"]);
-    const added = await inRequest(async () => auth.addMember(sql!, (me.r as Parameters<typeof auth.addMember>[1]), { name: "Nora North", email: "nora@north.example", role: "support_agent" }));
+    const added = await inRequest(async () => withTenant("northbank", () => auth.addMember(app!, (me.r as Parameters<typeof auth.addMember>[1]), { name: "Nora North", email: "nora@north.example", role: "support_agent" })));
     const [nora] = await sql!`select tenant_id from staff_users where id = ${(added.r as { id: string }).id}`;
     assert.equal(nora.tenant_id, "northbank");
 
     // API key: made by a northbank person, it identifies northbank.
-    const made = await tenantRequest(async () => { useTenant("northbank", "sign-in"); return createApiKey(sql!, "North CRM", "Nadia North"); })();
-    const byKey = await inRequest(() => checkApiKey(sql!, `Bearer ${made.key}`));
+    const made = await tenantRequest(async () => { useTenant("northbank", "sign-in"); return createApiKey(app!, "North CRM", "Nadia North"); })();
+    const byKey = await inRequest(() => checkApiKey(app!, `Bearer ${made.key}`));
     assert.deepEqual([byKey.tenant, byKey.source], ["northbank", "API key"]);
-    const badKey = await inRequest(() => checkApiKey(sql!, "Bearer orc_nope0000_xxxxxxxxxxxxxxxxxxxxxxxx"));
+    const badKey = await inRequest(() => checkApiKey(app!, "Bearer orc_nope0000_xxxxxxxxxxxxxxxxxxxxxxxx"));
     assert.deepEqual([badKey.r, badKey.tenant, badKey.source], [null, "demo", null], "an unknown key names no client");
 
     // Widget key.
     await sql!`delete from chat_widget`;
-    await widgetLib.saveWidget(sql!, bayo, { title: "Help", colour: "#123456", origins: "www.north.example" });
-    await widgetLib.setWidgetLive(sql!, bayo, true);
+    await widgetLib.saveWidget(app!, bayo, { title: "Help", colour: "#123456", origins: "www.north.example" });
+    await widgetLib.setWidgetLive(app!, bayo, true);
     await sql!`update chat_widget set tenant_id = 'northbank'`;
-    const w = (await withTenant("northbank", () => widgetLib.widget(sql!)))!;
-    const byWidget = await inRequest(() => widgetLib.liveWidget(sql!, w.key));
+    const w = (await withTenant("northbank", () => widgetLib.widget(app!)))!;
+    const byWidget = await inRequest(() => widgetLib.liveWidget(app!, w.key));
     assert.deepEqual([byWidget.tenant, byWidget.source], ["northbank", "widget key"]);
 
     // Support email's inbound address.
     await sql!`delete from email_channel`;
-    assert.ok((await em.startEmail(sql!, { address: "help@north.example", staff: bayo, baseUrl: "https://orc.example" })).ok);
+    assert.ok((await em.startEmail(app!, { address: "help@north.example", staff: bayo, baseUrl: "https://orc.example" })).ok);
     await sql!`update email_channel set tenant_id = 'northbank'`;
-    const secret = (await withTenant("northbank", () => em.emailChannel(sql!)))!.inbound_secret;
-    const byEmail = await inRequest(() => em.inboundSecretOk(sql!, secret));
+    const secret = (await withTenant("northbank", () => em.emailChannel(app!)))!.inbound_secret;
+    const byEmail = await inRequest(() => em.inboundSecretOk(app!, secret));
     assert.deepEqual([byEmail.r, byEmail.tenant, byEmail.source], [true, "northbank", "support email address"]);
-    const wrongEmail = await inRequest(() => em.inboundSecretOk(sql!, "guess"));
+    const wrongEmail = await inRequest(() => em.inboundSecretOk(app!, "guess"));
     assert.deepEqual([wrongEmail.r, wrongEmail.tenant], [false, "demo"]);
 
     // A connector's webhook token.
-    const wt = await crm.webhookToken(sql!, "zendesk");
+    const wt = await crm.webhookToken(app!, "zendesk");
     await sql!`update crm_connectors set tenant_id = 'northbank' where kind = 'zendesk'`;
-    const byHook = await inRequest(() => crm.webhookTokenOk(sql!, "zendesk", wt));
+    const byHook = await inRequest(() => crm.webhookTokenOk(app!, "zendesk", wt));
     assert.deepEqual([byHook.r, byHook.tenant, byHook.source], [true, "northbank", "connector webhook"]);
 
     // The one-use email form link: the conversation's client.
     const [conv] = await sql!`insert into conversations (id, tenant_id, email_link_token, email_link_expires) values (gen_random_uuid(), 'northbank', 'north-link-token-0123456789', now() + interval '1 hour') returning id`;
-    const byLink = await inRequest(() => em.conversationForLink(sql!, "north-link-token-0123456789"));
+    const byLink = await inRequest(() => em.conversationForLink(app!, "north-link-token-0123456789"));
     assert.deepEqual([byLink.r?.id, byLink.tenant, byLink.source], [conv.id, "northbank", "email form link"]);
   } finally {
     // Leave the database as the other tests expect: everything belongs to the demo client.
@@ -151,8 +154,8 @@ test("rules are each client's own: values, market values, changes, history and r
   const { editRule } = await import("../lib/ruleEdit.ts");
   const { teams } = await import("../lib/routing.ts");
   const { staffUser } = await import("../lib/staff.ts");
-  await seed(sql!, new Date());
-  const bayo = (await staffUser(sql!, "bayo"))!;
+  await seed(app!, new Date());
+  const bayo = (await staffUser(app!, "bayo"))!;
   await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
   try {
     // North Bank starts from a copy of the rule set, then sets its own recall cap and a team of its own.
@@ -160,43 +163,43 @@ test("rules are each client's own: values, market values, changes, history and r
       select 'northbank', id, category, name, kind, origin, value, unit, source_url, sort, markets from rules where tenant_id = 'demo'`;
     await sql!`update rules set value = '500' where tenant_id = 'northbank' and id = 'recall_cap_usd'`;
     await sql!`update rules set value = 'North desk' where tenant_id = 'northbank' and id like 'route_%' and id <> 'route_auto_assign' and id <> 'route_overdue_raise'`;
-    const demoCap = (await Rules.load(sql!)).get("recall_cap_usd")!.value;
+    const demoCap = (await Rules.load(app!)).get("recall_cap_usd")!.value;
     assert.notEqual(demoCap, "500");
-    assert.equal((await withTenant("northbank", () => Rules.load(sql!))).get("recall_cap_usd")!.value, "500");
-    assert.ok((await withTenant("northbank", () => teams(sql!))).includes("North desk"));
-    assert.ok(!(await teams(sql!)).includes("North desk"), "the demo bank never sees North Bank's teams");
+    assert.equal((await withTenant("northbank", () => Rules.load(app!))).get("recall_cap_usd")!.value, "500");
+    assert.ok((await withTenant("northbank", () => teams(app!))).includes("North desk"));
+    assert.ok(!(await teams(app!)).includes("North desk"), "the demo bank never sees North Bank's teams");
 
     // A change made for North Bank goes live there only, and only North Bank's history shows it.
-    const out = await withTenant("northbank", () => rc.proposeChange(sql!, { ruleId: "recall_cap_usd", market: "UK", value: "450", staff: bayo }));
+    const out = await withTenant("northbank", () => rc.proposeChange(app!, { ruleId: "recall_cap_usd", market: "UK", value: "450", staff: bayo }));
     assert.equal(out.ok && out.status, "live");
-    assert.equal((await withTenant("northbank", () => Rules.load(sql!, "UK"))).get("recall_cap_usd")!.value, "450");
-    assert.equal((await Rules.load(sql!, "UK")).get("recall_cap_usd")!.value, demoCap);
-    assert.equal((await withTenant("northbank", () => rc.ruleHistory(sql!, "recall_cap_usd"))).length, 1);
-    assert.equal((await rc.ruleHistory(sql!, "recall_cap_usd")).length, 0);
+    assert.equal((await withTenant("northbank", () => Rules.load(app!, "UK"))).get("recall_cap_usd")!.value, "450");
+    assert.equal((await Rules.load(app!, "UK")).get("recall_cap_usd")!.value, demoCap);
+    assert.equal((await withTenant("northbank", () => rc.ruleHistory(app!, "recall_cap_usd"))).length, 1);
+    assert.equal((await rc.ruleHistory(app!, "recall_cap_usd")).length, 0);
 
     // A waiting change: the other client neither sees it nor can decide it.
-    const ife = (await staffUser(sql!, "ife"))!;
-    const waiting = await withTenant("northbank", () => rc.proposeChange(sql!, { ruleId: "recall_cap_usd", market: null, value: "400", staff: ife }));
+    const ife = (await staffUser(app!, "ife"))!;
+    const waiting = await withTenant("northbank", () => rc.proposeChange(app!, { ruleId: "recall_cap_usd", market: null, value: "400", staff: ife }));
     assert.equal(waiting.ok && waiting.status, "pending");
     const changeId = (waiting as { change: number }).change;
-    assert.equal((await rc.pendingChanges(sql!)).length, 0);
-    assert.equal((await withTenant("northbank", () => rc.pendingChanges(sql!))).length, 1);
-    assert.deepEqual(await rc.decideChange(sql!, changeId, bayo, true), { ok: false, error: "That change isn't there any more." });
-    assert.deepEqual((await rc.decideMany(sql!, [changeId], bayo, true)).done, []);
-    assert.ok((await withTenant("northbank", () => rc.decideChange(sql!, changeId, bayo, true))).ok);
-    assert.equal((await withTenant("northbank", () => Rules.load(sql!))).get("recall_cap_usd")!.value, "400");
+    assert.equal((await rc.pendingChanges(app!)).length, 0);
+    assert.equal((await withTenant("northbank", () => rc.pendingChanges(app!))).length, 1);
+    assert.deepEqual(await rc.decideChange(app!, changeId, bayo, true), { ok: false, error: "That change isn't there any more." });
+    assert.deepEqual((await rc.decideMany(app!, [changeId], bayo, true)).done, []);
+    assert.ok((await withTenant("northbank", () => rc.decideChange(app!, changeId, bayo, true))).ok);
+    assert.equal((await withTenant("northbank", () => Rules.load(app!))).get("recall_cap_usd")!.value, "400");
 
     // The direct edit (S6's path) changes the demo bank's rule only.
-    await editRule(sql!, "recall_cap_usd", "2000");
-    assert.equal((await Rules.load(sql!)).get("recall_cap_usd")!.value, "2000");
-    assert.equal((await withTenant("northbank", () => Rules.load(sql!))).get("recall_cap_usd")!.value, "400");
+    await editRule(app!, "recall_cap_usd", "2000");
+    assert.equal((await Rules.load(app!)).get("recall_cap_usd")!.value, "2000");
+    assert.equal((await withTenant("northbank", () => Rules.load(app!))).get("recall_cap_usd")!.value, "400");
   } finally {
     await sql!`delete from rule_changes where tenant_id = 'northbank'`;
     await sql!`delete from audit_log where tenant_id = 'northbank'`;
     await sql!`delete from rule_overrides where tenant_id = 'northbank'`;
     await sql!`delete from rules where tenant_id = 'northbank'`;
     await sql!`delete from tenants where id = 'northbank'`;
-    await seed(sql!, new Date());
+    await seed(app!, new Date());
   }
 });
 
@@ -209,16 +212,16 @@ test("conversations and the activity log are each client's own: Messages, a case
   const { applyRetention, eraseCustomer } = await import("../lib/privacy.ts");
   const { staffUser } = await import("../lib/staff.ts");
   const { randomUUID } = await import("node:crypto");
-  await seed(sql!, new Date());
-  const bayo = (await staffUser(sql!, "bayo"))!;
-  const zainab = (await staffUser(sql!, "zainab"))!;
+  await seed(app!, new Date());
+  const bayo = (await staffUser(app!, "bayo"))!;
+  const zainab = (await staffUser(app!, "zainab"))!;
   await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
   await sql!`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, markets)
     select 'northbank', id, category, name, kind, origin, value, unit, source_url, sort, markets from rules where tenant_id = 'demo'`;
   const msg = [{ role: "user", content: "Where is my payout?" }, { role: "assistant", content: [{ type: "text", text: "Let me check." }] }];
   const make = async (tenant: string, user: string) => withTenant(tenant, async () => {
     const id = randomUUID();
-    await createConversation(sql!, id, user);
+    await createConversation(app!, id, user);
     await sql!`update conversations set messages = ${sql!.json(msg as never)}, verified_user_id = ${user}, last_activity = now() where id = ${id}`;
     await sql!`insert into audit_log (tenant_id, conversation_id, user_id, tool_use_id, kind, tool, summary) values (${tenant}, ${id}, ${user}, ${`t-${id}`}, 'identity', 'verify_identity', 'verified')`;
     return id;
@@ -230,38 +233,38 @@ test("conversations and the activity log are each client's own: Messages, a case
     assert.equal(row.tenant_id, "northbank", "a new conversation belongs to the request's client");
 
     // Messages lists only the client's own conversations; a conversation can't be opened from another client.
-    const demoList = (await listCases(sql!)).map((c) => c.id);
-    const northList = (await withTenant("northbank", () => listCases(sql!))).map((c) => c.id);
+    const demoList = (await listCases(app!)).map((c) => c.id);
+    const northList = (await withTenant("northbank", () => listCases(app!))).map((c) => c.id);
     assert.ok(demoList.includes(demo) && !demoList.includes(north));
     assert.ok(northList.includes(north) && !northList.includes(demo));
-    assert.equal(await loadConversation(sql!, north), null);
-    assert.ok(await withTenant("northbank", () => loadConversation(sql!, north)));
+    assert.equal(await loadConversation(app!, north), null);
+    assert.ok(await withTenant("northbank", () => loadConversation(app!, north)));
 
     // Acting on another client's conversation finds nothing.
-    assert.ok(await takeOver(sql!, north, bayo), "take-over refused");
+    assert.ok(await takeOver(app!, north, bayo), "take-over refused");
     assert.equal((await sql!`select taken_over_by from conversations where id = ${north}`)[0].taken_over_by, null);
-    assert.equal(await saveReview(sql!, north, bayo, "good", null), "not_found");
+    assert.equal(await saveReview(app!, north, bayo, "good", null), "not_found");
     assert.equal((await sql!`select count(*)::int as n from conversation_reviews where conversation_id = ${north}`)[0].n, 0);
 
     // Erasing Ada's data at the demo bank leaves North Bank's conversation and its activity alone.
-    const erased = await eraseCustomer(sql!, zainab, demo);
+    const erased = await eraseCustomer(app!, zainab, demo);
     assert.ok(erased.ok);
     assert.equal((await sql!`select count(*)::int as n from conversations where id = ${demo}`)[0].n, 0);
     assert.equal((await sql!`select count(*)::int as n from conversations where id = ${north}`)[0].n, 1);
     const [act] = await sql!`select summary from audit_log where conversation_id = ${north}`;
     assert.equal(act.summary, "verified");
-    assert.equal((await eraseCustomer(sql!, zainab, north)).ok, false, "another client's conversation doesn't exist here");
+    assert.equal((await eraseCustomer(app!, zainab, north)).ok, false, "another client's conversation doesn't exist here");
 
     // Retention at the demo bank never deletes North Bank's old conversations.
     await sql!`update conversations set last_activity = now() - interval '4000 days' where id = ${north}`;
-    await applyRetention(sql!, new Date(), true);
+    await applyRetention(app!, new Date(), true);
     assert.equal((await sql!`select count(*)::int as n from conversations where id = ${north}`)[0].n, 1);
   } finally {
     await sql!`delete from conversations where tenant_id = 'northbank'`;
     await sql!`delete from audit_log where tenant_id = 'northbank'`;
     await sql!`delete from rules where tenant_id = 'northbank'`;
     await sql!`delete from tenants where id = 'northbank'`;
-    await seed(sql!, new Date());
+    await seed(app!, new Date());
   }
 });
 
@@ -271,9 +274,9 @@ test("cases, routing and team members are each client's own", { skip }, async ()
   const { decide, staffUser } = await import("../lib/staff.ts");
   const auth = await import("../lib/auth.ts");
   const { Rules } = await import("../lib/rules.ts");
-  await seed(sql!, new Date());
-  const bayo = (await staffUser(sql!, "bayo"))!;
-  const zainab = (await staffUser(sql!, "zainab"))!;
+  await seed(app!, new Date());
+  const bayo = (await staffUser(app!, "bayo"))!;
+  const zainab = (await staffUser(app!, "zainab"))!;
   await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
   await sql!`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, markets)
     select 'northbank', id, category, name, kind, origin, value, unit, source_url, sort, markets from rules where tenant_id = 'demo'`;
@@ -286,29 +289,29 @@ test("cases, routing and team members are each client's own", { skip }, async ()
       ('northbank', 'ESC-N1', 'normal', 'records_missing_or_contradictory', '{}', 'Payments team', now() - interval '1 hour')`;
 
     // Team members and the team list: each client sees its own people only.
-    assert.ok(!(await routing.members(sql!)).some((m) => m.id === "u-nora"));
-    assert.deepEqual((await withTenant("northbank", () => routing.members(sql!))).map((m) => m.id), ["u-nora"]);
-    assert.ok(!(await auth.listTeam(sql!)).some((m) => m.id === "u-nora"));
-    assert.equal(await staffUser(sql!, "u-nora"), null);
-    assert.ok(await withTenant("northbank", () => staffUser(sql!, "u-nora")));
+    assert.ok(!(await routing.members(app!)).some((m) => m.id === "u-nora"));
+    assert.deepEqual((await withTenant("northbank", () => routing.members(app!))).map((m) => m.id), ["u-nora"]);
+    assert.ok(!(await auth.listTeam(app!)).some((m) => m.id === "u-nora"));
+    assert.equal(await staffUser(app!, "u-nora"), null);
+    assert.ok(await withTenant("northbank", () => staffUser(app!, "u-nora")));
     // The demo bank's admin can't change North Bank's account.
-    const upd = await auth.updateMember(sql!, { ...zainab, email: null, must_change: false }, "u-nora", { role: "supervisor" });
+    const upd = await auth.updateMember(app!, { ...zainab, email: null, must_change: false }, "u-nora", { role: "supervisor" });
     assert.equal(upd.ok, false);
     assert.equal((await sql!`select role from staff_users where id = 'u-nora'`)[0].role, "support_agent");
 
     // A case at North Bank: the demo bank can't pick it up, assign, move, decide or flag it.
-    assert.equal(await routing.pickUp(sql!, "ESC-N1", bayo), "not_found");
-    assert.equal(await routing.assignTo(sql!, "ESC-N1", "ife", bayo), "not_found");
-    assert.equal(await routing.moveTeam(sql!, "ESC-N1", "Cards team", bayo), "not_found");
-    assert.equal((await decide(sql!, "ESC-N1", "resolve", null, bayo)).ok, false);
-    assert.ok(!(await routing.flagOverdue(sql!)).includes("ESC-N1"));
+    assert.equal(await routing.pickUp(app!, "ESC-N1", bayo), "not_found");
+    assert.equal(await routing.assignTo(app!, "ESC-N1", "ife", bayo), "not_found");
+    assert.equal(await routing.moveTeam(app!, "ESC-N1", "Cards team", bayo), "not_found");
+    assert.equal((await decide(app!, "ESC-N1", "resolve", null, bayo)).ok, false);
+    assert.ok(!(await routing.flagOverdue(app!)).includes("ESC-N1"));
     // A demo member can't be assigned a North Bank case, and North Bank can't assign a demo member.
-    assert.equal(await withTenant("northbank", () => routing.assignTo(sql!, "ESC-N1", "ife", bayo)), "not_a_member");
+    assert.equal(await withTenant("northbank", () => routing.assignTo(app!, "ESC-N1", "ife", bayo)), "not_a_member");
     // At North Bank, shared out to its own member.
-    const rules = await withTenant("northbank", () => Rules.load(sql!));
-    assert.equal(await withTenant("northbank", () => routing.autoAssign(sql!, "ESC-N1", "Payments team", rules)), "Nora North");
-    assert.ok((await withTenant("northbank", () => routing.flagOverdue(sql!))).length === 0, "assigned, so not flagged");
-    assert.equal((await withTenant("northbank", () => decide(sql!, "ESC-N1", "resolve", "done", nora))).ok, true);
+    const rules = await withTenant("northbank", () => Rules.load(app!));
+    assert.equal(await withTenant("northbank", () => routing.autoAssign(app!, "ESC-N1", "Payments team", rules)), "Nora North");
+    assert.ok((await withTenant("northbank", () => routing.flagOverdue(app!))).length === 0, "assigned, so not flagged");
+    assert.equal((await withTenant("northbank", () => decide(app!, "ESC-N1", "resolve", "done", nora))).ok, true);
     const [row] = await sql!`select status, assigned_to from escalations where reference = 'ESC-N1'`;
     assert.deepEqual({ ...row }, { status: "resolved", assigned_to: "Nora North" });
   } finally {
@@ -317,7 +320,7 @@ test("cases, routing and team members are each client's own", { skip }, async ()
     await sql!`delete from staff_users where tenant_id = 'northbank'`;
     await sql!`delete from rules where tenant_id = 'northbank'`;
     await sql!`delete from tenants where id = 'northbank'`;
-    await seed(sql!, new Date());
+    await seed(app!, new Date());
   }
 });
 
@@ -329,7 +332,7 @@ test("actions are each client's own: one per record within a client, invisible a
   const { watch, currentStatus } = await import("../lib/updates.ts");
   const { randomUUID } = await import("node:crypto");
   type Ctx = Parameters<typeof runTool>[2];
-  await seed(sql!, new Date());
+  await seed(app!, new Date());
   await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
   await sql!`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, markets)
     select 'northbank', id, category, name, kind, origin, value, unit, source_url, sort, markets from rules where tenant_id = 'demo'`;
@@ -337,11 +340,11 @@ test("actions are each client's own: one per record within a client, invisible a
   // North Bank's own Bank Connector (step 4): a stand-in bank server serving the same sample records over HTTP.
   const stop = await northBankServer();
   const as = (tenant: string) => withTenant(tenant, async () => {
-    const conv = await createConversation(sql!, randomUUID(), "ada");
+    const conv = await createConversation(app!, randomUUID(), "ada");
     await sql!`update conversations set verified_user_id = 'ada', verified_at = ${now} where id = ${conv.id}`;
     const c = { ...conv, verified_user_id: "ada", verified_at: now, last_activity: now };
-    const user = await verifiedUser(sql!, c, now);
-    return (name: string, input: unknown) => withTenant(tenant, () => runTool(name, input, { sql: sql!, conv: c, user, now, toolUseId: randomUUID(), emit: () => {} } as Ctx));
+    const user = await verifiedUser(app!, c, now);
+    return (name: string, input: unknown) => withTenant(tenant, () => runTool(name, input, { sql: app!, conv: c, user, now, toolUseId: randomUUID(), emit: () => {} } as Ctx));
   });
   try {
     const north = await as("northbank");
@@ -366,19 +369,19 @@ test("actions are each client's own: one per record within a client, invisible a
     assert.ok(JSON.stringify(again).includes(northRecall), "at North Bank it is the first recall's reference");
 
     // The bank's status event for North Bank's recall, sent with the demo bank's key, finds nothing.
-    assert.equal((await receiveEvent(sql!, { id: `ev-${randomUUID()}`, type: "recall.updated", data: { reference: northRecall, status: "approved" } }) as { error?: string }).error, "not_found");
-    assert.equal(await currentStatus(sql!, "recall", northRecall), null);
-    assert.ok(await withTenant("northbank", () => currentStatus(sql!, "recall", northRecall)));
+    assert.equal((await receiveEvent(app!, { id: `ev-${randomUUID()}`, type: "recall.updated", data: { reference: northRecall, status: "approved" } }) as { error?: string }).error, "not_found");
+    assert.equal(await currentStatus(app!, "recall", northRecall), null);
+    assert.ok(await withTenant("northbank", () => currentStatus(app!, "recall", northRecall)));
 
     // Watches: one per case within each client.
-    await withTenant("northbank", () => watch(sql!, { conversationId: null, holderId: "brightline", userId: "ada", kind: "recall", reference: "SAME-REF", label: "x", status: "requested" }));
-    await watch(sql!, { conversationId: null, holderId: "brightline", userId: "ada", kind: "recall", reference: "SAME-REF", label: "x", status: "requested" });
+    await withTenant("northbank", () => watch(app!, { conversationId: null, holderId: "brightline", userId: "ada", kind: "recall", reference: "SAME-REF", label: "x", status: "requested" }));
+    await watch(app!, { conversationId: null, holderId: "brightline", userId: "ada", kind: "recall", reference: "SAME-REF", label: "x", status: "requested" });
     assert.equal((await sql!`select count(*)::int as n from case_watches where reference = 'SAME-REF'`)[0].n, 2);
   } finally {
     await stop();
     for (const t of ["case_watches", "outbox", "proofs", "recalls", "disputes", "escalations", "conversations", "audit_log", "rules"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
     await sql!`delete from tenants where id = 'northbank'`;
-    await seed(sql!, new Date());
+    await seed(app!, new Date());
   }
 });
 
@@ -387,51 +390,51 @@ test("each client has its own website chat and support email; the key and inboun
   const widgetLib = await import("../lib/widget.ts");
   const em = await import("../lib/email/channel.ts");
   const { staffUser } = await import("../lib/staff.ts");
-  await seed(sql!, new Date());
-  const bayo = (await staffUser(sql!, "bayo"))!;
+  await seed(app!, new Date());
+  const bayo = (await staffUser(app!, "bayo"))!;
   await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
   const inRequest = <T>(fn: () => Promise<T>) => tenantRequest(async () => ({ r: await fn(), tenant: tenantId() }))();
   try {
     await sql!`delete from chat_widget`;
     await sql!`delete from email_channel`;
     // Both set up a website chat: two widgets, two keys, each with its own settings.
-    await widgetLib.saveWidget(sql!, bayo, { title: "Demo help", colour: "#111111", origins: "www.demo.example" });
-    await widgetLib.setWidgetLive(sql!, bayo, true);
+    await widgetLib.saveWidget(app!, bayo, { title: "Demo help", colour: "#111111", origins: "www.demo.example" });
+    await widgetLib.setWidgetLive(app!, bayo, true);
     await withTenant("northbank", async () => {
-      await widgetLib.saveWidget(sql!, bayo, { title: "North help", colour: "#222222", origins: "www.north.example" });
-      await widgetLib.setWidgetLive(sql!, bayo, true);
+      await widgetLib.saveWidget(app!, bayo, { title: "North help", colour: "#222222", origins: "www.north.example" });
+      await widgetLib.setWidgetLive(app!, bayo, true);
     });
-    const dw = (await widgetLib.widget(sql!))!, nw = (await withTenant("northbank", () => widgetLib.widget(sql!)))!;
+    const dw = (await widgetLib.widget(app!))!, nw = (await withTenant("northbank", () => widgetLib.widget(app!)))!;
     assert.equal(dw.title, "Demo help");
     assert.equal(nw.title, "North help");
     assert.notEqual(dw.key, nw.key);
-    const byNorthKey = await inRequest(() => widgetLib.liveWidget(sql!, nw.key));
+    const byNorthKey = await inRequest(() => widgetLib.liveWidget(app!, nw.key));
     assert.deepEqual([byNorthKey.r?.title, byNorthKey.tenant], ["North help", "northbank"]);
-    const byDemoKey = await inRequest(() => widgetLib.liveWidget(sql!, dw.key));
+    const byDemoKey = await inRequest(() => widgetLib.liveWidget(app!, dw.key));
     assert.deepEqual([byDemoKey.r?.title, byDemoKey.tenant], ["Demo help", "demo"]);
     // Pausing or removing the demo bank's chat leaves North Bank's alone.
-    await widgetLib.removeWidget(sql!, bayo);
-    assert.equal(await widgetLib.widget(sql!), null);
-    assert.ok(await widgetLib.liveWidget(sql!, nw.key));
+    await widgetLib.removeWidget(app!, bayo);
+    assert.equal(await widgetLib.widget(app!), null);
+    assert.ok(await widgetLib.liveWidget(app!, nw.key));
 
     // Both connect a support email: each address's inbound secret finds its own client.
-    assert.ok((await em.startEmail(sql!, { address: "help@demo.example", staff: bayo, baseUrl: "https://orc.example" })).ok);
-    assert.ok((await withTenant("northbank", () => em.startEmail(sql!, { address: "help@north.example", staff: bayo, baseUrl: "https://orc.example" }))).ok);
-    const de = (await em.emailChannel(sql!))!, ne = (await withTenant("northbank", () => em.emailChannel(sql!)))!;
+    assert.ok((await em.startEmail(app!, { address: "help@demo.example", staff: bayo, baseUrl: "https://orc.example" })).ok);
+    assert.ok((await withTenant("northbank", () => em.startEmail(app!, { address: "help@north.example", staff: bayo, baseUrl: "https://orc.example" }))).ok);
+    const de = (await em.emailChannel(app!))!, ne = (await withTenant("northbank", () => em.emailChannel(app!)))!;
     assert.deepEqual([de.address, ne.address], ["help@demo.example", "help@north.example"]);
     assert.notEqual(de.inbound_secret, ne.inbound_secret);
-    assert.deepEqual(await inRequest(() => em.inboundSecretOk(sql!, ne.inbound_secret)), { r: true, tenant: "northbank" });
-    assert.deepEqual(await inRequest(() => em.inboundSecretOk(sql!, de.inbound_secret)), { r: true, tenant: "demo" });
-    await em.disconnectEmail(sql!, bayo);
-    assert.equal(await em.emailChannel(sql!), null);
-    assert.equal((await withTenant("northbank", () => em.emailChannel(sql!)))?.address, "help@north.example");
-    assert.deepEqual(await inRequest(() => em.inboundSecretOk(sql!, de.inbound_secret)), { r: false, tenant: "demo" });
+    assert.deepEqual(await inRequest(() => em.inboundSecretOk(app!, ne.inbound_secret)), { r: true, tenant: "northbank" });
+    assert.deepEqual(await inRequest(() => em.inboundSecretOk(app!, de.inbound_secret)), { r: true, tenant: "demo" });
+    await em.disconnectEmail(app!, bayo);
+    assert.equal(await em.emailChannel(app!), null);
+    assert.equal((await withTenant("northbank", () => em.emailChannel(app!)))?.address, "help@north.example");
+    assert.deepEqual(await inRequest(() => em.inboundSecretOk(app!, de.inbound_secret)), { r: false, tenant: "demo" });
   } finally {
     await sql!`delete from chat_widget`;
     await sql!`delete from email_channel`;
     await sql!`delete from audit_log where tenant_id = 'northbank'`;
     await sql!`delete from tenants where id = 'northbank'`;
-    await seed(sql!, new Date());
+    await seed(app!, new Date());
   }
 });
 
@@ -441,47 +444,47 @@ test("API keys, webhook endpoints and deliveries, bank events and helpdesk conne
   const hooks = await import("../lib/api/webhooks.ts");
   const { receiveEvent } = await import("../lib/api/events.ts");
   const crm = await import("../lib/crm/service.ts");
-  await seed(sql!, new Date());
+  await seed(app!, new Date());
   await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
   const sent: string[] = [];
   hooks.setWebhookFetcher((async (url: string) => { sent.push(url); return new Response("ok", { status: 200 }); }) as never);
   try {
     // API keys: each client lists and revokes its own only; a key still finds its client.
-    const nk = await withTenant("northbank", () => keys.createApiKey(sql!, "North CRM", "Nadia"));
-    const dk = await keys.createApiKey(sql!, "Demo CRM", "Bayo");
-    assert.equal(await keys.revokeApiKey(sql!, nk.id), false, "the demo bank can't revoke North Bank's key");
-    assert.equal((await tenantRequest(async () => { await keys.checkApiKey(sql!, `Bearer ${nk.key}`); return tenantId(); })()), "northbank");
-    assert.equal((await tenantRequest(async () => { await keys.checkApiKey(sql!, `Bearer ${dk.key}`); return tenantId(); })()), "demo");
+    const nk = await withTenant("northbank", () => keys.createApiKey(app!, "North CRM", "Nadia"));
+    const dk = await keys.createApiKey(app!, "Demo CRM", "Bayo");
+    assert.equal(await keys.revokeApiKey(app!, nk.id), false, "the demo bank can't revoke North Bank's key");
+    assert.equal((await tenantRequest(async () => { await keys.checkApiKey(app!, `Bearer ${nk.key}`); return tenantId(); })()), "northbank");
+    assert.equal((await tenantRequest(async () => { await keys.checkApiKey(app!, `Bearer ${dk.key}`); return tenantId(); })()), "demo");
 
     // Webhooks: an event at North Bank goes to North Bank's endpoints only.
     await sql!`delete from webhook_endpoints`;
     await sql!`insert into webhook_endpoints (tenant_id, id, url, secret, events, created_by) values
       ('northbank', 'we_north', 'https://hooks.north.example/orc', 'whsec_n', '{case.updated}', 'Nadia'),
       ('demo', 'we_demo', 'https://hooks.demo.example/orc', 'whsec_d', '{case.updated}', 'Bayo')`;
-    await withTenant("northbank", () => hooks.emitEvent(sql!, "case.updated", { reference: "ESC-N1", status: "resolved" }));
+    await withTenant("northbank", () => hooks.emitEvent(app!, "case.updated", { reference: "ESC-N1", status: "resolved" }));
     for (let i = 0; i < 50 && !sent.length; i++) await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(sent, ["https://hooks.north.example/orc"]);
     const deliveries = await sql!`select tenant_id, endpoint_id, status from webhook_deliveries`;
     assert.deepEqual(deliveries.map((d) => [d.tenant_id, d.endpoint_id, d.status]), [["northbank", "we_north", "delivered"]]);
-    assert.equal(await hooks.retryPending(sql!), 0);
+    assert.equal(await hooks.retryPending(app!), 0);
 
     // The bank's events: the same event id from two banks is applied once at each.
     const evId = `ev-same-${Date.now()}`;
-    const a = await receiveEvent(sql!, { id: evId, type: "recall.updated", data: { reference: "REC-NONE", status: "approved" } });
-    const b = await withTenant("northbank", () => receiveEvent(sql!, { id: evId, type: "recall.updated", data: { reference: "REC-NONE", status: "approved" } }));
+    const a = await receiveEvent(app!, { id: evId, type: "recall.updated", data: { reference: "REC-NONE", status: "approved" } });
+    const b = await withTenant("northbank", () => receiveEvent(app!, { id: evId, type: "recall.updated", data: { reference: "REC-NONE", status: "approved" } }));
     assert.equal((a as { error?: string }).error, "not_found");
     assert.equal((b as { error?: string }).error, "not_found", "North Bank's copy wasn't taken for a repeat of the demo bank's");
 
     // Helpdesk connectors: each client's Zendesk has its own settings and webhook address.
-    await crm.saveConnector(sql!, "zendesk", { mode: "sandbox" }, "Bayo");
-    const dt = await crm.webhookToken(sql!, "zendesk");
-    const nt = await withTenant("northbank", () => crm.webhookToken(sql!, "zendesk"));
+    await crm.saveConnector(app!, "zendesk", { mode: "sandbox" }, "Bayo");
+    const dt = await crm.webhookToken(app!, "zendesk");
+    const nt = await withTenant("northbank", () => crm.webhookToken(app!, "zendesk"));
     assert.notEqual(dt, nt);
-    assert.equal((await withTenant("northbank", () => crm.connectorSettings(sql!))).find((c) => c.kind === "zendesk")!.mode, "off");
-    assert.equal((await crm.connectorSettings(sql!)).find((c) => c.kind === "zendesk")!.mode, "sandbox");
-    assert.equal((await tenantRequest(async () => { await crm.webhookTokenOk(sql!, "zendesk", nt); return tenantId(); })()), "northbank");
-    assert.equal((await tenantRequest(async () => { await crm.webhookTokenOk(sql!, "zendesk", dt); return tenantId(); })()), "demo");
-    assert.equal(await crm.webhookTokenOk(sql!, "freshdesk", nt), false, "a token is for its own product");
+    assert.equal((await withTenant("northbank", () => crm.connectorSettings(app!))).find((c) => c.kind === "zendesk")!.mode, "off");
+    assert.equal((await crm.connectorSettings(app!)).find((c) => c.kind === "zendesk")!.mode, "sandbox");
+    assert.equal((await tenantRequest(async () => { await crm.webhookTokenOk(app!, "zendesk", nt); return tenantId(); })()), "northbank");
+    assert.equal((await tenantRequest(async () => { await crm.webhookTokenOk(app!, "zendesk", dt); return tenantId(); })()), "demo");
+    assert.equal(await crm.webhookTokenOk(app!, "freshdesk", nt), false, "a token is for its own product");
   } finally {
     hooks.setWebhookFetcher(null);
     for (const t of ["webhook_deliveries", "webhook_endpoints", "api_events_received", "api_keys", "crm_connectors", "audit_log"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
@@ -490,7 +493,7 @@ test("API keys, webhook endpoints and deliveries, bank events and helpdesk conne
     await sql!`delete from api_keys where name = 'Demo CRM'`;
     await sql!`delete from crm_connectors where tenant_id = 'demo' and kind = 'zendesk'`;
     await sql!`delete from tenants where id = 'northbank'`;
-    await seed(sql!, new Date());
+    await seed(app!, new Date());
   }
 });
 
@@ -499,29 +502,29 @@ test("AI usage and the bill are each client's own; retention runs on each client
   const { recordUsage } = await import("../lib/usage.ts");
   const { billing } = await import("../lib/billing.ts");
   const { applyRetention } = await import("../lib/privacy.ts");
-  await seed(sql!, new Date());
+  await seed(app!, new Date());
   await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
   await sql!`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, markets)
     select 'northbank', id, category, name, kind, origin, value, unit, source_url, sort, markets from rules where tenant_id = 'demo'`;
   try {
     await sql!`delete from ai_usage`;
     const usage = { input_tokens: 1000, output_tokens: 200 };
-    await withTenant("northbank", () => recordUsage(sql!, { purpose: "turn", model: "test-model", usage }));
-    await withTenant("northbank", () => recordUsage(sql!, { purpose: "turn", model: "test-model", usage }));
-    await recordUsage(sql!, { purpose: "turn", model: "test-model", usage });
+    await withTenant("northbank", () => recordUsage(app!, { purpose: "turn", model: "test-model", usage }));
+    await withTenant("northbank", () => recordUsage(app!, { purpose: "turn", model: "test-model", usage }));
+    await recordUsage(app!, { purpose: "turn", model: "test-model", usage });
     assert.deepEqual((await sql!`select tenant_id, count(*)::int as n from ai_usage group by 1 order by 1`).map((r) => [r.tenant_id, r.n]), [["demo", 1], ["northbank", 2]]);
-    assert.equal((await billing(sql!)).ai.calls, 1);
-    assert.equal((await withTenant("northbank", () => billing(sql!))).ai.calls, 2);
+    assert.equal((await billing(app!)).ai.calls, 1);
+    assert.equal((await withTenant("northbank", () => billing(app!))).ai.calls, 2);
 
     // The demo bank's hourly retention run doesn't stop North Bank's.
-    assert.ok(await applyRetention(sql!, new Date(), true));
-    assert.equal(await applyRetention(sql!, new Date()), null, "the demo bank ran within the hour");
-    assert.ok(await withTenant("northbank", () => applyRetention(sql!, new Date())), "North Bank runs on its own clock");
+    assert.ok(await applyRetention(app!, new Date(), true));
+    assert.equal(await applyRetention(app!, new Date()), null, "the demo bank ran within the hour");
+    assert.ok(await withTenant("northbank", () => applyRetention(app!, new Date())), "North Bank runs on its own clock");
   } finally {
     for (const t of ["ai_usage", "audit_log", "rules"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
     await sql!`delete from app_meta where key = 'retention_ran_at:northbank'`;
     await sql!`delete from tenants where id = 'northbank'`;
-    await seed(sql!, new Date());
+    await seed(app!, new Date());
   }
 });
 
@@ -539,7 +542,7 @@ async function northBankServer(): Promise<() => Promise<void>> {
     const url = new URL(req.url!, "http://x");
     if (req.headers.authorization !== `Bearer ${KEY}`) { res.writeHead(401).end("{}"); return; }
     const path = url.pathname.replace(/^\/v1\//, "").split("/").filter(Boolean).map(decodeURIComponent);
-    const out = await serveBank(simulatedBank(sql!), req.method!, path, url.searchParams, raw ? JSON.parse(raw) : null, (req.headers["idempotency-key"] as string) ?? null);
+    const out = await serveBank(simulatedBank(app!), req.method!, path, url.searchParams, raw ? JSON.parse(raw) : null, (req.headers["idempotency-key"] as string) ?? null);
     res.writeHead(out.status, { "Content-Type": "application/json" }).end(JSON.stringify(out.body));
   });
   await new Promise<void>((r) => server.listen(0, r));
@@ -562,22 +565,22 @@ test("each client's own Bank Connector: checked before it's stored, key sealed; 
   const { runTool } = await import("../lib/tools.ts");
   const { createConversation, verifiedUser } = await import("../lib/session.ts");
   const { randomUUID } = await import("node:crypto");
-  await seed(sql!, new Date());
+  await seed(app!, new Date());
   await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
   await sql!`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, markets)
     select 'northbank', id, category, name, kind, origin, value, unit, source_url, sort, markets from rules where tenant_id = 'demo'`;
   cb.forgetBankCache();
   try {
     // Not connected: North Bank never sees the simulated bank's invented records.
-    assert.equal((await withTenant("northbank", () => cb.bankView(sql!))).source, "none");
-    await assert.rejects(withTenant("northbank", () => bank(sql!).getUser("ada")), /No Bank Connector/);
-    assert.equal((await cb.bankView(sql!)).source, "simulated", "the demo bank keeps the simulated bank");
-    assert.equal((await bank(sql!).getUser("ada"))?.full_name, "Ada Okafor");
+    assert.equal((await withTenant("northbank", () => cb.bankView(app!))).source, "none");
+    await assert.rejects(withTenant("northbank", () => bank(app!).getUser("ada")), /No Bank Connector/);
+    assert.equal((await cb.bankView(app!)).source, "simulated", "the demo bank keeps the simulated bank");
+    assert.equal((await bank(app!).getUser("ada"))?.full_name, "Ada Okafor");
 
     // Connecting: a public https address only, and the key is checked before anything is stored.
     const seen: string[] = [];
     const stub = (status: number) => (async (url: URL | string, init?: RequestInit) => { seen.push(`${String(url)} ${(init?.headers as Record<string, string>).Authorization}`); return new Response("{}", { status }); }) as typeof fetch;
-    const connect = (url: string, key: string, status = 404) => withTenant("northbank", () => cb.connectBank(sql!, "Nadia North", { url, key }, stub(status)));
+    const connect = (url: string, key: string, status = 404) => withTenant("northbank", () => cb.connectBank(app!, "Nadia North", { url, key }, stub(status)));
     assert.match((await connect("http://bank.north.example/v1", "k".repeat(20))).error!, /https/);
     assert.match((await connect("https://10.0.0.5/v1", "k".repeat(20))).error!, /public/);
     assert.match((await connect("https://bank.north.example/v1", "short")).error!, /API key/);
@@ -589,11 +592,11 @@ test("each client's own Bank Connector: checked before it's stored, key sealed; 
     const [row] = await sql!`select tenant_id, base_url, key_sealed, key_last4 from bank_connectors`;
     assert.deepEqual([row.tenant_id, row.base_url, row.key_last4], ["northbank", "https://bank.north.example/v1", "0001"]);
     assert.ok(!String(row.key_sealed).includes("north-secret-key"), "the key is stored sealed");
-    const view = await withTenant("northbank", () => cb.bankView(sql!));
+    const view = await withTenant("northbank", () => cb.bankView(app!));
     assert.equal(view.source, "client");
     assert.ok(!JSON.stringify(view).includes("north-secret-key"), "the key never goes back to the browser");
-    assert.equal((await cb.bankView(sql!)).source, "simulated", "North Bank's connector is North Bank's alone");
-    assert.ok((await withTenant("northbank", () => cb.disconnectBank(sql!, "Nadia North"))).ok);
+    assert.equal((await cb.bankView(app!)).source, "simulated", "North Bank's connector is North Bank's alone");
+    assert.ok((await withTenant("northbank", () => cb.disconnectBank(app!, "Nadia North"))).ok);
     assert.equal((await sql!`select count(*)::int as n from bank_connectors`)[0].n, 0);
 
     // Connected for real (a stand-in bank server): Alexis's tools read North Bank's bank, and Orchestra's own records
@@ -602,11 +605,11 @@ test("each client's own Bank Connector: checked before it's stored, key sealed; 
     try {
       const now = new Date();
       const tool = await withTenant("northbank", async () => {
-        const conv = await createConversation(sql!, randomUUID(), null);
+        const conv = await createConversation(app!, randomUUID(), null);
         await sql!`update conversations set verified_user_id = 'ada', verified_at = ${now} where id = ${conv.id}`;
         const c = { ...conv, verified_user_id: "ada", verified_at: now, last_activity: now };
-        const user = await verifiedUser(sql!, c, now);
-        return (name: string, input: unknown) => withTenant("northbank", () => runTool(name, input, { sql: sql!, conv: c, user, now, toolUseId: randomUUID(), emit: () => {} } as Parameters<typeof runTool>[2]));
+        const user = await verifiedUser(app!, c, now);
+        return (name: string, input: unknown) => withTenant("northbank", () => runTool(name, input, { sql: app!, conv: c, user, now, toolUseId: randomUUID(), emit: () => {} } as Parameters<typeof runTool>[2]));
       });
       const status = await tool("get_transfer_status", { recipient: "Lumen Print" }) as { ok: boolean; data: unknown };
       assert.ok(status.ok, JSON.stringify(status));
@@ -620,6 +623,121 @@ test("each client's own Bank Connector: checked before it's stored, key sealed; 
     for (const t of ["bank_connectors", "recalls", "conversations", "audit_log", "rules"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
     await sql!`delete from tenants where id = 'northbank'`;
     cb.forgetBankCache();
-    await seed(sql!, new Date());
+    await seed(app!, new Date());
   }
+});
+
+// Step 5 (Dec 1): the second wall in the database, and a scan of the code.
+test("the database wall: a query that forgets its client sees only the request's client and can't write for another", { skip }, async () => {
+  const { wallOn } = await import("../lib/wall.ts");
+  const { acrossClients } = await import("../lib/tenant.ts");
+  await seed(sql!, new Date());
+  assert.equal(await wallOn(sql!), true, "the wall is on for this database");
+  await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
+  try {
+    await sql!`insert into audit_log (tenant_id, kind, tool, summary) values ('northbank', 'lookup', 't', 'north row')`;
+    // A query with no client in it at all.
+    const count = async () => Number((await app!`select count(*)::int as n from audit_log where summary = 'north row'`)[0].n);
+    assert.equal(await count(), 0, "the demo client sees none of North Bank's rows");
+    assert.equal(await withTenant("northbank", count), 1);
+    assert.equal(await acrossClients(count), 1, "the lookups that find a client see every client");
+    // Inside a transaction too.
+    assert.equal(await app!.begin(async (tx) => Number((await tx`select count(*)::int as n from audit_log where summary = 'north row'`)[0].n)), 0);
+    // Writing for another client is refused; a row written without a client takes the request's.
+    await assert.rejects(app!`insert into audit_log (tenant_id, kind, tool, summary) values ('northbank', 'lookup', 't', 'sneaky')`, /row-level security/);
+    await withTenant("northbank", async () => { await app!`insert into audit_log (kind, tool, summary) values ('lookup', 't', 'north row')`; });
+    assert.equal(await withTenant("northbank", count), 2);
+    const [{ t }] = await sql!`select tenant_id as t from audit_log where summary = 'north row' order by id desc limit 1`;
+    assert.equal(t, "northbank");
+    // Changing or deleting another client's rows does nothing.
+    const upd = await app!`update audit_log set summary = 'changed' where summary = 'north row'`;
+    assert.equal(upd.count, 0);
+    // Nested fragments still work behind the wall.
+    const frag = app!`and summary = ${"north row"}`;
+    assert.equal(Number((await withTenant("northbank", async () => await app!`select count(*)::int as n from audit_log where kind = 'lookup' ${frag}`))[0].n), 2);
+  } finally {
+    await sql!`delete from audit_log where tenant_id = 'northbank'`;
+    await sql!`delete from tenants where id = 'northbank'`;
+  }
+});
+
+test("code scan: every query on a client's records names its client, or is one of the listed lookups across clients", async () => {
+  const CLIENT_TABLES = ["rules", "rule_changes", "rule_overrides", "conversations", "escalations", "proofs", "recalls", "disputes",
+    "card_replacements", "reversals", "waivers", "deferral_requests", "claim_drafts", "case_watches", "outbox", "ai_usage",
+    "crm_connectors", "crm_records", "crm_sandbox_calls", "chat_widget", "email_channel", "email_practice_sent",
+    "conversation_reviews", "api_keys", "webhook_endpoints", "webhook_deliveries", "api_events_received", "staff_users",
+    "staff_sessions", "login_attempts", "audit_log", "bank_connectors"];
+  // The lookups that find a request's client (or that every client shares), each run inside acrossClients. (Those
+  // that read tenant_id to find the client, like the API key and widget key lookups, name it and aren't listed.)
+  const ACROSS = [
+    ["lib/auth.ts", "from staff_users where password_hash is not null and active"],
+    ["lib/auth.ts", "from staff_users where email ="],
+    ["lib/auth.ts", "update staff_users set name ="],
+    ["lib/auth.ts", "from login_attempts where email"],
+    ["lib/auth.ts", "insert into login_attempts"],
+    ["lib/auth.ts", "update staff_users set last_login_at"],
+    ["lib/auth.ts", "delete from staff_sessions where token_hash"],
+    ["lib/auth.ts", "update staff_sessions set last_seen"],
+  ];
+  const files: string[] = [];
+  const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.tsx?$/.test(f)) files.push(p); } };
+  walk("lib"); walk("app");
+  const skipFiles = new Set(["lib/schema.ts", "lib/seed.ts"]);
+  const ref = new RegExp(`\\b(from|join|update|into|delete from)\\s+(${CLIENT_TABLES.join("|")})\\b`, "i");
+  const sqlish = /\b(select|insert|update|delete)\b/i;
+  // Every string and template literal in a file (a template with what's inside its ${…}), comments skipped.
+  const literals = (src: string): { text: string; line: number }[] => {
+    const out: { text: string; line: number }[] = [];
+    const tmpl = (i: number): number => { // src[i] === "`"; returns the index after the closing backtick
+      i++;
+      while (i < src.length) {
+        if (src[i] === "\\") { i += 2; continue; }
+        if (src[i] === "`") return i + 1;
+        if (src[i] === "$" && src[i + 1] === "{") { i = expr(i + 2); continue; }
+        i++;
+      }
+      return i;
+    };
+    const expr = (i: number): number => { // after "${"; returns the index after the matching "}"
+      let depth = 1;
+      while (i < src.length && depth) {
+        const c = src[i];
+        if (c === "`") { i = tmpl(i); continue; }
+        if (c === '"' || c === "'") { i = str(i); continue; }
+        if (c === "{") depth++;
+        else if (c === "}") depth--;
+        i++;
+      }
+      return i;
+    };
+    const str = (i: number): number => { const q = src[i]; i++; while (i < src.length && src[i] !== q && src[i] !== "\n") { if (src[i] === "\\") i++; i++; } return i + 1; };
+    let i = 0;
+    while (i < src.length) {
+      const c = src[i];
+      if (c === "/" && src[i + 1] === "/") { while (i < src.length && src[i] !== "\n") i++; continue; }
+      if (c === "/" && src[i + 1] === "*") { i = src.indexOf("*/", i + 2) + 2; if (i < 2) break; continue; }
+      if (c === "`" || c === '"' || c === "'") {
+        const end = c === "`" ? tmpl(i) : str(i);
+        out.push({ text: src.slice(i, end), line: src.slice(0, i).split("\n").length });
+        i = end;
+        continue;
+      }
+      i++;
+    }
+    return out;
+  };
+  const problems: string[] = [];
+  const used = new Set<string>();
+  for (const f of files) {
+    if (skipFiles.has(f)) continue;
+    const src = readFileSync(f, "utf8");
+    for (const lit of literals(src)) {
+      if (!ref.test(lit.text) || !sqlish.test(lit.text) || /tenant_id/.test(lit.text)) continue;
+      const allowed = ACROSS.find(([file, snippet]) => file === f && lit.text.replace(/\s+/g, " ").includes(snippet));
+      if (allowed) { used.add(allowed.join(" ")); continue; }
+      problems.push(`${f}:${lit.line}: ${lit.text.replace(/\s+/g, " ").slice(0, 120)}`);
+    }
+  }
+  assert.deepEqual(problems, [], "queries on a client's records that don't name their client");
+  assert.deepEqual(ACROSS.filter((a) => !used.has(a.join(" "))), [], "listed lookups that no longer exist (remove them from the list)");
 });

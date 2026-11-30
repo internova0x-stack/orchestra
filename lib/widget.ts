@@ -5,7 +5,7 @@ import { openConversation } from "./api/channel.ts";
 import { bank } from "./bank/index.ts";
 import { Rules } from "./rules.ts";
 import { openCreds, sealCreds } from "./crm/credentials.ts";
-import { tenantId, useTenant } from "./tenant.ts";
+import { tenantId, useTenant, acrossClients } from "./tenant.ts";
 
 // The website chat widget (Tomi, Nov 25: "build the chat widget"). A bank pastes one script tag on its website or in
 // its app's web view (public/widget.js). The script puts a button in the corner and opens the chat in a frame served
@@ -33,7 +33,7 @@ export async function widget(sql: Sql): Promise<Widget | null> {
 }
 
 /** The widget by its public key, only while it's live. */
-export async function liveWidget(sql: Sql, key: string): Promise<Widget | null> {
+async function liveWidgetAcross(sql: Sql, key: string): Promise<Widget | null> {
   if (!/^wk_[A-Za-z0-9_-]{8,64}$/.test(key)) return null;
   // Across all clients: the key is how a widget request's client is found.
   const [w] = await sql<Widget[]>`select key, title, colour, origins, secret_sealed, secret_last4, live, updated_at, tenant_id from chat_widget where key = ${key}`;
@@ -208,3 +208,6 @@ export async function isWidgetConversation(sql: Sql, id: string): Promise<boolea
   const [c] = await sql<{ origin: string | null }[]>`select origin from conversations where tenant_id = ${tenantId()} and id = ${id} and mode = 'customer'`;
   return c?.origin === "widget";
 }
+
+/** Across all clients (lib/tenant.ts acrossClients): liveWidget is how a request's client is found, or sets the database up. */
+export const liveWidget: typeof liveWidgetAcross = (...a) => acrossClients(() => liveWidgetAcross(...a));

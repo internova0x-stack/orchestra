@@ -5,7 +5,7 @@ import { ENV_NEEDED, freshdesk, fromEnv, hubspot, salesforce, zendesk } from "./
 import { sandboxFetch } from "./sandbox.ts";
 import { cleanCreds, connectorFor, describeCreds, newWebhookToken, openCreds, sealCreds } from "./credentials.ts";
 import { timingSafeEqual } from "node:crypto";
-import { tenantId, useTenant } from "../tenant.ts";
+import { tenantId, useTenant, acrossClients } from "../tenant.ts";
 
 // Running the connectors: which one is on (off, sandbox or live), the team → group mapping, and the flow from the
 // helpdesk's webhook to listen mode and back: read the ticket, analyse it, write the result into the ticket.
@@ -130,7 +130,7 @@ export async function webhookToken(sql: Sql, kind: CrmKind): Promise<string> {
 }
 
 /** Whether a webhook call carries this connector's token (compared in constant time). */
-export async function webhookTokenOk(sql: Sql, kind: CrmKind, token: string): Promise<boolean> {
+async function webhookTokenOkAcross(sql: Sql, kind: CrmKind, token: string): Promise<boolean> {
   if (!token) return false;
   // Across clients: the token in the address is how a helpdesk's call finds its client.
   const [row] = await sql<{ webhook_token: string | null; tenant_id: string }[]>`select webhook_token, tenant_id from crm_connectors where kind = ${kind} and webhook_token = ${token}`;
@@ -264,3 +264,6 @@ export async function connectorActivity(sql: Sql, kind: CrmKind) {
     where tenant_id = ${tenantId()} and tool in ('crm_write_back', 'crm_data_entry', 'crm_connector') and summary like ${CRM_NAME[kind] + "%"}
     order by id desc limit 8`;
 }
+
+/** Across all clients (lib/tenant.ts acrossClients): webhookTokenOk is how a request's client is found, or sets the database up. */
+export const webhookTokenOk: typeof webhookTokenOkAcross = (...a) => acrossClients(() => webhookTokenOkAcross(...a));

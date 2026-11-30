@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { walled } from "./wall.ts";
 
 // One connection pool per server process. DATABASE_URL is Supabase's transaction pooler
 // connection string (port 6543), which doesn't support prepared statements.
@@ -29,14 +30,15 @@ export function db(): Sql {
     if (!url) throw new Error("DATABASE_URL is not set");
     // Supabase needs an encrypted connection; a local test database doesn't have one.
     const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url) || /[?&]sslmode=disable/.test(url);
-    g.__orchestraSql = postgres(url, {
+    // Every query runs behind the database wall (lib/wall.ts): it sees only the request's client.
+    g.__orchestraSql = walled(postgres(url, {
       prepare: false,
       max: 3,
       idle_timeout: 20,
       connect_timeout: 15,
       ssl: local ? false : "require",
       onnotice: () => {},
-    });
+    }));
   }
   return g.__orchestraSql;
 }
