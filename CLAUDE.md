@@ -93,6 +93,9 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   merchant's country for a payer, else the country the app, website or Channel API passed when the chat opened
   (`stated_country`, source 'app': `country` on `/api/chat`, `POST /api/v1/conversations`, the widget's `data-country`)
   or the customer said (`set_customer_country`, source 'customer', general answers only, refused once records decide).
+  Rules by market (Nov 30): `RULE_MARKETS` in `lib/ruleSet.ts` (Nigeria's own rules and naira caps; `limits_standard`
+  elsewhere) → `rules.markets` (set on every upgrade); the Rules screen with a market chosen leaves out other markets' rules
+  and empty categories (`hidden` count); Alexis's tools still read every rule.
 - Data protection (Tomi, Nov 27: banks won't expose regulated data): the Bank Connector sends only last 4 digits
   (`recipient_account_last4`, `customer_ref_last4`; never full account or card numbers, CVVs or PINs). "What Alexis can see"
   switches (`see_*` rules, `lib/dataAccess.ts` `DATA_KINDS` → tools): off = refused in `runTool` before the bank is asked

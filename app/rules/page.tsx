@@ -522,6 +522,8 @@ function PolicyUpload({ staff, ruleCount, onDone, onReview }: { staff: Staff | n
 
 export default function RulesPage() {
   const [rules, setRules] = useState<Rule[] | null>(null);
+  // Rules that apply only in other markets, left out while a market is chosen (Nov 30).
+  const [hidden, setHidden] = useState(0);
   const [fixed, setFixed] = useState<string[]>([]);
   const [markets, setMarkets] = useState<Market[]>([]);
   const [pending, setPending] = useState<Change[]>([]);
@@ -550,6 +552,7 @@ export default function RulesPage() {
       if (!res.ok) { setProblem("The database isn't connected yet."); setRules([]); return; }
       setProblem(null);
       setRules(json.rules);
+      setHidden(json.hidden ?? 0);
       setPending(json.pending ?? []);
     } catch {
       setProblem("Couldn't reach the app's server.");
@@ -569,6 +572,10 @@ export default function RulesPage() {
   const list = (rules ?? []).filter((r) => r.category === category);
   const used = [...new Set((rules ?? []).map((r) => r.category))];
   const CATEGORIES = [...ORDER, ...used.filter((c) => !ORDER.includes(c) && c !== "Platform"), "Platform"];
+  // A category with nothing for the chosen market (e.g. USSD in the United States) isn't offered; leave it if it was open.
+  useEffect(() => {
+    if (rules && rules.length && category && !ORDER.includes(category) && category !== "Platform" && !rules.some((r) => r.category === category)) setCategory(ORDER[0]);
+  }, [rules, category]);
 
   return (
     <div className="rules-page">
@@ -600,7 +607,7 @@ export default function RulesPage() {
         </nav>
         <section className="panel" aria-label={`${category} rules`}>
           <div className="panel-head"><span className="panel-title">{category}{market ? ` · ${marketName}` : ""}</span>
-            {market && <span className="label">Values for customers in {marketName}. A rule without its own value uses the default.</span>}</div>
+            {market && <span className="label">Values for customers in {marketName}. A rule without its own value uses the default.{hidden > 0 ? ` ${hidden} rule${hidden === 1 ? "" : "s"} that only apply in other markets ${hidden === 1 ? "is" : "are"} hidden.` : ""}</span>}</div>
           <div className="rules-body">
             {problem && <div className="empty">{problem}</div>}
             {rules === null && <div className="empty">Loading the rules…</div>}

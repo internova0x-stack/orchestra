@@ -387,6 +387,29 @@ export const SEED_OVERRIDES: { rule: string; market: Market; value: string }[] =
   { rule: "transfer_pending", market: "NG", value: "The sender's bank either completes it or reverses it, usually within 24 hours; the payer can ask their bank with the session ID from NIBSS" },
 ];
 
+/**
+ * Rules that apply in some markets only (Tomi, Nov 30: "when the region filter is changed, the issues don't filter to be
+ * region relevant"). A rule not listed applies everywhere: payout routes and their fees are about where money goes, and a
+ * customer in any market can send by SWIFT or hold dollars, pounds, euros, Canadian dollars or dirhams, so those stay in
+ * every market. The naira and Nigeria's own rules (KYC tiers, the CBN's reversal windows, USSD and agent banking, bill and
+ * airtime payments as modelled here) belong to Nigeria; the GBP and USD standard limits to the markets without tiers.
+ * The Rules screen hides a rule from the other markets; Alexis's tools still read every rule.
+ */
+const NG: Market[] = ["NG"];
+export const RULE_MARKETS: Record<string, Market[]> = {
+  ...Object.fromEntries([
+    "tier_1", "tier_2", "tier_3", "tier_up_2", "tier_up_3", "tier_currency",
+    "tier_1_single", "tier_2_single", "tier_3_single", "tier_1_daily", "tier_2_daily", "tier_3_daily",
+    "reversal_atm_own", "reversal_atm_other", "reversal_pos_web", "reversal_window_atm_own", "reversal_window_atm_other", "reversal_window_pos_web",
+    "ussd_help", "route_ussd_and_agent_banking", "time_ussd_and_agent_banking",
+    "bills_failed", "bills_pending", "bill_refund_cap_ngn", "bill_refund_cap_usd", "bill_refund_cap_gbp", "action_refund_bill_payment",
+    "route_airtime_and_bills", "time_airtime_and_bills",
+    "settle_nip", "replacement_fee_ngn", "card_limit_max_ngn", "recall_cap_ngn", "recall_cap_personal_ngn", "dispute_cap_ngn",
+    "reversal_cap_ngn", "checkout_refund_cap_ngn",
+  ].map((id) => [id, NG])),
+  limits_standard: ["US", "UK", "CA", "EU", "AE"],
+};
+
 /** Rules that were replaced (Nov 27: nip_pending became transfer_pending): removed from a database that has them. */
 export const RETIRED_RULES = ["nip_pending"];
 

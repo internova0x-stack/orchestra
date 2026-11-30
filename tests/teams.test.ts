@@ -67,3 +67,16 @@ test("team members: set on the Team page; a supervisor assigns; new cases are sh
   assert.match(log.summary, /assigned to Ife Adeyemi by Bayo Martins/);
   await sql!`update rules set value = 'off' where id = 'route_auto_assign'`;
 });
+
+test("rules by market: every market-specific rule exists; the Rules screen leaves out other markets' rules", { skip }, async () => {
+  const { RULE_MARKETS, RULE_SET } = await import("../lib/ruleSet.ts");
+  const ids = new Set(RULE_SET.map((r) => r.id));
+  for (const id of Object.keys(RULE_MARKETS)) assert.ok(ids.has(id), id);
+  await seed(sql!, new Date());
+  const inMarket = async (m: string) => (await sql!<{ id: string; category: string }[]>`select id, category from rules where markets is null or ${m} = any(markets)`);
+  const us = await inMarket("US");
+  const ng = await inMarket("NG");
+  assert.ok(!us.some((r) => r.category === "USSD and agents" || r.id === "tier_1" || r.id === "settle_nip"), "Nigeria's own rules hidden in the US");
+  assert.ok(us.some((r) => r.id === "limits_standard") && !ng.some((r) => r.id === "limits_standard"));
+  assert.ok(ng.some((r) => r.category === "USSD and agents") && us.some((r) => r.id === "settle_swift") && ng.some((r) => r.id === "settle_swift"), "routes everyone can use stay");
+});

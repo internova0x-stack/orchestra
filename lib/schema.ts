@@ -772,6 +772,8 @@ create table if not exists rule_overrides (
 );
 -- More markets (Nov 27): the check moves to the code (MARKETS in lib/rules.ts).
 alter table rule_overrides drop constraint if exists rule_overrides_market_check;
+-- The markets a rule applies in (Nov 30, RULE_MARKETS in lib/ruleSet.ts); null = every market.
+alter table rules add column if not exists markets text[];
 `;
 
 /** Tables in dependency order, children first, for wiping on Reset demo. */

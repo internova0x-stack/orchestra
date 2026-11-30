@@ -427,3 +427,11 @@ case goes straight to that person (a team with no members stays for anyone to pi
 sent as a case.updated webhook. The sample team: Ife in Customer support and Payments, Bayo in Payments and Cards.
 Checked: two new tests (134 pass); in a browser, the Team page's Teams column and Cases opening on My teams.
 
+## Rules screen by market (Nov 30, Tomi: the market filter didn't filter)
+
+With a market chosen, the Rules screen now leaves out rules that only apply elsewhere, and categories with nothing for
+that market: in the United States, Nigeria's KYC tiers, the CBN reversal windows, USSD and agent banking, bills and
+airtime, the NIP route and the naira caps are hidden (37 rules), and the screen says how many. Rules about where money
+goes (payout routes, SWIFT, fees) and caps in currencies any customer may hold stay in every market. All markets shows
+everything. Checked: a new test (135 pass) and in a browser (Nigeria 25 categories, the United States 22).
+

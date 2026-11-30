@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Sql } from "./db.ts";
 import { SCHEMA, TABLES_TO_WIPE } from "./schema.ts";
-import { RETIRED_RULES, RULE_SET, SEED_OVERRIDES } from "./ruleSet.ts";
+import { RETIRED_RULES, RULE_MARKETS, RULE_SET, SEED_OVERRIDES } from "./ruleSet.ts";
 import { fromLocal, lastWeekday, local, subtractBusinessDays } from "./time.ts";
 
 // The simulated bank. Every date is an offset from `now`, so "inside its window" and "late" stay
@@ -299,6 +299,7 @@ async function seedInto(tx: any, now: Date) {
       await tx`insert into rules (id, category, name, kind, origin, value, unit, source_url, sort, updated_by, updated_at)
         values (${r.id}, ${r.category}, ${r.name}, ${r.kind}, ${r.origin}, ${r.value}, ${r.unit ?? null}, ${r.source_url ?? null}, ${sort++}, 'Seed', ${now})`;
     }
+    await setRuleMarkets(tx);
     for (const o of SEED_OVERRIDES) {
       await tx`insert into rule_overrides (rule_id, market, value, updated_by, updated_at) values (${o.rule}, ${o.market}, ${o.value}, 'Seed', ${now})`;
     }
@@ -349,6 +350,7 @@ export function ensureSeeded(sql: Sql): Promise<void> {
             if (ins.length) added.add(r.id);
           }
           await tx`delete from rules where id = any(${RETIRED_RULES})`;
+          await setRuleMarkets(tx);
           // A new rule's market values come with it; a market value someone removed stays removed.
           for (const o of SEED_OVERRIDES.filter((x) => added.has(x.rule))) {
             await tx`insert into rule_overrides (rule_id, market, value, updated_by) values (${o.rule}, ${o.market}, ${o.value}, 'Seed') on conflict do nothing`;
@@ -638,3 +640,12 @@ async function seedCheckouts(tx: any, now: Date) {
     ('AANI-202611-77310452', 'Aani', 'successful', '6120', ${plus(at(4), 1)}, null, 'CK-90205')`;
 }
 
+
+/** Which markets each rule applies in (RULE_MARKETS): metadata the code owns, so it's set again on every upgrade. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function setRuleMarkets(tx: any) {
+  await tx`update rules set markets = null where markets is not null`;
+  for (const [id, markets] of Object.entries(RULE_MARKETS)) {
+    await tx`update rules set markets = ${markets} where id = ${id}`;
+  }
+}

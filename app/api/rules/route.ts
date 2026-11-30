@@ -25,6 +25,11 @@ export async function GET(req: Request) {
       (o.value is not null) as overridden, r.unit, coalesce(o.updated_by, r.updated_by) as updated_by, coalesce(o.updated_at, r.updated_at) as updated_at,
       (select count(*)::int from rule_overrides x where x.rule_id = r.id) as markets_with_own
     from rules r left join rule_overrides o on o.rule_id = r.id and o.market = ${market ?? "none"}
+    where ${market === null} or r.markets is null or ${market ?? ""} = any(r.markets)
     order by r.sort`;
-  return Response.json({ rules, fixed: FIXED_RULES, markets: MARKETS, pending: await pendingChanges(sql) }, { headers: { "Cache-Control": "no-store" } });
+  // With a market chosen, rules that apply only in other markets are left out (lib/ruleSet.ts RULE_MARKETS).
+  const [{ hidden }] = market
+    ? await sql<{ hidden: number }[]>`select count(*)::int as hidden from rules where markets is not null and not (${market} = any(markets))`
+    : [{ hidden: 0 }];
+  return Response.json({ rules, hidden, fixed: FIXED_RULES, markets: MARKETS, pending: await pendingChanges(sql) }, { headers: { "Cache-Control": "no-store" } });
 }
