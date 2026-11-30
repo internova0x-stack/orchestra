@@ -21,7 +21,7 @@ systems behind their Bank Connector.
    (new keys take the maker's client), the widget key, the support email's inbound secret, a connector's webhook token,
    the email form link (the conversation's client). The customer app, the sample customers and the simulated bank's
    reference API stay the demo client's. A request that would name two different clients is refused.
-3. **Scope every query**, module by module, each with a two-client test that the other client's rows never appear:
+3. **Scope every query** (built Dec 1), module by module, each with a two-client test that the other client's rows never appear:
    rules and rule changes (primary key becomes client + rule); conversations, the audit log and Messages; cases, routing
    and team members; actions (recalls, disputes, reversals, waivers, deferrals, proofs, claims, watches, outbox);
    channels (widget and email: one row per client instead of one in all); API keys, webhooks, events, CRM; usage and
@@ -52,6 +52,11 @@ systems behind their Bank Connector.
      per client (`crm_connectors` keyed by client + kind) and a bank's event id applied once per client
      (`api_events_received` keyed by client + id). `checkApiKey` (by key id) and `webhookTokenOk` (by kind + token,
      unique) look across clients. `later()` runs after-response work inside the requesting client's scope.
+   - Usage, billing and data protection (built Dec 1): `ai_usage` rows carry the client and the bill counts only its own;
+     retention's hourly marker is per client (`retention_ran_at:<client>` in app_meta); erasure was scoped with
+     conversations. All 31 client tables are now scoped; what still looks across clients is only what finds a request's
+     client (sign-in, sessions, login attempts, first setup, API keys, widget key, email inbound secret, connector
+     webhook token, email form link) and the schema upgrade (new rules reach every client).
 4. **Per-client Bank Connector:** each client's address and key stored encrypted (not in Vercel), the simulated bank
    only for the demo client.
 5. **A second wall in the database:** row-level security on every client table, set per transaction, so a query that

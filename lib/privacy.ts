@@ -16,10 +16,10 @@ const RUN_EVERY_MS = 60 * 60_000;
 /** Deletes what is past the retention periods. Returns what it removed (nothing when it ran less than an hour ago). */
 export async function applyRetention(sql: Sql, now = new Date(), force = false): Promise<{ conversations: number; auditRows: number } | null> {
   if (!force) {
-    const [last] = await sql<{ value: string }[]>`select value from app_meta where key = 'retention_ran_at'`;
+    const [last] = await sql<{ value: string }[]>`select value from app_meta where key = ${`retention_ran_at:${tenantId()}`}`;
     if (last && now.getTime() - new Date(last.value).getTime() < RUN_EVERY_MS) return null;
   }
-  await sql`insert into app_meta (key, value) values ('retention_ran_at', ${now.toISOString()})
+  await sql`insert into app_meta (key, value) values (${`retention_ran_at:${tenantId()}`}, ${now.toISOString()})
     on conflict (key) do update set value = excluded.value`;
   const rules = await Rules.load(sql);
   const convDays = rules.num("retention_conversation_days", 365);

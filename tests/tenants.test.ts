@@ -491,3 +491,34 @@ test("API keys, webhook endpoints and deliveries, bank events and helpdesk conne
     await seed(sql!, new Date());
   }
 });
+
+// Step 3, billing and data protection (Dec 1).
+test("AI usage and the bill are each client's own; retention runs on each client's own clock", { skip }, async () => {
+  const { recordUsage } = await import("../lib/usage.ts");
+  const { billing } = await import("../lib/billing.ts");
+  const { applyRetention } = await import("../lib/privacy.ts");
+  await seed(sql!, new Date());
+  await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
+  await sql!`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, markets)
+    select 'northbank', id, category, name, kind, origin, value, unit, source_url, sort, markets from rules where tenant_id = 'demo'`;
+  try {
+    await sql!`delete from ai_usage`;
+    const usage = { input_tokens: 1000, output_tokens: 200 };
+    await withTenant("northbank", () => recordUsage(sql!, { purpose: "turn", model: "test-model", usage }));
+    await withTenant("northbank", () => recordUsage(sql!, { purpose: "turn", model: "test-model", usage }));
+    await recordUsage(sql!, { purpose: "turn", model: "test-model", usage });
+    assert.deepEqual((await sql!`select tenant_id, count(*)::int as n from ai_usage group by 1 order by 1`).map((r) => [r.tenant_id, r.n]), [["demo", 1], ["northbank", 2]]);
+    assert.equal((await billing(sql!)).ai.calls, 1);
+    assert.equal((await withTenant("northbank", () => billing(sql!))).ai.calls, 2);
+
+    // The demo bank's hourly retention run doesn't stop North Bank's.
+    assert.ok(await applyRetention(sql!, new Date(), true));
+    assert.equal(await applyRetention(sql!, new Date()), null, "the demo bank ran within the hour");
+    assert.ok(await withTenant("northbank", () => applyRetention(sql!, new Date())), "North Bank runs on its own clock");
+  } finally {
+    for (const t of ["ai_usage", "audit_log", "rules"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
+    await sql!`delete from app_meta where key = 'retention_ran_at:northbank'`;
+    await sql!`delete from tenants where id = 'northbank'`;
+    await seed(sql!, new Date());
+  }
+});

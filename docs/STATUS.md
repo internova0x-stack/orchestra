@@ -525,6 +525,16 @@ still tells Orchestra which bank is calling. Existing setups carry over to the d
 two-client test (148 pass), the build, and the built app (API key created on the API page, a conversation opened with it
 through the Channel API, keys and webhooks listed). Next: billing and data protection, the last part of step 3.
 
+## Clients on one platform, step 3 done (last part: billing and data protection) (Dec 1)
+
+Each client's AI usage is recorded against it and its monthly bill counts only its own usage and conversations; the
+hourly clean-up of old conversations runs on each client's own clock. With this, step 3 is complete: every one of the 31
+kinds of record Orchestra keeps is read and changed only for the client a request belongs to. The only lookups that still
+search every client are the ones that find out which client a request belongs to (sign-in, an API key, the website chat's
+key, the support email's address, a helpdesk's webhook address, the email form link). Checked: a new two-client test
+(149 pass; twelve two-client tests in all), the build, and the built app (Plan and usage, Dashboard, Messages and Cases,
+retention recorded for the demo client). Next: step 4, each client's own Bank Connector.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

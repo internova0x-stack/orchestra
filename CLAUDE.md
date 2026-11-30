@@ -97,7 +97,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   elsewhere) → `rules.markets` (set on every upgrade); the Rules screen with a market chosen leaves out other markets' rules
   and empty categories (`hidden` count); Alexis's tools still read every rule.
 - Clients on one platform (Tomi, Dec 1: shared platform, dedicated copies as an enterprise feature; plan and steps in
-  `docs/MULTI-TENANCY.md`): steps 1 and 2 built: `tenants` ("demo" = Demo bank), `tenant_id` (default 'demo') on the 31
+  `docs/MULTI-TENANCY.md`): steps 1 to 3 built: `tenants` ("demo" = Demo bank), `tenant_id` (default 'demo') on the 31
   tables Orchestra keeps, `lib/tenant.ts` (`withTenant`, `tenantId`; every route handler is
   `export const POST = tenantRequest(handlePOST)`, a test checks; `useTenant` names the client in currentStaff/signIn,
   checkApiKey, liveWidget, inboundSecretOk, webhookTokenOk, conversationForLink). Step 3 (scope every query) is built
@@ -106,7 +106,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   deferral_requests, proofs, claim_drafts, card_replacements, case_watches, outbox; one per record per client), and the
   channels (chat_widget, email_channel keyed by client; liveWidget and inboundSecretOk find the client by key or secret),
   and API keys, webhooks, events and CRM (crm_connectors keyed by client + kind; checkApiKey and webhookTokenOk find the
-  client; `later()` keeps the client for after-response work): every query on
+  client; `later()` keeps the client for after-response work), and ai_usage, billing and retention (per-client hourly marker): every query on
   them says `tenant_id = ${tenantId()}` (inserts carry it, joins match on it; only the lookups that find a request's client
   look across clients). The other modules aren't scoped yet, and a new query on any client table must name its client.
 - Data protection (Tomi, Nov 27: banks won't expose regulated data): the Bank Connector sends only last 4 digits
