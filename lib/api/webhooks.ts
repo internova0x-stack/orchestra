@@ -100,6 +100,11 @@ export async function emitEvent(sql: Sql, event: WebhookEvent, data: Record<stri
   if (event === "case.created" || event === "case.updated") {
     await later(async () => { const { dataEntryOnEvent } = await import("../crm/dataEntry.ts"); await dataEntryOnEvent(sql, event, data); });
   }
+  // Case emails to the routed team (lib/caseEmails.ts): a case opened, or one gone overdue with nobody on it.
+  if ((event === "case.created" || (event === "case.updated" && data.overdue === true)) && typeof data.reference === "string") {
+    const kind = event === "case.created" ? "opened" : "overdue";
+    await later(async () => { const { notifyCase } = await import("../caseEmails.ts"); await notifyCase(sql, data.reference as string, kind); });
+  }
   try {
     const endpoints = await sql<{ id: string }[]>`select id from webhook_endpoints where tenant_id = ${tenantId()} and active and ${event} = any(events)`;
     if (!endpoints.length) return;

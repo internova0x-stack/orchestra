@@ -15,6 +15,8 @@ const NEW = "__new__";
 export default function RoutingPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [teams, setTeams] = useState<string[]>([]);
+  const [inboxes, setInboxes] = useState<Record<string, string>>({});
+  const [inboxDraft, setInboxDraft] = useState<Record<string, string>>({});
   const [perms, setPerms] = useState<string[]>([]);
   const [me, setMe] = useState<Me | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
@@ -27,6 +29,8 @@ export default function RoutingPage() {
     const j = r ? await r.json().catch(() => ({})) : {};
     setRows(j.categories ?? []);
     setTeams(j.teams ?? []);
+    setInboxes(j.inboxes ?? {});
+    setInboxDraft(j.inboxes ?? {});
   }, []);
   useEffect(() => {
     load();
@@ -50,6 +54,20 @@ export default function RoutingPage() {
       setNote({ text: canApprove ? `${row.category} now goes to ${value}. It applies to the next case.` : `Your change for ${row.category} is waiting for a supervisor's approval.`, tone: "ok" });
       setAdding(null);
       setNewTeam("");
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveInbox(team: string) {
+    setBusy(`inbox-${team}`);
+    setNote(null);
+    try {
+      const email = (inboxDraft[team] ?? "").trim();
+      const r = await fetch("/api/routing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ team, email }) });
+      const j = await r.json().catch(() => ({}));
+      setNote(!r.ok || !j.ok ? { text: j.error ?? "That didn't go through.", tone: "stop" } : { text: email ? `Case emails for the ${team} also go to ${email}.` : `The ${team}'s shared inbox was removed.`, tone: "ok" });
       await load();
     } finally {
       setBusy(null);
@@ -117,6 +135,35 @@ export default function RoutingPage() {
                 </td>
                 <td className={r.members.length ? "" : "label"}>
                   {r.members.length ? r.members.join(", ") : <>No one yet · <a className="case-link" href="/team">add people on the Team page</a></>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="panel routing-panel">
+        <h2 className="routing-h">Shared inbox for case emails</h2>
+        <p className="label">
+          When a case is emailed to a team (switches on the Cases screen), its people get it; a team can also have a shared
+          inbox, such as payments-team@yourbank.com. {canApprove ? "" : "Supervisors and operations admins set these."}
+        </p>
+        <table className="dash-table routing-table routing-inbox">
+          <thead><tr><th scope="col">Team</th><th scope="col">Shared inbox</th></tr></thead>
+          <tbody>
+            {teams.map((t) => (
+              <tr key={t}>
+                <td><div className="routing-cat">{t}</div></td>
+                <td>
+                  {canApprove ? (
+                    <form className="routing-new" onSubmit={(e) => { e.preventDefault(); saveInbox(t); }}>
+                      <label className="sr-only" htmlFor={`inbox-${t}`}>Shared inbox for {t}</label>
+                      <input id={`inbox-${t}`} type="email" className="filter-input" placeholder="None" value={inboxDraft[t] ?? ""} maxLength={200}
+                        onChange={(e) => setInboxDraft({ ...inboxDraft, [t]: e.target.value })} />
+                      <button className="btn" disabled={busy === `inbox-${t}` || (inboxDraft[t] ?? "") === (inboxes[t] ?? "")}>Save</button>
+                    </form>
+                  ) : (
+                    <span className={inboxes[t] ? "" : "label"}>{inboxes[t] ?? "None"}</span>
+                  )}
                 </td>
               </tr>
             ))}

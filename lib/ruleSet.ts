@@ -281,6 +281,11 @@ export const RULE_SET: RuleSeed[] = [
   a("route_verification", "Routing", "Team for: Verification (KYC)", "Compliance team", "sample"),
   l("route_auto_assign", "Routing", "Share each new case out to the member of its team with the fewest open cases", "off"),
   l("route_overdue_raise", "Routing", "Raise a case's urgency one step when it passes its response target with nobody on it", "on"),
+  // Case emails (Tomi, Dec 1): the routed team's members (and its shared inbox, if set) are emailed. Shown on the Cases screen.
+  l("notify_case_urgent", "Routing", "Email the team when an urgent case opens", "on"),
+  l("notify_case_high", "Routing", "Email the team when a high-urgency case opens", "on"),
+  l("notify_case_normal", "Routing", "Email the team when a normal case opens", "off"),
+  l("notify_case_overdue", "Routing", "Email the team when a case passes its response target with nobody on it", "on"),
 
   // Staff actions (Nov 23): account actions the team takes from the console (lib/staffActions.ts). The same checks as
   // Alexis's, the customer's yes in their app and the stronger check stay fixed; these say who may act on how much.

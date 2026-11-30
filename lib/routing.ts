@@ -197,5 +197,7 @@ export async function routingView(sql: Sql) {
       };
     }),
     teams: await teams(sql),
+    // Case emails (Dec 1): each team's shared inbox, if set, beside its members.
+    inboxes: Object.fromEntries((await sql<{ team: string; email: string }[]>`select team, email from team_inboxes where tenant_id = ${tenantId()}`).map((r) => [r.team, r.email])),
   };
 }

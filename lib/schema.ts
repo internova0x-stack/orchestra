@@ -975,6 +975,30 @@ do $$ begin
   execute format('grant orchestra_tenant to %I', current_user);
 exception when others then raise notice 'orchestra_tenant not granted: %', sqlerrm;
 end $$;
+-- Case emails (Tomi, Dec 1): the team a case is routed to is emailed when an urgent or high case opens and when a case goes
+-- overdue with nobody on it. One row per case and kind (sent once); a team may add a shared inbox on the Routing page.
+create table if not exists case_emails (
+  tenant_id text not null default 'demo' references tenants(id),
+  id serial primary key,
+  reference text not null,
+  kind text not null check (kind in ('opened','overdue')),
+  team text,
+  recipients text[] not null default '{}',
+  subject text not null,
+  body text not null,
+  practice boolean not null default true,
+  error text,
+  created_at timestamptz not null default now(),
+  unique (tenant_id, reference, kind)
+);
+create table if not exists team_inboxes (
+  tenant_id text not null default 'demo' references tenants(id),
+  team text not null,
+  email text not null,
+  set_by text not null,
+  set_at timestamptz not null default now(),
+  primary key (tenant_id, team)
+);
 do $$ declare t record; begin
   if not exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then return; end if;
   grant usage on schema public to orchestra_tenant;
@@ -1092,6 +1116,7 @@ end $$;
 
 /** Tables in dependency order, children first, for wiping on Reset demo. */
 export const TABLES_TO_WIPE = [
+  "case_emails",
   "crm_sandbox_calls",
   "email_practice_sent",
   "checkout_refunds",

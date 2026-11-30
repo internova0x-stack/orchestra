@@ -24,7 +24,17 @@ interface CaseDetail {
   transcript: { who: string; text: string }[];
   activity: { id: number; kind: string; summary: string; created_at: string }[];
   claim: ClaimDraft | null;
+  emails?: { kind: string; team: string | null; recipients: string[]; practice: boolean; error: string | null; created_at: string }[];
 }
+
+type SwitchId = "route_auto_assign" | "route_overdue_raise" | "notify_case_urgent" | "notify_case_high" | "notify_case_normal" | "notify_case_overdue";
+// Case emails (Dec 1): when the routed team is emailed (lib/caseEmails.ts).
+const EMAIL_SWITCHES: [SwitchId, string][] = [
+  ["notify_case_urgent", "an urgent case opens"],
+  ["notify_case_high", "a high-urgency case opens"],
+  ["notify_case_normal", "a normal case opens"],
+  ["notify_case_overdue", "a case passes its response target with nobody on it"],
+];
 
 interface Staff { id: string; name: string; role: string }
 interface AssistMsg { id: string; who: "staff" | "alexis"; text: string; thinking?: boolean }
@@ -123,10 +133,10 @@ export default function StaffPage() {
   const [members, setMembers] = useState<{ id: string; name: string; teams: string[]; open: number }[]>([]);
   const teamsPicked = useRef(false);
   // How the team works cases (Nov 30): two Routing switches, changed here through the rules' change workflow.
-  const [switches, setSwitches] = useState<{ route_auto_assign: boolean; route_overdue_raise: boolean } | null>(null);
+  const [switches, setSwitches] = useState<Record<SwitchId, boolean> | null>(null);
   const [perms, setPerms] = useState<string[]>([]);
   const [switchNote, setSwitchNote] = useState<string | null>(null);
-  async function setSwitch(id: "route_auto_assign" | "route_overdue_raise", on: boolean) {
+  async function setSwitch(id: SwitchId, on: boolean) {
     setSwitchNote(null);
     const before = switches;
     // Show the change at once (a supervisor's applies now); put it back if the server refuses it or it waits for approval.
@@ -304,6 +314,13 @@ export default function StaffPage() {
               <input type="checkbox" checked={switches.route_overdue_raise} disabled={!perms.includes("rules_propose")} onChange={(e) => setSwitch("route_overdue_raise", e.target.checked)} />
               <span><b>Raise a case&apos;s urgency</b> one step when it passes its response target with nobody on it.</span>
             </label>
+            <span className="label">Email the team it&apos;s routed to (its members on the Team page, and its shared inbox on the Routing page) when:</span>
+            {EMAIL_SWITCHES.map(([id, when]) => (
+              <label key={id} className="cases-switch">
+                <input type="checkbox" checked={Boolean(switches[id])} disabled={!perms.includes("rules_propose")} onChange={(e) => setSwitch(id, e.target.checked)} />
+                <span>{when}</span>
+              </label>
+            ))}
             {switchNote && <span className="label" role="status">{switchNote}</span>}
           </details>
         )}
@@ -388,6 +405,15 @@ export default function StaffPage() {
                   {c.action?.type === "recall" && <div><dt>Prepared action</dt><dd>Recall <span className="ref">{c.action.reference}</span> on <span className="ref">{c.action.payout}</span>, {c.action.amount}</dd></div>}
                   {c.action?.type === "staff_action" && <div><dt>Waiting for a second supervisor</dt><dd>{c.action.label}, {c.action.amount}, asked by {c.action.requested_by}. Once approved, they run it and the customer confirms in their app.</dd></div>}
                   {c.resolution && <div><dt>Note</dt><dd>{c.resolution}</dd></div>}
+                  {detail.emails?.map((m) => (
+                    <div key={m.kind}>
+                      <dt>{m.kind === "opened" ? "Team emailed" : "Overdue email"}</dt>
+                      <dd>
+                        {m.recipients.length ? m.recipients.join(", ") : "Nobody"} · {new Date(m.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                        {m.practice ? " · practice: recorded, not sent" : ""}{m.error ? ` · ${m.error}` : ""}
+                      </dd>
+                    </div>
+                  ))}
                 </dl>
               )}
               {show === "claim" && detail.claim && (

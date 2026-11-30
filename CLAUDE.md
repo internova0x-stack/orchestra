@@ -122,6 +122,13 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   (`lib/copy.ts`: `ORCHESTRA_COPY*` settings; `homeTenant()` is the copy's institution; `setupCopy` in lib/seed.ts creates it,
   its rules and the first-admin invite; `notInCopy()` switches off Reset demo, the back office, the simulated bank, the
   customer test app and demo routes).
+- Case emails (Dec 1, Tomi: team members, urgent and high, Orchestra's own sender): `lib/caseEmails.ts` `notifyCase` from
+  `emitEvent` (case.created; case.updated with overdue), after the response; the routed team's members (`teamRecipients`)
+  and its shared inbox (`team_inboxes`, Routing page, `rules_approve`); switches `notify_case_urgent/high/normal/overdue`
+  on the Cases screen; once per case and kind (`case_emails`, shown on the case); sent from `ORCHESTRA_NOTIFY_FROM` through
+  Postmark (`POSTMARK_SERVER_TOKEN`), else practice mode (recorded, not sent); link from `ORCHESTRA_PUBLIC_URL` or Vercel's
+  production address; never the customer's details or words. `maybeSweepOverdue` (from ensureSeeded, every 5 minutes)
+  finds overdue cases without anyone opening Cases.
 - Who a conversation is with (Dec 1): `conversations.customer_name`, `holder_id`, `holder_name`, `holder_country`, set by
   `rememberCustomer` (lib/session.ts) from the Bank Connector when the customer is identified (identity form, a signed-in
   arrival, a proactive message, the test app's pick). Messages, Cases, rule impact and payment confirmations read these,

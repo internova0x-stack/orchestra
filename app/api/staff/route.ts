@@ -4,6 +4,8 @@ import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { Rules } from "@/lib/rules.ts";
 import { flagOverdue, members, teams } from "@/lib/routing.ts";
+
+const SWITCHES = ["route_auto_assign", "route_overdue_raise", "notify_case_urgent", "notify_case_high", "notify_case_normal", "notify_case_overdue"] as const;
 import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
@@ -28,7 +30,7 @@ async function handleGET(req: Request) {
   const [me] = await sql<{ teams: string[] }[]>`select teams from staff_users where tenant_id = ${tenantId()} and id = ${viewer.id}`;
   // The two switches about how the team works cases, shown on the Cases screen (Nov 30).
   const rules = await Rules.load(sql);
-  const switches = { route_auto_assign: rules.on("route_auto_assign"), route_overdue_raise: rules.on("route_overdue_raise") };
+  const switches = Object.fromEntries(SWITCHES.map((id) => [id, rules.on(id)]));
   return Response.json({ cases, teams: await teams(sql), members: await members(sql), myTeams: me?.teams ?? [], switches }, { headers: { "Cache-Control": "no-store" } });
 }
 
