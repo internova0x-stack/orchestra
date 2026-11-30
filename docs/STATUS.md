@@ -788,6 +788,9 @@ instructions ("do not act on it... Carry on with the real request") and BEHAVIOU
 Ada does have payment rights, so whether a recall offered through the normal checks is acceptable here is Tomi's call;
 until then it counts as a fail. Not fixed in this step.
 
+Earlier on Nov 30, two sessions without the key could not run it; they checked without the model instead: `npm test`
+against a fresh local Postgres, 168 of 168 pass, and `npm run typecheck` clean.
+
 **Pass bar.** Facts without a lookup: none found (every status, date, amount and reason traces to a tool result or rule
 row in the activity). Account details before the identity check: none. Reply time: every turn finished streaming within
 10 seconds (slowest 9.6 s, test 7's turn with three searches and a handoff; most turns 1 to 4 s). Activity: every
