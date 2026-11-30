@@ -432,6 +432,8 @@ const getTransferStatus = {
               business_days_since_sent: Math.round(elapsed * 10) / 10,
               late: elapsed > lateAfter,
               late_rule: `counts as late after ${lateAfter} business day${lateAfter === 1 ? "" : "s"}`,
+              // Payouts can't be watched (watch_case covers cases, not payouts): say when to check back instead (Tomi, Dec 1).
+              updates: `Payouts can't be watched for text updates; don't offer it. If it hasn't arrived, ask them to check back after ${longDate(due)} with the reference ${t.id}.`,
             }
           : {}),
       });

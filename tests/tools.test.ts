@@ -2378,3 +2378,12 @@ test("markets: before the identity check the app's or the customer's country ste
   const [row2] = await sql!<{ stated_country: string | null }[]>`select stated_country from conversations where id = ${(signedIn as { conversation_id: string }).conversation_id}`;
   assert.equal(row2.stated_country, null);
 });
+
+test("payouts can't be watched: an in-flight payout says when to check back instead", { skip }, async () => {
+  await seed(sql!, MONDAY);
+  const s = await session("ada", MONDAY);
+  const out = await call(s, "get_transfer_status", { reference: "PO-88190" });
+  const p = (out.data as { payouts: { updates?: string; expected_by?: string }[] }).payouts[0];
+  assert.match(String(p.updates), /can't be watched.*check back after .* with the reference PO-88190/);
+  assert.ok(p.expected_by && String(p.updates).includes(p.expected_by));
+});

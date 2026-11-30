@@ -23,7 +23,7 @@ export const watchCase = {
   name: "watch_case",
   tier: 1 as Tier,
   description:
-    "Watch a reversal, recall, dispute, deferral request, handoff case or the customer's verification review, so they get a text message on the phone number on file when its status changes or its expected date passes. Cases you open are watched automatically; use this for one the customer was already waiting on. Then tell them they'll be updated without having to ask.",
+    "Watch a reversal, recall, dispute, deferral request, handoff case or the customer's verification review, so they get a text message on the phone number on file when its status changes or its expected date passes. Cases you open are watched automatically; use this for one the customer was already waiting on. Then tell them they'll be updated without having to ask. Only those can be watched: payouts, payments, card transactions, incoming payments, merchant settlements and checkout payments can't. Never offer to watch one of those; instead tell the customer when to check back (after its expected date or normal window) and to come back with its reference if it hasn't moved by then.",
   schema: watchInput,
   async run(input: z.infer<typeof watchInput>, ctx: ToolCtx, _rules: Rules): Promise<ToolResult> {
     const user = ctx.user!;

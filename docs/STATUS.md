@@ -444,3 +444,11 @@ screen no longer lists Routing. The two switches about how the team works cases 
 when overdue) are on the Cases screen under "How cases are handled". Checked: a new test (136 pass) and in a browser
 (Merchant payouts sent to a new Settlements team; the switch saved from Cases; Routing gone from Rules).
 
+## Payouts can't be watched (Dec 1, Tomi: "Stop her offering it")
+
+Alexis offered Ada to "watch" a payout and text her, then had to say she couldn't: watching covers cases, recalls,
+disputes, reversals, deferrals and verification only. Now the watch tool says what can't be watched (payouts, payments,
+card transactions, incoming payments, merchant settlements, checkout payments) and never to offer it, and a payout still
+in progress comes back with when to check back (after its expected date, with its reference). Checked: a new test (137
+pass). Not yet tried with the live model.
+
