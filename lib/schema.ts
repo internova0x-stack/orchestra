@@ -974,6 +974,12 @@ exception when others then raise notice 'database wall not set up: %', sqlerrm;
 end $$;
 -- The back office (Phase 2, docs/BACK-OFFICE.md), step 1: the Orchestra team's own accounts, sessions, sign-in attempts and
 -- the access log. They belong to no client, and the role the banks' requests run as can't read them at all.
+-- Back office step 2 (Dec 1): pausing a client keeps what it was paused from, when, by whom and why.
+alter table tenants add column if not exists paused_from text;
+alter table tenants add column if not exists paused_at timestamptz;
+alter table tenants add column if not exists paused_by text;
+alter table tenants add column if not exists pause_reason text;
+alter table tenants add column if not exists created_by text;
 create table if not exists ops_users (
   id text primary key,
   name text not null,

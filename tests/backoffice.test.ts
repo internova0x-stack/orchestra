@@ -88,3 +88,70 @@ test("back office: the first Owner only via a Demo bank operations admin; its ow
     await raw!`delete from staff_sessions`;
   }
 });
+
+// Step 2 (Dec 1): clients.
+test("back office clients: add with the standard rule set, open (logged), edit, pause (its Alexis stops) and resume", { skip }, async () => {
+  const bo = await import("../lib/backoffice/auth.ts");
+  const cl = await import("../lib/backoffice/clients.ts");
+  const { operations, runTurn } = await import("../lib/agent.ts");
+  const { RULE_SET, SEED_OVERRIDES } = await import("../lib/ruleSet.ts");
+  const { withTenant } = await import("../lib/tenant.ts");
+  const { randomUUID } = await import("node:crypto");
+  await seed(raw!, new Date());
+  const owner = { id: "o-test", name: "Tomi Owner", email: "tomi@orchestra.example", role: "owner" as const, must_change: false };
+  const support = { ...owner, id: "o-sup", name: "Sade Support", role: "support" as const };
+  try {
+    assert.equal(cl.idFrom("North Bank plc!"), "north-bank-plc");
+    assert.match((await cl.addClient(sql!, owner, { name: "North Bank plc", kind: "bank", markets: ["UK", "XX"] })).error!, /Unknown market: XX/);
+    assert.match((await cl.addClient(sql!, owner, { name: "North Bank plc", kind: "bank", markets: [] })).error!, /at least one market/);
+    const added = await cl.addClient(sql!, owner, { name: "North Bank plc", kind: "bank", markets: ["UK", "NG"], plan: "Pilot" });
+    assert.deepEqual(added, { ok: true, id: "north-bank-plc" });
+    assert.match((await cl.addClient(sql!, owner, { name: "North Bank plc", kind: "bank", markets: ["UK"] })).error!, /already exists/);
+    // The standard rule set, with its sample values (not the demo bank's edits) and its market values.
+    await raw!`update rules set value = '2000' where tenant_id = 'demo' and id = 'recall_cap_usd'`;
+    const [{ n }] = await raw!`select count(*)::int as n from rules where tenant_id = 'north-bank-plc'`;
+    assert.equal(n, RULE_SET.length);
+    assert.equal((await raw!`select value from rules where tenant_id = 'north-bank-plc' and id = 'recall_cap_usd'`)[0].value, RULE_SET.find((r) => r.id === "recall_cap_usd")!.value);
+    assert.equal((await raw!`select count(*)::int as n from rule_overrides where tenant_id = 'north-bank-plc'`)[0].n, SEED_OVERRIDES.length);
+
+    // The list and a page; opening the page is logged with the client.
+    const list = await cl.listClients(sql!);
+    const north = list.find((c) => c.id === "north-bank-plc")!;
+    assert.deepEqual([north.status, north.bank, north.team, north.markets], ["onboarding", "none", 0, ["UK", "NG"]]);
+    assert.equal(list.find((c) => c.id === "demo")!.bank, "demo");
+    assert.ok(await cl.clientPage(sql!, support, "north-bank-plc"));
+    const [entry] = await raw!`select who, action, tenant_id from ops_access_log order by id desc limit 1`;
+    assert.deepEqual({ ...entry }, { who: "Sade Support", action: "opened a client page", tenant_id: "north-bank-plc" });
+    assert.equal(await cl.clientPage(sql!, support, "nobody"), null);
+
+    // Edit.
+    assert.ok((await cl.editClient(sql!, owner, "north-bank-plc", { plan: "Standard", markets: ["UK"] })).ok);
+    assert.deepEqual((await cl.listClients(sql!)).find((c) => c.id === "north-bank-plc")!.markets, ["UK"]);
+
+    // Pause: a reason is needed; its Alexis stops answering and the customer's message waits for its team.
+    assert.match((await cl.pauseClient(sql!, owner, "north-bank-plc", "")).error!, /Say why/);
+    await raw!`update tenants set status = 'live' where id = 'north-bank-plc'`;
+    assert.ok((await cl.pauseClient(sql!, owner, "north-bank-plc", "Contract on hold")).ok);
+    assert.equal((await cl.pauseClient(sql!, owner, "north-bank-plc", "again")).ok, false);
+    assert.deepEqual(await withTenant("north-bank-plc", () => operations(sql!)), { alexisOn: false, outage: null, paused: true });
+    assert.equal((await operations(sql!)).paused, false, "the demo bank isn't paused");
+    const conv = randomUUID();
+    const events: { type: string }[] = [];
+    await withTenant("north-bank-plc", () => runTurn(sql!, { conversationId: conv, typingUserId: null, message: "Hello?" }, (e) => events.push(e)));
+    assert.ok(events.some((e) => e.type === "team_queue"), JSON.stringify(events));
+    const [q] = await raw!`select summary from audit_log where tenant_id = 'north-bank-plc' and tool = 'alexis_enabled'`;
+    assert.match(q.summary, /paused by Orchestra/);
+    // Resume: back to the status it had.
+    assert.deepEqual(await cl.resumeClient(sql!, owner, "north-bank-plc"), { ok: true, status: "live" });
+    assert.equal((await withTenant("north-bank-plc", () => operations(sql!))).alexisOn, true);
+    const actions = (await bo.accessLog(sql!)).filter((l) => l.tenant_id === "north-bank-plc").map((l) => l.action);
+    for (const a of ["added a client", "opened a client page", "changed a client", "paused a client", "resumed a client"]) assert.ok(actions.includes(a), a);
+    // Support reads; only Owners and Onboarding change clients.
+    assert.ok(bo.opsCan("support", "clients_view") && !bo.opsCan("support", "clients_manage") && bo.opsCan("onboarding", "clients_manage") && !bo.opsCan("finance", "clients_view"));
+  } finally {
+    for (const t of ["audit_log", "conversations", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = 'north-bank-plc'`;
+    await raw!`delete from ops_access_log where tenant_id = 'north-bank-plc'`;
+    await raw!`delete from tenants where id = 'north-bank-plc'`;
+    await seed(raw!, new Date());
+  }
+});

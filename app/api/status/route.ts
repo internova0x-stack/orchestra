@@ -1,16 +1,21 @@
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { operations } from "@/lib/agent.ts";
+import { currentStaff } from "@/lib/auth.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Whether Alexis is switched on, and the outage notice while outage mode is on. */
-async function handleGET() {
-  if (!process.env.DATABASE_URL) return Response.json({ alexisOn: true, outage: null });
+/**
+ * Whether Alexis is switched on, the outage notice while outage mode is on, and whether the Orchestra team has paused
+ * this institution: for the signed-in person's institution (the demo bank when nobody is signed in).
+ */
+async function handleGET(req: Request) {
+  if (!process.env.DATABASE_URL) return Response.json({ alexisOn: true, outage: null, paused: false });
   const sql = db();
   await ensureSeeded(sql);
+  await currentStaff(sql, req);
   return Response.json(await operations(sql), { headers: { "Cache-Control": "no-store" } });
 }
 

@@ -118,10 +118,15 @@ export function describeError(err: unknown): { short: string; transient: boolean
   return { short: `App error: ${String((err as Error)?.message ?? err).slice(0, 160)}`, transient: false };
 }
 
-/** Whether Alexis is switched on, and the outage notice while outage mode is on (Rules screen, Operations). */
-export async function operations(sql: Sql): Promise<{ alexisOn: boolean; outage: string | null }> {
+/**
+ * Whether Alexis is switched on, and the outage notice while outage mode is on (Rules screen, Operations). An institution
+ * the Orchestra team has paused (back office) is like Alexis switched off: every message waits for the bank's team.
+ */
+export async function operations(sql: Sql): Promise<{ alexisOn: boolean; outage: string | null; paused: boolean }> {
   const rules = await Rules.load(sql);
-  return { alexisOn: rules.on("alexis_enabled") || !rules.get("alexis_enabled"), outage: rules.on("outage_mode") ? rules.get("outage_notice")?.value ?? null : null };
+  const [t] = await sql<{ status: string }[]>`select status from tenants where id = ${tenantId()}`;
+  const paused = t?.status === "paused";
+  return { alexisOn: !paused && (rules.on("alexis_enabled") || !rules.get("alexis_enabled")), outage: rules.on("outage_mode") ? rules.get("outage_notice")?.value ?? null : null, paused };
 }
 
 /**
@@ -247,7 +252,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
     else {
       if (conv.awaiting_team !== "switched_off") {
         await sql`update conversations set awaiting_team = 'switched_off' where tenant_id = ${tenantId()} and id = ${conv.id}`;
-        await audit({ sql, conv, user, toolUseId: `queue-${Date.now()}` }, { kind: "handoff", tool: "alexis_enabled", summary: "Alexis is switched off · message queued for the team" });
+        await audit({ sql, conv, user, toolUseId: `queue-${Date.now()}` }, { kind: "handoff", tool: "alexis_enabled", summary: ops.paused ? "this institution is paused by Orchestra · message queued for the team" : "Alexis is switched off · message queued for the team" });
       }
       emit({ type: "team_queue", message: "Our AI assistant is switched off right now. A member of the team will reply here as soon as they can." });
     }

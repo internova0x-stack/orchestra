@@ -961,3 +961,10 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .bo-actions { text-align: right; white-space: nowrap; }
 .bo-actions .btn + .btn { margin-left: var(--space-2); }
 @media (max-width: 640px) { .bo-head { padding: var(--space-3) var(--space-4); } }
+.bo-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.bo-row .dev-h { margin: var(--space-4) 0 0; }
+.bo-panel { padding: var(--space-4); display: grid; gap: var(--space-3); }
+.bo-panel label { display: grid; gap: var(--space-1); }
+.bo-checks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.bo-link { background: none; border: 0; padding: 0; color: var(--text-1); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.bo-selected td { background: var(--surface-100); }

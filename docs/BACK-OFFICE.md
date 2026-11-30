@@ -28,9 +28,13 @@ Roles (one per person):
    change, switch off and reset Orchestra team members (temporary passwords, changed at first sign-in; an Owner always
    remains). These tables belong to no client and are closed to the banks' database role; back-office queries run across
    clients. Routes: `/api/back-office/auth`, `/team`, `/team/{id}`, `/log`.
-2. **Clients**: the list of clients (name, kind, markets, plan, shared or dedicated, status: onboarding, listening, live,
-   paused) and a page per client; add a client; pause or resume one (a paused client's Alexis stops answering and its
-   console shows why).
+2. **Clients** (built Dec 1): the Clients section of `/back-office` (`lib/backoffice/clients.ts`, `/api/back-office/clients`,
+   `/clients/{id}`): every client with its kind, markets, status, Bank Connector (connected, simulated for the demo, or not),
+   active team accounts and last customer activity; a page per client (opening it is in the access log); add a client
+   (Owners and Onboarding: name, short name from it, kind, markets, plan, shared or dedicated; it starts in onboarding with
+   the standard rule set, `seedClientRules`); edit; pause with a reason (its Alexis stops answering and every message waits
+   for its own team, `operations()` in lib/agent.ts; its console shows "Orchestra has paused this institution") and resume
+   to the status it had. `/api/status` now reads the signed-in person's institution.
 3. **Onboarding**: a checklist per client worked out from what it has done (Bank Connector connected and checked, rules
    reviewed, team invited, a channel connected, a test conversation, go live), and the first-admin invite: a one-use link,
    valid for 72 hours, that lets the bank's first operations admin choose their password. Their rules start from the

@@ -586,6 +586,17 @@ back office's tables. Checked: a new test (154 pass), the build, and in a browse
 created after signing in to the console, a Support member added with a temporary password, the team list and the access
 log). Next: step 2, clients.
 
+## Back office, step 2: clients (Dec 1)
+
+The back office now lists every institution on the platform (kind, markets, status, whether its Bank Connector is
+connected, its team accounts and last customer activity, never its customers' conversations) with a page for each;
+opening a page is written to the access log. Owners and Onboarding add an institution (it starts in onboarding with the
+standard rule set and its market values), edit it, and pause it with a reason: its Alexis stops answering, every message
+waits for its own team, and its console shows "Orchestra has paused this institution". Resume returns it to the status it
+had. The console's status bar now reads the signed-in person's own institution (it used to always read the demo bank's).
+Checked: a new test (155 pass; a customer message to a paused institution waits for its team), the build, and in a browser
+(an institution added, opened and paused, with each step in the access log). Next: step 3, onboarding.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

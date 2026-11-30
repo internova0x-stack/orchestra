@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 // The back office (docs/BACK-OFFICE.md): the Orchestra team's own place, separate from the banks' support console.
 // Step 1: its own sign-in (the first Owner is created by a Demo bank operations admin signed in to the console), the
-// Orchestra team's accounts and roles, and the access log. Clients and their figures come in the next steps.
+// Orchestra team's accounts and roles, and the access log. Step 2: clients (list, page, add, edit, pause, resume).
 
 interface Me { id: string; name: string; email: string; role: string; roleName: string; must_change: boolean; can: Record<string, boolean> }
 interface Member { id: string; name: string; email: string; role: string; active: boolean; must_change: boolean; last_login_at: string | null }
@@ -138,9 +138,11 @@ function Inside({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         </div>
       </header>
       <main className="dev-body">
-        <p className="label">The Orchestra team&apos;s own place to set up clients and watch over them. Clients, onboarding and their figures arrive in the next steps.</p>
+        <p className="label">The Orchestra team&apos;s own place to set up clients and watch over them. Onboarding and each client&apos;s figures arrive in the next steps.</p>
         {err && <div className="case-error" role="alert">{err}</div>}
         {msg && <div className="label" role="status">{msg}</div>}
+
+        {me.can.clients_view && <Clients canManage={Boolean(me.can.clients_manage)} onChange={load} />}
 
         {me.can.team_manage && (
           <>
@@ -196,7 +198,7 @@ function Inside({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         {me.can.access_log_view && (
           <>
             <h3 className="dev-h">Access log</h3>
-            <p className="label">Everything the Orchestra team does here: sign-ins, team changes and, from the next steps, every client page opened.</p>
+            <p className="label">Everything the Orchestra team does here: sign-ins, team changes, every client page opened and every change to a client.</p>
             <div className="bo-wrap">
               <table className="bo-table">
                 <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Client</th><th scope="col">Detail</th></tr></thead>
@@ -209,8 +211,199 @@ function Inside({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
             </div>
           </>
         )}
-        {!me.can.team_manage && <p className="label">Signed in as {me.roleName}. Clients and their figures arrive in the next steps.</p>}
+        {!me.can.clients_view && <p className="label">Signed in as {me.roleName}. Usage and billing for every client arrive in a later step.</p>}
       </main>
     </div>
+  );
+}
+
+interface Client {
+  id: string; name: string; kind: string; hosting: string; status: string; plan: string | null; markets: string[];
+  created_at: string; created_by: string | null; paused_at: string | null; paused_by: string | null; pause_reason: string | null;
+  team: number; bank: "own" | "demo" | "none"; last_activity: string | null;
+}
+interface Opt { id: string; name: string }
+
+const STATUS_TAG: Record<string, string> = { live: "tag-live", paused: "tag-declined", onboarding: "tag-pending", listening: "" };
+const BANK: Record<Client["bank"], string> = { own: "Connected", demo: "Simulated bank (demo)", none: "Not connected" };
+
+function Clients({ canManage, onChange }: { canManage: boolean; onChange: () => void }) {
+  const [clients, setClients] = useState<Client[]>([]);
+  const [kinds, setKinds] = useState<Opt[]>([]);
+  const [markets, setMarkets] = useState<Opt[]>([]);
+  const [statuses, setStatuses] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<Client | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const j = await fetch("/api/back-office/clients", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
+    setClients(j.clients ?? []);
+    setKinds(j.kinds ?? []);
+    setMarkets(j.markets ?? []);
+    setStatuses(j.statuses ?? {});
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  async function openClient(id: string) {
+    setErr(null);
+    const j = await fetch(`/api/back-office/clients/${encodeURIComponent(id)}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
+    if (j.client) { setOpen(j.client); setAdding(false); }
+  }
+  async function act(body: object, done: string) {
+    if (!open) return;
+    setErr(null);
+    setMsg(null);
+    const out = await post(`/api/back-office/clients/${encodeURIComponent(open.id)}`, body, "PATCH");
+    if (!out.ok) { setErr(out.j.error ?? "That didn't go through."); return; }
+    setMsg(done);
+    await load();
+    await openClient(open.id);
+    onChange();
+  }
+  const kindName = (k: string) => kinds.find((x) => x.id === k)?.name ?? k;
+  return (
+    <>
+      <div className="bo-row">
+        <h3 className="dev-h">Clients</h3>
+        {canManage && <button className="btn btn-primary" onClick={() => { setAdding(true); setOpen(null); setErr(null); }}>Add a client</button>}
+      </div>
+      {err && <div className="case-error" role="alert">{err}</div>}
+      {msg && <div className="label" role="status">{msg}</div>}
+      {adding && <AddClient kinds={kinds} markets={markets} onCancel={() => setAdding(false)}
+        onAdded={async (id, name) => { setAdding(false); setMsg(`${name} added, with the standard rule set. Next: its onboarding.`); await load(); await openClient(id); onChange(); }} />}
+      {open && <ClientPanel c={open} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} onClose={() => setOpen(null)} act={act} />}
+      <div className="bo-wrap">
+        <table className="bo-table">
+          <thead><tr><th scope="col">Client</th><th scope="col">Kind</th><th scope="col">Markets</th><th scope="col">Status</th><th scope="col">Bank Connector</th><th scope="col">Team</th><th scope="col">Last activity</th></tr></thead>
+          <tbody>
+            {clients.map((c) => (
+              <tr key={c.id} className={open?.id === c.id ? "bo-selected" : ""}>
+                <td><button className="bo-link" onClick={() => openClient(c.id)}>{c.name}</button> <span className="label">{c.hosting === "dedicated" ? "dedicated" : ""}</span></td>
+                <td>{kindName(c.kind)}</td>
+                <td>{c.markets.join(", ") || "—"}</td>
+                <td><span className={`tag ${STATUS_TAG[c.status] ?? ""}`}>{statuses[c.status] ?? c.status}</span></td>
+                <td>{BANK[c.bank]}</td>
+                <td>{c.team}</td>
+                <td>{when(c.last_activity)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function MarketPicks({ markets, value, onChange }: { markets: Opt[]; value: string[]; onChange: (v: string[]) => void }) {
+  return (
+    <div className="bo-checks" role="group" aria-label="Markets">
+      {markets.map((m) => (
+        <label key={m.id} className="team-check">
+          <input type="checkbox" checked={value.includes(m.id)} onChange={(e) => onChange(e.target.checked ? [...value, m.id] : value.filter((x) => x !== m.id))} /> {m.name}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function AddClient({ kinds, markets, onCancel, onAdded }: { kinds: Opt[]; markets: Opt[]; onCancel: () => void; onAdded: (id: string, name: string) => void }) {
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState("bank");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [plan, setPlan] = useState("");
+  const [hosting, setHosting] = useState("shared");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <form className="panel bo-panel" onSubmit={async (e) => {
+      e.preventDefault();
+      setBusy(true);
+      setErr(null);
+      const out = await post("/api/back-office/clients", { name, kind, markets: picked, plan, hosting });
+      setBusy(false);
+      if (!out.ok) { setErr(out.j.error ?? "That didn't go through."); return; }
+      onAdded(String(out.j.id), name);
+    }}>
+      <h4 className="int-lbl">Add a client</h4>
+      <p className="label">It starts in onboarding with the standard rule set. Its first admin is invited in the next step.</p>
+      <label><span className="label">Name</span><input className="filter-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="For example North Bank plc" /></label>
+      <label><span className="label">Kind</span>
+        <select className="team-select" value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
+      <span className="label">Markets</span>
+      <MarketPicks markets={markets} value={picked} onChange={setPicked} />
+      <label><span className="label">Plan (optional)</span><input className="filter-input" value={plan} onChange={(e) => setPlan(e.target.value)} placeholder="For example Pilot" /></label>
+      <label><span className="label">Hosting</span>
+        <select className="team-select" value={hosting} onChange={(e) => setHosting(e.target.value)}>
+          <option value="shared">Shared platform</option><option value="dedicated">Dedicated copy (enterprise)</option>
+        </select></label>
+      {err && <div className="case-error" role="alert">{err}</div>}
+      <div className="dev-row">
+        <button className="btn btn-primary" type="submit" disabled={busy || name.trim().length < 2 || !picked.length}>{busy ? "Adding…" : "Add client"}</button>
+        <button className="btn" type="button" onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+function ClientPanel({ c, canManage, kindName, statuses, kinds, markets, onClose, act }: {
+  c: Client; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[];
+  onClose: () => void; act: (body: object, done: string) => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(c.name);
+  const [kind, setKind] = useState(c.kind);
+  const [picked, setPicked] = useState<string[]>(c.markets);
+  const [plan, setPlan] = useState(c.plan ?? "");
+  const [reason, setReason] = useState("");
+  useEffect(() => { setName(c.name); setKind(c.kind); setPicked(c.markets); setPlan(c.plan ?? ""); setEditing(false); setReason(""); }, [c]);
+  return (
+    <section className="panel bo-panel" aria-label={c.name}>
+      <div className="bo-row">
+        <h4 className="int-lbl">{c.name}</h4>
+        <button className="copy" onClick={onClose}>Close</button>
+      </div>
+      {c.status === "paused" && (
+        <div className="case-error" role="status">Paused {when(c.paused_at)} by {c.paused_by}: {c.pause_reason}. Its Alexis isn&apos;t answering; every message waits for its own team.</div>
+      )}
+      {!editing ? (
+        <dl className="summary">
+          <div><dt>Short name</dt><dd className="ref">{c.id}</dd></div>
+          <div><dt>Kind</dt><dd>{kindName(c.kind)}</dd></div>
+          <div><dt>Markets</dt><dd>{c.markets.join(", ") || "—"}</dd></div>
+          <div><dt>Plan</dt><dd>{c.plan ?? "—"}</dd></div>
+          <div><dt>Hosting</dt><dd>{c.hosting === "dedicated" ? "Dedicated copy (enterprise)" : "Shared platform"}</dd></div>
+          <div><dt>Status</dt><dd>{statuses[c.status] ?? c.status}</dd></div>
+          <div><dt>Bank Connector</dt><dd>{BANK[c.bank]}</dd></div>
+          <div><dt>Team accounts</dt><dd>{c.team}</dd></div>
+          <div><dt>Last customer activity</dt><dd>{when(c.last_activity)}</dd></div>
+          <div><dt>Added</dt><dd>{when(c.created_at)}{c.created_by ? ` by ${c.created_by}` : ""}</dd></div>
+        </dl>
+      ) : (
+        <div className="int-form">
+          <label><span className="label">Name</span><input className="filter-input" value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label><span className="label">Kind</span>
+            <select className="team-select" value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
+          <span className="label">Markets</span>
+          <MarketPicks markets={markets} value={picked} onChange={setPicked} />
+          <label><span className="label">Plan</span><input className="filter-input" value={plan} onChange={(e) => setPlan(e.target.value)} /></label>
+          <div className="dev-row">
+            <button className="btn btn-primary" onClick={() => act({ action: "edit", name, kind, markets: picked, plan }, "Saved.")}>Save</button>
+            <button className="btn" onClick={() => setEditing(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      <p className="label">Customer conversations aren&apos;t shown here. Opening this page is in the access log.</p>
+      {canManage && !editing && (
+        c.status === "paused" ? (
+          <div className="dev-row"><button className="btn btn-primary" onClick={() => act({ action: "resume" }, `${c.name} resumed: its Alexis answers again.`)}>Resume</button></div>
+        ) : (
+          <div className="dev-row">
+            <button className="btn" onClick={() => setEditing(true)}>Edit</button>
+            <input className="filter-input dev-input" placeholder="Why pause it? (its team sees this)" aria-label="Reason for pausing" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <button className="btn int-danger" disabled={reason.trim().length < 3} onClick={() => { if (window.confirm(`Pause ${c.name}? Its Alexis stops answering until it is resumed.`)) void act({ action: "pause", reason }, `${c.name} paused.`); }}>Pause</button>
+          </div>
+        )
+      )}
+    </section>
   );
 }

@@ -671,3 +671,23 @@ export const seed: typeof seedAcross = (...a) => acrossClients(() => seedAcross(
 
 /** Across all clients (lib/tenant.ts acrossClients): ensureSeeded is how a request's client is found, or sets the database up. */
 export const ensureSeeded: typeof ensureSeededAcross = (...a) => acrossClients(() => ensureSeededAcross(...a));
+
+/**
+ * A new client's rules (back office, step 2): the standard rule set with its sample values and per-market values, as the
+ * Demo bank starts. Runs across clients (lib/tenant.ts) as setup; does nothing for a client that already has rules.
+ */
+export async function seedClientRules(sql: Sql, tenant: string) {
+  await acrossClients(() => sql.begin(async (tx) => {
+    const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from rules where tenant_id = ${tenant}`;
+    if (n > 0) return;
+    let sort = 0;
+    for (const r of RULE_SET) {
+      await tx`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, updated_by)
+        values (${tenant}, ${r.id}, ${r.category}, ${r.name}, ${r.kind}, ${r.origin}, ${r.value}, ${r.unit ?? null}, ${r.source_url ?? null}, ${sort++}, 'Standard rule set')`;
+    }
+    for (const [id, markets] of Object.entries(RULE_MARKETS)) await tx`update rules set markets = ${markets} where tenant_id = ${tenant} and id = ${id}`;
+    for (const o of SEED_OVERRIDES) {
+      await tx`insert into rule_overrides (tenant_id, rule_id, market, value, updated_by) values (${tenant}, ${o.rule}, ${o.market}, ${o.value}, 'Standard rule set') on conflict do nothing`;
+    }
+  }));
+}
