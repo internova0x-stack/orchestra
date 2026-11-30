@@ -6,6 +6,8 @@
 //   ORCHESTRA_COPY_MARKETS=UK,EU     its markets (optional)
 //   ORCHESTRA_COPY_INVITE=…          the first-admin invite's secret (from the back office's setup guide; optional once
 //                                    the first admin has signed in), with ORCHESTRA_COPY_ADMIN_NAME and _EMAIL
+//   ORCHESTRA_BACK_OFFICE_URL=…      the shared platform's address, and ORCHESTRA_COPY_SECRET=ocs_… (from the client's page
+//                                    in the back office): the copy reports its figures there (lib/copyReport.ts)
 // In a copy: that institution is the only one; there is no Demo bank, simulated bank, Reset demo, customer test app or
 // back office; its first operations admin arrives through the one-use invite link (/invite/{secret}).
 // Read fresh on every call (tests switch it on and off).
@@ -16,6 +18,15 @@ export interface CopySettings {
 }
 
 const ID = /^[a-z0-9][a-z0-9-]{1,39}$/;
+
+/** Where a copy reports, when both settings are there. */
+export function copyReporting(): { url: string; secret: string } | null {
+  if (!isCopy()) return null;
+  const url = (process.env.ORCHESTRA_BACK_OFFICE_URL ?? "").trim().replace(/\/+$/, "");
+  const secret = (process.env.ORCHESTRA_COPY_SECRET ?? "").trim();
+  if (!/^https?:\/\/[^\s/]+/.test(url) || !secret.startsWith("ocs_")) return null;
+  return { url, secret };
+}
 
 export function copyMode(): CopySettings | null {
   if (process.env.ORCHESTRA_COPY !== "1") return null;

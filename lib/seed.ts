@@ -677,7 +677,11 @@ async function setRuleMarkets(tx: any) {
 export const seed: typeof seedAcross = (...a) => acrossClients(() => seedAcross(...a));
 
 /** Across all clients (lib/tenant.ts acrossClients): ensureSeeded is how a request's client is found, or sets the database up. */
-export const ensureSeeded: typeof ensureSeededAcross = (...a) => acrossClients(() => ensureSeededAcross(...a));
+export const ensureSeeded: typeof ensureSeededAcross = (...a) => acrossClients(async () => {
+  await ensureSeededAcross(...a);
+  // A dedicated copy reports its figures to the back office at most once an hour, after the response (lib/copyReport.ts).
+  if (copyMode()) void import("./copyReport.ts").then((m) => m.maybeReport(a[0])).catch(() => {});
+});
 
 /**
  * A new client's rules (back office, step 2): the standard rule set with its sample values and per-market values, as the

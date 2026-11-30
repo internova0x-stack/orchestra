@@ -26,9 +26,15 @@ agreed by Tomi on Dec 1 ("Yes, start step 1"), with the decisions at the end.
    data. Off in a copy: Reset demo, the back office, the console's open first-time setup, the simulated bank and its
    reference API, the customer test app and the demo testing routes (`notInCopy()`, 404); the console hides the Customer
    app link (`/api/status` says `copy`). The Bank Connector must be the institution's own.
-2. **Reporting to the back office**: in the back office, adding a client as "dedicated" gives it a copy id and a signing
-   secret (shown once). The copy sends its figures every hour to a signed address on the shared platform; a report that
-   is late, unsigned or from an unknown copy is refused and noted.
+2. **Reporting to the back office** (built Dec 1): on a dedicated client's page, Owners and Admins make the copy secret
+   (`lib/backoffice/copies.ts`, `ops_copies`, sealed; a new one replaces the old at once), shown once with the settings to
+   paste into the copy (`ORCHESTRA_BACK_OFFICE_URL`, `ORCHESTRA_COPY_SECRET`). The copy (`lib/copyReport.ts`) builds its
+   figures (activity, issues, usage and billing, version: the same functions the back office uses) and sends them to
+   `POST /api/v1/copies/report` (headers `Orchestra-Copy`, `Orchestra-Signature: t=…,v1=…` as webhooks), at most once an
+   hour as it is used (`maybeReport` from `ensureSeeded`, after the response), and whenever a timer calls
+   `GET /api/copy/report` with `Authorization: Bearer <CRON_SECRET>` (a Vercel cron job can, on a plan that allows hourly
+   ones; not in vercel.json, which the shared platform shares). Unsigned, wrongly signed, older than 5 minutes, unknown
+   or not dedicated: refused, and noted on the copy. The client's page shows the last report, version and last refusal.
 3. **Dedicated clients in the back office**: shown beside shared ones in Clients, Activity, Issues and Usage and billing,
    from their latest report, with "last heard from" and an issue when a copy hasn't reported for 2 hours. Pause, resume
    and go live send an instruction the copy picks up with its next report.

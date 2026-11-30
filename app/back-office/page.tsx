@@ -247,6 +247,7 @@ function Clients({ canManage, canRead, onChange }: { canManage: boolean; canRead
   const [open, setOpen] = useState<Client | null>(null);
   const [openAct, setOpenAct] = useState<Act | null>(null);
   const [openIssues, setOpenIssues] = useState<IssueRow[]>([]);
+  const [openCopy, setOpenCopy] = useState<CopyInfo | null>(null);
   const [adding, setAdding] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -261,7 +262,7 @@ function Clients({ canManage, canRead, onChange }: { canManage: boolean; canRead
   async function openClient(id: string) {
     setErr(null);
     const j = await fetch(`/api/back-office/clients/${encodeURIComponent(id)}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
-    if (j.client) { setOpen(j.client); setOpenAct(j.activity ?? null); setOpenIssues(j.issues ?? []); setAdding(false); }
+    if (j.client) { setOpen(j.client); setOpenAct(j.activity ?? null); setOpenIssues(j.issues ?? []); setOpenCopy(j.copy ?? null); setAdding(false); }
   }
   async function act(body: object, done: string) {
     if (!open) return;
@@ -285,7 +286,7 @@ function Clients({ canManage, canRead, onChange }: { canManage: boolean; canRead
       {msg && <div className="label" role="status">{msg}</div>}
       {adding && <AddClient kinds={kinds} markets={markets} onCancel={() => setAdding(false)}
         onAdded={async (id, name) => { setAdding(false); setMsg(`${name} added, with the standard rule set. Next: its onboarding.`); await load(); await openClient(id); onChange(); }} />}
-      {open && <ClientPanel c={open} act0={openAct} issues={openIssues} canRead={canRead} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
+      {open && <ClientPanel c={open} act0={openAct} issues={openIssues} copy={openCopy} canRead={canRead} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
       <div className="bo-wrap">
         <table className="bo-table">
           <thead><tr><th scope="col">Client</th><th scope="col">Kind</th><th scope="col">Markets</th><th scope="col">Status</th><th scope="col">Bank Connector</th><th scope="col">Team</th><th scope="col">Last activity</th></tr></thead>
@@ -359,8 +360,8 @@ function AddClient({ kinds, markets, onCancel, onAdded }: { kinds: Opt[]; market
   );
 }
 
-function ClientPanel({ c, act0, issues, canRead, canManage, kindName, statuses, kinds, markets, onClose, act, onReload }: {
-  c: Client; act0: Act | null; issues: IssueRow[]; canRead: boolean; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[];
+function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, statuses, kinds, markets, onClose, act, onReload }: {
+  c: Client; act0: Act | null; issues: IssueRow[]; copy: CopyInfo | null; canRead: boolean; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[];
   onClose: () => void; act: (body: object, done: string) => Promise<void>; onReload: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -412,6 +413,7 @@ function ClientPanel({ c, act0, issues, canRead, canManage, kindName, statuses, 
           {issues.length ? <IssueList issues={issues} showClient={false} /> : <p className="label">Nothing needs attention.</p>}
         </div>
       )}
+      {!editing && c.hosting === "dedicated" && <CopyLink c={c} copy={copy} canManage={canManage} onDone={onReload} />}
       {!editing && act0 && <ClientFigures a={act0} />}
       {!editing && <Onboarding c={c} canManage={canManage} onLive={onReload} />}
       {!editing && canRead && <ReadConversation c={c} />}
@@ -721,6 +723,48 @@ function ReadConversation({ c }: { c: Client }) {
           </>}
         </div>
       )}
+    </div>
+  );
+}
+
+interface CopyInfo { secret_last4: string; created_by: string; created_at: string; last_report_at: string | null; version: string | null; last_refused_at: string | null; last_refused: string | null }
+
+/** Dedicated copies (Phase 3, step 2): the copy's secret and when it last reported. */
+function CopyLink({ c, copy, canManage, onDone }: { c: Client; copy: CopyInfo | null; canManage: boolean; onDone: () => void }) {
+  const [shown, setShown] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  async function make() {
+    if (copy && !window.confirm("Make a new secret? The copy stops reporting until its settings have the new one.")) return;
+    setErr(null);
+    const out = await post(`/api/back-office/clients/${encodeURIComponent(c.id)}/copy`, {});
+    if (!out.ok) { setErr(out.j.error ?? "That didn't go through."); return; }
+    setCopied(false);
+    setShown([`ORCHESTRA_COPY=1`, `ORCHESTRA_COPY_ID=${c.id}`, `ORCHESTRA_COPY_NAME=${c.name}`, `ORCHESTRA_COPY_MARKETS=${c.markets.join(",")}`,
+      `ORCHESTRA_BACK_OFFICE_URL=${window.location.origin}`, `ORCHESTRA_COPY_SECRET=${String(out.j.secret)}`].join("\n"));
+    onDone();
+  }
+  return (
+    <div className="bo-onb">
+      <h4 className="int-lbl">Dedicated copy</h4>
+      <dl className="summary">
+        <div><dt>Last report</dt><dd>{copy?.last_report_at ? `${when(copy.last_report_at)}${copy.version ? ` · version ${copy.version}` : ""}` : "Never"}</dd></div>
+        {copy?.last_refused && <div><dt>Last refused</dt><dd>{when(copy.last_refused_at)}: {copy.last_refused.replace(/_/g, " ")}</dd></div>}
+        <div><dt>Copy secret</dt><dd>{copy ? `ending ${copy.secret_last4}, made ${when(copy.created_at)} by ${copy.created_by}` : "None yet"}</dd></div>
+      </dl>
+      {shown && (
+        <div className="temp-pw" role="status">
+          <div className="temp-pw-text">
+            <strong>Settings for the copy (shown once)</strong>
+            <span className="label">Paste these into the copy&apos;s Vercel project (Settings, Environment Variables), then redeploy it. It reports within the hour as it is used.</span>
+          </div>
+          <code className="temp-pw-code bo-link-code bo-pre">{shown}</code>
+          <button className="btn" onClick={() => navigator.clipboard?.writeText(shown).then(() => setCopied(true)).catch(() => {})}>{copied ? "Copied" : "Copy"}</button>
+          <button className="copy" onClick={() => setShown(null)}>Done</button>
+        </div>
+      )}
+      {err && <div className="case-error" role="alert">{err}</div>}
+      {canManage && !shown && <div className="dev-row"><button className="btn" onClick={make}>{copy ? "Make a new copy secret" : "Make the copy secret"}</button></div>}
     </div>
   );
 }

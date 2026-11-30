@@ -1042,8 +1042,22 @@ create table if not exists ops_access_log (
   at timestamptz not null default now()
 );
 create index if not exists ops_access_log_at on ops_access_log (at desc);
+-- Dedicated copies step 2 (Dec 1): each copy's signing secret (sealed) and its latest report (figures only).
+create table if not exists ops_copies (
+  client_id text primary key references tenants(id) on delete cascade,
+  secret_sealed text not null,
+  secret_last4 text not null,
+  created_by text not null,
+  created_at timestamptz not null default now(),
+  last_report_at timestamptz,
+  report jsonb,
+  version text,
+  last_refused_at timestamptz,
+  last_refused text
+);
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
+    revoke all on ops_copies from orchestra_tenant;
     revoke all on ops_users, ops_sessions, ops_login_attempts, ops_access_log from orchestra_tenant;
     revoke all on sequence ops_login_attempts_id_seq, ops_access_log_id_seq from orchestra_tenant;
   end if;

@@ -79,3 +79,68 @@ test("copy mode: one institution with the standard rules and its invite; no Demo
     await seed(raw!, new Date());
   }
 });
+
+// Step 2 (Dec 1): a copy reports its figures to the back office, signed.
+test("copy reports: built in the copy, signed with its secret, stored by the back office; anything else refused and noted", { skip }, async () => {
+  const { ensureSeeded } = await import("../lib/seed.ts");
+  const { acrossClients } = await import("../lib/tenant.ts");
+  const { signature } = await import("../lib/api/webhooks.ts");
+  const { sealCreds } = await import("../lib/crm/credentials.ts");
+  const cp = await import("../lib/backoffice/copies.ts");
+  const rep = await import("../lib/copyReport.ts");
+  const { randomUUID } = await import("node:crypto");
+  await acrossClients(async () => await raw!.unsafe(`drop schema public cascade; create schema public;`));
+  Object.assign(process.env, ENV);
+  const SECRET = "ocs_north-copy-secret-0123456789abcdef";
+  try {
+    fresh();
+    await ensureSeeded(sql!);
+    // Stand in for the back office's side in the same database: the copy is known, with its secret.
+    await raw!`insert into ops_copies (client_id, secret_sealed, secret_last4, created_by) values ('north-bank', ${sealCreds({ secret: SECRET })}, 'cdef', 'test')`;
+    await raw!`insert into conversations (tenant_id, id, messages, last_activity, created_at) values ('north-bank', ${randomUUID()},
+      ${raw!.json([{ role: "user", content: "My card was charged twice" }, { role: "assistant", content: [{ type: "text", text: "Let me look." }] }] as never)}, now(), now())`;
+
+    // Not set up to report yet: nothing is sent.
+    assert.match((await rep.sendReport(sql!)).error!, /not set up to report/);
+    process.env.ORCHESTRA_BACK_OFFICE_URL = "https://orchestra.example";
+    process.env.ORCHESTRA_COPY_SECRET = SECRET;
+    // The copy builds, signs and sends; the back office's side checks and stores it.
+    const sent: { url: string; headers: Record<string, string>; body: string }[] = [];
+    const fetcher = (async (url: string, init: { headers: Record<string, string>; body: string }) => {
+      sent.push({ url, headers: init.headers, body: init.body });
+      const r = await cp.receiveReport(sql!, init.headers["Orchestra-Copy"], init.headers["Orchestra-Signature"], init.body);
+      return new Response(JSON.stringify(r), { status: r.ok ? 200 : r.status });
+    }) as unknown as typeof fetch;
+    assert.deepEqual(await rep.sendReport(sql!, fetcher), { ok: true });
+    assert.equal(sent[0].url, "https://orchestra.example/api/v1/copies/report");
+    assert.ok(!sent[0].body.includes("charged twice"), "figures only, never a conversation");
+    const [row] = await raw!`select last_report_at, report, version from ops_copies where client_id = 'north-bank'`;
+    assert.ok(row.last_report_at);
+    assert.equal(row.report.activity.conversations, 1);
+    assert.equal(row.report.billing.currency, "$");
+    assert.equal((await rep.lastReport(sql!))?.ok, true);
+
+    // Refused: a wrong signature, an old one, an unknown copy, a client that isn't dedicated.
+    const body = sent[0].body;
+    assert.equal((await cp.receiveReport(sql!, "north-bank", signature("ocs_wrong", body), body)).error, "bad_signature");
+    assert.equal((await cp.receiveReport(sql!, "north-bank", signature(SECRET, body, Math.floor(Date.now() / 1000) - 600), body)).error, "bad_signature");
+    assert.equal((await cp.receiveReport(sql!, "south-bank", signature(SECRET, body), body)).error, "unknown_copy");
+    const [noted] = await raw!`select last_refused from ops_copies where client_id = 'north-bank'`;
+    assert.equal(noted.last_refused, "bad_signature");
+    // A new secret from the back office: the old one stops working at once; the new one is stored sealed.
+    const owner = { id: "o", name: "Tomi Owner", email: "t@o.example", role: "owner" as const, must_change: false };
+    const made = await cp.newCopySecret(sql!, owner, "north-bank");
+    assert.ok(made.ok && made.secret!.startsWith("ocs_"));
+    assert.equal((await cp.receiveReport(sql!, "north-bank", signature(SECRET, body), body)).error, "bad_signature");
+    assert.ok((await cp.receiveReport(sql!, "north-bank", signature(made.secret!, body), body)).ok);
+    assert.ok(!JSON.stringify(await raw!`select secret_sealed from ops_copies`).includes(made.secret!));
+    await raw!`update tenants set hosting = 'shared' where id = 'north-bank'`;
+    assert.equal((await cp.receiveReport(sql!, "north-bank", signature(SECRET, body), body)).error, "not_dedicated");
+    assert.match((await cp.newCopySecret(sql!, owner, "north-bank")).error!, /Only a dedicated client/);
+  } finally {
+    for (const k of [...Object.keys(ENV), "ORCHESTRA_BACK_OFFICE_URL", "ORCHESTRA_COPY_SECRET"]) delete process.env[k];
+    await acrossClients(async () => await raw!.unsafe(`drop schema public cascade; create schema public;`));
+    fresh();
+    await seed(raw!, new Date());
+  }
+});
