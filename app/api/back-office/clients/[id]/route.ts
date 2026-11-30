@@ -4,7 +4,7 @@ import { requireOps } from "@/lib/backoffice/auth.ts";
 import { clientPage, editClient, pauseClient, resumeClient } from "@/lib/backoffice/clients.ts";
 import { activityFor } from "@/lib/backoffice/activity.ts";
 import { issuesFor } from "@/lib/backoffice/issues.ts";
-import { copyStates } from "@/lib/backoffice/copies.ts";
+import { copyBehind, copyStates, platformVersion } from "@/lib/backoffice/copies.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
@@ -21,7 +21,7 @@ async function handleGET(req: Request, { params }: { params: Promise<{ id: strin
   const c = await clientPage(sql, me, id);
   if (!c) return Response.json({ error: "not_found" }, { status: 404 });
   const copy = c.hosting === "dedicated" ? (await copyStates(sql)).find((x) => x.client_id === c.id) ?? null : null;
-  return Response.json({ client: c, activity: await activityFor(sql, c), issues: await issuesFor(sql, c), copy: copy && { ...copy, report: undefined } }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ client: c, activity: await activityFor(sql, c), issues: await issuesFor(sql, c), copy: copy && { ...copy, report: undefined, platformVersion: (await platformVersion(sql)).sha, behind: copyBehind({ version: copy.version, at: copy.last_report_at }, await platformVersion(sql)) } }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /** Edit, pause (with a reason) or resume a client (Owners and Admins). */

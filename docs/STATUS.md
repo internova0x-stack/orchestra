@@ -712,6 +712,14 @@ dedicated copy and has reported, then shows the first admin's invite link to sen
 build, and a walkthrough in a browser: settings prepared, a real copy started with exactly those settings, checked from the
 back office (three green checks), and its invite link used to sign its first admin in to the copy's own console.
 
+## Dedicated copies, step 5: updates (Dec 1)
+
+Each copy's Vercel project follows `main`, so every release of the shared platform reaches every copy by itself (the setup
+guide says to leave the production branch as `main`). The back office now shows the platform's version beside each copy's
+(Clients page and the client's page: "up to date" or "behind the platform"); a copy still on an older version an hour after
+the platform moved raises a warning issue: its automatic update may have failed. Checked: a new test (166 pass) and the build.
+This completes the dedicated copies plan in docs/DEDICATED-COPIES.md (Phase 3).
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

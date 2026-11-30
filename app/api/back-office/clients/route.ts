@@ -4,6 +4,7 @@ import { requireOps } from "@/lib/backoffice/auth.ts";
 import { addClient, listClients, KINDS, KIND_NAME, STATUS_NAME } from "@/lib/backoffice/clients.ts";
 import { MARKETS } from "@/lib/rules.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { platformVersion } from "@/lib/backoffice/copies.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ async function handleGET(req: Request) {
   const me = await requireOps(sql, req, "clients_view");
   if (me instanceof Response) return me;
   return Response.json({
-    clients: await listClients(sql),
+    clients: await listClients(sql), platformVersion: (await platformVersion(sql)).sha,
     kinds: KINDS.map((k) => ({ id: k, name: KIND_NAME[k] })), statuses: STATUS_NAME,
     markets: MARKETS.map((m) => ({ id: m.id, name: m.name })),
   }, { headers: { "Cache-Control": "no-store" } });

@@ -4,7 +4,7 @@ import { wallOn } from "../wall.ts";
 import { DEMO_TENANT, acrossClients, tenantId, withTenant } from "../tenant.ts";
 import { listClients, type ClientRow } from "./clients.ts";
 import { logAccess, type OpsUser } from "./auth.ts";
-import { hoursSince, latestReport, STALE_HOURS } from "./copies.ts";
+import { copyBehind, hoursSince, latestReport, platformVersion, STALE_HOURS } from "./copies.ts";
 import { isCopy } from "../copy.ts";
 
 // Issues (docs/BACK-OFFICE.md, step 5): what needs the Orchestra team's attention, per client, read from what the app
@@ -27,6 +27,8 @@ export async function issuesFor(sql: Sql, c: Pick<ClientRow, "id" | "name" | "st
     if (!l.at) return [mine("copy", c.status === "live" ? "stop" : "warn", "Its copy hasn't reported yet")];
     const h = hoursSince(l.at)!;
     const out = h >= STALE_HOURS ? [mine("copy", c.status === "live" ? "stop" : "warn", `Its copy hasn't reported for ${h} hours: its figures may be out of date`, l.at)] : [];
+    const pv = await platformVersion(sql);
+    if (copyBehind(l, pv)) out.push(mine("copy_version", "warn", `Its copy runs version ${l.version}; the platform runs ${pv.sha}: its automatic update may have failed (check the copy's deployments in Vercel)`, l.at));
     const reported = Array.isArray(l.report?.issues) ? (l.report!.issues as Issue[]) : [];
     return [...out, ...reported.map((i) => ({ ...i, client: c.id, clientName: c.name, since: i.since ? new Date(i.since) : null }))];
   }

@@ -89,3 +89,31 @@ export async function latestReport(sql: Sql, clientId: string): Promise<Latest> 
 
 export const STALE_HOURS = 2;
 export const hoursSince = (d: Date | null, now = Date.now()) => (d ? Math.floor((now - new Date(d).getTime()) / 3_600_000) : null);
+
+// ---------------------------------------------------------------- versions (step 5)
+
+/**
+ * The version the shared platform runs (Vercel's commit), and since when: recorded the first time a request sees a new one.
+ * Copies follow the same branch and update by themselves (Tomi, Dec 1: "Automatically"), so a copy still reporting a
+ * different version an hour after the platform's changed has most likely failed to update.
+ */
+export async function platformVersion(sql: Sql): Promise<{ sha: string; since: Date }> {
+  const sha = (process.env.VERCEL_GIT_COMMIT_SHA ?? "local").slice(0, 12);
+  return acrossClients(async () => {
+    const [row] = await sql<{ value: string }[]>`select value from app_meta where key = 'platform_version'`;
+    const was = row ? (JSON.parse(row.value) as { sha: string; since: string }) : null;
+    if (was?.sha === sha) return { sha, since: new Date(was.since) };
+    const since = new Date();
+    await sql`insert into app_meta (key, value) values ('platform_version', ${JSON.stringify({ sha, since: since.toISOString() })})
+      on conflict (key) do update set value = excluded.value`;
+    return { sha, since };
+  });
+}
+
+export const UPDATE_GRACE_MS = 3_600_000;
+
+/** Whether a copy's reported version is behind the platform's (only judged once it has reported after the grace hour). */
+export function copyBehind(copy: { version: string | null; at: Date | null }, platform: { sha: string; since: Date }): boolean {
+  if (!copy.version || !copy.at || platform.sha === "local" || copy.version === platform.sha) return false;
+  return new Date(copy.at).getTime() > platform.since.getTime() + UPDATE_GRACE_MS;
+}
