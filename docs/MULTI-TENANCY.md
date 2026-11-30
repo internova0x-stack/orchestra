@@ -26,6 +26,10 @@ systems behind their Bank Connector.
    and team members; actions (recalls, disputes, reversals, waivers, deferrals, proofs, claims, watches, outbox);
    channels (widget and email: one row per client instead of one in all); API keys, webhooks, events, CRM; usage and
    billing; data protection (retention and deletion per client).
+   - Rules (built Dec 1): `rules` keyed by client + rule, `rule_overrides` by client + rule + market (pointing at its
+     client's rule); every read and change in `lib/rules.ts`, `ruleChanges.ts`, `ruleEdit.ts`, `policyExtract.ts`, the
+     routing teams and `/api/rules` names `tenantId()`; rules a new version adds reach every client. Reset demo still
+     reloads the rules of all clients until step 6.
 4. **Per-client Bank Connector:** each client's address and key stored encrypted (not in Vercel), the simulated bank
    only for the demo client.
 5. **A second wall in the database:** row-level security on every client table, set per transaction, so a query that

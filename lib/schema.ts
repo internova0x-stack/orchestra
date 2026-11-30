@@ -851,6 +851,19 @@ alter table login_attempts add column if not exists tenant_id text not null defa
 create index if not exists login_attempts_tenant on login_attempts (tenant_id);
 alter table audit_log add column if not exists tenant_id text not null default 'demo' references tenants(id);
 create index if not exists audit_log_tenant on audit_log (tenant_id);
+-- Step 3, rules (Dec 1): a rule is one client's. Its key becomes client + rule, and a market value points at its client's
+-- rule. Run once: after it the rules key has two columns.
+do $$ begin
+  if (select count(*) from pg_index i, unnest(i.indkey) k where i.indrelid = 'rules'::regclass and i.indisprimary) = 1 then
+    alter table rule_overrides drop constraint if exists rule_overrides_rule_id_fkey;
+    alter table rule_overrides drop constraint if exists rule_overrides_pkey;
+    alter table rules drop constraint rules_pkey;
+    alter table rules add primary key (tenant_id, id);
+    alter table rule_overrides add primary key (tenant_id, rule_id, market);
+    alter table rule_overrides add constraint rule_overrides_rule_fkey foreign key (tenant_id, rule_id) references rules (tenant_id, id) on delete cascade;
+  end if;
+end $$;
+create index if not exists rule_changes_tenant_rule on rule_changes (tenant_id, rule_id);
 
 `;
 

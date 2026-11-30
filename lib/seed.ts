@@ -340,20 +340,22 @@ export function ensureSeeded(sql: Sql): Promise<void> {
         const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from rules`;
         if (n === 0) await seedInto(tx, new Date());
         else {
-          // Rules added in a new version reach a database seeded before them; edited values are kept.
+          // Rules added in a new version reach a database seeded before them, for every client; edited values are kept.
           let sort = 0;
-          const added = new Set<string>();
+          const added: { tenant_id: string; id: string }[] = [];
           for (const r of RULE_SET) {
-            const ins = await tx`insert into rules (id, category, name, kind, origin, value, unit, source_url, sort)
-              values (${r.id}, ${r.category}, ${r.name}, ${r.kind}, ${r.origin}, ${r.value}, ${r.unit ?? null}, ${r.source_url ?? null}, ${sort++})
-              on conflict (id) do nothing returning id`;
-            if (ins.length) added.add(r.id);
+            const ins = await tx<{ tenant_id: string; id: string }[]>`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort)
+              select t.id, ${r.id}, ${r.category}, ${r.name}, ${r.kind}, ${r.origin}, ${r.value}, ${r.unit ?? null}, ${r.source_url ?? null}, ${sort++} from tenants t
+              on conflict (tenant_id, id) do nothing returning tenant_id, id`;
+            added.push(...ins);
           }
           await tx`delete from rules where id = any(${RETIRED_RULES})`;
           await setRuleMarkets(tx);
           // A new rule's market values come with it; a market value someone removed stays removed.
-          for (const o of SEED_OVERRIDES.filter((x) => added.has(x.rule))) {
-            await tx`insert into rule_overrides (rule_id, market, value, updated_by) values (${o.rule}, ${o.market}, ${o.value}, 'Seed') on conflict do nothing`;
+          for (const a of added) {
+            for (const o of SEED_OVERRIDES.filter((x) => x.rule === a.id)) {
+              await tx`insert into rule_overrides (tenant_id, rule_id, market, value, updated_by) values (${a.tenant_id}, ${o.rule}, ${o.market}, ${o.value}, 'Seed') on conflict do nothing`;
+            }
           }
         }
         await tx`insert into app_meta (key, value) values ('schema_version', ${SCHEMA_VERSION})

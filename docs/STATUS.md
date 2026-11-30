@@ -470,6 +470,14 @@ request that would belong to two clients is refused. Nothing a person sees chang
 client. Checked: three new tests (142 pass), the build, and the built app answering on a local database. Next: step 3,
 scoping each module's queries to the client.
 
+## Clients on one platform, step 3 (first part: rules) (Dec 1)
+
+Each client now has its own rules: values, per-market values, waiting changes, history and the teams the routing rules
+name. A change made for one client goes live for that client only, and a waiting change can't be seen or decided by
+another client's staff. Existing databases upgrade by themselves (the rules' key becomes client + rule; values kept).
+Nothing a person sees changes. Checked: a new two-client test (143 pass), an upgrade of a database made by the previous
+version, first-time setup of a fresh one, and the build. Next in step 3: conversations, the audit log and Messages.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

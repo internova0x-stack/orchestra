@@ -3,6 +3,7 @@ import { ALL_CATEGORIES, categoryOf } from "./cases.ts";
 import { Rules } from "./rules.ts";
 import { emitEvent } from "./api/webhooks.ts";
 import type { StaffUser } from "./staff.ts";
+import { tenantId } from "./tenant.ts";
 
 // Smart routing (Tomi, Nov 23: "build" drafted replies and smart routing). Every handoff goes to a team,
 // chosen from the case's category by the institution's own routing rules ("Team for: Cards" and so on, on
@@ -38,7 +39,7 @@ export async function routeCase(sql: Sql, conversationId: string | null, trigger
 /** Every team the routing rules name, for the Staff queue's filter and "Move to". */
 export async function teams(sql: Sql): Promise<string[]> {
   const ids = ALL_CATEGORIES.map(routeRuleId);
-  const rows = await sql<{ value: string }[]>`select distinct value from rules where id in ${sql(ids)}`;
+  const rows = await sql<{ value: string }[]>`select distinct value from rules where tenant_id = ${tenantId()} and id in ${sql(ids)}`;
   return [...new Set([...rows.map((r) => r.value.trim()).filter(Boolean), DEFAULT_TEAM])].sort();
 }
 
@@ -179,10 +180,10 @@ export const CATEGORY_EXAMPLES: Record<string, string> = {
 };
 
 export async function routingView(sql: Sql) {
-  const rows = await sql<{ id: string; value: string }[]>`select id, value from rules where id in ${sql(ALL_CATEGORIES.map(routeRuleId))}`;
+  const rows = await sql<{ id: string; value: string }[]>`select id, value from rules where tenant_id = ${tenantId()} and id in ${sql(ALL_CATEGORIES.map(routeRuleId))}`;
   const value = new Map(rows.map((r) => [r.id, r.value.trim()]));
   const pending = await sql<{ id: number; rule_id: string; new_value: string; changed_by: string }[]>`
-    select id, rule_id, new_value, changed_by from rule_changes where status = 'pending' and market is null and rule_id in ${sql(ALL_CATEGORIES.map(routeRuleId))}`;
+    select id, rule_id, new_value, changed_by from rule_changes where tenant_id = ${tenantId()} and status = 'pending' and market is null and rule_id in ${sql(ALL_CATEGORIES.map(routeRuleId))}`;
   const people = await members(sql);
   return {
     categories: ALL_CATEGORIES.filter((c) => value.has(routeRuleId(c))).map((category) => {

@@ -143,3 +143,59 @@ test("the client comes from the sign-in, API key, widget key, email address, con
     await sql!`delete from tenants where id = 'northbank'`;
   }
 });
+
+// Step 3, rules (Dec 1): each client has its own rules, market values, changes and history.
+test("rules are each client's own: values, market values, changes, history and routing teams", { skip }, async () => {
+  const { Rules } = await import("../lib/rules.ts");
+  const rc = await import("../lib/ruleChanges.ts");
+  const { editRule } = await import("../lib/ruleEdit.ts");
+  const { teams } = await import("../lib/routing.ts");
+  const { staffUser } = await import("../lib/staff.ts");
+  await seed(sql!, new Date());
+  const bayo = (await staffUser(sql!, "bayo"))!;
+  await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
+  try {
+    // North Bank starts from a copy of the rule set, then sets its own recall cap and a team of its own.
+    await sql!`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, markets)
+      select 'northbank', id, category, name, kind, origin, value, unit, source_url, sort, markets from rules where tenant_id = 'demo'`;
+    await sql!`update rules set value = '500' where tenant_id = 'northbank' and id = 'recall_cap_usd'`;
+    await sql!`update rules set value = 'North desk' where tenant_id = 'northbank' and id like 'route_%' and id <> 'route_auto_assign' and id <> 'route_overdue_raise'`;
+    const demoCap = (await Rules.load(sql!)).get("recall_cap_usd")!.value;
+    assert.notEqual(demoCap, "500");
+    assert.equal((await withTenant("northbank", () => Rules.load(sql!))).get("recall_cap_usd")!.value, "500");
+    assert.ok((await withTenant("northbank", () => teams(sql!))).includes("North desk"));
+    assert.ok(!(await teams(sql!)).includes("North desk"), "the demo bank never sees North Bank's teams");
+
+    // A change made for North Bank goes live there only, and only North Bank's history shows it.
+    const out = await withTenant("northbank", () => rc.proposeChange(sql!, { ruleId: "recall_cap_usd", market: "UK", value: "450", staff: bayo }));
+    assert.equal(out.ok && out.status, "live");
+    assert.equal((await withTenant("northbank", () => Rules.load(sql!, "UK"))).get("recall_cap_usd")!.value, "450");
+    assert.equal((await Rules.load(sql!, "UK")).get("recall_cap_usd")!.value, demoCap);
+    assert.equal((await withTenant("northbank", () => rc.ruleHistory(sql!, "recall_cap_usd"))).length, 1);
+    assert.equal((await rc.ruleHistory(sql!, "recall_cap_usd")).length, 0);
+
+    // A waiting change: the other client neither sees it nor can decide it.
+    const ife = (await staffUser(sql!, "ife"))!;
+    const waiting = await withTenant("northbank", () => rc.proposeChange(sql!, { ruleId: "recall_cap_usd", market: null, value: "400", staff: ife }));
+    assert.equal(waiting.ok && waiting.status, "pending");
+    const changeId = (waiting as { change: number }).change;
+    assert.equal((await rc.pendingChanges(sql!)).length, 0);
+    assert.equal((await withTenant("northbank", () => rc.pendingChanges(sql!))).length, 1);
+    assert.deepEqual(await rc.decideChange(sql!, changeId, bayo, true), { ok: false, error: "That change isn't there any more." });
+    assert.deepEqual((await rc.decideMany(sql!, [changeId], bayo, true)).done, []);
+    assert.ok((await withTenant("northbank", () => rc.decideChange(sql!, changeId, bayo, true))).ok);
+    assert.equal((await withTenant("northbank", () => Rules.load(sql!))).get("recall_cap_usd")!.value, "400");
+
+    // The direct edit (S6's path) changes the demo bank's rule only.
+    await editRule(sql!, "recall_cap_usd", "2000");
+    assert.equal((await Rules.load(sql!)).get("recall_cap_usd")!.value, "2000");
+    assert.equal((await withTenant("northbank", () => Rules.load(sql!))).get("recall_cap_usd")!.value, "400");
+  } finally {
+    await sql!`delete from rule_changes where tenant_id = 'northbank'`;
+    await sql!`delete from audit_log where tenant_id = 'northbank'`;
+    await sql!`delete from rule_overrides where tenant_id = 'northbank'`;
+    await sql!`delete from rules where tenant_id = 'northbank'`;
+    await sql!`delete from tenants where id = 'northbank'`;
+    await seed(sql!, new Date());
+  }
+});
