@@ -807,3 +807,17 @@ Activity: every expected lookup, refusal and action has its row. "Tomi" appears 
 - Earlier on Nov 30, two sessions without the key checked without the model: `npm test` 168 of 168, typecheck clean.
 - The Tone and Screen checks in TESTS.md (dark mode, banners, Staff queue approval, Reset on three screens) were not part
   of this run.
+
+## API and webhook check (Dec 1)
+
+An end-to-end check of the Orchestra API and its webhooks against the built app with the real model: **50 of 50 checks
+pass** (`docs/api-check/RESULTS.md`, scripts beside it). Covered: API keys (create, wrong or missing key refused, revoke
+stops it at once); the Channel API (open signed-in or not, messages, the identity form, Yes/Cancel, a handoff, GET, the
+404/400 cases); team replies from a CRM (take over, Alexis paused, hand back, a card number masked); the Events API (applied,
+the same id applied once, unknown type or reference refused); listen mode; and webhooks: every one of the eight events plus
+the console's test event delivered with a valid signature, addresses that aren't public https refused, and a failing
+receiver's delivery shown as pending, then delivered by Retry with the same event id.
+
+Found and fixed: a Yes/Cancel sent without words (the Channel API's documented `{ "confirm": true }`, and the email
+channel's secure-link page) did nothing, because the turn saw an empty message and stopped. It now reads as the buttons'
+words, as the chat app sends them. New test (with a stand-in model service); `npm test`: 172 of 172.

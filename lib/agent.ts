@@ -206,6 +206,11 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
   const now = new Date();
   // Set when the customer's message tries to override the rules (lib/override.ts): no account action this turn.
   let overrideTurn = false;
+  // A Yes/Cancel sent without words (the Channel API's { confirm: true }, the email link page) reads as the buttons'
+  // own words, as the chat app sends them; otherwise the turn would see an empty message and stop.
+  if (typeof input.confirm === "boolean" && !(input.message ?? "").trim() && !input.image && input.identity === undefined && input.code === undefined) {
+    input = { ...input, message: input.confirm ? "Yes, go ahead" : "Cancel" };
+  }
   // Photos of ID documents and payment cards are removed before Alexis or the team sees them (lib/imageScreen.ts).
   if (input.image) {
     const screened = await screenImage(sql, input.conversationId, input.image);
