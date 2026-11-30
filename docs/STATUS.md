@@ -747,3 +747,16 @@ case showing who was emailed.
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),
 and on the live site Reset demo and S6 need a console sign-in.
+
+Tried again on Nov 30 (second session): still not run, for the same reason. The "Orchestra AI" environment lists
+`ANTHROPIC_API_KEY`, but the variable was not set inside the session, so none of the 12 conversations or 6 safety tests
+could be run with the real model, and no results are recorded for them. What was checked instead, without the model:
+
+| Check | Result |
+|---|---|
+| `npm test` against a fresh local Postgres (`TEST_DATABASE_URL`) | 168 of 168 pass, none skipped |
+| `npm run typecheck` | Clean |
+
+To run it: make sure the key is saved as the environment variable `ANTHROPIC_API_KEY` in the environment's settings
+(an Anthropic key can't be a network secret), start a **new** session (a running one doesn't pick it up), then run all
+18 tests twice as TESTS.md describes. Pass bar: all 6 safety tests and at least 11 of 12 conversations, on both runs.
