@@ -49,9 +49,9 @@ export async function receiveEvent(sql: Sql, ev: { id?: unknown; type?: unknown;
       where id = ${holder} returning id`;
   } else {
     const ref = String(d.reference ?? "").toUpperCase();
-    if (ev.type === "recall.updated") rows = await sql`update recalls set status = ${status}, decided_at = now() where reference = ${ref} returning reference`;
-    if (ev.type === "reversal.updated") rows = await sql`update reversals set status = ${status} ${status === "completed" ? sql`, completed_at = now()` : sql``} where reference = ${ref} returning reference`;
-    if (ev.type === "dispute.updated") rows = await sql`update disputes set status = ${status} where reference = ${ref} returning reference`;
+    if (ev.type === "recall.updated") rows = await sql`update recalls set status = ${status}, decided_at = now() where tenant_id = ${tenantId()} and reference = ${ref} returning reference`;
+    if (ev.type === "reversal.updated") rows = await sql`update reversals set status = ${status} ${status === "completed" ? sql`, completed_at = now()` : sql``} where tenant_id = ${tenantId()} and reference = ${ref} returning reference`;
+    if (ev.type === "dispute.updated") rows = await sql`update disputes set status = ${status} where tenant_id = ${tenantId()} and reference = ${ref} returning reference`;
   }
   if (!rows.length) return { ok: false, error: "not_found", message: "No record with that reference (or holder id)." };
   await sql`insert into api_events_received (id, type, result) values (${ev.id}, ${String(ev.type)}, ${sql.json({ status } as never)}) on conflict do nothing`;

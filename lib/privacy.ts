@@ -88,7 +88,7 @@ export async function eraseCustomer(sql: Sql, staff: StaffUser, conversationId: 
     await tx`update audit_log set input = null, result = null, refusal_reason = null,
         summary = coalesce(tool, kind) || ' · details deleted on the customer''s request'
       where tenant_id = ${tenantId()} and (conversation_id = any(${ids}::uuid[])${s.customer ? tx` or user_id = ${s.customer}` : tx``})`;
-    await tx`delete from outbox where conversation_id = any(${ids}::uuid[])${s.customer ? tx` or user_id = ${s.customer}` : tx``}`;
+    await tx`delete from outbox where tenant_id = ${tenantId()} and (conversation_id = any(${ids}::uuid[])${s.customer ? tx` or user_id = ${s.customer}` : tx``})`;
     // Cases, proofs, drafts, reviews and the rest of each conversation go with it (they cascade).
     await tx`delete from conversations where tenant_id = ${tenantId()} and id = any(${ids}::uuid[])`;
     await tx`insert into audit_log (tenant_id, tool_use_id, kind, tool, summary, staff)

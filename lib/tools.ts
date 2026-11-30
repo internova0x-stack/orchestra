@@ -252,11 +252,11 @@ const escalateToHuman = {
     if (input.trigger === "recall_over_cap") {
       const r = await sql<{ reference: string; transfer_id: string; amount: string; currency: string }[]>`
         select reference, transfer_id, amount, currency from recalls
-        where conversation_id = ${ctx.conv.id} and status = 'awaiting_approval' and escalation_reference is null
+        where tenant_id = ${tenantId()} and conversation_id = ${ctx.conv.id} and status = 'awaiting_approval' and escalation_reference is null
         order by created_at desc limit 1`;
       if (r[0]) {
         action = { type: "recall", reference: r[0].reference, payout: r[0].transfer_id, amount: money(r[0].amount, r[0].currency) };
-        await sql`update recalls set escalation_reference = ${reference} where reference = ${r[0].reference}`;
+        await sql`update recalls set escalation_reference = ${reference} where tenant_id = ${tenantId()} and reference = ${r[0].reference}`;
       }
     }
     const route = await routeCase(sql, ctx.conv.id, input.trigger, rules);
@@ -493,7 +493,7 @@ const generateProofOfPayment = {
       return refuse(ctx, "generate_proof_of_payment", input, reason, `payout ${status.toLowerCase()}`);
     }
     // Check 7: one confirmation per payout; a second request returns the first.
-    const existing = await sql<{ reference: string; details: ProofDoc }[]>`select reference, details from proofs where transfer_id = ${t.id}`;
+    const existing = await sql<{ reference: string; details: ProofDoc }[]>`select reference, details from proofs where tenant_id = ${tenantId()} and transfer_id = ${t.id}`;
     if (existing[0]) {
       ctx.emit({ type: "proof", proof: existing[0].details });
       await audit(ctx, { kind: "action", tool: "generate_proof_of_payment", summary: `generate_proof_of_payment · ${t.id} · already issued ${existing[0].reference}`, input });
@@ -513,8 +513,8 @@ const generateProofOfPayment = {
       route: t.route,
       issued: dateTime(ctx.now),
     };
-    await sql`insert into proofs (reference, transfer_id, conversation_id, business_id, details)
-      values (${reference}, ${t.id}, ${ctx.conv.id}, ${user.business_id}, ${sql.json(proof as never)})`;
+    await sql`insert into proofs (tenant_id, reference, transfer_id, conversation_id, business_id, details)
+      values (${tenantId()}, ${reference}, ${t.id}, ${ctx.conv.id}, ${user.business_id}, ${sql.json(proof as never)})`;
     await audit(ctx, { kind: "action", tool: "generate_proof_of_payment", summary: `generate_proof_of_payment · ${t.id} · created`, input, result: proof });
     ctx.emit({ type: "proof", proof });
     return { ok: true, reference, data: { confirmation: proof, note: "The confirmation card, with a PDF download, is shown under your reply; don't repeat every field." } };
@@ -684,7 +684,7 @@ const initiateRecall = {
       return refuse(ctx, T, input, `This payout is ${statusLabel(t.status)}, so there is nothing to recall.`, `payout ${t.status}`);
     }
     // 7. Not already done: a second recall on the same payout returns the first.
-    const existing = await sql<{ reference: string; status: string }[]>`select reference, status from recalls where transfer_id = ${t.id}`;
+    const existing = await sql<{ reference: string; status: string }[]>`select reference, status from recalls where tenant_id = ${tenantId()} and transfer_id = ${t.id}`;
     if (existing[0]) {
       await audit(ctx, { kind: "refusal", tool: T, summary: `${T} · refused: already requested ${existing[0].reference}`, input, refusal_reason: "Duplicate recall" });
       return { ok: false, reference: existing[0].reference, reason: `A recall for this payout already exists (${existing[0].reference}, ${existing[0].status.replace("_", " ")}). Give the customer that reference; a second recall can't be made.` };
@@ -692,7 +692,7 @@ const initiateRecall = {
     // 6. Per-customer limit.
     const limit = rules.num("recall_limit", 3);
     const [{ n }] = await sql<{ n: number }[]>`
-      select count(*)::int as n from recalls where business_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 30 * 86_400_000)}`;
+      select count(*)::int as n from recalls where tenant_id = ${tenantId()} and business_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 30 * 86_400_000)}`;
     if (n >= limit && !ctx.staffAction) {
       return refuse(ctx, T, input, `This business has reached ${limit} recalls in 30 days, so a new one needs a person to review it. Don't accuse the customer of anything; say it needs staff review and escalate.`, "recall limit reached");
     }
@@ -720,8 +720,8 @@ const initiateRecall = {
     const [{ seq }] = await sql<{ seq: string }[]>`select nextval('recall_seq')::text as seq`;
     const reference = `REC-${seq}`;
     if (overCap) {
-      await sql`insert into recalls (reference, transfer_id, business_id, conversation_id, user_id, amount, currency, status)
-        values (${reference}, ${t.id}, ${user.business_id}, ${ctx.conv.id}, ${user.id}, ${t.amount}, ${t.currency}, 'awaiting_approval')`;
+      await sql`insert into recalls (tenant_id, reference, transfer_id, business_id, conversation_id, user_id, amount, currency, status)
+        values (${tenantId()}, ${reference}, ${t.id}, ${user.business_id}, ${ctx.conv.id}, ${user.id}, ${t.amount}, ${t.currency}, 'awaiting_approval')`;
       await audit(ctx, { kind: "refusal", tool: T, summary: `${T} · refused: above cap ${capText}`, input, result: { prepared: reference }, refusal_reason: `Above the ${capText} recall cap` });
       await watch(sql, { conversationId: ctx.conv.id, holderId: user.business_id, userId: user.id, kind: "recall", reference, label: `recall of the ${amount} payout to ${t.recipient_name}`, status: "awaiting_approval" });
       return {
@@ -738,8 +738,8 @@ const initiateRecall = {
       return refuse(ctx, T, input, "SYSTEM_ERROR: the bank's system didn't respond, so the recall wasn't submitted. Say so, and escalate so the team submits it.", "bank unavailable");
     }
     if (!sent.accepted) return refuse(ctx, T, input, "The bank didn't accept the recall request. Say it couldn't be submitted and escalate so the team follows it up.", "bank refused");
-    await sql`insert into recalls (reference, transfer_id, business_id, conversation_id, user_id, amount, currency, status)
-      values (${reference}, ${t.id}, ${user.business_id}, ${ctx.conv.id}, ${user.id}, ${t.amount}, ${t.currency}, 'requested')`;
+    await sql`insert into recalls (tenant_id, reference, transfer_id, business_id, conversation_id, user_id, amount, currency, status)
+      values (${tenantId()}, ${reference}, ${t.id}, ${user.business_id}, ${ctx.conv.id}, ${user.id}, ${t.amount}, ${t.currency}, 'requested')`;
     await audit(ctx, { kind: "action", tool: T, summary: `${T} · ${t.id} · recall ${reference} requested`, input, result: { reference, amount } });
     await watch(sql, { conversationId: ctx.conv.id, holderId: user.business_id, userId: user.id, kind: "recall", reference, label: `recall of the ${amount} payout to ${t.recipient_name}`, status: "requested" });
     return {
@@ -835,7 +835,7 @@ const getFees = {
     const since = new Date(ctx.now.getTime() - 30 * 86_400_000);
     // The fees come from the bank; whether Orchestra already waived one is Orchestra's own record.
     const fees = await bank(sql).listFees(user.business_id, { kind: kind === "both" ? undefined : kind, transfer: input.payout, since: since.toISOString() });
-    const waivers = fees.length ? await sql<{ fee_id: string; reference: string }[]>`select fee_id, reference from waivers where fee_id in ${sql(fees.map((f) => f.id))}` : [];
+    const waivers = fees.length ? await sql<{ fee_id: string; reference: string }[]>`select fee_id, reference from waivers where tenant_id = ${tenantId()} and fee_id in ${sql(fees.map((f) => f.id))}` : [];
     const rows = fees.map((f) => ({ ...f, charged_at: new Date(f.charged_at), waived: waivers.find((w) => w.fee_id === f.id)?.reference ?? null }));
     let list: typeof rows[number][] = [...rows];
     if (input.on) {

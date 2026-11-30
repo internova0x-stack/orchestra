@@ -5,6 +5,7 @@ import { money, statusLabel } from "../format.ts";
 import { dateTime } from "../time.ts";
 import { bank } from "../bank/index.ts";
 import type { Card, CardSettings } from "../bank/contract.ts";
+import { tenantId } from "../tenant.ts";
 
 // Use case 1: card issues. Look up a card, freeze it (tier 2), order a replacement (tier 3).
 
@@ -91,14 +92,14 @@ export const orderReplacement = {
     const card = await findCard(ctx, input.last4);
     if (!card) return refuse(ctx, T, input, "No card on this account matches. Ask which card, by its last 4 digits.", "card not found");
     if (!card.delivery_address) return refuse(ctx, T, input, "There's no address on file to send a card to. Hand off.", "no address on file");
-    const existing = await ctx.sql<{ reference: string }[]>`select reference from card_replacements where card_id = ${card.id}`;
+    const existing = await ctx.sql<{ reference: string }[]>`select reference from card_replacements where tenant_id = ${tenantId()} and card_id = ${card.id}`;
     if (existing[0]) {
       await audit(ctx, { kind: "refusal", tool: T, summary: `${T} · refused: already ordered ${existing[0].reference}`, input, refusal_reason: "Duplicate replacement" });
       return { ok: false, reference: existing[0].reference, reason: `A replacement for this card is already on its way (${existing[0].reference}). Give that reference; don't order another.` };
     }
     const limit = rules.num("replacement_limit", 2);
     const [{ n }] = await ctx.sql<{ n: number }[]>`
-      select count(*)::int as n from card_replacements where holder_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 365 * 86_400_000)}`;
+      select count(*)::int as n from card_replacements where tenant_id = ${tenantId()} and holder_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 365 * 86_400_000)}`;
     if (n >= limit && !ctx.staffAction) return refuse(ctx, T, input, `${limit} replacement cards have been ordered in the last 12 months, so another needs a person to review it. Say so without accusing them; hand off.`, "replacement limit reached");
     const feeId = FEE_RULE[card.currency];
     const fee = rules.num(feeId, 0);
@@ -114,8 +115,8 @@ export const orderReplacement = {
     const reference = `CRD-${seq}`;
     const ordered = await bank(ctx.sql).replaceCard(user.business_id, card.id, { reference, requested_by: "Alexis", reason: input.reason }, `replace-${card.id}`);
     if (!ordered.accepted) return refuse(ctx, T, input, "The bank didn't accept the replacement order. Hand off so a person orders it.", `bank refused: ${ordered.status}`);
-    await ctx.sql`insert into card_replacements (reference, card_id, holder_id, conversation_id, fee, currency)
-      values (${reference}, ${card.id}, ${user.business_id}, ${ctx.conv.id}, ${fee}, ${card.currency})`;
+    await ctx.sql`insert into card_replacements (tenant_id, reference, card_id, holder_id, conversation_id, fee, currency)
+      values (${tenantId()}, ${reference}, ${card.id}, ${user.business_id}, ${ctx.conv.id}, ${fee}, ${card.currency})`;
     await audit(ctx, { kind: "action", tool: T, summary: `${T} · •••• ${card.last4} · ${reference} ordered`, input, result: { reference, fee: feeText } });
     return { ok: true, reference, data: { reference, fee: feeText, sent_to: maskAddress(card.delivery_address), delivery: rules.get("card_delivery")?.value, note: "The old card no longer works. Explain activation and setting a PIN in the app when it arrives." } };
   },
@@ -130,7 +131,7 @@ export const orderReplacement = {
 
 async function openFraudDispute(ctx: ToolCtx, card: Card): Promise<string | null> {
   const disputes = await ctx.sql<{ reference: string; transaction_id: string }[]>`
-    select reference, transaction_id from disputes where holder_id = ${ctx.user!.business_id} and reason = 'not_mine' and status in ('open','investigating')`;
+    select reference, transaction_id from disputes where tenant_id = ${tenantId()} and holder_id = ${ctx.user!.business_id} and reason = 'not_mine' and status in ('open','investigating')`;
   if (!disputes.length) return null;
   const txs = await bank(ctx.sql).searchCardTransactions(ctx.user!.business_id, { card: card.id });
   const ids = new Set(txs.map((t) => t.id));

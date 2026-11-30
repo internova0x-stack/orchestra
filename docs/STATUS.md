@@ -495,6 +495,16 @@ can't change them), and "keep at least one admin" counts per client. Signing in 
 is one account). Checked: a new two-client test (145 pass), the build, and the built app (signed in; Cases, a case and the
 Team page). Next in step 3: actions (recalls, disputes, reversals, waivers, deferrals, proofs, claims, watches, outbox).
 
+## Clients on one platform, step 3 (fourth part: actions) (Dec 1)
+
+Each client's recalls, disputes, reversals, fee waivers, payment deferrals, proofs of payment, claims, card replacements,
+watched cases and sent messages are its own. "Only one per record" now holds within each client: two banks can each make
+a recall or a proof for a payout with the same id, and a second attempt at the same bank still returns the first
+reference. A bank's status event can only update its own recall, dispute or reversal, and the limits per customer count
+only the bank's own actions. Existing databases upgrade by themselves. Checked: a new two-client test that runs the real
+tools (146 pass), the build, and the built app upgrading an existing database. Next in step 3: channels (website chat and
+support email: one per client instead of one in all).
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

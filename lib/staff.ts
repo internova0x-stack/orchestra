@@ -57,7 +57,7 @@ async function decideInTx(sql: Sql, reference: string, decision: Decision, note:
 
     if (decision === "claim_sent") {
       if (c.action?.type !== "claim") return { ok: false as const, error: "no_claim" };
-      const sent = await tx`update claim_drafts set status = 'sent', sent_by = ${who}, sent_at = ${now} where reference = ${c.action.reference} and status = 'draft' returning reference, to_party`;
+      const sent = await tx`update claim_drafts set status = 'sent', sent_by = ${who}, sent_at = ${now} where tenant_id = ${tenantId()} and reference = ${c.action.reference} and status = 'draft' returning reference, to_party`;
       if (!sent.length) return { ok: false as const, error: "already_decided" };
       await tx`update escalations set status = 'resolved', resolution = ${cleanNote ?? "Claim sent"}, decided_at = ${now} where tenant_id = ${tenantId()} and reference = ${reference}`;
       const message = `The team sent claim ${c.action.reference} to ${String(sent[0].to_party).split(",")[0]}. We'll update you when they reply.`;
@@ -86,7 +86,7 @@ async function decideInTx(sql: Sql, reference: string, decision: Decision, note:
     if (approved) {
       // An approved recall is submitted to the bank through the Bank Connector API.
       const [r] = await tx<{ business_id: string; transfer_id: string; amount: string; currency: string; user_id: string | null; status: string }[]>`
-        select business_id, transfer_id, amount, currency, user_id, status from recalls where reference = ${recall.reference}`;
+        select business_id, transfer_id, amount, currency, user_id, status from recalls where tenant_id = ${tenantId()} and reference = ${recall.reference}`;
       if (!r || r.status !== "awaiting_approval") return { ok: false as const, error: "already_decided" };
       try {
         const sent = await bank(tx as unknown as Sql).requestRecall(r.business_id, { transfer_id: r.transfer_id, amount: String(r.amount), currency: r.currency, reference: recall.reference, requested_by: r.user_id ?? "customer", approved_by: who }, recall.reference);
@@ -96,7 +96,7 @@ async function decideInTx(sql: Sql, reference: string, decision: Decision, note:
       }
     }
     const updated = await tx`update recalls set status = ${approved ? "approved" : "declined"}, decided_by = ${staff ? who : APPROVER}, decided_at = ${now}
-      where reference = ${recall.reference} and status = 'awaiting_approval' returning reference`;
+      where tenant_id = ${tenantId()} and reference = ${recall.reference} and status = 'awaiting_approval' returning reference`;
     if (!updated.length) return { ok: false as const, error: "already_decided" };
     await tx`update escalations set status = ${approved ? "approved" : "declined"}, resolution = ${cleanNote}, decided_at = ${now} where tenant_id = ${tenantId()} and reference = ${reference}`;
     const message = approved

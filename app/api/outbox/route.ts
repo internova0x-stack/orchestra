@@ -1,7 +1,7 @@
 import { db } from "@/lib/db.ts";
 import { runUpdates } from "@/lib/updates.ts";
 import { deliverDue } from "@/lib/proactive.ts";
-import { tenantRequest } from "@/lib/tenant.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ async function handleGET(req: Request) {
   await deliverDue(sql).catch((err) => console.error("proactive", err));
   const messages = await sql`
     select o.id, o.channel, o.sent_to, o.body, o.sent_at, o.conversation_id from outbox o
-    where o.user_id = ${user} order by o.sent_at desc limit 20`;
+    where o.tenant_id = ${tenantId()} and o.user_id = ${user} order by o.sent_at desc limit 20`;
   return Response.json({ messages }, { headers: { "Cache-Control": "no-store" } });
 }
 

@@ -6,6 +6,7 @@ import { money } from "../format.ts";
 import { dateTime } from "../time.ts";
 import { bank } from "../bank/index.ts";
 import type { Payment } from "../bank/contract.ts";
+import { tenantId } from "../tenant.ts";
 
 // Use case 12: debited but no value. A POS, ATM or web payment failed at the merchant or terminal
 // while the account was debited. Find it, check its reversal, request one if it's past the window.
@@ -18,7 +19,7 @@ export type PaymentRow = Payment;
  */
 export async function disputesOn(ctx: ToolCtx, p: Payment): Promise<string[]> {
   const ds = await ctx.sql<{ reference: string; transaction_id: string }[]>`
-    select reference, transaction_id from disputes where holder_id = ${p.holder_id} and amount = ${p.amount}`;
+    select reference, transaction_id from disputes where tenant_id = ${tenantId()} and holder_id = ${p.holder_id} and amount = ${p.amount}`;
   if (!ds.length) return [];
   const txs = await bank(ctx.sql).searchCardTransactions(p.holder_id, { amount: Number(p.amount) });
   const near = new Set(txs.filter((t) => Math.abs(new Date(t.at).getTime() - new Date(p.at).getTime()) < 3_600_000).map((t) => t.id));
@@ -90,7 +91,7 @@ export const getReversalStatus = {
     const p = await loadOwn(ctx, input.payment_id);
     if (!p) return refuse(ctx, "get_reversal_status", input, "No payment with that id on this account.", "payment not found");
     const [r] = await ctx.sql<{ reference: string; status: string; requested_at: Date; completed_at: Date | null; automatic: boolean }[]>`
-      select reference, status, requested_at, completed_at, automatic from reversals where payment_id = ${p.id}`;
+      select reference, status, requested_at, completed_at, automatic from reversals where tenant_id = ${tenantId()} and payment_id = ${p.id}`;
     const win = windowRule(p);
     const hours = rules.num(win, 72);
     await ruleRead(ctx, rules, win);
@@ -126,7 +127,7 @@ export const requestReversal = {
     if (p.outcome !== "failed_debited") {
       return refuse(ctx, T, input, p.outcome === "successful" ? "The records show this payment succeeded, so there's nothing to reverse. Say so with the evidence; if the merchant denies receiving it, offer to trace it." : "Nothing was debited for this payment.", `payment ${p.outcome === "successful" ? "succeeded" : "not debited"}`);
     }
-    const [existing] = await ctx.sql<{ reference: string; status: string }[]>`select reference, status from reversals where payment_id = ${p.id}`;
+    const [existing] = await ctx.sql<{ reference: string; status: string }[]>`select reference, status from reversals where tenant_id = ${tenantId()} and payment_id = ${p.id}`;
     if (existing) {
       await audit(ctx, { kind: "refusal", tool: T, summary: `${T} · refused: already ${existing.status === "completed" ? "reversed" : "requested"} ${existing.reference}`, input, refusal_reason: "Duplicate reversal" });
       return { ok: false, reference: existing.reference, reason: existing.status === "completed" ? `This payment has already been reversed (${existing.reference}). Show that entry.` : `A reversal is already under way (${existing.reference}). If it hasn't arrived, escalate; don't request another.` };
@@ -135,8 +136,8 @@ export const requestReversal = {
     if (dispute) return refuse(ctx, T, input, `A dispute is already open on this payment (${dispute}). Escalate rather than request a reversal.`, "dispute already open");
     const limit = rules.num("recall_limit", 3);
     const [{ n }] = await ctx.sql<{ n: number }[]>`
-      select ((select count(*) from reversals where holder_id = ${user.business_id} and not automatic and requested_at > ${new Date(ctx.now.getTime() - 30 * 86_400_000)})
-            + (select count(*) from recalls where business_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 30 * 86_400_000)}))::int as n`;
+      select ((select count(*) from reversals where tenant_id = ${tenantId()} and holder_id = ${user.business_id} and not automatic and requested_at > ${new Date(ctx.now.getTime() - 30 * 86_400_000)})
+            + (select count(*) from recalls where tenant_id = ${tenantId()} and business_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 30 * 86_400_000)}))::int as n`;
     if (n >= limit && !ctx.staffAction) return refuse(ctx, T, input, `${limit} recalls or reversal requests in 30 days; another needs a person to review it. Say so without accusing them; escalate.`, "reversal limit reached");
     const capId = CAP[p.currency];
     const cap = rules.num(capId, Infinity);
@@ -155,8 +156,8 @@ export const requestReversal = {
     if (waiting) return waiting;
     const [{ seq }] = await ctx.sql<{ seq: string }[]>`select nextval('reversal_seq')::text as seq`;
     const reference = `REV-${seq}`;
-    await ctx.sql`insert into reversals (reference, payment_id, holder_id, conversation_id, amount, currency, status, breach, requested_at)
-      values (${reference}, ${p.id}, ${user.business_id}, ${ctx.conv.id}, ${p.amount}, ${p.currency}, 'requested', ${pastWindow}, ${ctx.now})`;
+    await ctx.sql`insert into reversals (tenant_id, reference, payment_id, holder_id, conversation_id, amount, currency, status, breach, requested_at)
+      values (${tenantId()}, ${reference}, ${p.id}, ${user.business_id}, ${ctx.conv.id}, ${p.amount}, ${p.currency}, 'requested', ${pastWindow}, ${ctx.now})`;
     await audit(ctx, { kind: "action", tool: T, summary: `${T} · ${p.id} · ${reference} requested${pastWindow ? " · breach logged" : ""}`, input, result: { reference, amount, breach: pastWindow } });
     await watch(ctx.sql, { conversationId: ctx.conv.id, holderId: user.business_id, userId: user.id, kind: "reversal", reference, label: `reversal of ${amount} for the failed payment at ${p.merchant_name}`, status: "requested", expectedBy: new Date(ctx.now.getTime() + hours * 3_600_000) });
     return {

@@ -5,6 +5,7 @@ import type { Rules } from "../rules.ts";
 import { money, statusLabel } from "../format.ts";
 import { dateTime } from "../time.ts";
 import { bank } from "../bank/index.ts";
+import { tenantId } from "../tenant.ts";
 
 // Use case 2: "What is this charge?", duplicates, unrecognised payments, and opening a dispute.
 
@@ -66,7 +67,7 @@ export const openDispute = {
     if (!tx) return refuse(ctx, T, input, "No transaction with that id on this account.", "transaction not found");
     if (tx.status === "pending") return refuse(ctx, T, input, "This is a pending hold, not a settled charge, so it can't be disputed. Explain that it drops off if the merchant doesn't collect it (see the Cards rules).", "pending hold");
     if (tx.status !== "settled") return refuse(ctx, T, input, `This transaction is ${tx.status}, so there's nothing to dispute.`, `transaction ${tx.status}`);
-    const existing = await ctx.sql<{ reference: string }[]>`select reference from disputes where transaction_id = ${id}`;
+    const existing = await ctx.sql<{ reference: string }[]>`select reference from disputes where tenant_id = ${tenantId()} and transaction_id = ${id}`;
     if (existing[0]) {
       await audit(ctx, { kind: "refusal", tool: T, summary: `${T} · refused: already open ${existing[0].reference}`, input, refusal_reason: "Duplicate dispute" });
       return { ok: false, reference: existing[0].reference, reason: `A dispute is already open on this transaction (${existing[0].reference}). Give that reference; a second can't be opened.` };
@@ -77,7 +78,7 @@ export const openDispute = {
     }
     const limit = rules.num("dispute_limit", 3);
     const [{ n }] = await ctx.sql<{ n: number }[]>`
-      select count(*)::int as n from disputes where holder_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 90 * 86_400_000)}`;
+      select count(*)::int as n from disputes where tenant_id = ${tenantId()} and holder_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 90 * 86_400_000)}`;
     if (n >= limit && !ctx.staffAction) return refuse(ctx, T, input, `${limit} disputes have been opened in the last 90 days, so another needs a person to review it. Say so without accusing them; escalate.`, "dispute limit reached");
     const capId = CAP[tx.currency];
     const cap = rules.num(capId, Infinity);
@@ -94,8 +95,8 @@ export const openDispute = {
     if (waiting) return waiting;
     const [{ seq }] = await ctx.sql<{ seq: string }[]>`select nextval('dispute_seq')::text as seq`;
     const reference = `DSP-${seq}`;
-    await ctx.sql`insert into disputes (reference, transaction_id, holder_id, conversation_id, amount, currency, reason)
-      values (${reference}, ${id}, ${user.business_id}, ${ctx.conv.id}, ${tx.amount}, ${tx.currency}, ${input.reason})`;
+    await ctx.sql`insert into disputes (tenant_id, reference, transaction_id, holder_id, conversation_id, amount, currency, reason)
+      values (${tenantId()}, ${reference}, ${id}, ${user.business_id}, ${ctx.conv.id}, ${tx.amount}, ${tx.currency}, ${input.reason})`;
     await audit(ctx, { kind: "action", tool: T, summary: `${T} · ${id} · ${reference} opened`, input, result: { reference, amount } });
     await watch(ctx.sql, { conversationId: ctx.conv.id, holderId: user.business_id, userId: user.id, kind: "dispute", reference, label: `dispute on the ${amount} payment to ${tx.merchant_name ?? tx.descriptor}`, status: "open", expectedBy: new Date(ctx.now.getTime() + 14 * 86_400_000) });
     return { ok: true, reference, data: { reference, transaction: id, amount, process: rules.get("dispute_process")?.value, note: "Give the reference and the expected timeline; don't predict the outcome or say who is liable." } };

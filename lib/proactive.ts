@@ -74,7 +74,7 @@ async function compose(sql: Sql, b: BankConnector, type: FailureType, holder: st
     const [tx] = await b.searchCardTransactions(holder, { id: String(d.transaction_id ?? "") });
     if (!tx) return { why: "not_found" };
     // A customer who has reported payments that weren't theirs gets nothing automatic.
-    const [fraud] = await sql`select 1 from disputes where holder_id = ${holder} and reason = 'not_mine' and status in ('open','investigating')`;
+    const [fraud] = await sql`select 1 from disputes where tenant_id = ${tenantId()} and holder_id = ${holder} and reason = 'not_mine' and status in ('open','investigating')`;
     if (fraud) return { why: "fraud" };
     return {
       ref: tx.id,
@@ -140,7 +140,7 @@ export async function notifyFailure(sql: Sql, type: FailureType, data: Record<st
 
 async function deliver(sql: Sql, conversationId: string, holder: string, userId: string, phone: string, text: string, type: string, ref: string, now: Date) {
   const sentTo = `•••• ${phone.replace(/\D/g, "").slice(-4)}`;
-  await sql`insert into outbox (holder_id, user_id, channel, sent_to, body, sent_at, conversation_id) values (${holder}, ${userId}, 'App notification and text message', ${sentTo}, ${text}, ${now}, ${conversationId})`;
+  await sql`insert into outbox (tenant_id, holder_id, user_id, channel, sent_to, body, sent_at, conversation_id) values (${tenantId()}, ${holder}, ${userId}, 'App notification and text message', ${sentTo}, ${text}, ${now}, ${conversationId})`;
   await sql`update conversations set proactive = proactive || ${sql.json({ delivered: true } as never)}, last_activity = ${now} where tenant_id = ${tenantId()} and id = ${conversationId}`;
   await emitEvent(sql, "customer.notified", { holder_id: holder, user_id: userId, conversation_id: conversationId, kind: type, reference: ref, text, sent_to: sentTo });
 }

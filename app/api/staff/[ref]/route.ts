@@ -26,7 +26,7 @@ async function handleGET(req: Request, { params }: { params: Promise<{ ref: stri
     ? await sql`select id, kind, summary, approver, created_at from audit_log where tenant_id = ${tenantId()} and conversation_id = ${c.conversation_id} order by id`
     : [];
   const { messages: _m, ...rest } = c;
-  const claim = c.action?.type === "claim" ? (await sql`select reference, to_party, draft, deadline, status, sent_at from claim_drafts where reference = ${c.action.reference}`)[0] ?? null : null;
+  const claim = c.action?.type === "claim" ? (await sql`select reference, to_party, draft, deadline, status, sent_at from claim_drafts where tenant_id = ${tenantId()} and reference = ${c.action.reference}`)[0] ?? null : null;
   return Response.json({ case: rest, transcript, activity, claim }, { headers: { "Cache-Control": "no-store" } });
 }
 

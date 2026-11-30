@@ -864,6 +864,20 @@ do $$ begin
   end if;
 end $$;
 create index if not exists rule_changes_tenant_rule on rule_changes (tenant_id, rule_id);
+-- Step 3, actions (Dec 1): one recall, dispute, reversal, waiver or proof per record and one watch per case, within each
+-- client (two banks can use the same record ids). The links to the simulated bank's tables stay until step 4.
+alter table recalls drop constraint if exists recalls_transfer_id_key;
+create unique index if not exists recalls_tenant_transfer on recalls (tenant_id, transfer_id);
+alter table disputes drop constraint if exists disputes_transaction_id_key;
+create unique index if not exists disputes_tenant_transaction on disputes (tenant_id, transaction_id);
+alter table reversals drop constraint if exists reversals_payment_id_key;
+create unique index if not exists reversals_tenant_payment on reversals (tenant_id, payment_id);
+alter table waivers drop constraint if exists waivers_fee_id_key;
+create unique index if not exists waivers_tenant_fee on waivers (tenant_id, fee_id);
+alter table proofs drop constraint if exists proofs_transfer_id_key;
+create unique index if not exists proofs_tenant_transfer on proofs (tenant_id, transfer_id);
+alter table case_watches drop constraint if exists case_watches_kind_reference_key;
+create unique index if not exists case_watches_tenant_case on case_watches (tenant_id, kind, reference);
 
 `;
 

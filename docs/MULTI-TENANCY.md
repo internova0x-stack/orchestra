@@ -39,6 +39,10 @@ systems behind their Bank Connector.
      (the Cases list and a case, decisions, pick up, assign, move, overdue, auto-assign, members, the Team page, the
      last-admin check, the sample team). Sign-in, sessions, login attempts, the email-taken check and first-time setup
      look across clients: an email is one account on the whole platform, and they are how a request's client is found.
+   - Actions (built Dec 1): every query on recalls, disputes, reversals, waivers, deferral requests, proofs, claim drafts,
+     card replacements, case watches and the outbox names its client; "one per record" (a payout's recall or proof, a
+     transaction's dispute, a payment's reversal, a fee's waiver, a case's watch) holds within each client. These tables
+     still point at the simulated bank's records (transfers, businesses…); step 4 removes those links for real clients.
 4. **Per-client Bank Connector:** each client's address and key stored encrypted (not in Vercel), the simulated bank
    only for the demo client.
 5. **A second wall in the database:** row-level security on every client table, set per transaction, so a query that

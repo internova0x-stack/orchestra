@@ -320,3 +320,62 @@ test("cases, routing and team members are each client's own", { skip }, async ()
     await seed(sql!, new Date());
   }
 });
+
+// Step 3, actions (Dec 1): recalls, disputes, reversals, waivers, deferrals, proofs, claims, watches, outbox.
+test("actions are each client's own: one per record within a client, invisible and unchangeable from another", { skip }, async () => {
+  const { runTool } = await import("../lib/tools.ts");
+  const { createConversation, verifiedUser } = await import("../lib/session.ts");
+  const { receiveEvent } = await import("../lib/api/events.ts");
+  const { watch, currentStatus } = await import("../lib/updates.ts");
+  const { randomUUID } = await import("node:crypto");
+  type Ctx = Parameters<typeof runTool>[2];
+  await seed(sql!, new Date());
+  await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
+  await sql!`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, markets)
+    select 'northbank', id, category, name, kind, origin, value, unit, source_url, sort, markets from rules where tenant_id = 'demo'`;
+  const now = new Date();
+  // Until step 4 gives North Bank its own Bank Connector, both clients read the simulated bank here.
+  const as = (tenant: string) => withTenant(tenant, async () => {
+    const conv = await createConversation(sql!, randomUUID(), "ada");
+    await sql!`update conversations set verified_user_id = 'ada', verified_at = ${now} where id = ${conv.id}`;
+    const c = { ...conv, verified_user_id: "ada", verified_at: now, last_activity: now };
+    const user = await verifiedUser(sql!, c, now);
+    return (name: string, input: unknown) => withTenant(tenant, () => runTool(name, input, { sql: sql!, conv: c, user, now, toolUseId: randomUUID(), emit: () => {} } as Ctx));
+  });
+  try {
+    const north = await as("northbank");
+    const demo = await as("demo");
+    // Proof of payment: each client makes its own for the same payout, and never gets the other's back.
+    const np = await north("generate_proof_of_payment", { reference: "PO-88021" }) as { ok: boolean; reference: string };
+    const dp = await demo("generate_proof_of_payment", { reference: "PO-88021" }) as { ok: boolean; reference: string };
+    assert.ok(np.ok && dp.ok);
+    assert.notEqual(np.reference, dp.reference);
+    assert.equal((await north("generate_proof_of_payment", { reference: "PO-88021" }) as { reference: string }).reference, np.reference, "a second try at the same client returns its first");
+    const proofs = await sql!`select tenant_id, reference from proofs where transfer_id = 'PO-88021' order by tenant_id`;
+    assert.deepEqual(proofs.map((p) => p.tenant_id), ["demo", "northbank"]);
+
+    // A recall at North Bank: the demo bank's request for the same payout isn't a duplicate of it.
+    const northRecall = "REC-N0001";
+    await sql!`insert into recalls (tenant_id, reference, transfer_id, business_id, user_id, amount, currency, status)
+      values ('northbank', ${northRecall}, 'PO-88150', 'brightline', 'ada', 3200, 'USD', 'requested')`;
+    const dr = await demo("initiate_recall", { reference: "PO-88150", reason: "Sent to the wrong supplier" });
+    assert.ok(!JSON.stringify(dr).includes(northRecall), "the demo bank never sees North Bank's recall");
+    assert.ok(!/already/i.test(JSON.stringify(dr)), JSON.stringify(dr));
+    const again = await north("initiate_recall", { reference: "PO-88150", reason: "Sent to the wrong supplier" });
+    assert.ok(JSON.stringify(again).includes(northRecall), "at North Bank it is the first recall's reference");
+
+    // The bank's status event for North Bank's recall, sent with the demo bank's key, finds nothing.
+    assert.equal((await receiveEvent(sql!, { id: `ev-${randomUUID()}`, type: "recall.updated", data: { reference: northRecall, status: "approved" } }) as { error?: string }).error, "not_found");
+    assert.equal(await currentStatus(sql!, "recall", northRecall), null);
+    assert.ok(await withTenant("northbank", () => currentStatus(sql!, "recall", northRecall)));
+
+    // Watches: one per case within each client.
+    await withTenant("northbank", () => watch(sql!, { conversationId: null, holderId: "brightline", userId: "ada", kind: "recall", reference: "SAME-REF", label: "x", status: "requested" }));
+    await watch(sql!, { conversationId: null, holderId: "brightline", userId: "ada", kind: "recall", reference: "SAME-REF", label: "x", status: "requested" });
+    assert.equal((await sql!`select count(*)::int as n from case_watches where reference = 'SAME-REF'`)[0].n, 2);
+  } finally {
+    for (const t of ["case_watches", "outbox", "proofs", "recalls", "disputes", "escalations", "conversations", "audit_log", "rules"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
+    await sql!`delete from tenants where id = 'northbank'`;
+    await seed(sql!, new Date());
+  }
+});

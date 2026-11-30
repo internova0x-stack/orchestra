@@ -40,7 +40,7 @@ export const findCase = {
       return { ok: true, reference: e.reference, data };
     }
     const [w] = await ctx.sql<{ kind: WatchKind; reference: string; label: string; expected_by: Date | null; created_at: Date }[]>`
-      select kind, reference, label, expected_by, created_at from case_watches where reference = ${ref} and holder_id = ${user.business_id}`;
+      select kind, reference, label, expected_by, created_at from case_watches where tenant_id = ${tenantId()} and reference = ${ref} and holder_id = ${user.business_id}`;
     if (w) {
       const status = (await currentStatus(ctx.sql, w.kind, w.reference)) ?? "unknown";
       const data = {
