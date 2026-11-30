@@ -55,6 +55,21 @@ Everything after the 2-day demo (`docs/DEMO-SPEC.md`), in the PRD's phase order.
 - **Team members**: built Nov 30 (Team page teams, My teams in Cases, Assign to, automatic sharing out). Emailing a
   team when a case arrives (the item above) can now use each team's members.
 
+- **Shared platform and back office** (Tomi, Dec 1: "Lets go with option A and option B as an enterprise feature"):
+  Orchestra becomes one shared platform for many clients (option A), with a dedicated copy per client (its own site and
+  database, or in the client's cloud) as an enterprise feature (option B). Three phases, each previewed and agreed first:
+  1. **Clients on one platform:** a `tenants` table and a client on every Orchestra table and query (conversations, rules,
+     cases, audit log, team accounts, API keys, webhooks, channels, usage), the Bank Connector's address and key per client
+     (stored encrypted, not in Vercel), sign-in, API keys, the widget key and the email address each resolving to one
+     client, Postgres row-level security as a second wall, and tests that no client can ever see another's data. Today's
+     data becomes the "Demo bank" client.
+  2. **The back office** for the Orchestra team (its own sign-in and roles): clients, onboarding checklist and first-admin
+     invite, activity and performance per client and overall, issues (AI errors, Bank Connector errors, failing
+     webhooks, outage mode, overdue cases), usage and billing per client, and a log of Orchestra staff access (figures
+     only; customer conversations hidden by default).
+  3. **Dedicated copies (enterprise):** a setup script for a client's own copy (database, app, address), each copy
+     reporting its figures to the back office through a signed API, shown beside shared clients.
+
 ## Built on Nov 23 (after the demo)
 
 Items 2, 4 (hours-saved dashboard), 5 and 8 below, and channels as simulated email and WhatsApp (item 6):
