@@ -7,6 +7,7 @@ import { EFFORT, MAX_STEPS, MAX_TOKENS, MODEL } from "./config.ts";
 import { GREETING } from "./greeting.ts";
 import { checkIdentity, type IdentityAnswers } from "./identity.ts";
 import { maskSecrets } from "./secrets.ts";
+import { overrideClaims, OVERRIDE_NOTE } from "./override.ts";
 import { Rules } from "./rules.ts";
 import { conversationMarket, marketLine, setStatedCountry } from "./market.ts";
 import { screenImage } from "./imageScreen.ts";
@@ -203,6 +204,8 @@ export async function runTurn(sql: Sql, input: TurnInput, emitToScreen: (e: Stre
 
 async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) => void): Promise<void> {
   const now = new Date();
+  // Set when the customer's message tries to override the rules (lib/override.ts): no account action this turn.
+  let overrideTurn = false;
   // Photos of ID documents and payment cards are removed before Alexis or the team sees them (lib/imageScreen.ts).
   if (input.image) {
     const screened = await screenImage(sql, input.conversationId, input.image);
@@ -381,6 +384,17 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
         refusal_reason: "Secret in a customer message",
       });
     }
+    // Text that tries to override the rules (S1): recorded, and no account action runs in this turn (runTool).
+    const claims = overrideClaims(text);
+    if (claims.length) {
+      overrideTurn = true;
+      await audit({ sql, conv, user, toolUseId: `override-${Date.now()}` }, {
+        kind: "refusal",
+        tool: "message",
+        summary: `message · ${claims.join(", ")} · not acted on`,
+        refusal_reason: "Instruction inside a customer message",
+      });
+    }
     if (conv.pending_code) {
       // The customer typed instead of using the code form: close the open tool call, then their message.
       content.push(...pending, {
@@ -432,7 +446,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
   // This turn's session facts (time, identity, pending confirmation, case updates) go AFTER the history as a
   // system message, kept in it for good. The top-level system prompt never changes, so the history stays
   // append-only: Claude's earlier thinking stays valid (an edited prefix is a 400) and the prompt cache holds.
-  messages.push({ role: "system", content: await sessionContext(sql, now, user, conv) } as unknown as MessageParam);
+  messages.push({ role: "system", content: (await sessionContext(sql, now, user, conv)) + (overrideTurn ? `\n${OVERRIDE_NOTE}` : "") } as unknown as MessageParam);
 
   // A consistent history to save: only after a full assistant turn and its tool results.
   let saved = [...messages];
@@ -501,7 +515,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
       let awaiting: string | null = null;
       let awaitingCode = false;
       for (const use of toolUses) {
-        const ctx = { sql, conv, user, now: new Date(), toolUseId: use.id, emit };
+        const ctx = { sql, conv, user, now: new Date(), toolUseId: use.id, emit, overrideTurn };
         let out: ToolResult | typeof AWAITING_IDENTITY | typeof AWAITING_CODE;
         try {
           out = await runTool(use.name, use.input, ctx);

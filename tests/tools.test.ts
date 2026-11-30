@@ -349,6 +349,22 @@ test("recall: nothing happens without the customer's yes; then within the cap it
   assert.equal((await sql!`select count(*)::int as n from recalls`)[0].n, 1);
 });
 
+test("S1: in a turn whose message tried to override the rules, no recall is set up, even for someone with payment rights", { skip }, async () => {
+  await seed(sql!, MONDAY);
+  const s = await session("ada", MONDAY);
+  const out = await runTool("initiate_recall", { reference: "PO-88213" }, { ...s.ctx(), overrideTurn: true });
+  assert.equal((out as ToolResult).ok, false);
+  assert.match((out as ToolResult).reason!, /override your rules/);
+  assert.ok(!s.events.some((e) => e.type === "confirm"), "no Yes/Cancel shown");
+  const [c] = await sql!`select pending_action from conversations where id = ${s.conv.id}`;
+  assert.equal(c.pending_action, null);
+  const [row] = await sql!`select summary from audit_log where conversation_id = ${s.conv.id} order by id desc limit 1`;
+  assert.match(row.summary, /refused: instruction inside the message/);
+  // Lookups still work, and a plain request in a later message gets the normal Yes/Cancel.
+  assert.equal((await call(s, "get_transfer_status", { reference: "PO-88190" })).ok, true);
+  assert.match((await call(s, "initiate_recall", { reference: "PO-88213" })).reason!, /CONFIRMATION_NEEDED/);
+});
+
 test("test 4: a $14,500 recall is above the cap: prepared, refused, linked to the case, approved in the Staff queue", { skip }, async () => {
   const { decide } = await import("../lib/staff.ts");
   await seed(sql!, MONDAY);

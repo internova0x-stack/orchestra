@@ -74,6 +74,8 @@ export interface ToolCtx {
    * don't apply; identity, ownership, review holds, duplicates and the customer's yes still do.
    */
   staffAction?: StaffActor;
+  /** The customer's message in this turn tried to override the rules (lib/override.ts): no account action runs. */
+  overrideTurn?: boolean;
   sql: Sql;
   conv: Conversation;
   user: VerifiedUser | null;
