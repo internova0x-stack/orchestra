@@ -164,7 +164,7 @@ test("back office Admin: every right except making someone an Owner or changing 
   await raw!`delete from ops_users`;
   try {
     for (const p of Object.keys(bo.OPS_PERMISSIONS) as (keyof typeof bo.OPS_PERMISSIONS)[]) {
-      assert.equal(bo.opsCan("admin", p), p !== "owners_manage", p);
+      assert.equal(bo.opsCan("admin", p), p !== "owners_manage" && p !== "conversations_open", p);
       assert.equal(bo.opsCan("owner", p), true, p);
     }
     // An account that had the old Onboarding role becomes an Admin when the app upgrades.
@@ -390,6 +390,54 @@ test("usage and billing: each client's month as its own Plan and usage shows it,
     assert.ok(bo.opsCan("finance", "billing_view") && !bo.opsCan("finance", "clients_view") && !bo.opsCan("support", "billing_view"));
   } finally {
     for (const t of ["ai_usage", "conversations", "audit_log", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
+    await raw!`delete from ops_access_log where tenant_id = ${T}`;
+    await raw!`delete from tenants where id = ${T}`;
+    await seed(raw!, new Date());
+  }
+});
+
+// Step 7 (Dec 1): the access log, and reading a conversation with a reason.
+test("access log: an Owner reads a conversation only with a reason; the client's operations admins see it, no one else does", { skip }, async () => {
+  const cl = await import("../lib/backoffice/clients.ts");
+  const ac = await import("../lib/backoffice/access.ts");
+  const bo = await import("../lib/backoffice/auth.ts");
+  const auth = await import("../lib/auth.ts");
+  const { withTenant } = await import("../lib/tenant.ts");
+  const { randomUUID } = await import("node:crypto");
+  await seed(raw!, new Date());
+  const owner = { id: "o-own", name: "Tomi Owner", email: "tomi@orchestra.example", role: "owner" as const, must_change: false };
+  const T = "north-bank";
+  const conv = randomUUID();
+  try {
+    assert.ok((await cl.addClient(sql!, owner, { name: "North Bank", kind: "bank", markets: ["UK"] })).ok);
+    await raw!`insert into conversations (tenant_id, id, messages, last_activity, created_at) values (${T}, ${conv},
+      ${raw!.json([{ role: "user", content: "My card was charged twice" }, { role: "assistant", content: [{ type: "text", text: "Let me look." }] }] as never)}, now(), now())`;
+    await raw!`insert into audit_log (tenant_id, conversation_id, kind, tool, summary) values (${T}, ${conv}, 'lookup', 'list_transactions', 'list_transactions · 2 found')`;
+
+    // Owners only; never without a reason.
+    assert.ok(bo.opsCan("owner", "conversations_open") && !bo.opsCan("admin", "conversations_open") && !bo.opsCan("support", "conversations_open"));
+    assert.match((await ac.listConversationsFor(sql!, owner, T, "check")).error!, /Write why/);
+    // The list has no content.
+    const list = await ac.listConversationsFor(sql!, owner, T, "Customer complaint about a double charge");
+    assert.ok(list.ok);
+    assert.equal(list.conversations!.length, 1);
+    assert.ok(!JSON.stringify(list).includes("charged twice"), "the list shows no content");
+    // Reading one, with the reason, logged.
+    const read = await ac.readConversationFor(sql!, owner, T, conv, "Customer complaint about a double charge");
+    assert.ok(read.ok);
+    assert.equal(read.transcript![0].text, "My card was charged twice");
+    assert.equal(read.activity![0].summary, "list_transactions · 2 found");
+    assert.equal((await ac.readConversationFor(sql!, owner, "demo", conv, "Customer complaint about a double charge")).ok, false, "only within its own client");
+
+    // North Bank's operations admins see it in their console; the demo bank's don't.
+    const here = await withTenant(T, () => ac.orchestraAccessHere(sql!));
+    const actions = here.map((e) => e.action);
+    assert.ok(actions.includes("read a customer conversation") && actions.includes("listed customer conversations") && actions.includes("added a client"));
+    assert.match(here.find((e) => e.action === "read a customer conversation")!.detail!, /Customer complaint about a double charge/);
+    assert.ok(!(await ac.orchestraAccessHere(sql!)).some((e) => e.action === "read a customer conversation"), "the demo bank never sees North Bank's");
+    assert.ok(auth.can("operations_admin", "orchestra_access_view") && !auth.can("support_agent", "orchestra_access_view") && !auth.can("supervisor", "orchestra_access_view"));
+  } finally {
+    for (const t of ["conversations", "audit_log", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
     await raw!`delete from ops_access_log where tenant_id = ${T}`;
     await raw!`delete from tenants where id = ${T}`;
     await seed(raw!, new Date());

@@ -46,6 +46,8 @@ export const PERMISSIONS = {
   /** Deleting a customer's data on their request (Nov 27). */
   data_erase: ["operations_admin"],
   demo_reset: ["supervisor", "operations_admin"],
+  /** What the Orchestra team did at this institution (back office access log, Dec 1). */
+  orchestra_access_view: ["operations_admin"],
 } satisfies Record<string, Role[]>;
 export type Permission = keyof typeof PERMISSIONS;
 export const can = (role: Role, p: Permission) => (PERMISSIONS[p] as readonly Role[]).includes(role);

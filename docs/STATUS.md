@@ -646,6 +646,16 @@ institution pays its AI provider) and Orchestra's margin; with totals per curren
 Owners, Admins and Finance see it; Finance sees only this. Viewing it is in the access log. Checked: a new test (two
 institutions, two currencies; each bill equals its own Plan and usage; 160 pass), the build, and in a browser as Finance.
 
+## Back office, step 7: the access log (Dec 1). Phase 2 complete.
+
+Each institution's operations admins now see, on their Team page, what the Orchestra team did at their institution: who
+opened their page, paused or resumed them, sent their invite, and so on. An Orchestra Owner can read one of an
+institution's customer conversations only after writing why: first a list with no content (when, channel, category,
+status), then the conversation and its activity. Both steps are logged with the reason, and the institution's admins see
+them (Tomi, Dec 1: "Hidden, Owner can open"). Admins can't read conversations: only Owners. Checked: a new test (161 pass),
+the build, and in a browser (an Owner read a conversation with a reason; North Bank's admin saw it on her Team page).
+This completes the back office plan in docs/BACK-OFFICE.md. Next in the plan: Phase 3, dedicated copies (enterprise).
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

@@ -144,7 +144,7 @@ function Inside({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
 
         {me.can.clients_view && <Issues />}
         {me.can.clients_view && <Activity />}
-        {me.can.clients_view && <Clients canManage={Boolean(me.can.clients_manage)} onChange={load} />}
+        {me.can.clients_view && <Clients canManage={Boolean(me.can.clients_manage)} canRead={Boolean(me.can.conversations_open)} onChange={load} />}
         {me.can.billing_view && <BillingSection />}
 
         {me.can.team_manage && (
@@ -231,7 +231,7 @@ interface Opt { id: string; name: string }
 const STATUS_TAG: Record<string, string> = { live: "tag-live", paused: "tag-declined", onboarding: "tag-pending", listening: "" };
 const BANK: Record<Client["bank"], string> = { own: "Connected", demo: "Simulated bank (demo)", none: "Not connected" };
 
-function Clients({ canManage, onChange }: { canManage: boolean; onChange: () => void }) {
+function Clients({ canManage, canRead, onChange }: { canManage: boolean; canRead: boolean; onChange: () => void }) {
   const [clients, setClients] = useState<Client[]>([]);
   const [kinds, setKinds] = useState<Opt[]>([]);
   const [markets, setMarkets] = useState<Opt[]>([]);
@@ -277,7 +277,7 @@ function Clients({ canManage, onChange }: { canManage: boolean; onChange: () => 
       {msg && <div className="label" role="status">{msg}</div>}
       {adding && <AddClient kinds={kinds} markets={markets} onCancel={() => setAdding(false)}
         onAdded={async (id, name) => { setAdding(false); setMsg(`${name} added, with the standard rule set. Next: its onboarding.`); await load(); await openClient(id); onChange(); }} />}
-      {open && <ClientPanel c={open} act0={openAct} issues={openIssues} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
+      {open && <ClientPanel c={open} act0={openAct} issues={openIssues} canRead={canRead} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
       <div className="bo-wrap">
         <table className="bo-table">
           <thead><tr><th scope="col">Client</th><th scope="col">Kind</th><th scope="col">Markets</th><th scope="col">Status</th><th scope="col">Bank Connector</th><th scope="col">Team</th><th scope="col">Last activity</th></tr></thead>
@@ -351,8 +351,8 @@ function AddClient({ kinds, markets, onCancel, onAdded }: { kinds: Opt[]; market
   );
 }
 
-function ClientPanel({ c, act0, issues, canManage, kindName, statuses, kinds, markets, onClose, act, onReload }: {
-  c: Client; act0: Act | null; issues: IssueRow[]; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[];
+function ClientPanel({ c, act0, issues, canRead, canManage, kindName, statuses, kinds, markets, onClose, act, onReload }: {
+  c: Client; act0: Act | null; issues: IssueRow[]; canRead: boolean; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[];
   onClose: () => void; act: (body: object, done: string) => Promise<void>; onReload: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -406,7 +406,8 @@ function ClientPanel({ c, act0, issues, canManage, kindName, statuses, kinds, ma
       )}
       {!editing && act0 && <ClientFigures a={act0} />}
       {!editing && <Onboarding c={c} canManage={canManage} onLive={onReload} />}
-      <p className="label">Customer conversations aren&apos;t shown here. Opening this page is in the access log.</p>
+      {!editing && canRead && <ReadConversation c={c} />}
+      <p className="label">Customer conversations aren&apos;t shown here{canRead ? " unless an Owner gives a reason below" : ""}. Opening this page is in the access log.</p>
       {canManage && !editing && (
         c.status === "paused" ? (
           <div className="dev-row"><button className="btn btn-primary" onClick={() => act({ action: "resume" }, `${c.name} resumed: its Alexis answers again.`)}>Resume</button></div>
@@ -661,5 +662,57 @@ function BillingSection() {
       </div>
       <p className="label">Each client&apos;s month as its own Plan and usage page shows it: its plan from its Rules screen (sample values until agreed), its conversations and its measured AI usage. Viewing this is in the access log.</p>
     </>
+  );
+}
+
+interface ConvMeta { id: string; started: string; lastActivity: string; channel: string; status: string; category: string; messages: number }
+
+/** Owners only: read a customer conversation after writing why (logged; the client's admins see it). */
+function ReadConversation({ c }: { c: Client }) {
+  const [reason, setReason] = useState("");
+  const [list, setList] = useState<ConvMeta[] | null>(null);
+  const [reading, setReading] = useState<{ id: string; transcript: { who: string; text: string }[]; activity: { summary: string; created_at: string }[] } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { setReason(""); setList(null); setReading(null); setErr(null); }, [c.id]);
+  const url = `/api/back-office/clients/${encodeURIComponent(c.id)}/conversations`;
+  async function ask(body: object) {
+    setErr(null);
+    const out = await post(url, { reason, ...body });
+    if (!out.ok) { setErr(out.j.error ?? "That didn't go through."); return null; }
+    return out.j;
+  }
+  return (
+    <div className="bo-onb">
+      <h4 className="int-lbl">Read a customer conversation (Owners)</h4>
+      <p className="label">Only when you need to, for example a complaint or an error to investigate. Write why first: the reason is in the access log and {c.name}&apos;s admins see it in their console.</p>
+      <div className="dev-row">
+        <input className="filter-input dev-input" placeholder="Why do you need to look?" aria-label="Reason for reading a conversation" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <button className="btn" disabled={reason.trim().length < 10} onClick={async () => { const j = await ask({}); if (j) { setList(j.conversations as ConvMeta[]); setReading(null); } }}>List conversations</button>
+      </div>
+      {err && <div className="case-error" role="alert">{err}</div>}
+      {list && !reading && (
+        list.length === 0 ? <p className="label">No conversations.</p> : (
+          <div className="bo-wrap">
+            <table className="bo-table">
+              <thead><tr><th scope="col">Started</th><th scope="col">Channel</th><th scope="col">Category</th><th scope="col">Status</th><th scope="col">Messages</th><th scope="col"><span className="sr-only">Read</span></th></tr></thead>
+              <tbody>{list.map((m) => (
+                <tr key={m.id}><td>{when(m.started)}</td><td>{m.channel}</td><td>{m.category}</td><td>{m.status}</td><td>{m.messages}</td>
+                  <td className="bo-actions"><button className="btn" onClick={async () => { const j = await ask({ conversation: m.id }); if (j) setReading({ id: m.id, transcript: j.transcript as never, activity: j.activity as never }); }}>Read</button></td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )
+      )}
+      {reading && (
+        <div className="panel bo-panel">
+          <div className="bo-row"><b>Conversation {reading.id.slice(0, 8)}</b><button className="copy" onClick={() => setReading(null)}>Back to the list</button></div>
+          {reading.transcript.map((t, i) => <p key={i}><b>{t.who}:</b> {t.text}</p>)}
+          {reading.activity.length > 0 && <>
+            <h4 className="int-lbl">Activity</h4>
+            <ul className="bo-issues">{reading.activity.map((a, i) => <li key={i}><span className="label">{when(a.created_at)}</span><span>{a.summary}</span></li>)}</ul>
+          </>}
+        </div>
+      )}
+    </div>
   );
 }
