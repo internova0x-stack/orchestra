@@ -1,0 +1,31 @@
+# Clients on one platform (Phase 1 of the back office plan)
+
+Decision (Tomi, Dec 1): one shared platform for many clients (option A), with a dedicated copy per client as an
+enterprise feature (option B). The back office (preview: Clients, onboarding, figures, issues, usage and billing, access
+log) comes after this phase. See `docs/BACKLOG.md`, "Shared platform and back office".
+
+## The rule
+
+Every record Orchestra keeps belongs to one client (`tenant_id`, a row in `tenants`). Every query that reads or changes
+a client's records names its client. No client can ever see or change another's. The simulated bank (businesses,
+transfers, cards…) is the demo client's stand-in for a real bank's systems; a real client's records stay in their own
+systems behind their Bank Connector.
+
+## Steps (each one leaves the live site working as before)
+
+1. **Foundation** (built Dec 1): `tenants` (the demo client "Demo bank"), `tenant_id` on the 31 tables Orchestra keeps,
+   defaulting to `demo`; `lib/tenant.ts` (`withTenant`, `tenantId`, AsyncLocalStorage). Behaviour unchanged.
+2. **Resolve the client on every way in:** console sign-in (staff accounts belong to a client), API keys, the widget key,
+   the support email address, webhooks from connectors, the customer app (demo only); each request runs in `withTenant`.
+3. **Scope every query**, module by module, each with a two-client test that the other client's rows never appear:
+   rules and rule changes (primary key becomes client + rule); conversations, the audit log and Messages; cases, routing
+   and team members; actions (recalls, disputes, reversals, waivers, deferrals, proofs, claims, watches, outbox);
+   channels (widget and email: one row per client instead of one in all); API keys, webhooks, events, CRM; usage and
+   billing; data protection (retention and deletion per client).
+4. **Per-client Bank Connector:** each client's address and key stored encrypted (not in Vercel), the simulated bank
+   only for the demo client.
+5. **A second wall in the database:** row-level security on every client table, set per transaction, so a query that
+   forgets its client finds nothing; plus a test that scans the code for client tables queried without a client.
+6. **The demo stays the demo:** Reset demo resets only the demo client.
+
+Then Phase 2 (the back office) and Phase 3 (dedicated copies reporting to it).

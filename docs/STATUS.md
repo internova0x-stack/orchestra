@@ -452,3 +452,10 @@ card transactions, incoming payments, merchant settlements, checkout payments) a
 in progress comes back with when to check back (after its expected date, with its reference). Checked: a new test (137
 pass). Not yet tried with the live model.
 
+## Clients on one platform, step 1 of 6 (Dec 1, Tomi: "start")
+
+The foundation for many clients on one platform (docs/MULTI-TENANCY.md): a clients table with the demo client ("Demo
+bank"), a client tag on every record Orchestra keeps (31 tables; all of today's records belong to the demo client), and a
+request context that says which client a request is for. Nothing a person sees changes yet. Checked: two new tests (139
+pass) and the build. Next: step 2, working out the client on every way in (sign-in, API keys, widget, email).
+

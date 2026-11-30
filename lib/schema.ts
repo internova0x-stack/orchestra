@@ -774,6 +774,84 @@ create table if not exists rule_overrides (
 alter table rule_overrides drop constraint if exists rule_overrides_market_check;
 -- The markets a rule applies in (Nov 30, RULE_MARKETS in lib/ruleSet.ts); null = every market.
 alter table rules add column if not exists markets text[];
+-- Clients on one platform (Tomi, Dec 1: "option A and option B as an enterprise feature"; docs/MULTI-TENANCY.md).
+-- Step 1: the clients and a client tag on every record Orchestra keeps. Everything that exists today belongs to the
+-- "demo" client; until later steps scope each query by client, behaviour is unchanged.
+create table if not exists tenants (
+  id text primary key check (id ~ '^[a-z0-9][a-z0-9-]{1,39}$'),
+  name text not null,
+  kind text not null default 'bank' check (kind in ('bank','fintech','payment_company')),
+  hosting text not null default 'shared' check (hosting in ('shared','dedicated')),
+  status text not null default 'onboarding' check (status in ('onboarding','listening','live','paused')),
+  plan text,
+  markets text[] not null default '{}',
+  created_at timestamptz not null default now()
+);
+insert into tenants (id, name, kind, hosting, status, plan, markets)
+  values ('demo', 'Demo bank', 'bank', 'shared', 'live', 'Demo', '{US,UK,CA,EU,AE,NG}') on conflict (id) do nothing;
+alter table rules add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists rules_tenant on rules (tenant_id);
+alter table rule_changes add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists rule_changes_tenant on rule_changes (tenant_id);
+alter table rule_overrides add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists rule_overrides_tenant on rule_overrides (tenant_id);
+alter table conversations add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists conversations_tenant on conversations (tenant_id);
+alter table escalations add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists escalations_tenant on escalations (tenant_id);
+alter table proofs add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists proofs_tenant on proofs (tenant_id);
+alter table recalls add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists recalls_tenant on recalls (tenant_id);
+alter table disputes add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists disputes_tenant on disputes (tenant_id);
+alter table card_replacements add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists card_replacements_tenant on card_replacements (tenant_id);
+alter table reversals add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists reversals_tenant on reversals (tenant_id);
+alter table waivers add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists waivers_tenant on waivers (tenant_id);
+alter table deferral_requests add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists deferral_requests_tenant on deferral_requests (tenant_id);
+alter table claim_drafts add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists claim_drafts_tenant on claim_drafts (tenant_id);
+alter table case_watches add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists case_watches_tenant on case_watches (tenant_id);
+alter table outbox add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists outbox_tenant on outbox (tenant_id);
+alter table ai_usage add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists ai_usage_tenant on ai_usage (tenant_id);
+alter table crm_connectors add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists crm_connectors_tenant on crm_connectors (tenant_id);
+alter table crm_records add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists crm_records_tenant on crm_records (tenant_id);
+alter table crm_sandbox_calls add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists crm_sandbox_calls_tenant on crm_sandbox_calls (tenant_id);
+alter table chat_widget add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists chat_widget_tenant on chat_widget (tenant_id);
+alter table email_channel add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists email_channel_tenant on email_channel (tenant_id);
+alter table email_practice_sent add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists email_practice_sent_tenant on email_practice_sent (tenant_id);
+alter table conversation_reviews add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists conversation_reviews_tenant on conversation_reviews (tenant_id);
+alter table api_keys add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists api_keys_tenant on api_keys (tenant_id);
+alter table webhook_endpoints add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists webhook_endpoints_tenant on webhook_endpoints (tenant_id);
+alter table webhook_deliveries add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists webhook_deliveries_tenant on webhook_deliveries (tenant_id);
+alter table api_events_received add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists api_events_received_tenant on api_events_received (tenant_id);
+alter table staff_users add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists staff_users_tenant on staff_users (tenant_id);
+alter table staff_sessions add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists staff_sessions_tenant on staff_sessions (tenant_id);
+alter table login_attempts add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists login_attempts_tenant on login_attempts (tenant_id);
+alter table audit_log add column if not exists tenant_id text not null default 'demo' references tenants(id);
+create index if not exists audit_log_tenant on audit_log (tenant_id);
+
 `;
 
 /** Tables in dependency order, children first, for wiping on Reset demo. */
