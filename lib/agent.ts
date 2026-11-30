@@ -69,7 +69,7 @@ async function sessionContext(sql: Sql, now: Date, user: VerifiedUser | null, co
   // Decisions the support team has made on this conversation's cases since the handoff.
   const cases = await sql<{ reference: string; status: string; resolution: string | null; action: { type: string; reference: string; payout: string } | null; decided_at: Date | null }[]>`
     select reference, status, resolution, action, decided_at from escalations
-    where conversation_id = ${conv.id} order by created_at`;
+    where tenant_id = ${tenantId()} and conversation_id = ${conv.id} order by created_at`;
   for (const c of cases) {
     const what = c.action?.type === "recall" ? `the recall ${c.action.reference} on ${c.action.payout}` : "the case";
     if (c.status === "approved") lines.push(`- Update on ${c.reference}: a supervisor approved ${what}; it has been submitted to the receiving bank. Recovery is still not guaranteed.`);

@@ -30,7 +30,7 @@ export async function runStaffTurn(
 ) {
   const staff = await staffUser(sql, input.staffId);
   const [kase] = await sql<{ reference: string; user_id: string | null; business_id: string | null }[]>`
-    select reference, user_id, business_id from escalations where reference = ${input.caseRef}`;
+    select reference, user_id, business_id from escalations where tenant_id = ${tenantId()} and reference = ${input.caseRef}`;
   if (!staff || !kase) {
     emit({ type: "error", message: !staff ? "Sign in as a staff member first." : "That case doesn't exist." });
     emit({ type: "done" });

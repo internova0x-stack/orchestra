@@ -85,7 +85,8 @@ async function log(sql: Sql, staff: string | null, summary: string, kind: "ident
   await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, ${kind}, 'console_account', ${summary}, ${staff})`;
 }
 
-/** True until the first account with a password exists: the sign-in page then offers to create it. */
+/** True until the first account with a password exists: the sign-in page then offers to create it. Across all clients:
+ * it is the platform's first start; later clients get their first admin from the back office. */
 export async function needsSetup(sql: Sql): Promise<boolean> {
   const [r] = await sql<{ n: number }[]>`select count(*)::int as n from staff_users where password_hash is not null and active`;
   return r.n === 0;
@@ -106,7 +107,7 @@ export async function setupFirstAdmin(sql: Sql, input: { name?: unknown; email?:
     const [taken] = await tx`select id from staff_users where email = ${email}`;
     const id = taken ? String(taken.id) : `u-${randomBytes(4).toString("hex")}`;
     if (taken) await tx`update staff_users set name = ${name}, role = 'operations_admin', password_hash = ${hash}, active = true, must_change = false where id = ${id}`;
-    else await tx`insert into staff_users (id, name, email, role, password_hash) values (${id}, ${name}, ${email}, 'operations_admin', ${hash})`;
+    else await tx`insert into staff_users (tenant_id, id, name, email, role, password_hash) values (${tenantId()}, ${id}, ${name}, ${email}, 'operations_admin', ${hash})`;
     await tx`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, 'rule_edit', 'console_account', ${`console set up · first operations admin ${name}`}, ${name})`;
     return { ok: true as const, id };
   });
@@ -117,6 +118,8 @@ export async function signIn(sql: Sql, emailRaw: unknown, password: unknown, ua:
   const email = cleanEmail(emailRaw);
   const generic = { ok: false as const, error: "That email and password don't match an account." };
   if (!email || typeof password !== "string") return generic;
+  // Sign-in, sessions and login attempts look across clients: they are how a request's client is found (an email is
+  // one account across all clients).
   const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from login_attempts where email = ${email} and not ok and at > now() - interval '15 minutes'`;
   if (n >= 5) return { ok: false as const, error: "Too many attempts. Wait 15 minutes, or ask an admin to reset your password." };
   const [u] = await sql<{ id: string; name: string; password_hash: string | null; active: boolean; tenant_id: string }[]>`select id, name, password_hash, active, tenant_id from staff_users where email = ${email}`;
@@ -175,12 +178,12 @@ export async function requirePermission(sql: Sql, req: Request, p: Permission): 
 }
 
 export async function changeOwnPassword(sql: Sql, staff: Staff, current: unknown, next: unknown) {
-  const [u] = await sql<{ password_hash: string | null }[]>`select password_hash from staff_users where id = ${staff.id}`;
+  const [u] = await sql<{ password_hash: string | null }[]>`select password_hash from staff_users where tenant_id = ${tenantId()} and id = ${staff.id}`;
   if (typeof current !== "string" || !(await checkPassword(current, u?.password_hash ?? null))) return { ok: false as const, error: "Your current password isn't right." };
   const bad = passwordProblem(next);
   if (bad) return { ok: false as const, error: bad };
   if (next === current) return { ok: false as const, error: "Choose a different password." };
-  await sql`update staff_users set password_hash = ${await hashPassword(next as string)}, must_change = false where id = ${staff.id}`;
+  await sql`update staff_users set password_hash = ${await hashPassword(next as string)}, must_change = false where tenant_id = ${tenantId()} and id = ${staff.id}`;
   await log(sql, staff.name, `${staff.name} changed their password`);
   return { ok: true as const };
 }
@@ -189,7 +192,7 @@ export async function changeOwnPassword(sql: Sql, staff: Staff, current: unknown
 
 export async function listTeam(sql: Sql) {
   return sql<{ id: string; name: string; email: string | null; role: Role; active: boolean; has_password: boolean; must_change: boolean; last_login_at: string | null; teams: string[] }[]>`
-    select id, name, email, role, active, password_hash is not null as has_password, must_change, last_login_at, teams from staff_users order by active desc, name`;
+    select id, name, email, role, active, password_hash is not null as has_password, must_change, last_login_at, teams from staff_users where tenant_id = ${tenantId()} order by active desc, name`;
 }
 
 /** The teams an account belongs to: only names the routing rules use (`known`), each once, at most 10. */
@@ -223,36 +226,36 @@ export async function addMember(sql: Sql, by: Staff, input: { name?: unknown; em
 }
 
 export async function updateMember(sql: Sql, by: Staff, id: string, input: { role?: unknown; active?: unknown; reset?: unknown; teams?: unknown }, known: string[] = []) {
-  const [u] = await sql<{ id: string; name: string; role: Role; active: boolean }[]>`select id, name, role, active from staff_users where id = ${id}`;
+  const [u] = await sql<{ id: string; name: string; role: Role; active: boolean }[]>`select id, name, role, active from staff_users where tenant_id = ${tenantId()} and id = ${id}`;
   if (!u) return { ok: false as const, error: "No such account." };
   if (u.id === by.id && (input.active === false || (input.role !== undefined && input.role !== u.role))) return { ok: false as const, error: "You can't change your own role or switch yourself off. Ask another admin." };
   if (input.role !== undefined) {
     if (!ROLES.includes(input.role as Role)) return { ok: false as const, error: "Choose a role." };
-    await sql`update staff_users set role = ${input.role as Role} where id = ${id}`;
+    await sql`update staff_users set role = ${input.role as Role} where tenant_id = ${tenantId()} and id = ${id}`;
     await log(sql, by.name, `role changed · ${u.name} · ${ROLE_NAME[u.role]} → ${ROLE_NAME[input.role as Role]}`, "rule_edit");
   }
   if (input.teams !== undefined) {
     const t = cleanTeams(input.teams, known);
     if (!t.ok) return { ok: false as const, error: t.error };
-    await sql`update staff_users set teams = ${t.teams} where id = ${id}`;
+    await sql`update staff_users set teams = ${t.teams} where tenant_id = ${tenantId()} and id = ${id}`;
     await log(sql, by.name, `teams changed · ${u.name} · ${t.teams.length ? t.teams.join(", ") : "no team"}`, "rule_edit");
   }
   if (typeof input.active === "boolean") {
-    await sql`update staff_users set active = ${input.active} where id = ${id}`;
-    if (!input.active) await sql`delete from staff_sessions where staff_id = ${id}`;
+    await sql`update staff_users set active = ${input.active} where tenant_id = ${tenantId()} and id = ${id}`;
+    if (!input.active) await sql`delete from staff_sessions where tenant_id = ${tenantId()} and staff_id = ${id}`;
     await log(sql, by.name, `account ${input.active ? "switched on" : "switched off"} · ${u.name}`, "rule_edit");
   }
   if (input.reset === true) {
     const temp = tempPassword();
-    await sql`update staff_users set password_hash = ${await hashPassword(temp)}, must_change = true where id = ${id}`;
-    await sql`delete from staff_sessions where staff_id = ${id}`;
+    await sql`update staff_users set password_hash = ${await hashPassword(temp)}, must_change = true where tenant_id = ${tenantId()} and id = ${id}`;
+    await sql`delete from staff_sessions where tenant_id = ${tenantId()} and staff_id = ${id}`;
     await log(sql, by.name, `password reset · ${u.name}`, "rule_edit");
     return { ok: true as const, tempPassword: temp };
   }
   // The console must always keep someone who can manage accounts.
-  const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from staff_users where active and role in ('operations_admin','it_admin') and password_hash is not null`;
+  const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from staff_users where tenant_id = ${tenantId()} and active and role in ('operations_admin','it_admin') and password_hash is not null`;
   if (n === 0) {
-    await sql`update staff_users set role = ${u.role}, active = ${u.active} where id = ${id}`;
+    await sql`update staff_users set role = ${u.role}, active = ${u.active} where tenant_id = ${tenantId()} and id = ${id}`;
     return { ok: false as const, error: "At least one active operations or IT admin must remain." };
   }
   return { ok: true as const };
@@ -263,7 +266,7 @@ export async function enableDemoTeam(sql: Sql, by: Staff, password: unknown) {
   const bad = passwordProblem(password);
   if (bad) return { ok: false as const, error: bad };
   const hash = await hashPassword(password as string);
-  const rows = await sql`update staff_users set password_hash = ${hash}, must_change = false, active = true where demo returning name`;
+  const rows = await sql`update staff_users set password_hash = ${hash}, must_change = false, active = true where tenant_id = ${tenantId()} and demo returning name`;
   await log(sql, by.name, `demo team signed-in enabled · ${rows.length} sample accounts`, "rule_edit");
   return { ok: true as const, count: rows.length };
 }

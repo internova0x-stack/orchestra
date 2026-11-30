@@ -13,7 +13,7 @@ async function caseMaterials(ctx: ToolCtx) {
   const ref = (ctx.conv as unknown as { case_reference: string | null }).case_reference;
   if (!ref) return null;
   const [c] = await ctx.sql<{ reference: string; urgency: string; trigger: string; status: string; summary: Record<string, unknown>; conversation_id: string | null; resolution: string | null; respond_by: Date | null; action: unknown }[]>`
-    select reference, urgency, trigger, status, summary, conversation_id, resolution, respond_by, action from escalations where reference = ${ref}`;
+    select reference, urgency, trigger, status, summary, conversation_id, resolution, respond_by, action from escalations where tenant_id = ${tenantId()} and reference = ${ref}`;
   if (!c) return null;
   const [conv] = c.conversation_id ? await ctx.sql<{ messages: { role: string; content: string | Block[] }[] }[]>`select messages from conversations where tenant_id = ${tenantId()} and id = ${c.conversation_id}` : [];
   const transcript = (conv?.messages ?? [])

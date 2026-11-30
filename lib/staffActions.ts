@@ -130,7 +130,7 @@ export async function runStaffAction(
     if (money_.amount > dualLimit) {
       const [ok] = await sql<{ approved_by: string }[]>`
         select e.action->>'approved_by' as approved_by from escalations e
-        where e.conversation_id = ${conv.id} and e.status = 'approved' and e.action->>'type' = 'staff_action' and e.action->>'key' = ${key}
+        where e.tenant_id = ${tenantId()} and e.conversation_id = ${conv.id} and e.status = 'approved' and e.action->>'type' = 'staff_action' and e.action->>'key' = ${key}
         order by e.decided_at desc limit 1`;
       if (!ok) return requestSecondApproval(sql, conv, user.business_id, staff, tool, rawInput, key, amount, rules);
       approvedBy = ok.approved_by;
@@ -163,7 +163,7 @@ export async function runStaffAction(
 /** Above the second limit: the action waits in the Staff queue for another supervisor. */
 async function requestSecondApproval(sql: Sql, conv: Conversation, holderId: string, staff: StaffUser, tool: string, input: Record<string, unknown>, key: string, amount: string, rules: Rules): Promise<StaffActionResult> {
   const [open] = await sql<{ reference: string }[]>`
-    select reference from escalations where conversation_id = ${conv.id} and status = 'open' and action->>'type' = 'staff_action' and action->>'key' = ${key}`;
+    select reference from escalations where tenant_id = ${tenantId()} and conversation_id = ${conv.id} and status = 'open' and action->>'type' = 'staff_action' and action->>'key' = ${key}`;
   if (open) return { status: "needs_second_approval", reference: open.reference, message: `Already waiting for a second supervisor (${open.reference}).` };
   const label = STAFF_ACTIONS[tool].label;
   const [{ n }] = await sql<{ n: string }[]>`select nextval('escalation_seq')::text as n`;
@@ -178,8 +178,8 @@ async function requestSecondApproval(sql: Sql, conv: Conversation, holderId: str
   };
   const route = await routeCase(sql, conv.id, "staff_action_approval", rules);
   const action = { type: "staff_action", key, tool, input, label, amount, requested_by: staff.name, requested_by_id: staff.id };
-  await sql`insert into escalations (reference, conversation_id, business_id, user_id, urgency, trigger, summary, respond_by, action, team)
-    values (${reference}, ${conv.id}, ${holderId}, ${conv.verified_user_id}, 'high', 'staff_action_approval', ${sql.json(summary)}, ${new Date(Date.now() + 4 * 3_600_000)}, ${sql.json(action as never)}, ${route.team})`;
+  await sql`insert into escalations (tenant_id, reference, conversation_id, business_id, user_id, urgency, trigger, summary, respond_by, action, team)
+    values (${tenantId()}, ${reference}, ${conv.id}, ${holderId}, ${conv.verified_user_id}, 'high', 'staff_action_approval', ${sql.json(summary)}, ${new Date(Date.now() + 4 * 3_600_000)}, ${sql.json(action as never)}, ${route.team})`;
   await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary, staff)
     values (${tenantId()}, ${conv.id}, ${`staff-approval-${reference}`}, 'handoff', 'staff_action', ${`staff_action · ${label.toLowerCase()} · ${amount} · ${reference} waiting for a second supervisor`}, ${staff.name})`;
   await emitEvent(sql, "case.created", { reference, conversation_id: conv.id, urgency: "high", team: route.team, trigger: "staff_action_approval", summary, action });

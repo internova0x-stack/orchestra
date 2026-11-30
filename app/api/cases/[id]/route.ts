@@ -23,7 +23,7 @@ async function handleGET(req: Request, { params }: { params: Promise<{ id: strin
     from conversations c left join conversation_reviews r on r.tenant_id = c.tenant_id and r.conversation_id = c.id where c.tenant_id = ${tenantId()} and c.id = ${id} and c.mode = 'customer'`;
   if (!c) return Response.json({ error: "not_found" }, { status: 404 });
   const activity = await sql`select id, kind, summary, staff, created_at from audit_log where tenant_id = ${tenantId()} and conversation_id = ${id} order by id`;
-  const handoffs = await sql`select reference, urgency, status, trigger, created_at from escalations where conversation_id = ${id} order by created_at`;
+  const handoffs = await sql`select reference, urgency, status, trigger, created_at from escalations where tenant_id = ${tenantId()} and conversation_id = ${id} order by created_at`;
   return Response.json({
     // A conversation Alexis started opens with her failure message.
     listen: c.listen ? { source: c.listen.source, externalId: c.listen.external_id, match: c.listen.match, analysis: c.listen.analysis ?? null } : null,

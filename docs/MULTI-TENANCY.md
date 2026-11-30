@@ -35,6 +35,10 @@ systems behind their Bank Connector.
      a case's activity, take-over, team replies, reviews, drafts, staff actions, listen mode, proactive messages, email
      threading, the widget's per-visitor limit, retention and erasure. The email form link alone looks across clients,
      because it is how a request's client is found (step 2).
+   - Cases, routing and team members (built Dec 1): every query on `escalations` and `staff_users` names its client
+     (the Cases list and a case, decisions, pick up, assign, move, overdue, auto-assign, members, the Team page, the
+     last-admin check, the sample team). Sign-in, sessions, login attempts, the email-taken check and first-time setup
+     look across clients: an email is one account on the whole platform, and they are how a request's client is found.
 4. **Per-client Bank Connector:** each client's address and key stored encrypted (not in Vercel), the simulated bank
    only for the demo client.
 5. **A second wall in the database:** row-level security on every client table, set per transaction, so a query that

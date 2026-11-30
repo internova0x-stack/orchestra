@@ -156,7 +156,7 @@ export async function dataEntryOnEvent(sql: Sql, event: string, data: Record<str
       }), { reason: `handoff ${ref}` });
     }
     if (event === "case.updated" && typeof data.reference === "string") {
-      const [e] = await sql<{ conversation_id: string | null }[]>`select conversation_id from escalations where reference = ${data.reference}`;
+      const [e] = await sql<{ conversation_id: string | null }[]>`select conversation_id from escalations where tenant_id = ${tenantId()} and reference = ${data.reference}`;
       if (!e?.conversation_id) return;
       const [rec] = await sql`select 1 from crm_records where conversation_id = ${e.conversation_id}`;
       if (!rec) return; // only tickets data entry opened get the later steps

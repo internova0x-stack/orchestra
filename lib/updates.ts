@@ -3,6 +3,7 @@ import { bank } from "./bank/index.ts";
 import { money } from "./format.ts";
 import { dayMonthYear } from "./time.ts";
 import { emitEvent } from "./api/webhooks.ts";
+import { tenantId } from "./tenant.ts";
 
 // Use case 17: proactive status updates. Every case Alexis opens is watched; when its status changes,
 // or its expected date passes with no change, the customer gets a short message on the contact
@@ -33,7 +34,7 @@ export async function currentStatus(sql: Sql, kind: WatchKind, reference: string
     recall: sql`select status from recalls where reference = ${reference}`,
     dispute: sql`select status from disputes where reference = ${reference}`,
     deferral: sql`select status from deferral_requests where reference = ${reference}`,
-    case: sql`select status from escalations where reference = ${reference}`,
+    case: sql`select status from escalations where tenant_id = ${tenantId()} and reference = ${reference}`,
   }[kind];
   const rows = (await q) as unknown as { status: string }[];
   return rows[0]?.status ?? null;

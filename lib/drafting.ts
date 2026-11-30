@@ -42,7 +42,7 @@ export async function draftReply(
   const transcript = transcriptOf(c.messages);
   if (!transcript.length) return { error: "empty" };
   const cases = await sql<{ reference: string; status: string; trigger: string; summary: Record<string, unknown>; resolution: string | null; team: string | null }[]>`
-    select reference, status, trigger, summary, resolution, team from escalations where conversation_id = ${conversationId} order by created_at`;
+    select reference, status, trigger, summary, resolution, team from escalations where tenant_id = ${tenantId()} and conversation_id = ${conversationId} order by created_at`;
   const decisions = (await sql<{ result: { message?: string } | null }[]>`
     select result from audit_log where tenant_id = ${tenantId()} and conversation_id = ${conversationId} and approver is not null order by id`).map((r) => r.result?.message).filter(Boolean);
   const user = c.verified_user_id ? await bank(sql).getUser(c.verified_user_id) : null;

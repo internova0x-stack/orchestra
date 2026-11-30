@@ -61,8 +61,8 @@ export interface Member { id: string; name: string; role: string; teams: string[
 export async function members(sql: Sql): Promise<Member[]> {
   return sql<Member[]>`
     select u.id, u.name, u.role, u.teams,
-      (select count(*)::int from escalations e where e.status = 'open' and e.assigned_to = u.name) as open
-    from staff_users u where u.active and u.role in ('support_agent','supervisor') order by u.name`;
+      (select count(*)::int from escalations e where e.tenant_id = u.tenant_id and e.status = 'open' and e.assigned_to = u.name) as open
+    from staff_users u where u.tenant_id = ${tenantId()} and u.active and u.role in ('support_agent','supervisor') order by u.name`;
 }
 
 /** A new case, shared out to its team's member with the fewest open cases when the institution switches that on. */
@@ -70,12 +70,12 @@ export async function autoAssign(sql: Sql, reference: string, team: string, rule
   if (!rules.on("route_auto_assign")) return null;
   const [m] = await sql<{ name: string }[]>`
     select u.name from staff_users u
-    where u.active and u.role in ('support_agent','supervisor') and ${team} = any(u.teams)
-    order by (select count(*) from escalations e where e.status = 'open' and e.assigned_to = u.name),
-      (select max(e.assigned_at) from escalations e where e.assigned_to = u.name) asc nulls first, u.name
+    where u.tenant_id = ${tenantId()} and u.active and u.role in ('support_agent','supervisor') and ${team} = any(u.teams)
+    order by (select count(*) from escalations e where e.tenant_id = u.tenant_id and e.status = 'open' and e.assigned_to = u.name),
+      (select max(e.assigned_at) from escalations e where e.tenant_id = u.tenant_id and e.assigned_to = u.name) asc nulls first, u.name
     limit 1`;
   if (!m) return null;
-  const done = await sql`update escalations set assigned_to = ${m.name}, assigned_at = now() where reference = ${reference} and assigned_to is null returning conversation_id`;
+  const done = await sql`update escalations set assigned_to = ${m.name}, assigned_at = now() where tenant_id = ${tenantId()} and reference = ${reference} and assigned_to is null returning conversation_id`;
   if (!done.length) return null;
   await log(sql, (done[0] as { conversation_id: string | null }).conversation_id, "Routing", `${reference} shared out to ${m.name} (${team}): fewest open cases`);
   await emitEvent(sql, "case.updated", { reference, status: "open", assigned_to: m.name, team });
@@ -84,14 +84,14 @@ export async function autoAssign(sql: Sql, reference: string, team: string, rule
 
 /** A supervisor gives an open case to a named person who can work cases (a member of its team or not). */
 export async function assignTo(sql: Sql, reference: string, staffId: string, by: StaffUser): Promise<RoutingError | null> {
-  const [who] = await sql<{ name: string }[]>`select name from staff_users where id = ${staffId} and active and role in ('support_agent','supervisor')`;
+  const [who] = await sql<{ name: string }[]>`select name from staff_users where tenant_id = ${tenantId()} and id = ${staffId} and active and role in ('support_agent','supervisor')`;
   if (!who) return "not_a_member";
   const [c] = await sql<{ conversation_id: string | null; status: string; assigned_to: string | null }[]>`
-    select conversation_id, status, assigned_to from escalations where reference = ${reference}`;
+    select conversation_id, status, assigned_to from escalations where tenant_id = ${tenantId()} and reference = ${reference}`;
   if (!c) return "not_found";
   if (c.status !== "open") return "closed";
   if (c.assigned_to === who.name) return null;
-  await sql`update escalations set assigned_to = ${who.name}, assigned_at = now() where reference = ${reference}`;
+  await sql`update escalations set assigned_to = ${who.name}, assigned_at = now() where tenant_id = ${tenantId()} and reference = ${reference}`;
   await log(sql, c.conversation_id, by.name, `${reference} assigned to ${who.name} by ${by.name}${c.assigned_to ? ` (was ${c.assigned_to})` : ""}`);
   await emitEvent(sql, "case.updated", { reference, status: "open", assigned_to: who.name, assigned_by: by.name });
   return null;
@@ -100,12 +100,12 @@ export async function assignTo(sql: Sql, reference: string, staffId: string, by:
 /** A member of the team picks the case up: it's theirs, and it's no longer at risk of going overdue unattended. */
 export async function pickUp(sql: Sql, reference: string, staff: StaffUser): Promise<RoutingError | null> {
   const [c] = await sql<{ conversation_id: string | null; status: string; assigned_to: string | null }[]>`
-    select conversation_id, status, assigned_to from escalations where reference = ${reference}`;
+    select conversation_id, status, assigned_to from escalations where tenant_id = ${tenantId()} and reference = ${reference}`;
   if (!c) return "not_found";
   if (c.status !== "open") return "closed";
   if (c.assigned_to === staff.name) return null;
   if (c.assigned_to) return "already_assigned";
-  const done = await sql`update escalations set assigned_to = ${staff.name}, assigned_at = now() where reference = ${reference} and assigned_to is null returning reference`;
+  const done = await sql`update escalations set assigned_to = ${staff.name}, assigned_at = now() where tenant_id = ${tenantId()} and reference = ${reference} and assigned_to is null returning reference`;
   if (!done.length) return "already_assigned";
   await log(sql, c.conversation_id, staff.name, `${reference} picked up by ${staff.name}`);
   await emitEvent(sql, "case.updated", { reference, status: "open", assigned_to: staff.name });
@@ -117,11 +117,11 @@ export async function moveTeam(sql: Sql, reference: string, team: string, staff:
   const known = await teams(sql);
   if (!known.includes(team)) return "unknown_team";
   const [c] = await sql<{ conversation_id: string | null; status: string; team: string | null }[]>`
-    select conversation_id, status, team from escalations where reference = ${reference}`;
+    select conversation_id, status, team from escalations where tenant_id = ${tenantId()} and reference = ${reference}`;
   if (!c) return "not_found";
   if (c.status !== "open") return "closed";
   if (c.team === team) return null;
-  await sql`update escalations set team = ${team}, assigned_to = null, assigned_at = null where reference = ${reference}`;
+  await sql`update escalations set team = ${team}, assigned_to = null, assigned_at = null where tenant_id = ${tenantId()} and reference = ${reference}`;
   await log(sql, c.conversation_id, staff.name, `${reference} moved from ${c.team ?? "no team"} to ${team} by ${staff.name}`);
   await emitEvent(sql, "case.updated", { reference, status: "open", team, moved_by: staff.name });
   return null;
@@ -136,14 +136,14 @@ const UP: Record<string, string> = { normal: "high", high: "urgent", urgent: "ur
 export async function flagOverdue(sql: Sql, now = new Date()): Promise<string[]> {
   const late = await sql<{ reference: string; conversation_id: string | null; urgency: string; team: string | null }[]>`
     select reference, conversation_id, urgency, team from escalations
-    where status = 'open' and assigned_to is null and overdue_at is null and respond_by is not null and respond_by < ${now}`;
+    where tenant_id = ${tenantId()} and status = 'open' and assigned_to is null and overdue_at is null and respond_by is not null and respond_by < ${now}`;
   if (!late.length) return [];
   const rules = await Rules.load(sql);
   const raise = rules.on("route_overdue_raise");
   const flagged: string[] = [];
   for (const c of late) {
     const urgency = raise ? UP[c.urgency] ?? c.urgency : c.urgency;
-    const done = await sql`update escalations set overdue_at = ${now}, urgency = ${urgency} where reference = ${c.reference} and overdue_at is null returning reference`;
+    const done = await sql`update escalations set overdue_at = ${now}, urgency = ${urgency} where tenant_id = ${tenantId()} and reference = ${c.reference} and overdue_at is null returning reference`;
     if (!done.length) continue;
     flagged.push(c.reference);
     await log(sql, c.conversation_id, "Routing", `${c.reference} passed its response target with nobody on it${c.team ? ` (${c.team})` : ""}${urgency !== c.urgency ? ` · urgency raised to ${urgency}` : ""}`);

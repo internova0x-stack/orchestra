@@ -14,7 +14,7 @@ export interface StaffUser { id: string; name: string; role: Role }
 
 export async function staffUser(sql: Sql, id: string | null | undefined): Promise<StaffUser | null> {
   if (!id) return null;
-  const [s] = await sql<StaffUser[]>`select id, name, role from staff_users where id = ${id}`;
+  const [s] = await sql<StaffUser[]>`select id, name, role from staff_users where tenant_id = ${tenantId()} and id = ${id}`;
   return s ?? null;
 }
 
@@ -40,7 +40,7 @@ export async function decide(sql: Sql, reference: string, decision: Decision, no
 
 async function decideInTx(sql: Sql, reference: string, decision: Decision, note: string | null, staff: StaffUser | null | undefined, who: string) {
   return sql.begin(async (tx) => {
-    const rows = await tx<CaseRow[]>`select reference, conversation_id, status, action from escalations where reference = ${reference} for update`;
+    const rows = await tx<CaseRow[]>`select reference, conversation_id, status, action from escalations where tenant_id = ${tenantId()} and reference = ${reference} for update`;
     const c = rows[0];
     if (!c) return { ok: false as const, error: "not_found" };
     if (c.status !== "open") return { ok: false as const, error: "already_decided" };
@@ -48,7 +48,7 @@ async function decideInTx(sql: Sql, reference: string, decision: Decision, note:
     const cleanNote = note?.trim().slice(0, 500) || null;
 
     if (decision === "resolve") {
-      await tx`update escalations set status = 'resolved', resolution = ${cleanNote}, decided_at = ${now} where reference = ${reference}`;
+      await tx`update escalations set status = 'resolved', resolution = ${cleanNote}, decided_at = ${now} where tenant_id = ${tenantId()} and reference = ${reference}`;
       const message = `The team marked ${reference} resolved${cleanNote ? `: ${cleanNote}` : "."}`;
       await tx`insert into audit_log (tenant_id, conversation_id, kind, tool, summary, result, approver)
         values (${tenantId()}, ${c.conversation_id}, 'approval', 'staff', ${`resolved by ${who} · ${reference}`}, ${tx.json({ message })}, ${who})`;
@@ -59,7 +59,7 @@ async function decideInTx(sql: Sql, reference: string, decision: Decision, note:
       if (c.action?.type !== "claim") return { ok: false as const, error: "no_claim" };
       const sent = await tx`update claim_drafts set status = 'sent', sent_by = ${who}, sent_at = ${now} where reference = ${c.action.reference} and status = 'draft' returning reference, to_party`;
       if (!sent.length) return { ok: false as const, error: "already_decided" };
-      await tx`update escalations set status = 'resolved', resolution = ${cleanNote ?? "Claim sent"}, decided_at = ${now} where reference = ${reference}`;
+      await tx`update escalations set status = 'resolved', resolution = ${cleanNote ?? "Claim sent"}, decided_at = ${now} where tenant_id = ${tenantId()} and reference = ${reference}`;
       const message = `The team sent claim ${c.action.reference} to ${String(sent[0].to_party).split(",")[0]}. We'll update you when they reply.`;
       await tx`insert into audit_log (tenant_id, conversation_id, kind, tool, summary, result, approver)
         values (${tenantId()}, ${c.conversation_id}, 'approval', 'staff', ${`claim ${c.action.reference} sent by ${who}`}, ${tx.json({ message })}, ${who})`;
@@ -73,7 +73,7 @@ async function decideInTx(sql: Sql, reference: string, decision: Decision, note:
       if (staff.name === c.action.requested_by) return { ok: false as const, error: "same_person" };
       const approved = decision === "approve";
       await tx`update escalations set status = ${approved ? "approved" : "declined"}, resolution = ${cleanNote}, decided_at = ${now},
-        action = action || ${tx.json({ approved_by: approved ? staff.name : null, declined_by: approved ? null : staff.name } as never)} where reference = ${reference}`;
+        action = action || ${tx.json({ approved_by: approved ? staff.name : null, declined_by: approved ? null : staff.name } as never)} where tenant_id = ${tenantId()} and reference = ${reference}`;
       await tx`insert into audit_log (tenant_id, conversation_id, kind, tool, summary, staff)
         values (${tenantId()}, ${c.conversation_id}, ${approved ? "approval" : "refusal"}, 'staff_action',
                 ${`${approved ? "approved" : "declined"} by ${who} · ${c.action.label?.toLowerCase()} ${c.action.amount ?? ""} for ${c.action.requested_by} (${reference})`}, ${staff.name})`;
@@ -98,7 +98,7 @@ async function decideInTx(sql: Sql, reference: string, decision: Decision, note:
     const updated = await tx`update recalls set status = ${approved ? "approved" : "declined"}, decided_by = ${staff ? who : APPROVER}, decided_at = ${now}
       where reference = ${recall.reference} and status = 'awaiting_approval' returning reference`;
     if (!updated.length) return { ok: false as const, error: "already_decided" };
-    await tx`update escalations set status = ${approved ? "approved" : "declined"}, resolution = ${cleanNote}, decided_at = ${now} where reference = ${reference}`;
+    await tx`update escalations set status = ${approved ? "approved" : "declined"}, resolution = ${cleanNote}, decided_at = ${now} where tenant_id = ${tenantId()} and reference = ${reference}`;
     const message = approved
       ? `The payments team approved the recall ${recall.reference} on ${recall.payout} (${recall.amount}). It has been sent to the receiving bank. Recovery isn't guaranteed.`
       : `The payments team declined the recall ${recall.reference} on ${recall.payout}. They'll be in touch to explain.`;

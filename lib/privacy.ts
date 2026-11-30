@@ -30,7 +30,7 @@ export async function applyRetention(sql: Sql, now = new Date(), force = false):
     const old = await sql<{ id: string }[]>`
       select c.id from conversations c
       where c.tenant_id = ${tenantId()} and c.mode = 'customer' and c.last_activity < ${new Date(now.getTime() - convDays * 86_400_000)}
-        and not exists (select 1 from escalations e where e.conversation_id = c.id and e.status = 'open')`;
+        and not exists (select 1 from escalations e where e.tenant_id = c.tenant_id and e.conversation_id = c.id and e.status = 'open')`;
     if (old.length) {
       const ids = old.map((o) => o.id);
       await sql`update audit_log set input = null, result = null where tenant_id = ${tenantId()} and conversation_id = any(${ids}::uuid[])`;
@@ -72,7 +72,7 @@ async function scope(sql: Sql, conversationId: string): Promise<{ customer: stri
 export async function erasurePreview(sql: Sql, conversationId: string) {
   const s = await scope(sql, conversationId);
   if (!s) return { ok: false as const, error: "That conversation doesn't exist." };
-  const [{ open }] = await sql<{ open: number }[]>`select count(*)::int as open from escalations where conversation_id = any(${s.ids}::uuid[]) and status = 'open'`;
+  const [{ open }] = await sql<{ open: number }[]>`select count(*)::int as open from escalations where tenant_id = ${tenantId()} and conversation_id = any(${s.ids}::uuid[]) and status = 'open'`;
   return { ok: true as const, verifiedCustomer: Boolean(s.customer), conversations: s.ids.length, openCases: open };
 }
 
@@ -81,7 +81,7 @@ export async function eraseCustomer(sql: Sql, staff: StaffUser, conversationId: 
   const s = await scope(sql, conversationId);
   if (!s) return { ok: false as const, error: "That conversation doesn't exist." };
   const ids = s.ids;
-  const [{ open }] = await sql<{ open: number }[]>`select count(*)::int as open from escalations where conversation_id = any(${ids}::uuid[]) and status = 'open'`;
+  const [{ open }] = await sql<{ open: number }[]>`select count(*)::int as open from escalations where tenant_id = ${tenantId()} and conversation_id = any(${ids}::uuid[]) and status = 'open'`;
   if (open > 0) return { ok: false as const, error: `${open} of their case${open === 1 ? " is" : "s are"} still open. Resolve ${open === 1 ? "it" : "them"} in Cases first, then delete.` };
   await sql.begin(async (tx) => {
     // The activity log keeps that each lookup and action happened, without its details.

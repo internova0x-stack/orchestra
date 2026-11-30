@@ -4,7 +4,7 @@ import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { Rules } from "@/lib/rules.ts";
 import { flagOverdue, members, teams } from "@/lib/routing.ts";
-import { tenantRequest } from "@/lib/tenant.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,8 +23,9 @@ async function handleGET(req: Request) {
     select e.reference, e.urgency, e.status, e.created_at, e.summary->>'why' as trigger, b.name as business, e.action,
       e.team, e.assigned_to, e.respond_by, e.overdue_at is not null as overdue
     from escalations e left join businesses b on b.id = e.business_id
+    where e.tenant_id = ${tenantId()}
     order by (e.status = 'open') desc, (e.status = 'open' and e.overdue_at is not null and e.assigned_to is null) desc, e.created_at desc limit 100`;
-  const [me] = await sql<{ teams: string[] }[]>`select teams from staff_users where id = ${viewer.id}`;
+  const [me] = await sql<{ teams: string[] }[]>`select teams from staff_users where tenant_id = ${tenantId()} and id = ${viewer.id}`;
   // The two switches about how the team works cases, shown on the Cases screen (Nov 30).
   const rules = await Rules.load(sql);
   const switches = { route_auto_assign: rules.on("route_auto_assign"), route_overdue_raise: rules.on("route_overdue_raise") };

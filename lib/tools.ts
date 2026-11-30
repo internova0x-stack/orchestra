@@ -51,6 +51,7 @@ import {
   type ToolDef,
   type ToolResult,
 } from "./toolkit.ts";
+import { tenantId } from "./tenant.ts";
 
 export { AWAITING_CODE, AWAITING_IDENTITY, audit, type PayoutCard, type ProofDoc, type StreamEvent, type Tier, type ToolCtx, type ToolResult };
 
@@ -212,7 +213,7 @@ const escalateToHuman = {
     // One open case per issue: the same trigger in the same conversation returns the existing case.
     const existing = await sql<{ reference: string; urgency: string; respond_by: Date }[]>`
       select reference, urgency, respond_by from escalations
-      where conversation_id = ${ctx.conv.id} and trigger = ${input.trigger} and status = 'open' limit 1`;
+      where tenant_id = ${tenantId()} and conversation_id = ${ctx.conv.id} and trigger = ${input.trigger} and status = 'open' limit 1`;
     if (existing[0]) {
       const e = existing[0];
       await audit(ctx, { kind: "handoff", tool: "escalate_to_human", summary: `escalate_to_human · ${e.reference} · already open`, input });
@@ -259,8 +260,8 @@ const escalateToHuman = {
       }
     }
     const route = await routeCase(sql, ctx.conv.id, input.trigger, rules);
-    await sql`insert into escalations (reference, conversation_id, business_id, user_id, urgency, trigger, summary, respond_by, action, team)
-      values (${reference}, ${ctx.conv.id}, ${ctx.user?.business_id ?? null}, ${ctx.user?.id ?? null}, ${urgency},
+    await sql`insert into escalations (tenant_id, reference, conversation_id, business_id, user_id, urgency, trigger, summary, respond_by, action, team)
+      values (${tenantId()}, ${reference}, ${ctx.conv.id}, ${ctx.user?.business_id ?? null}, ${ctx.user?.id ?? null}, ${urgency},
               ${input.trigger}, ${sql.json(summary)}, ${due.at}, ${action ? sql.json(action) : null}, ${route.team})`;
     await audit(ctx, { kind: "handoff", tool: "escalate_to_human", summary: `escalate_to_human · ${reference} · ${urgency} · to ${route.team}`, input, result: summary });
     await autoAssign(sql, reference, route.team, rules);

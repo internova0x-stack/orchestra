@@ -486,6 +486,15 @@ only touch the client's own records. Nothing a person sees changes. Checked: a n
 and the built app on a fresh database (first admin set up, signed in, Messages and a conversation's activity shown). Next
 in step 3: cases, routing and team members.
 
+## Clients on one platform, step 3 (third part: cases, routing and team members) (Dec 1)
+
+Each client's cases and team are its own: the Cases screen and a case show only the client's cases; picking up, assigning,
+moving, approving or resolving another client's case finds nothing; new cases are shared out only to the client's own team
+members, and only they can be assigned; the Team page lists and changes only the client's accounts (another client's admin
+can't change them), and "keep at least one admin" counts per client. Signing in still works across the platform (an email
+is one account). Checked: a new two-client test (145 pass), the build, and the built app (signed in; Cases, a case and the
+Team page). Next in step 3: actions (recalls, disputes, reversals, waivers, deferrals, proofs, claims, watches, outbox).
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

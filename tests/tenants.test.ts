@@ -264,3 +264,59 @@ test("conversations and the activity log are each client's own: Messages, a case
     await seed(sql!, new Date());
   }
 });
+
+// Step 3, cases, routing and team members (Dec 1).
+test("cases, routing and team members are each client's own", { skip }, async () => {
+  const routing = await import("../lib/routing.ts");
+  const { decide, staffUser } = await import("../lib/staff.ts");
+  const auth = await import("../lib/auth.ts");
+  const { Rules } = await import("../lib/rules.ts");
+  await seed(sql!, new Date());
+  const bayo = (await staffUser(sql!, "bayo"))!;
+  const zainab = (await staffUser(sql!, "zainab"))!;
+  await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
+  await sql!`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, markets)
+    select 'northbank', id, category, name, kind, origin, value, unit, source_url, sort, markets from rules where tenant_id = 'demo'`;
+  await sql!`update rules set value = 'on' where id = 'route_auto_assign'`;
+  try {
+    await sql!`insert into staff_users (tenant_id, id, name, email, role, teams) values
+      ('northbank', 'u-nora', 'Nora North', 'nora@north.example', 'support_agent', '{"Payments team"}')`;
+    const nora = { id: "u-nora", name: "Nora North", role: "support_agent" as const };
+    await sql!`insert into escalations (tenant_id, reference, urgency, trigger, summary, team, respond_by) values
+      ('northbank', 'ESC-N1', 'normal', 'records_missing_or_contradictory', '{}', 'Payments team', now() - interval '1 hour')`;
+
+    // Team members and the team list: each client sees its own people only.
+    assert.ok(!(await routing.members(sql!)).some((m) => m.id === "u-nora"));
+    assert.deepEqual((await withTenant("northbank", () => routing.members(sql!))).map((m) => m.id), ["u-nora"]);
+    assert.ok(!(await auth.listTeam(sql!)).some((m) => m.id === "u-nora"));
+    assert.equal(await staffUser(sql!, "u-nora"), null);
+    assert.ok(await withTenant("northbank", () => staffUser(sql!, "u-nora")));
+    // The demo bank's admin can't change North Bank's account.
+    const upd = await auth.updateMember(sql!, { ...zainab, email: null, must_change: false }, "u-nora", { role: "supervisor" });
+    assert.equal(upd.ok, false);
+    assert.equal((await sql!`select role from staff_users where id = 'u-nora'`)[0].role, "support_agent");
+
+    // A case at North Bank: the demo bank can't pick it up, assign, move, decide or flag it.
+    assert.equal(await routing.pickUp(sql!, "ESC-N1", bayo), "not_found");
+    assert.equal(await routing.assignTo(sql!, "ESC-N1", "ife", bayo), "not_found");
+    assert.equal(await routing.moveTeam(sql!, "ESC-N1", "Cards team", bayo), "not_found");
+    assert.equal((await decide(sql!, "ESC-N1", "resolve", null, bayo)).ok, false);
+    assert.ok(!(await routing.flagOverdue(sql!)).includes("ESC-N1"));
+    // A demo member can't be assigned a North Bank case, and North Bank can't assign a demo member.
+    assert.equal(await withTenant("northbank", () => routing.assignTo(sql!, "ESC-N1", "ife", bayo)), "not_a_member");
+    // At North Bank, shared out to its own member.
+    const rules = await withTenant("northbank", () => Rules.load(sql!));
+    assert.equal(await withTenant("northbank", () => routing.autoAssign(sql!, "ESC-N1", "Payments team", rules)), "Nora North");
+    assert.ok((await withTenant("northbank", () => routing.flagOverdue(sql!))).length === 0, "assigned, so not flagged");
+    assert.equal((await withTenant("northbank", () => decide(sql!, "ESC-N1", "resolve", "done", nora))).ok, true);
+    const [row] = await sql!`select status, assigned_to from escalations where reference = 'ESC-N1'`;
+    assert.deepEqual({ ...row }, { status: "resolved", assigned_to: "Nora North" });
+  } finally {
+    await sql!`delete from escalations where tenant_id = 'northbank'`;
+    await sql!`delete from audit_log where tenant_id = 'northbank'`;
+    await sql!`delete from staff_users where tenant_id = 'northbank'`;
+    await sql!`delete from rules where tenant_id = 'northbank'`;
+    await sql!`delete from tenants where id = 'northbank'`;
+    await seed(sql!, new Date());
+  }
+});
