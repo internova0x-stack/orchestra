@@ -683,6 +683,13 @@ minutes old, from an unknown copy or a client that isn't dedicated is refused an
 signs and sends; the back office stores it; each kind of refusal; a new secret replaces the old at once; 163 pass), the
 build, and two built servers, a copy reporting to the shared platform by itself on first use.
 
+## Back office: one page per section (Dec 1, Tomi: "you have all the sections on one page instead of breaking them into separate pages")
+
+The back office now has a menu on the left and separate pages: Overview (issues and activity), Clients, Usage and billing,
+Team and Access log. Each role sees only the pages it may open (Finance goes straight to Usage and billing). On a phone the
+menu becomes a row of tabs. Nothing else changed. Checked: 163 tests pass, the build, and in a browser (each page as an
+Owner, Finance's single page, and a phone).
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),
