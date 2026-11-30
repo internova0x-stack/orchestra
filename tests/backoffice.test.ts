@@ -352,3 +352,46 @@ test("issues: each client's from its own records (AI errors, Bank Connector, web
     await seed(raw!, new Date());
   }
 });
+
+// Step 6 (Dec 1): usage and billing.
+test("usage and billing: each client's month as its own Plan and usage shows it, totals per currency, logged", { skip }, async () => {
+  const cl = await import("../lib/backoffice/clients.ts");
+  const bb = await import("../lib/backoffice/billing.ts");
+  const bo = await import("../lib/backoffice/auth.ts");
+  const { billing } = await import("../lib/billing.ts");
+  const { withTenant } = await import("../lib/tenant.ts");
+  const { randomUUID } = await import("node:crypto");
+  await seed(raw!, new Date());
+  const finance = { id: "o-fin", name: "Femi Finance", email: "femi@orchestra.example", role: "finance" as const, must_change: false };
+  const T = "north-bank";
+  const msgs = raw!.json([{ role: "user", content: "hi" }, { role: "assistant", content: [{ type: "text", text: "Hello." }] }] as never);
+  try {
+    assert.ok((await cl.addClient(sql!, { ...finance, role: "owner" }, { name: "North Bank", kind: "bank", markets: ["UK"] })).ok);
+    // North Bank bills in pounds with its own plan; it has 3 conversations and some AI usage; the demo bank 1.
+    await raw!`update rules set value = '900', unit = '£' where tenant_id = ${T} and id = 'billing_platform_fee'`;
+    for (let i = 0; i < 3; i++) await raw!`insert into conversations (tenant_id, id, messages, last_activity, created_at) values (${T}, ${randomUUID()}, ${msgs}, now() - interval '1 hour', now() - interval '1 hour')`;
+    await raw!`insert into conversations (id, messages, last_activity, created_at) values (${randomUUID()}, ${msgs}, now() - interval '1 hour', now() - interval '1 hour')`;
+    await raw!`insert into ai_usage (tenant_id, purpose, model, input_tokens, output_tokens) values (${T}, 'turn', 'm', 100000, 20000)`;
+
+    const o = await bb.billingOverview(sql!, finance);
+    const north = o.bills.find((b) => b.id === T)!, demo = o.bills.find((b) => b.id === "demo")!;
+    const ownNorth = await withTenant(T, () => billing(sql!));
+    const ownDemo = await billing(sql!);
+    assert.deepEqual(north.invoice, ownNorth.invoice);
+    assert.deepEqual(demo.invoice, ownDemo.invoice);
+    assert.equal(north.aiCost, ownNorth.ai.cost);
+    assert.deepEqual([north.currency, north.conversations, demo.conversations], ["£", 3, 1]);
+    assert.equal(north.invoice.platformFee, 900);
+    // Totals per currency, never added across currencies.
+    assert.deepEqual(o.totals.map((t) => t.currency).sort(), ["$", "£"].sort());
+    assert.equal(o.totals.find((t) => t.currency === "£")!.revenue, north.invoice.total);
+    assert.equal((await raw!`select action from ops_access_log order by id desc limit 1`)[0].action, "viewed usage and billing for every client");
+    // Finance reads billing and nothing else about clients; Support doesn't read billing.
+    assert.ok(bo.opsCan("finance", "billing_view") && !bo.opsCan("finance", "clients_view") && !bo.opsCan("support", "billing_view"));
+  } finally {
+    for (const t of ["ai_usage", "conversations", "audit_log", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
+    await raw!`delete from ops_access_log where tenant_id = ${T}`;
+    await raw!`delete from tenants where id = ${T}`;
+    await seed(raw!, new Date());
+  }
+});

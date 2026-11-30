@@ -138,13 +138,14 @@ function Inside({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         </div>
       </header>
       <main className="dev-body">
-        <p className="label">The Orchestra team&apos;s own place to set up clients and watch over them. Usage and billing for each client arrive in the next step.</p>
+        <p className="label">The Orchestra team&apos;s own place to set up clients and watch over them.</p>
         {err && <div className="case-error" role="alert">{err}</div>}
         {msg && <div className="label" role="status">{msg}</div>}
 
         {me.can.clients_view && <Issues />}
         {me.can.clients_view && <Activity />}
         {me.can.clients_view && <Clients canManage={Boolean(me.can.clients_manage)} onChange={load} />}
+        {me.can.billing_view && <BillingSection />}
 
         {me.can.team_manage && (
           <>
@@ -214,7 +215,7 @@ function Inside({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
             </div>
           </>
         )}
-        {!me.can.clients_view && <p className="label">Signed in as {me.roleName}. Usage and billing for every client arrive in a later step.</p>}
+
       </main>
     </div>
   );
@@ -604,6 +605,61 @@ function Issues() {
     <>
       <h3 className="dev-h">Issues {serious ? <span className="tag tag-declined">{serious}</span> : null}</h3>
       {issues.length ? <IssueList issues={issues} showClient /> : <p className="label">Nothing needs attention at any client.</p>}
+    </>
+  );
+}
+
+interface Bill {
+  id: string; name: string; status: string; currency: string; conversations: number; resolvedByAlexis: number; handedOff: number; listened: number;
+  invoice: { platformFee: number; resolvedCharge: number; handoffCharge: number; listenCharge: number; total: number };
+  aiCost: number; aiCalls: number; aiPaidBy: "orchestra" | "client"; margin: number; marginPct: number | null;
+}
+interface BillingView { month: string; months: string[]; bills: Bill[]; totals: { currency: string; clients: number; conversations: number; revenue: number; aiCost: number; margin: number }[] }
+const money = (cur: string, n: number) => `${cur}${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+
+/** Step 6: every client's month, its bill, AI cost and margin, side by side (Owners, Admins, Finance). */
+function BillingSection() {
+  const [month, setMonth] = useState("");
+  const [v, setV] = useState<BillingView | null>(null);
+  useEffect(() => {
+    fetch(`/api/back-office/billing${month ? `?month=${month}` : ""}`, { cache: "no-store" }).then((r) => r.json()).then((j) => j.bills && setV(j)).catch(() => {});
+  }, [month]);
+  if (!v) return null;
+  return (
+    <>
+      <div className="bo-row">
+        <h3 className="dev-h">Usage and billing</h3>
+        <select className="team-select" aria-label="Month" value={v.month} onChange={(e) => setMonth(e.target.value)}>
+          {v.months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}
+        </select>
+      </div>
+      <div className="bo-stats">
+        {v.totals.map((t) => (
+          <div key={t.currency}>
+            <span className="label">Billed in {monthName(v.month)} ({t.currency})</span><b>{money(t.currency, t.revenue)}</b>
+            <span className="label">{t.clients} client{t.clients === 1 ? "" : "s"} · {t.conversations} conversations · AI cost {money(t.currency, t.aiCost)} · margin {money(t.currency, t.margin)}</span>
+          </div>
+        ))}
+      </div>
+      <div className="bo-wrap">
+        <table className="bo-table">
+          <thead><tr><th scope="col">Client</th><th scope="col">Conversations</th><th scope="col">Resolved by Alexis</th><th scope="col">Handed to a team</th><th scope="col">Platform fee</th><th scope="col">Usage</th><th scope="col">Bill</th><th scope="col">AI cost</th><th scope="col">Margin</th></tr></thead>
+          <tbody>
+            {v.bills.map((b) => (
+              <tr key={b.id}>
+                <td>{b.name}</td><td>{b.conversations}</td><td>{b.resolvedByAlexis}</td><td>{b.handedOff}</td>
+                <td>{money(b.currency, b.invoice.platformFee)}</td>
+                <td>{money(b.currency, b.invoice.resolvedCharge + b.invoice.handoffCharge + b.invoice.listenCharge)}</td>
+                <td><b>{money(b.currency, b.invoice.total)}</b></td>
+                <td>{money(b.currency, b.aiCost)}{b.aiPaidBy === "client" ? <span className="label"> (they pay)</span> : null}</td>
+                <td>{money(b.currency, b.margin)}{b.marginPct !== null ? <span className="label"> ({b.marginPct}%)</span> : null}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="label">Each client&apos;s month as its own Plan and usage page shows it: its plan from its Rules screen (sample values until agreed), its conversations and its measured AI usage. Viewing this is in the access log.</p>
     </>
   );
 }

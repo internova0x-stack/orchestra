@@ -57,8 +57,11 @@ Roles (one per person):
    deliveries failed for good (7 days) or being retried; paused, Alexis switched off, outage mode; overdue cases (5+ is
    "Act now"); for the platform, the database wall being off. Most serious first ("Act now", "Check", "Note"); figures and
    short descriptions only; viewing them all is in the access log.
-6. **Usage and billing**: each client's monthly bill and AI cost (the console's Plan and usage, for every client side by
-   side), with totals.
+6. **Usage and billing** (built Dec 1): `lib/backoffice/billing.ts`, `/api/back-office/billing?month=`: each client's month
+   exactly as its own console's Plan and usage page shows it (`billing()` inside the client: its plan from its Rules
+   screen, its conversations, its measured AI usage): conversations, resolved and handed off, platform fee, usage, the
+   bill, AI cost (or "they pay"), margin; totals per currency, never added across currencies; a month picker. Owners,
+   Admins and Finance (Finance sees only this). Viewing it is in the access log.
 7. **The access log**: who on the Orchestra team opened what, when; the client's own operations admins can see the
    entries about their institution.
 

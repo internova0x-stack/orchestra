@@ -637,6 +637,15 @@ overdue cases; and the database wall being off. Each institution's page lists it
 never a conversation; viewing them all is in the access log. Checked: a new test planting one of each at a second
 institution (159 pass), the build, and in a browser.
 
+## Back office, step 6: usage and billing (Dec 1)
+
+The back office now has Usage and billing: for a chosen month, every institution's bill exactly as its own Plan and usage
+page shows it (its plan from its Rules screen, sample values until agreed; its conversations; its measured AI usage):
+conversations, resolved by Alexis and handed to a team, platform fee, usage, the bill, AI cost (or "they pay" when the
+institution pays its AI provider) and Orchestra's margin; with totals per currency, never added across currencies.
+Owners, Admins and Finance see it; Finance sees only this. Viewing it is in the access log. Checked: a new test (two
+institutions, two currencies; each bill equals its own Plan and usage; 160 pass), the build, and in a browser as Finance.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),
