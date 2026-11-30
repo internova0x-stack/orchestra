@@ -1066,6 +1066,19 @@ alter table ops_copies add column if not exists admin_email text;
 alter table ops_copies add column if not exists prepared_at timestamptz;
 alter table ops_copies add column if not exists checked_at timestamptz;
 alter table ops_copies add column if not exists check_result text;
+-- Real banks (Dec 1): who a conversation is with, as the bank's connector named them when it identified the customer,
+-- so Messages, Cases and payment confirmations never read the simulated bank's tables.
+alter table conversations add column if not exists customer_name text;
+alter table conversations add column if not exists holder_id text;
+alter table conversations add column if not exists holder_name text;
+alter table conversations add column if not exists holder_country text;
+do $$ begin
+  if to_regclass('business_users') is not null and to_regclass('businesses') is not null then
+    update conversations c set customer_name = u.full_name, holder_id = u.business_id, holder_name = b.name, holder_country = b.country
+      from business_users u join businesses b on b.id = u.business_id
+      where c.tenant_id = 'demo' and c.customer_name is null and u.id = coalesce(c.verified_user_id, c.typing_user_id);
+  end if;
+end $$;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
     revoke all on ops_copies from orchestra_tenant;

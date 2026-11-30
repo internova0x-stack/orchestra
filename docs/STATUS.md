@@ -720,6 +720,16 @@ guide says to leave the production branch as `main`). The back office now shows 
 the platform moved raises a warning issue: its automatic update may have failed. Checked: a new test (166 pass) and the build.
 This completes the dedicated copies plan in docs/DEDICATED-COPIES.md (Phase 3).
 
+## Real banks: customer names and payment confirmations from the bank's connector (Dec 1)
+
+Messages, Cases, a rule change's "conversations it touched" and the payment-confirmation download used to look the customer
+and their business up in the simulated bank's tables, so for a real bank they would have been blank (and the download
+refused). Now, when the bank's connector identifies a customer, Orchestra keeps their name and business on the
+conversation and every one of those screens reads that. Also closed: a "verification.updated" event sent by another client
+could change the Demo bank's simulated record; now only the Demo bank's own events do. Checked: a new two-client test (167
+pass), the build, and the changed staff and download queries run against the test database. Existing demo conversations
+are filled in from the simulated bank once, on the next start.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

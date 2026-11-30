@@ -1,7 +1,7 @@
 import type { Sql } from "../db.ts";
 import { runUpdates } from "../updates.ts";
 import { FAILURE_TYPES, notifyFailure, type FailureType } from "../proactive.ts";
-import { tenantId } from "../tenant.ts";
+import { DEMO_TENANT, tenantId } from "../tenant.ts";
 
 // The Events API (the Orchestra API, Nov 23): the bank tells Orchestra a status changed, so Alexis's
 // proactive updates go out without anyone asking. Each event has the sender's own id: the same id twice
@@ -43,7 +43,10 @@ export async function receiveEvent(sql: Sql, ev: { id?: unknown; type?: unknown;
   let rows: readonly unknown[] = [];
   if (ev.type === "verification.updated") {
     const holder = String(d.holder_id ?? "");
-    rows = await sql`update businesses set verification_status = ${status},
+    // Only the Demo bank's records are the simulated bank's; another client's verification lives in its own bank (its
+    // connector reports it), so the event is recorded and its updates run, and no simulated record is touched.
+    if (tenantId() !== DEMO_TENANT) rows = holder ? [holder] : [];
+    else rows = await sql`update businesses set verification_status = ${status},
       verification_missing = ${typeof d.missing === "string" ? d.missing.slice(0, 500) : null},
       verification_reason = ${typeof d.reason === "string" ? d.reason.slice(0, 500) : null}
       where id = ${holder} returning id`;

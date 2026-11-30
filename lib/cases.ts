@@ -175,11 +175,9 @@ export async function listCases(sql: Sql, now = new Date()): Promise<CaseRow[]> 
     select c.id, c.created_at, c.last_activity, c.messages, c.origin, c.proactive, c.listen, c.pending_action, c.pending_identity_tool_id, c.pending_code, c.taken_over_by, c.channel, c.email_subject, c.language, c.awaiting_team,
       rv.rating as review_rating, rv.note as review_note, rv.reviewed_by,
       c.verified_user_id is not null as verified,
-      coalesce(v.full_name, t.full_name) as customer, coalesce(vb.name, tb.name) as business,
+      c.customer_name as customer, c.holder_name as business,
       (select array_agg(a.tool order by a.id) from audit_log a where a.tenant_id = c.tenant_id and a.conversation_id = c.id and a.tool is not null) as tools
     from conversations c
-      left join business_users v on v.id = c.verified_user_id left join businesses vb on vb.id = v.business_id
-      left join business_users t on t.id = c.typing_user_id left join businesses tb on tb.id = t.business_id
       left join conversation_reviews rv on rv.tenant_id = c.tenant_id and rv.conversation_id = c.id
     where c.tenant_id = ${tenantId()} and c.mode = 'customer' and (jsonb_array_length(c.messages) > 0 or (c.origin = 'alexis' and (c.proactive->>'delivered')::boolean))
     order by c.last_activity desc

@@ -20,8 +20,7 @@ async function handleGET(req: Request, { params }: { params: Promise<{ key: stri
   const rows = await sql<{ details: ProofDoc }[]>`
     select p.details from proofs p
     join conversations c on c.id = ${conversation} and c.tenant_id = ${tenantId()}
-    join business_users u on u.id = c.verified_user_id
-    where p.tenant_id = c.tenant_id and p.reference = ${ref} and p.business_id = u.business_id`;
+    where c.verified_user_id is not null and p.tenant_id = c.tenant_id and p.reference = ${ref} and p.business_id = c.holder_id`;
   if (!rows[0]) return new Response("Not found", { status: 404 });
   const bytes = await proofPdf(rows[0].details);
   return new Response(Buffer.from(bytes), {

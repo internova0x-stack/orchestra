@@ -226,10 +226,11 @@ export async function ruleImpact(sql: Sql, ruleId: string) {
   if (!rule) return [];
   return sql<{ conversation_id: string; used: string; at: Date; customer: string | null; business: string | null; country: string | null }[]>`
     select distinct on (a.conversation_id) a.conversation_id, a.summary as used, a.created_at as at,
-      u.full_name as customer, b.name as business, b.country
+      case when c.verified_user_id is not null then c.customer_name end as customer,
+      case when c.verified_user_id is not null then c.holder_name end as business,
+      case when c.verified_user_id is not null then c.holder_country end as country
     from audit_log a
       join conversations c on c.id = a.conversation_id and c.mode = 'customer' and c.tenant_id = a.tenant_id and a.tenant_id = ${tenantId()}
-      left join business_users u on u.id = c.verified_user_id left join businesses b on b.id = u.business_id
     where a.kind = 'rule' and (a.input->>'rule' = ${ruleId} or a.summary like ${`rule · ${rule.name} · %`})
     order by a.conversation_id, a.created_at desc
     limit 50`;

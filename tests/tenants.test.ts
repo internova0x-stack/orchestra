@@ -627,6 +627,43 @@ test("each client's own Bank Connector: checked before it's stored, key sealed; 
   }
 });
 
+// Real banks (Dec 1): who a conversation is with is kept on it when the bank's connector names the customer, so Messages,
+// Cases and payment confirmations never read the simulated bank's tables; a bank event never touches the Demo bank's records.
+test("a real bank's customers: names kept from its connector, never read from the simulated bank; its events never touch the demo's", { skip }, async () => {
+  const { openConversation } = await import("../lib/api/channel.ts");
+  const { listCases } = await import("../lib/cases.ts");
+  const { receiveEvent } = await import("../lib/api/events.ts");
+  const cb = await import("../lib/bank/clientBank.ts");
+  await seed(app!, new Date());
+  await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
+  await sql!`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, markets)
+    select 'northbank', id, category, name, kind, origin, value, unit, source_url, sort, markets from rules where tenant_id = 'demo'`;
+  const stop = await northBankServer();
+  try {
+    const opened = await withTenant("northbank", () => openConversation(app!, { channel: "app", verified_user_id: "ada" })) as { conversation_id: string };
+    const [c] = await sql!`select customer_name, holder_id, holder_name, holder_country from conversations where id = ${opened.conversation_id}`;
+    assert.deepEqual({ ...c }, { customer_name: "Ada Okafor", holder_id: "brightline", holder_name: "Brightline Studios Ltd", holder_country: "United Kingdom" });
+    await sql!`update conversations set messages = ${sql!.json([{ role: "user", content: "hello" }] as never)} where id = ${opened.conversation_id}`;
+    // The simulated bank's record changes (or isn't there at all for a real bank): Messages still shows what the bank said.
+    await sql!`update business_users set full_name = 'Someone Else' where id = 'ada'`;
+    const row = (await withTenant("northbank", () => listCases(app!))).find((r) => r.id === opened.conversation_id)!;
+    assert.deepEqual([row.customer, row.business], ["Ada Okafor", "Brightline Studios Ltd"]);
+
+    // A verification event from North Bank is recorded for North Bank; the Demo bank's simulated record stays as it was.
+    const [before] = await sql!`select verification_status from businesses where id = 'brightline'`;
+    const other = before.verification_status === "approved" ? "failed" : "approved";
+    const r = await withTenant("northbank", () => receiveEvent(app!, { id: `ev-${Date.now()}`, type: "verification.updated", data: { holder_id: "brightline", status: other } }));
+    assert.ok((r as { ok: boolean }).ok);
+    assert.equal((await sql!`select verification_status from businesses where id = 'brightline'`)[0].verification_status, before.verification_status);
+  } finally {
+    await stop();
+    for (const t of ["api_events_received", "conversations", "audit_log", "rules"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
+    await sql!`delete from tenants where id = 'northbank'`;
+    cb.forgetBankCache();
+    await seed(app!, new Date());
+  }
+});
+
 // Step 5 (Dec 1): the second wall in the database, and a scan of the code.
 test("the database wall: a query that forgets its client sees only the request's client and can't write for another", { skip }, async () => {
   const { wallOn } = await import("../lib/wall.ts");
