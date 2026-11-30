@@ -308,3 +308,47 @@ test("activity: each client's figures match its own Dashboard and never mix; the
     await seed(raw!, new Date());
   }
 });
+
+// Step 5 (Dec 1): issues.
+test("issues: each client's from its own records (AI errors, Bank Connector, webhooks, Alexis off, outage, overdue), most serious first", { skip }, async () => {
+  const cl = await import("../lib/backoffice/clients.ts");
+  const is = await import("../lib/backoffice/issues.ts");
+  const { randomUUID } = await import("node:crypto");
+  await seed(raw!, new Date());
+  const owner = { id: "o-test", name: "Tomi Owner", email: "tomi@orchestra.example", role: "owner" as const, must_change: false };
+  const T = "north-bank";
+  try {
+    assert.ok((await cl.addClient(sql!, owner, { name: "North Bank", kind: "bank", markets: ["UK"] })).ok);
+    const north = () => cl.listClients(sql!).then((l) => l.find((c) => c.id === T)!);
+    assert.deepEqual(await is.issuesFor(sql!, await north()), [], "a new client in onboarding has nothing to flag");
+    await raw!`update tenants set status = 'live' where id = ${T}`;
+    assert.deepEqual((await is.issuesFor(sql!, await north())).map((i) => [i.kind, i.severity]), [["bank", "stop"]], "live without a Bank Connector");
+
+    // Plant one of each at North Bank.
+    for (let i = 0; i < 5; i++) await raw!`insert into audit_log (tenant_id, kind, summary) values (${T}, 'error', 'Alexis · something went wrong · AI service unavailable')`;
+    await raw!`insert into conversations (tenant_id, id, awaiting_team) values (${T}, ${randomUUID()}, 'ai_unavailable')`;
+    await raw!`insert into bank_connectors (tenant_id, base_url, key_sealed, key_last4, connected_by, last_error, last_error_at) values (${T}, 'https://bank.north.example/v1', 'x', '0001', 'Nadia', 'The bank refused the API key.', now())`;
+    await raw!`insert into webhook_endpoints (tenant_id, id, url, secret, events, created_by) values (${T}, 'we_n', 'https://hooks.north.example', 's', '{case.updated}', 'Nadia')`;
+    await raw!`insert into webhook_deliveries (tenant_id, endpoint_id, event_id, event, payload, status, attempts) values (${T}, 'we_n', 'evt_1', 'case.updated', '{}', 'failed', 5)`;
+    await raw!`insert into escalations (tenant_id, reference, urgency, trigger, summary, overdue_at) values (${T}, 'ESC-N1', 'high', 'records_missing_or_contradictory', '{}', now() - interval '2 hours')`;
+    await raw!`update rules set value = 'off' where tenant_id = ${T} and id = 'alexis_enabled'`;
+    await raw!`update rules set value = 'on' where tenant_id = ${T} and id = 'outage_mode'`;
+    const kinds = (await is.issuesFor(sql!, await north())).map((i) => i.kind).sort();
+    assert.deepEqual(kinds, ["ai_errors", "ai_waiting", "alexis_off", "bank", "outage", "overdue", "webhooks"]);
+
+    // Everyone's together: North Bank's never appear as the demo bank's; the most serious come first; viewing is logged.
+    const all = await is.allIssues(sql!, owner);
+    assert.ok(all.every((i) => i.client === T || i.client === "demo" || i.client === null));
+    assert.ok(!all.some((i) => i.client === "demo" && i.text.includes("refused the API key")));
+    assert.ok(!all.some((i) => i.kind === "wall_off"), "the wall is on here");
+    const order = all.map((i) => i.severity);
+    assert.deepEqual(order, [...order].sort((a, b) => ["stop", "warn", "info"].indexOf(a) - ["stop", "warn", "info"].indexOf(b)));
+    assert.equal(all[0].severity, "stop");
+    assert.equal((await raw!`select action from ops_access_log order by id desc limit 1`)[0].action, "viewed issues for every client");
+  } finally {
+    for (const t of ["webhook_deliveries", "webhook_endpoints", "escalations", "bank_connectors", "conversations", "audit_log", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
+    await raw!`delete from ops_access_log where tenant_id = ${T}`;
+    await raw!`delete from tenants where id = ${T}`;
+    await seed(raw!, new Date());
+  }
+});

@@ -981,3 +981,5 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .bo-days { display: flex; align-items: flex-end; gap: var(--space-3); height: 72px; }
 .bo-day { display: grid; justify-items: center; gap: var(--space-1); }
 .bo-bar { width: 24px; min-height: 2px; background: var(--brand-accent); border-radius: 3px 3px 0 0; }
+.bo-issues { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.bo-issues li { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2); align-items: baseline; }

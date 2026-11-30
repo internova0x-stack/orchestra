@@ -138,10 +138,11 @@ function Inside({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         </div>
       </header>
       <main className="dev-body">
-        <p className="label">The Orchestra team&apos;s own place to set up clients and watch over them. Issues and billing for each client arrive in the next steps.</p>
+        <p className="label">The Orchestra team&apos;s own place to set up clients and watch over them. Usage and billing for each client arrive in the next step.</p>
         {err && <div className="case-error" role="alert">{err}</div>}
         {msg && <div className="label" role="status">{msg}</div>}
 
+        {me.can.clients_view && <Issues />}
         {me.can.clients_view && <Activity />}
         {me.can.clients_view && <Clients canManage={Boolean(me.can.clients_manage)} onChange={load} />}
 
@@ -236,6 +237,7 @@ function Clients({ canManage, onChange }: { canManage: boolean; onChange: () => 
   const [statuses, setStatuses] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<Client | null>(null);
   const [openAct, setOpenAct] = useState<Act | null>(null);
+  const [openIssues, setOpenIssues] = useState<IssueRow[]>([]);
   const [adding, setAdding] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -250,7 +252,7 @@ function Clients({ canManage, onChange }: { canManage: boolean; onChange: () => 
   async function openClient(id: string) {
     setErr(null);
     const j = await fetch(`/api/back-office/clients/${encodeURIComponent(id)}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
-    if (j.client) { setOpen(j.client); setOpenAct(j.activity ?? null); setAdding(false); }
+    if (j.client) { setOpen(j.client); setOpenAct(j.activity ?? null); setOpenIssues(j.issues ?? []); setAdding(false); }
   }
   async function act(body: object, done: string) {
     if (!open) return;
@@ -274,7 +276,7 @@ function Clients({ canManage, onChange }: { canManage: boolean; onChange: () => 
       {msg && <div className="label" role="status">{msg}</div>}
       {adding && <AddClient kinds={kinds} markets={markets} onCancel={() => setAdding(false)}
         onAdded={async (id, name) => { setAdding(false); setMsg(`${name} added, with the standard rule set. Next: its onboarding.`); await load(); await openClient(id); onChange(); }} />}
-      {open && <ClientPanel c={open} act0={openAct} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
+      {open && <ClientPanel c={open} act0={openAct} issues={openIssues} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
       <div className="bo-wrap">
         <table className="bo-table">
           <thead><tr><th scope="col">Client</th><th scope="col">Kind</th><th scope="col">Markets</th><th scope="col">Status</th><th scope="col">Bank Connector</th><th scope="col">Team</th><th scope="col">Last activity</th></tr></thead>
@@ -348,8 +350,8 @@ function AddClient({ kinds, markets, onCancel, onAdded }: { kinds: Opt[]; market
   );
 }
 
-function ClientPanel({ c, act0, canManage, kindName, statuses, kinds, markets, onClose, act, onReload }: {
-  c: Client; act0: Act | null; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[];
+function ClientPanel({ c, act0, issues, canManage, kindName, statuses, kinds, markets, onClose, act, onReload }: {
+  c: Client; act0: Act | null; issues: IssueRow[]; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[];
   onClose: () => void; act: (body: object, done: string) => Promise<void>; onReload: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -393,6 +395,12 @@ function ClientPanel({ c, act0, canManage, kindName, statuses, kinds, markets, o
             <button className="btn btn-primary" onClick={() => act({ action: "edit", name, kind, markets: picked, plan }, "Saved.")}>Save</button>
             <button className="btn" onClick={() => setEditing(false)}>Cancel</button>
           </div>
+        </div>
+      )}
+      {!editing && (
+        <div className="bo-onb">
+          <h4 className="int-lbl">Issues</h4>
+          {issues.length ? <IssueList issues={issues} showClient={false} /> : <p className="label">Nothing needs attention.</p>}
         </div>
       )}
       {!editing && act0 && <ClientFigures a={act0} />}
@@ -565,5 +573,37 @@ function ClientFigures({ a }: { a: Act }) {
         <div><dt>Last 7 days</dt><dd>{a.days.map((d) => `${dayName(d.day)} ${d.conversations}`).join(" · ")}</dd></div>
       </dl>
     </div>
+  );
+}
+
+interface IssueRow { client: string | null; clientName: string | null; kind: string; severity: "stop" | "warn" | "info"; text: string; since: string | null }
+const SEVERITY: Record<IssueRow["severity"], { tag: string; word: string }> = {
+  stop: { tag: "tag-declined", word: "Act now" }, warn: { tag: "tag-pending", word: "Check" }, info: { tag: "", word: "Note" },
+};
+
+function IssueList({ issues, showClient }: { issues: IssueRow[]; showClient: boolean }) {
+  return (
+    <ul className="bo-issues">
+      {issues.map((i, n) => (
+        <li key={`${i.client}-${i.kind}-${n}`}>
+          <span className={`tag ${SEVERITY[i.severity].tag}`}>{SEVERITY[i.severity].word}</span>
+          <span>{showClient && <b>{i.clientName ?? "The platform"}: </b>}{i.text}{i.since ? <span className="label"> · since {when(i.since)}</span> : null}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Step 5: what needs the Orchestra team's attention, for every client and the platform. */
+function Issues() {
+  const [issues, setIssues] = useState<IssueRow[] | null>(null);
+  useEffect(() => { fetch("/api/back-office/issues", { cache: "no-store" }).then((r) => r.json()).then((j) => setIssues(j.issues ?? [])).catch(() => setIssues([])); }, []);
+  if (!issues) return null;
+  const serious = issues.filter((i) => i.severity !== "info").length;
+  return (
+    <>
+      <h3 className="dev-h">Issues {serious ? <span className="tag tag-declined">{serious}</span> : null}</h3>
+      {issues.length ? <IssueList issues={issues} showClient /> : <p className="label">Nothing needs attention at any client.</p>}
+    </>
   );
 }

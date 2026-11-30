@@ -51,8 +51,12 @@ Roles (one per person):
    last, resolved by Alexis and handed to a team, cases open and overdue, time saved, the last 7 days; and the totals for
    every client together. Figures only; viewing the overview is in the access log. (The figures come from each client's
    latest 300 conversations, as the Dashboard's do.)
-5. **Issues**: what needs the Orchestra team's attention, per client: AI service errors, Bank Connector checks failing,
-   webhooks failing, outage mode or Alexis switched off, cases overdue, the database wall off.
+5. **Issues** (built Dec 1): `lib/backoffice/issues.ts`, `/api/back-office/issues` and each client's page: read from what the
+   app already records, inside each client: AI errors in the last 24 hours (5+ is "Act now") and conversations left waiting
+   because the AI service was unavailable; the Bank Connector failing its check, or a live client without one; webhook
+   deliveries failed for good (7 days) or being retried; paused, Alexis switched off, outage mode; overdue cases (5+ is
+   "Act now"); for the platform, the database wall being off. Most serious first ("Act now", "Check", "Note"); figures and
+   short descriptions only; viewing them all is in the access log.
 6. **Usage and billing**: each client's monthly bill and AI cost (the console's Plan and usage, for every client side by
    side), with totals.
 7. **The access log**: who on the Orchestra team opened what, when; the client's own operations admins can see the

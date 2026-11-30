@@ -627,6 +627,16 @@ the database wall applies, and never include a conversation. Viewing the overvie
 (158 pass), the build, and in a browser. One older test (policy upload, Select all) failed once and passed when run again:
 it looks intermittent and is unrelated to this change; to watch.
 
+## Back office, step 5: issues (Dec 1)
+
+The back office now opens on Issues: what needs the Orchestra team's attention, at each institution and for the platform,
+most serious first ("Act now", "Check", "Note"). It reads what the app already records: AI service errors in the last day
+and conversations left waiting because of them; a Bank Connector failing its check, or a live institution without one;
+webhook deliveries that failed or are being retried; an institution paused, its Alexis switched off or outage mode on;
+overdue cases; and the database wall being off. Each institution's page lists its own. Only short descriptions and counts,
+never a conversation; viewing them all is in the access log. Checked: a new test planting one of each at a second
+institution (159 pass), the build, and in a browser.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),
