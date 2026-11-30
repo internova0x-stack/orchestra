@@ -10,7 +10,7 @@ import { maskSecrets } from "./secrets.ts";
 import { Rules } from "./rules.ts";
 import { conversationMarket, marketLine, setStatedCountry } from "./market.ts";
 import { screenImage } from "./imageScreen.ts";
-import { createConversation, loadConversation, verifiedUser, LANGUAGES, type Channel, type Conversation, type VerifiedUser } from "./session.ts";
+import { createConversation, loadConversation, rememberCustomer, verifiedUser, LANGUAGES, type Channel, type Conversation, type VerifiedUser } from "./session.ts";
 import { dateTime, longDate } from "./time.ts";
 import { AWAITING_CODE, AWAITING_IDENTITY, audit, runTool, toolDefinitions, type StreamEvent, type ToolResult } from "./tools.ts";
 import { appendTurn, forModel, hadStaff } from "./takeover.ts";
@@ -316,6 +316,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
       await sql`update conversations set verified_user_id = ${matched}, verified_at = ${now}, last_activity = ${now} where tenant_id = ${tenantId()} and id = ${conv.id}`;
       conv = { ...conv, verified_user_id: matched, verified_at: now, last_activity: now };
       user = await verifiedUser(sql, conv, now);
+      if (user) await rememberCustomer(sql, conv.id, { full_name: user.full_name, holder_id: user.business_id, holder_name: user.business_name, country: user.country });
       result = { ok: true, data: { verified: true, first_name: user!.first_name, business: user!.business_name, role: user!.role } };
       await audit({ ...ctxBase, user }, {
         kind: "identity",

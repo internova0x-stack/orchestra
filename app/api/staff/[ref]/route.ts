@@ -16,8 +16,8 @@ async function handleGET(req: Request, { params }: { params: Promise<{ ref: stri
   const viewer = await requirePermission(sql, req, "staff_queue_view");
   if (viewer instanceof Response) return viewer;
   const rows = await sql`
-    select e.*, b.name as business, c.messages
-    from escalations e left join businesses b on b.id = e.business_id left join conversations c on c.tenant_id = e.tenant_id and c.id = e.conversation_id
+    select e.*, c.holder_name as business, c.messages
+    from escalations e left join conversations c on c.tenant_id = e.tenant_id and c.id = e.conversation_id
     where e.tenant_id = ${tenantId()} and e.reference = ${ref.toUpperCase()}`;
   const c = rows[0];
   if (!c) return Response.json({ error: "not_found" }, { status: 404 });

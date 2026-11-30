@@ -122,6 +122,10 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   (`lib/copy.ts`: `ORCHESTRA_COPY*` settings; `homeTenant()` is the copy's institution; `setupCopy` in lib/seed.ts creates it,
   its rules and the first-admin invite; `notInCopy()` switches off Reset demo, the back office, the simulated bank, the
   customer test app and demo routes).
+- Who a conversation is with (Dec 1): `conversations.customer_name`, `holder_id`, `holder_name`, `holder_country`, set by
+  `rememberCustomer` (lib/session.ts) from the Bank Connector when the customer is identified (identity form, a signed-in
+  arrival, a proactive message, the test app's pick). Messages, Cases, rule impact and payment confirmations read these,
+  never the simulated bank's tables; a `verification.updated` event changes the simulated bank only for the demo client.
 - Data protection (Tomi, Nov 27: banks won't expose regulated data): the Bank Connector sends only last 4 digits
   (`recipient_account_last4`, `customer_ref_last4`; never full account or card numbers, CVVs or PINs). "What Alexis can see"
   switches (`see_*` rules, `lib/dataAccess.ts` `DATA_KINDS` → tools): off = refused in `runTool` before the bank is asked

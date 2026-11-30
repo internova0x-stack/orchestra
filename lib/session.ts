@@ -83,7 +83,18 @@ export async function createConversation(sql: Sql, id: string, typingUserId: str
   const rows = await sql<Conversation[]>`
     insert into conversations (tenant_id, id, typing_user_id, channel, email_subject)
     values (${tenantId()}, ${id}, ${typingUserId}, ${channel}, ${channel === "email" ? subject : null}) returning *`;
+  if (typingUserId) await rememberCustomer(sql, id, await bank(sql).getUser(typingUserId).catch(() => null));
   return rows[0];
+}
+
+/**
+ * Who a conversation is with, as the bank's connector named them (Dec 1): kept on the conversation so Messages, Cases and
+ * payment confirmations never read the bank's records again. Set when the customer is identified (or picked in the test app).
+ */
+export async function rememberCustomer(sql: Sql, id: string, u: { full_name: string; holder_id: string; holder_name: string; country?: string } | null) {
+  if (!u) return;
+  await sql`update conversations set customer_name = ${u.full_name}, holder_id = ${u.holder_id}, holder_name = ${u.holder_name}, holder_country = ${u.country ?? null}
+    where tenant_id = ${tenantId()} and id = ${id}`;
 }
 
 /** The verified user, or null if the session isn't verified or has been idle too long. */

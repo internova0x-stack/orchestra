@@ -5,7 +5,7 @@ import { bank } from "../bank/index.ts";
 import { setStatedCountry } from "../market.ts";
 import { transcriptOf } from "../cases.ts";
 import { GREETINGS } from "../greeting.ts";
-import { CHANNELS, LANGUAGES, createConversation, type Channel } from "../session.ts";
+import { CHANNELS, LANGUAGES, createConversation, rememberCustomer, type Channel } from "../session.ts";
 import type { StreamEvent } from "../tools.ts";
 import { tenantId } from "../tenant.ts";
 
@@ -35,10 +35,12 @@ export async function openConversation(
   const id = randomUUID();
   // A customer the bank's app has already signed in arrives verified; the bank vouches for them.
   let verified: string | null = null;
+  let who: Parameters<typeof rememberCustomer>[2] = null;
   if (input.verified_user_id) {
     const u = await bank(sql).getUser(input.verified_user_id);
     if (!u) return { error: "unknown_user" };
     verified = u.id;
+    who = u;
   }
   const language = input.language && LANGUAGES[input.language] ? input.language : "en";
   await createConversation(sql, id, verified, channel, input.subject ?? null);
@@ -46,6 +48,7 @@ export async function openConversation(
     ${verified ? sql`, verified_user_id = ${verified}, verified_at = now(), last_activity = now()` : sql``}
     where tenant_id = ${tenantId()} and id = ${id}`;
   if (verified) {
+    await rememberCustomer(sql, id, who);
     await sql`insert into audit_log (tenant_id, conversation_id, user_id, tool_use_id, kind, tool, summary)
       values (${tenantId()}, ${id}, ${verified}, ${`api-${id}`}, 'identity', 'verify_identity', ${`verified by the bank (signed in to its ${input.via ? "website" : "app"}) · ${input.via ?? "Channel API"}`})`;
   }
