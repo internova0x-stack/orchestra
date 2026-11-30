@@ -505,6 +505,16 @@ only the bank's own actions. Existing databases upgrade by themselves. Checked: 
 tools (146 pass), the build, and the built app upgrading an existing database. Next in step 3: channels (website chat and
 support email: one per client instead of one in all).
 
+## Clients on one platform, step 3 (fifth part: channels) (Dec 1)
+
+Each client now has its own website chat and its own support email, instead of one of each for the whole platform. Each
+bank's chat has its own key, title, colour, websites and signing secret; a visitor's chat opened with a bank's key belongs
+to that bank. Each bank's support address has its own private forwarding address, and an email arriving there belongs to
+that bank. Pausing, removing or disconnecting one bank's channel leaves the others alone. Existing setups carry over to the
+demo bank by themselves. Checked: a new two-client test (147 pass), the build, and the built app (website chat set up and
+made live in the console, then opened by its key and a chat started).
+Next in step 3: API keys, webhooks, events and the helpdesk connectors.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

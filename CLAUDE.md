@@ -67,12 +67,12 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   Never take a staff id from the request body: the signed-in person comes from the session.
 - Support email (Nov 23, Tomi: "Forward and send"): `lib/email/` (`provider.ts` Postmark, checked against its docs: inbound
   address + InboundHookUrl, domains API for the DKIM TXT and Return-Path CNAME, POST /email; practice mode without
-  `POSTMARK_SERVER_TOKEN` + `POSTMARK_ACCOUNT_TOKEN`; `channel.ts`: `email_channel` (one row), steps receive → DNS → live,
+  `POSTMARK_SERVER_TOKEN` + `POSTMARK_ACCOUNT_TOKEN`; `channel.ts`: `email_channel` (one row per client), steps receive → DNS → live,
   `handleInbound` from `/api/v1/email/inbound/{secret}` (threading by headers, else sender + subject; auto-replies and
   loops dropped; drafts first = `awaiting_team 'email_drafts'`, or Alexis replies), team replies emailed from
   `emitEvent('message.created')`, forms as a one-use 24-hour link to `/e/{token}` (outside the site password and the
   console frame). API page → Channels → Support email (`/api/admin/email`). Email conversations have `origin = 'email'`.
-- Website chat widget (Nov 25, Tomi: "build the chat widget"): `lib/widget.ts`, one `chat_widget` row (key `wk_…`, title, colour,
+- Website chat widget (Nov 25, Tomi: "build the chat widget"): `lib/widget.ts`, one `chat_widget` row per client (key `wk_…`, title, colour,
   listed websites, signing secret sealed like CRM credentials, live switch; kept by Reset demo). The bank pastes
   `public/widget.js` (a button in a shadow root, the chat in a frame of `/w/{key}`, `app/w/[key]`); `proxy.ts` lets `/w/`,
   `/api/w/` and `/widget.js` through and sets `frame-ancestors 'self'` + the listed websites on `/w/` (read from
@@ -103,7 +103,8 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   checkApiKey, liveWidget, inboundSecretOk, webhookTokenOk, conversationForLink). Step 3 (scope every query) is built
   for rules (`rules` keyed by tenant_id + id), conversations, audit_log, conversation_reviews, escalations and staff_users
   (not sign-in/sessions/login attempts, which find the client), and the actions (recalls, disputes, reversals, waivers,
-  deferral_requests, proofs, claim_drafts, card_replacements, case_watches, outbox; one per record per client): every query on
+  deferral_requests, proofs, claim_drafts, card_replacements, case_watches, outbox; one per record per client), and the
+  channels (chat_widget, email_channel keyed by client; liveWidget and inboundSecretOk find the client by key or secret): every query on
   them says `tenant_id = ${tenantId()}` (inserts carry it, joins match on it; only the lookups that find a request's client
   look across clients). The other modules aren't scoped yet, and a new query on any client table must name its client.
 - Data protection (Tomi, Nov 27: banks won't expose regulated data): the Bank Connector sends only last 4 digits

@@ -878,6 +878,22 @@ alter table proofs drop constraint if exists proofs_transfer_id_key;
 create unique index if not exists proofs_tenant_transfer on proofs (tenant_id, transfer_id);
 alter table case_watches drop constraint if exists case_watches_kind_reference_key;
 create unique index if not exists case_watches_tenant_case on case_watches (tenant_id, kind, reference);
+-- Step 3, channels (Dec 1): one website chat and one support email per client instead of one in all.
+alter table chat_widget drop constraint if exists chat_widget_id_check;
+alter table email_channel drop constraint if exists email_channel_id_check;
+do $$ begin
+  if exists (select 1 from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+             where c.conname = 'chat_widget_pkey' and a.attname = 'id') then
+    alter table chat_widget drop constraint chat_widget_pkey;
+    alter table chat_widget add primary key (tenant_id);
+  end if;
+  if exists (select 1 from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+             where c.conname = 'email_channel_pkey' and a.attname = 'id') then
+    alter table email_channel drop constraint email_channel_pkey;
+    alter table email_channel add primary key (tenant_id);
+  end if;
+end $$;
+create unique index if not exists email_channel_inbound_secret on email_channel (inbound_secret);
 
 `;
 

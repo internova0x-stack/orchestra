@@ -107,7 +107,7 @@ test("the client comes from the sign-in, API key, widget key, email address, con
     await widgetLib.saveWidget(sql!, bayo, { title: "Help", colour: "#123456", origins: "www.north.example" });
     await widgetLib.setWidgetLive(sql!, bayo, true);
     await sql!`update chat_widget set tenant_id = 'northbank'`;
-    const w = (await widgetLib.widget(sql!))!;
+    const w = (await withTenant("northbank", () => widgetLib.widget(sql!)))!;
     const byWidget = await inRequest(() => widgetLib.liveWidget(sql!, w.key));
     assert.deepEqual([byWidget.tenant, byWidget.source], ["northbank", "widget key"]);
 
@@ -115,7 +115,7 @@ test("the client comes from the sign-in, API key, widget key, email address, con
     await sql!`delete from email_channel`;
     assert.ok((await em.startEmail(sql!, { address: "help@north.example", staff: bayo, baseUrl: "https://orc.example" })).ok);
     await sql!`update email_channel set tenant_id = 'northbank'`;
-    const secret = (await em.emailChannel(sql!))!.inbound_secret;
+    const secret = (await withTenant("northbank", () => em.emailChannel(sql!)))!.inbound_secret;
     const byEmail = await inRequest(() => em.inboundSecretOk(sql!, secret));
     assert.deepEqual([byEmail.r, byEmail.tenant, byEmail.source], [true, "northbank", "support email address"]);
     const wrongEmail = await inRequest(() => em.inboundSecretOk(sql!, "guess"));
@@ -375,6 +375,59 @@ test("actions are each client's own: one per record within a client, invisible a
     assert.equal((await sql!`select count(*)::int as n from case_watches where reference = 'SAME-REF'`)[0].n, 2);
   } finally {
     for (const t of ["case_watches", "outbox", "proofs", "recalls", "disputes", "escalations", "conversations", "audit_log", "rules"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
+    await sql!`delete from tenants where id = 'northbank'`;
+    await seed(sql!, new Date());
+  }
+});
+
+// Step 3, channels (Dec 1): one website chat and one support email per client.
+test("each client has its own website chat and support email; the key and inbound address find the client", { skip }, async () => {
+  const widgetLib = await import("../lib/widget.ts");
+  const em = await import("../lib/email/channel.ts");
+  const { staffUser } = await import("../lib/staff.ts");
+  await seed(sql!, new Date());
+  const bayo = (await staffUser(sql!, "bayo"))!;
+  await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
+  const inRequest = <T>(fn: () => Promise<T>) => tenantRequest(async () => ({ r: await fn(), tenant: tenantId() }))();
+  try {
+    await sql!`delete from chat_widget`;
+    await sql!`delete from email_channel`;
+    // Both set up a website chat: two widgets, two keys, each with its own settings.
+    await widgetLib.saveWidget(sql!, bayo, { title: "Demo help", colour: "#111111", origins: "www.demo.example" });
+    await widgetLib.setWidgetLive(sql!, bayo, true);
+    await withTenant("northbank", async () => {
+      await widgetLib.saveWidget(sql!, bayo, { title: "North help", colour: "#222222", origins: "www.north.example" });
+      await widgetLib.setWidgetLive(sql!, bayo, true);
+    });
+    const dw = (await widgetLib.widget(sql!))!, nw = (await withTenant("northbank", () => widgetLib.widget(sql!)))!;
+    assert.equal(dw.title, "Demo help");
+    assert.equal(nw.title, "North help");
+    assert.notEqual(dw.key, nw.key);
+    const byNorthKey = await inRequest(() => widgetLib.liveWidget(sql!, nw.key));
+    assert.deepEqual([byNorthKey.r?.title, byNorthKey.tenant], ["North help", "northbank"]);
+    const byDemoKey = await inRequest(() => widgetLib.liveWidget(sql!, dw.key));
+    assert.deepEqual([byDemoKey.r?.title, byDemoKey.tenant], ["Demo help", "demo"]);
+    // Pausing or removing the demo bank's chat leaves North Bank's alone.
+    await widgetLib.removeWidget(sql!, bayo);
+    assert.equal(await widgetLib.widget(sql!), null);
+    assert.ok(await widgetLib.liveWidget(sql!, nw.key));
+
+    // Both connect a support email: each address's inbound secret finds its own client.
+    assert.ok((await em.startEmail(sql!, { address: "help@demo.example", staff: bayo, baseUrl: "https://orc.example" })).ok);
+    assert.ok((await withTenant("northbank", () => em.startEmail(sql!, { address: "help@north.example", staff: bayo, baseUrl: "https://orc.example" }))).ok);
+    const de = (await em.emailChannel(sql!))!, ne = (await withTenant("northbank", () => em.emailChannel(sql!)))!;
+    assert.deepEqual([de.address, ne.address], ["help@demo.example", "help@north.example"]);
+    assert.notEqual(de.inbound_secret, ne.inbound_secret);
+    assert.deepEqual(await inRequest(() => em.inboundSecretOk(sql!, ne.inbound_secret)), { r: true, tenant: "northbank" });
+    assert.deepEqual(await inRequest(() => em.inboundSecretOk(sql!, de.inbound_secret)), { r: true, tenant: "demo" });
+    await em.disconnectEmail(sql!, bayo);
+    assert.equal(await em.emailChannel(sql!), null);
+    assert.equal((await withTenant("northbank", () => em.emailChannel(sql!)))?.address, "help@north.example");
+    assert.deepEqual(await inRequest(() => em.inboundSecretOk(sql!, de.inbound_secret)), { r: false, tenant: "demo" });
+  } finally {
+    await sql!`delete from chat_widget`;
+    await sql!`delete from email_channel`;
+    await sql!`delete from audit_log where tenant_id = 'northbank'`;
     await sql!`delete from tenants where id = 'northbank'`;
     await seed(sql!, new Date());
   }

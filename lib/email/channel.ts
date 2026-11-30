@@ -25,7 +25,7 @@ type Fetch = typeof fetch;
 const token = (n: number) => randomBytes(n).toString("base64url");
 
 export async function emailChannel(sql: Sql): Promise<EmailChannel | null> {
-  const [row] = await sql<EmailChannel[]>`select * from email_channel where id = 1`;
+  const [row] = await sql<EmailChannel[]>`select * from email_channel where tenant_id = ${tenantId()}`;
   return row ?? null;
 }
 
@@ -78,9 +78,9 @@ export async function startEmail(sql: Sql, input: { address: string; staff: Staf
       return { ok: false as const, error: `The email service didn't accept this: ${(err as Error).message.replace(/^Postmark /, "")}` };
     }
   }
-  await sql`delete from email_channel`;
-  await sql`insert into email_channel (id, address, domain, forward_hash, forward_address, inbound_secret, base_url, practice, domain_id, records, connected_by, updated_at)
-    values (1, ${address}, ${domain}, ${hash}, ${forward}, ${secret}, ${input.baseUrl}, ${practice}, ${domainId}, ${sql.json(records as never)}, ${input.staff.name}, now())`;
+  await sql`delete from email_channel where tenant_id = ${tenantId()}`;
+  await sql`insert into email_channel (tenant_id, address, domain, forward_hash, forward_address, inbound_secret, base_url, practice, domain_id, records, connected_by, updated_at)
+    values (${tenantId()}, ${address}, ${domain}, ${hash}, ${forward}, ${secret}, ${input.baseUrl}, ${practice}, ${domainId}, ${sql.json(records as never)}, ${input.staff.name}, now())`;
   await log(sql, null, "action", `Support email · setting up ${address}${practice ? " (practice mode)" : ""}`, input.staff.name);
   return { ok: true as const };
 }
@@ -103,7 +103,7 @@ export async function checkDns(sql: Sql, staff: StaffUser, fetcher: Fetch = fetc
     }
   }
   await sql`update email_channel set records = ${sql.json(records as never)}, dns_checked_at = now(),
-    dns_verified_at = ${verified ? new Date() : null}, updated_at = now() where id = 1`;
+    dns_verified_at = ${verified ? new Date() : null}, updated_at = now() where tenant_id = ${tenantId()}`;
   if (verified) await log(sql, null, "action", `Support email · DNS records found for ${c.domain}: replies can come from ${c.address}`, staff.name);
   return { ok: true as const, verified };
 }
@@ -114,14 +114,14 @@ export async function setEmailLive(sql: Sql, staff: StaffUser, mode: "drafts" | 
   if (!c) return { ok: false as const, error: "Set up the support address first." };
   if (!c.test_received_at) return { ok: false as const, error: "No forwarded email has arrived yet: finish step 1 first." };
   if (!c.dns_verified_at) return { ok: false as const, error: "The DNS records haven't been found yet: finish step 2 first." };
-  await sql`update email_channel set mode = ${mode}, live = true, live_at = coalesce(live_at, now()), updated_at = now() where id = 1`;
+  await sql`update email_channel set mode = ${mode}, live = true, live_at = coalesce(live_at, now()), updated_at = now() where tenant_id = ${tenantId()}`;
   await log(sql, null, "action", `Support email · ${c.live ? "now" : "live"}: ${mode === "drafts" ? "drafts first (the team sends)" : "Alexis replies"}`, staff.name);
   return { ok: true as const };
 }
 
 export async function disconnectEmail(sql: Sql, staff: StaffUser) {
   const c = await emailChannel(sql);
-  await sql`delete from email_channel`;
+  await sql`delete from email_channel where tenant_id = ${tenantId()}`;
   if (c) await log(sql, null, "action", `Support email · disconnected ${c.address}: Orchestra no longer receives or sends its email`, staff.name);
   return { ok: true as const };
 }
@@ -134,8 +134,10 @@ async function log(sql: Sql, conversationId: string | null, kind: "action" | "er
 
 /** Whether a call to the inbound address carries the channel's secret. */
 export async function inboundSecretOk(sql: Sql, secret: string): Promise<boolean> {
-  const c = await emailChannel(sql);
-  if (!c || !secret) return false;
+  if (!secret) return false;
+  // Across all clients: the secret in the inbound address is how an email's client is found.
+  const [c] = await sql<{ inbound_secret: string; tenant_id: string }[]>`select inbound_secret, tenant_id from email_channel where inbound_secret = ${secret}`;
+  if (!c) return false;
   const a = Buffer.from(c.inbound_secret), b = Buffer.from(secret);
   const ok = a.length === b.length && timingSafeEqual(a, b);
   if (ok) useTenant(c.tenant_id, "support email address");
@@ -192,14 +194,14 @@ export async function handleInbound(sql: Sql, e: InboundEmail, opts: { fetcher?:
   if (/forwarding-noreply@google\.com$/.test(from)) {
     const code = /confirmation code:\s*(\d{6,12})/i.exec(body)?.[1] ?? null;
     const link = /(https:\/\/mail(-settings)?\.google\.com\/[^\s>]+)/.exec(body)?.[1] ?? null;
-    await sql`update email_channel set confirm_code = ${code}, confirm_link = ${link}, updated_at = now() where id = 1`;
+    await sql`update email_channel set confirm_code = ${code}, confirm_link = ${link}, updated_at = now() where tenant_id = ${tenantId()}`;
     return { ok: true, kind: "confirmation" };
   }
   // Never answer an automatic email, a bounce or Orchestra's own: that's how mail loops start.
   const auto = (header(e, "Auto-Submitted") ?? "no").toLowerCase() !== "no" || /^(mailer-daemon|postmaster|no-?reply)@/.test(from)
     || header(e, "X-Orchestra-Conversation") !== null || from === c.address || /^(bulk|junk|list)$/i.test(header(e, "Precedence") ?? "");
   if (!c.live) {
-    if (!auto) await sql`update email_channel set test_received_at = now(), test_from = ${from}, test_subject = ${subject}, updated_at = now() where id = 1`;
+    if (!auto) await sql`update email_channel set test_received_at = now(), test_from = ${from}, test_subject = ${subject}, updated_at = now() where tenant_id = ${tenantId()}`;
     return { ok: true, kind: auto ? "skipped" : "test", reason: auto ? "automatic email" : undefined };
   }
   if (auto) return { ok: true, kind: "skipped", reason: "automatic email" };
@@ -285,8 +287,8 @@ export async function sendEmail(sql: Sql, conversationId: string, text: string, 
   };
   try {
     if (c.practice) {
-      await sql`insert into email_practice_sent (conversation_id, sent_from, sent_to, subject, body, headers)
-        values (${conversationId}, ${email.from}, ${email.to}, ${email.subject}, ${email.text}, ${sql.json(email.headers as never)})`;
+      await sql`insert into email_practice_sent (tenant_id, conversation_id, sent_from, sent_to, subject, body, headers)
+        values (${tenantId()}, ${conversationId}, ${email.from}, ${email.to}, ${email.subject}, ${email.text}, ${sql.json(email.headers as never)})`;
     } else {
       await postmark(fetcher).send(email);
     }

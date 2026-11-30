@@ -28,15 +28,16 @@ export const DEFAULT_COLOUR = "#4F3BF3";
 export const TOKEN_MAX_SECONDS = 3600;
 
 export async function widget(sql: Sql): Promise<Widget | null> {
-  const [w] = await sql<Widget[]>`select key, title, colour, origins, secret_sealed, secret_last4, live, updated_at, tenant_id from chat_widget where id = 1`;
+  const [w] = await sql<Widget[]>`select key, title, colour, origins, secret_sealed, secret_last4, live, updated_at, tenant_id from chat_widget where tenant_id = ${tenantId()}`;
   return w ?? null;
 }
 
 /** The widget by its public key, only while it's live. */
 export async function liveWidget(sql: Sql, key: string): Promise<Widget | null> {
   if (!/^wk_[A-Za-z0-9_-]{8,64}$/.test(key)) return null;
-  const w = await widget(sql);
-  if (!(w && w.live && w.key === key)) return null;
+  // Across all clients: the key is how a widget request's client is found.
+  const [w] = await sql<Widget[]>`select key, title, colour, origins, secret_sealed, secret_last4, live, updated_at, tenant_id from chat_widget where key = ${key}`;
+  if (!(w && w.live)) return null;
   useTenant(w.tenant_id, "widget key");
   return w;
 }
@@ -81,9 +82,9 @@ export async function saveWidget(sql: Sql, staff: StaffUser, input: { title?: un
   if (!o.ok) return o;
   const was = await widget(sql);
   if (was) {
-    await sql`update chat_widget set title = ${title}, colour = ${colour.toUpperCase()}, origins = ${o.origins}, updated_at = now() where id = 1`;
+    await sql`update chat_widget set title = ${title}, colour = ${colour.toUpperCase()}, origins = ${o.origins}, updated_at = now() where tenant_id = ${tenantId()}`;
   } else {
-    await sql`insert into chat_widget (id, key, title, colour, origins) values (1, ${newKey()}, ${title}, ${colour.toUpperCase()}, ${o.origins})`;
+    await sql`insert into chat_widget (tenant_id, key, title, colour, origins) values (${tenantId()}, ${newKey()}, ${title}, ${colour.toUpperCase()}, ${o.origins})`;
   }
   await log(sql, `Website chat · ${was ? "settings saved" : "set up"}: "${title}", ${o.origins.length ? o.origins.join(", ") : "no websites yet"}`, staff.name);
   return { ok: true as const };
@@ -94,7 +95,7 @@ export async function newSigningSecret(sql: Sql, staff: StaffUser) {
   const w = await widget(sql);
   if (!w) return { ok: false as const, error: "Set up the widget first." };
   const secret = `wsec_${randomBytes(24).toString("base64url")}`;
-  await sql`update chat_widget set secret_sealed = ${sealCreds({ secret })}, secret_last4 = ${secret.slice(-4)}, updated_at = now() where id = 1`;
+  await sql`update chat_widget set secret_sealed = ${sealCreds({ secret })}, secret_last4 = ${secret.slice(-4)}, updated_at = now() where tenant_id = ${tenantId()}`;
   await log(sql, `Website chat · ${w.secret_sealed ? "signing secret replaced (the old one no longer works)" : "signing secret created"}`, staff.name);
   return { ok: true as const, secret };
 }
@@ -102,7 +103,7 @@ export async function newSigningSecret(sql: Sql, staff: StaffUser) {
 export async function setWidgetLive(sql: Sql, staff: StaffUser, live: boolean) {
   const w = await widget(sql);
   if (!w) return { ok: false as const, error: "Set up the widget first." };
-  await sql`update chat_widget set live = ${live}, updated_at = now() where id = 1`;
+  await sql`update chat_widget set live = ${live}, updated_at = now() where tenant_id = ${tenantId()}`;
   await log(sql, `Website chat · ${live ? "live: the chat opens on the listed websites" : "paused: the chat button no longer appears"}`, staff.name);
   return { ok: true as const };
 }
@@ -110,7 +111,7 @@ export async function setWidgetLive(sql: Sql, staff: StaffUser, live: boolean) {
 /** Removes the widget and its key: the script tag stops working everywhere. Conversations stay. */
 export async function removeWidget(sql: Sql, staff: StaffUser) {
   const w = await widget(sql);
-  await sql`delete from chat_widget`;
+  await sql`delete from chat_widget where tenant_id = ${tenantId()}`;
   if (w) await log(sql, "Website chat · removed: its script tag no longer works", staff.name);
   return { ok: true as const };
 }

@@ -43,6 +43,10 @@ systems behind their Bank Connector.
      card replacements, case watches and the outbox names its client; "one per record" (a payout's recall or proof, a
      transaction's dispute, a payment's reversal, a fee's waiver, a case's watch) holds within each client. These tables
      still point at the simulated bank's records (transfers, businesses…); step 4 removes those links for real clients.
+   - Channels (built Dec 1): `chat_widget` and `email_channel` are keyed by client (one website chat and one support
+     email each, upgraded in place); every read and change names the client, practice emails carry it. `liveWidget` (by
+     the public key) and `inboundSecretOk` (by the secret in the inbound address, unique) look across clients: they are
+     how a widget or email request's client is found.
 4. **Per-client Bank Connector:** each client's address and key stored encrypted (not in Vercel), the simulated bank
    only for the demo client.
 5. **A second wall in the database:** row-level security on every client table, set per transaction, so a query that
