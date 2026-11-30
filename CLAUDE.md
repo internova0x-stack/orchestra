@@ -111,10 +111,16 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   the code-scan test in tests/tenants.test.ts fails on any query of a client table that doesn't name tenant_id: every query on
   them says `tenant_id = ${tenantId()}` (inserts carry it, joins match on it; only the lookups that find a request's client
   look across clients). The other modules aren't scoped yet, and a new query on any client table must name its client.
-- Back office (Phase 2, plan and decisions in `docs/BACK-OFFICE.md`; Tomi agreed Dec 1): `/back-office`, the Orchestra
+- Back office (Phase 2, plan and decisions in `docs/BACK-OFFICE.md`; Tomi agreed Dec 1): `/back-office` (one page per section:
+  Overview, `/clients`, `/billing`, `/team`, `/access-log`; frame and sections in `app/back-office/parts.tsx`), the Orchestra
   team's own sign-in (`lib/backoffice/auth.ts`: `ops_users`/`ops_sessions`/`ops_access_log`, roles owner, admin (all but `owners_manage`), support, finance and `OPS_PERMISSIONS`,
   `requireOps` in every `/api/back-office/*` route; a console account never opens it). Steps 1 (sign-in), 2 (clients: `lib/backoffice/clients.ts`; pausing makes `operations()` report Alexis off for that client) 3 (onboarding: `lib/backoffice/onboarding.ts`, checklist, one-use `/invite/{token}` for the first admin) 4 (activity: `lib/backoffice/activity.ts`, each client's Dashboard figures inside `withTenant`) 5 (issues: `lib/backoffice/issues.ts`) 6 (usage and billing: `lib/backoffice/billing.ts`, each client's `billing()`, totals per currency) and 7 (access log: `lib/backoffice/access.ts`; a client's operations admins see it on their Team page; Owners and Admins read a conversation only with a reason, `conversations_open`) built, Phase 2 complete; Reset demo only for Demo bank staff (`canFor`); every back-office query
   runs across clients, and its tables are closed to the banks' database role.
+- Dedicated copies (Phase 3, plan and decisions in `docs/DEDICATED-COPIES.md`; Tomi agreed Dec 1): step 2 built, signed hourly
+  reports (`lib/copyReport.ts` in the copy → `POST /api/v1/copies/report` → `ops_copies`, `lib/backoffice/copies.ts`); step 1, copy mode
+  (`lib/copy.ts`: `ORCHESTRA_COPY*` settings; `homeTenant()` is the copy's institution; `setupCopy` in lib/seed.ts creates it,
+  its rules and the first-admin invite; `notInCopy()` switches off Reset demo, the back office, the simulated bank, the
+  customer test app and demo routes).
 - Data protection (Tomi, Nov 27: banks won't expose regulated data): the Bank Connector sends only last 4 digits
   (`recipient_account_last4`, `customer_ref_last4`; never full account or card numbers, CVVs or PINs). "What Alexis can see"
   switches (`see_*` rules, `lib/dataAccess.ts` `DATA_KINDS` → tools): off = refused in `runTool` before the bank is asked

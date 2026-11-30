@@ -3,12 +3,14 @@ import { ensureSeeded } from "@/lib/seed.ts";
 import { changeOpsPassword, currentOps, opsCookie, opsNeedsSetup, opsSignIn, opsSignOut, OPS_ROLE_NAME, OPS_PERMISSIONS, opsCan, setupFirstOwner } from "@/lib/backoffice/auth.ts";
 import { currentStaff } from "@/lib/auth.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { isCopy, notInCopy } from "@/lib/copy.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Who is signed in to the back office (and what they may do), or whether it still needs its first Owner. */
 async function handleGET(req: Request) {
+  if (isCopy()) return notInCopy(); // a dedicated copy has no Demo bank, simulated bank or back office (lib/copy.ts)
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   const sql = db();
   await ensureSeeded(sql);
@@ -24,6 +26,7 @@ async function handleGET(req: Request) {
 
 /** Sign in, set up the first Owner, sign out, or change one's own password. */
 async function handlePOST(req: Request) {
+  if (isCopy()) return notInCopy(); // a dedicated copy has no Demo bank, simulated bank or back office (lib/copy.ts)
   if (!process.env.DATABASE_URL) return Response.json({ ok: false, error: "The database isn't connected." }, { status: 503 });
   const origin = req.headers.get("origin");
   if (origin && origin !== new URL(req.url).origin) return Response.json({ ok: false, error: "forbidden" }, { status: 403 });

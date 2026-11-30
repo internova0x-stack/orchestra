@@ -983,3 +983,16 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .bo-bar { width: 24px; min-height: 2px; background: var(--brand-accent); border-radius: 3px 3px 0 0; }
 .bo-issues { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .bo-issues li { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2); align-items: baseline; }
+.bo-pre { white-space: pre-wrap; }
+.bo-shell { display: grid; grid-template-columns: 200px 1fr; min-height: calc(100vh - 100px); }
+.bo-nav { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4) var(--space-3); border-right: 1px solid var(--edge); }
+.bo-nav-link { display: block; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); color: var(--text-2); text-decoration: none; font-weight: 500; }
+.bo-nav-link:hover { color: var(--text-1); background: var(--surface-50); }
+.bo-nav-link[aria-current="page"] { color: var(--text-1); background: var(--surface-100); }
+.bo-main { max-width: 1040px; align-content: start; }
+.bo-title { margin: 0; font: 700 22px/30px var(--font-heading); }
+@media (max-width: 760px) {
+  .bo-shell { grid-template-columns: 1fr; }
+  .bo-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--edge); padding: var(--space-2) var(--space-4); }
+  .bo-nav-link { white-space: nowrap; }
+}

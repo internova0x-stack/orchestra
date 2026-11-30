@@ -3,6 +3,7 @@ import { ensureSeeded } from "@/lib/seed.ts";
 import { operations } from "@/lib/agent.ts";
 import { currentStaff } from "@/lib/auth.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { isCopy } from "@/lib/copy.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ async function handleGET(req: Request) {
   const sql = db();
   await ensureSeeded(sql);
   await currentStaff(sql, req);
-  return Response.json(await operations(sql), { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ ...(await operations(sql)), copy: isCopy() }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const GET = tenantRequest(handleGET);

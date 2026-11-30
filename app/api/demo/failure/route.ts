@@ -2,6 +2,7 @@ import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { DEMO_FAILURES as SCENARIOS, notifyFailure } from "@/lib/proactive.ts";
 import { tenantId, tenantRequest } from "@/lib/tenant.ts";
+import { isCopy, notInCopy } from "@/lib/copy.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,10 +13,12 @@ export const dynamic = "force-dynamic";
  */
 
 async function handleGET() {
+  if (isCopy()) return notInCopy(); // a dedicated copy has no Demo bank, simulated bank or back office (lib/copy.ts)
   return Response.json({ scenarios: SCENARIOS.map(({ id, user, label }) => ({ id, user, label })) });
 }
 
 async function handlePOST(req: Request) {
+  if (isCopy()) return notInCopy(); // a dedicated copy has no Demo bank, simulated bank or back office (lib/copy.ts)
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   const body = (await req.json().catch(() => null)) as { scenario?: string } | null;
   const s = SCENARIOS.find((x) => x.id === body?.scenario);

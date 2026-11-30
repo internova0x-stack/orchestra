@@ -661,6 +661,35 @@ them (Tomi, Dec 1: "Hidden, Owner can open"). Admins can't read conversations: o
 the build, and in a browser (an Owner read a conversation with a reason; North Bank's admin saw it on her Team page).
 This completes the back office plan in docs/BACK-OFFICE.md. Next in the plan: Phase 3, dedicated copies (enterprise).
 
+## Dedicated copies, step 1: copy mode (Dec 1, Tomi: "Yes, start step 1"; Orchestra's own accounts, automatic updates,
+plan plus a hosting charge)
+
+A deployment can now be one institution's own dedicated copy, by its settings in Vercel: that institution is the only
+one; on its first start it gets the standard rule set and its first operations admin's invite link (the same one-use
+link as on the shared platform); there is no Demo bank, simulated bank, Reset demo, customer test app or back office in
+it (each says so plainly), and its Bank Connector must be its own. The shared platform is unchanged. Found on the way:
+the team-members test leaned on accounts left over from earlier test runs (the reason it failed once on a fresh database
+at the start of this work); it now sets up what it needs. Checked: a new test building a copy's database from scratch
+(162 pass, twice in a row), the build, and the built app run as a copy on a new database (invite accepted, the copy's own
+console, the back office and customer test app refused).
+
+## Dedicated copies, step 2: reporting to the back office (Dec 1)
+
+A dedicated client's page in the back office now makes its copy secret (shown once, with the exact settings to paste into
+the copy's Vercel project) and shows when the copy last reported, its version and any refused report. The copy sends its
+figures (activity, issues, usage and billing; never a conversation) to the shared platform at most once an hour as it is
+used, signed with that secret; a scheduler can also ask it to report now. Anything unsigned, wrongly signed, more than 5
+minutes old, from an unknown copy or a client that isn't dedicated is refused and noted. Checked: a new test (a copy builds,
+signs and sends; the back office stores it; each kind of refusal; a new secret replaces the old at once; 163 pass), the
+build, and two built servers, a copy reporting to the shared platform by itself on first use.
+
+## Back office: one page per section (Dec 1, Tomi: "you have all the sections on one page instead of breaking them into separate pages")
+
+The back office now has a menu on the left and separate pages: Overview (issues and activity), Clients, Usage and billing,
+Team and Access log. Each role sees only the pages it may open (Finance goes straight to Usage and billing). On a phone the
+menu becomes a row of tabs. Nothing else changed. Checked: 163 tests pass, the build, and in a browser (each page as an
+Owner, Finance's single page, and a phone).
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

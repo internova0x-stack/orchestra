@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { copyMode } from "./copy.ts";
 
 // Which client (tenant) the current request is for (docs/MULTI-TENANCY.md). Code reads it with `tenantId()`.
 //
@@ -10,6 +11,14 @@ import { AsyncLocalStorage } from "node:async_hooks";
 // A request can name one client only: naming a second, different one is refused (it would mean mixed-up records).
 
 export const DEMO_TENANT = "demo";
+
+/**
+ * The client a request belongs to until something names another: the demo client on the shared platform; in a dedicated
+ * copy (lib/copy.ts), the copy's own institution, the only one it has.
+ */
+export function homeTenant(): string {
+  return copyMode()?.id ?? DEMO_TENANT;
+}
 const ID = /^[a-z0-9][a-z0-9-]{1,39}$/;
 
 interface Scope { tenant: string; source: string | null; fixed: boolean }
@@ -23,7 +32,7 @@ export function withTenant<T>(tenant: string, fn: () => T): T {
 
 /** The client the current request is for (the demo client outside any request, as today). */
 export function tenantId(): string {
-  return store.getStore()?.tenant ?? DEMO_TENANT;
+  return store.getStore()?.tenant ?? homeTenant();
 }
 
 /** How the current request's client was worked out ("sign-in", "API key", …), or null while it is the default. */
@@ -36,7 +45,7 @@ export function tenantSource(): string | null {
  * Every handler under app/api is wrapped (a test checks).
  */
 export function tenantRequest<A extends unknown[], R>(handler: (...args: A) => Promise<R>): (...args: A) => Promise<R> {
-  return (...args: A) => store.run({ tenant: DEMO_TENANT, source: null, fixed: false }, () => handler(...args));
+  return (...args: A) => store.run({ tenant: homeTenant(), source: null, fixed: false }, () => handler(...args));
 }
 
 /**
@@ -47,7 +56,7 @@ export function tenantRequest<A extends unknown[], R>(handler: (...args: A) => P
 export function useTenant(tenant: string | null | undefined, source: string): void {
   const s = store.getStore();
   if (!s) return;
-  const t = tenant || DEMO_TENANT;
+  const t = tenant || homeTenant();
   if (!ID.test(t)) throw new Error("bad tenant id");
   if ((s.fixed || s.source) && s.tenant !== t) throw new Error(`request already belongs to another client (${s.source})`);
   if (s.fixed) return;

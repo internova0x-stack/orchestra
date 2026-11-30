@@ -4,6 +4,7 @@ import { SCHEMA, TABLES_TO_WIPE } from "./schema.ts";
 import { RETIRED_RULES, RULE_MARKETS, RULE_SET, SEED_OVERRIDES } from "./ruleSet.ts";
 import { fromLocal, lastWeekday, local, subtractBusinessDays } from "./time.ts";
 import { acrossClients } from "./tenant.ts";
+import { copyMode, type CopySettings } from "./copy.ts";
 
 // The simulated bank. Every date is an offset from `now`, so "inside its window" and "late" stay
 // true on whatever day the demo runs. The records named in docs/TESTS.md are fixed; the rest is
@@ -206,6 +207,7 @@ function feesAndConversions(now: Date, transfers: Transfer[]) {
 
 /** Wipe everything and load the starting data. Used by Reset demo and on first run. */
 async function seedAcross(sql: Sql, now = new Date()) {
+  if (copyMode()) throw new Error("Reset demo isn't part of a dedicated copy");
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(4207)`;
     await tx.unsafe(SCHEMA);
@@ -339,9 +341,10 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
   if (!ready.__orchestraReady) {
     ready.__orchestraReady = (async () => {
       try {
-        const [row] = await sql<{ value: string; n: number }[]>`
-          select value, (select count(*)::int from rules) as n from app_meta where key = 'schema_version'`;
-        if (row?.value === SCHEMA_VERSION && row.n > 0) return;
+        const [row] = await sql<{ value: string; n: number; copy: string | null }[]>`
+          select value, (select count(*)::int from rules) as n, (select value from app_meta where key = 'copy_setup') as copy
+          from app_meta where key = 'schema_version'`;
+        if (row?.value === SCHEMA_VERSION && row.n > 0 && (row.copy ?? "") === copyFingerprint()) return;
       } catch {
         // No app_meta table yet (a new database, or one from before it existed): set up below.
       }
@@ -352,8 +355,12 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
         await tx`set local lock_timeout = '20s'`;
         await tx.unsafe(SCHEMA);
         const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from rules`;
-        if (n === 0) await seedInto(tx, new Date());
-        else {
+        // A dedicated copy (lib/copy.ts): its own institution, rules and first-admin invite; never the Demo bank's data.
+        const copy = copyMode();
+        if (copy) await setupCopy(tx as unknown as Sql, copy);
+        await tx`insert into app_meta (key, value) values ('copy_setup', ${copyFingerprint()}) on conflict (key) do update set value = excluded.value`;
+        if (n === 0 && !copy) await seedInto(tx, new Date());
+        else if (n > 0) {
           // Rules added in a new version reach a database seeded before them, for every client; edited values are kept.
           let sort = 0;
           const added: { tenant_id: string; id: string }[] = [];
@@ -670,14 +677,23 @@ async function setRuleMarkets(tx: any) {
 export const seed: typeof seedAcross = (...a) => acrossClients(() => seedAcross(...a));
 
 /** Across all clients (lib/tenant.ts acrossClients): ensureSeeded is how a request's client is found, or sets the database up. */
-export const ensureSeeded: typeof ensureSeededAcross = (...a) => acrossClients(() => ensureSeededAcross(...a));
+export const ensureSeeded: typeof ensureSeededAcross = (...a) => acrossClients(async () => {
+  await ensureSeededAcross(...a);
+  // A dedicated copy reports its figures to the back office at most once an hour, after the response (lib/copyReport.ts).
+  if (copyMode()) void import("./copyReport.ts").then((m) => m.maybeReport(a[0])).catch(() => {});
+});
 
 /**
  * A new client's rules (back office, step 2): the standard rule set with its sample values and per-market values, as the
  * Demo bank starts. Runs across clients (lib/tenant.ts) as setup; does nothing for a client that already has rules.
  */
 export async function seedClientRules(sql: Sql, tenant: string) {
-  await acrossClients(() => sql.begin(async (tx) => {
+  await acrossClients(() => sql.begin(async (tx) => seedRulesInto(tx as unknown as Sql, tenant)));
+}
+
+/** The standard rule set for one client, inside a transaction (nothing when it already has rules). */
+async function seedRulesInto(tx: Sql, tenant: string) {
+  {
     const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from rules where tenant_id = ${tenant}`;
     if (n > 0) return;
     let sort = 0;
@@ -689,5 +705,31 @@ export async function seedClientRules(sql: Sql, tenant: string) {
     for (const o of SEED_OVERRIDES) {
       await tx`insert into rule_overrides (tenant_id, rule_id, market, value, updated_by) values (${tenant}, ${o.rule}, ${o.market}, ${o.value}, 'Standard rule set') on conflict do nothing`;
     }
-  }));
+  }
+}
+
+/** What the copy's settings are, so a change to them (a new invite, its name) is set up on the next start. */
+function copyFingerprint(): string {
+  const c = copyMode();
+  return c ? createHash("sha256").update(JSON.stringify(c)).digest("hex").slice(0, 16) : "";
+}
+
+/**
+ * A dedicated copy's own institution (docs/DEDICATED-COPIES.md, step 1): its row (dedicated), the standard rule set, and
+ * the first-admin invite from its settings while it has no operations admin yet. Runs on every start whose settings
+ * changed; never touches anything already there.
+ */
+async function setupCopy(tx: Sql, c: CopySettings) {
+  await tx`insert into tenants (id, name, kind, hosting, status, markets, created_by)
+    values (${c.id}, ${c.name}, 'bank', 'dedicated', 'onboarding', ${c.markets}, 'Dedicated copy setup')
+    on conflict (id) do update set name = excluded.name, hosting = 'dedicated'`;
+  if (c.markets.length) await tx`update tenants set markets = ${c.markets} where id = ${c.id}`;
+  await seedRulesInto(tx, c.id);
+  if (!c.invite) return;
+  const [admin] = await tx`select 1 from staff_users where tenant_id = ${c.id} and role = 'operations_admin' and password_hash is not null`;
+  if (admin) return;
+  const hash = createHash("sha256").update(c.invite.token).digest("hex");
+  await tx`insert into client_invites (tenant_id, token_hash, name, email, created_by, expires_at)
+    values (${c.id}, ${hash}, ${c.invite.name}, ${c.invite.email}, 'Dedicated copy setup', now() + interval '72 hours')
+    on conflict (token_hash) do nothing`;
 }

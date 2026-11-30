@@ -40,7 +40,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [toast, setToast] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
-  const [service, setService] = useState<{ alexisOn: boolean; outage: string | null; paused?: boolean }>({ alexisOn: true, outage: null });
+  const [service, setService] = useState<{ alexisOn: boolean; outage: string | null; paused?: boolean; copy?: boolean }>({ alexisOn: true, outage: null });
   const [me, setMe] = useState<Me | null>(null);
   // The sidebar folds to its icons; the choice is kept on this device.
   const [collapsed, setCollapsed] = useState(false);
@@ -150,10 +150,12 @@ export default function Frame({ children }: { children: React.ReactNode }) {
                 <li><Link href="/developers" className="tab" title={collapsed ? "API" : undefined} aria-current={path === "/developers" ? "page" : undefined}><Icon name="code" /><span className="tab-label">API</span></Link></li>
               </ul>
             </>}
-            <p className="nav-label">Testing</p>
-            <ul className="nav">
-              <li><a className="tab" href="/customer" target="_blank" rel="noopener" title={collapsed ? "Customer app" : undefined}><Icon name="external" /><span className="tab-label">Customer app</span></a></li>
-            </ul>
+            {!service.copy && <>
+              <p className="nav-label">Testing</p>
+              <ul className="nav">
+                <li><a className="tab" href="/customer" target="_blank" rel="noopener" title={collapsed ? "Customer app" : undefined}><Icon name="external" /><span className="tab-label">Customer app</span></a></li>
+              </ul>
+            </>}
           </nav>
           {me && (
             <div className="me">

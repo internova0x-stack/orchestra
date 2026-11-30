@@ -71,6 +71,13 @@ Roles (one per person):
 
 Phase 2 is complete (Dec 1).
 
+**Pages** (Dec 1, Tomi: "you have all the sections on one page instead of breaking them into separate pages"): the back
+office has a menu and one page per section: Overview (`/back-office`: Issues and Activity), Clients (`/back-office/clients`,
+each client's page opening beside the list), Usage and billing (`/back-office/billing`), Team (`/back-office/team`) and
+Access log (`/back-office/access-log`). `app/back-office/layout.tsx` wraps them in the sign-in and frame
+(`BackOfficeShell` in `app/back-office/parts.tsx`, which holds the sections); the menu shows only the pages a role may open,
+and a page outside the role goes to the first one it may (Finance: Usage and billing). On a phone the menu is a row of tabs.
+
 Then Phase 3 (dedicated copies reporting their figures here).
 
 ## Decisions (Tomi, Dec 1)

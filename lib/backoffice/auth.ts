@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Sql } from "../db.ts";
 import { checkPassword, currentStaff, hashPassword, passwordProblem } from "../auth.ts";
 import { DEMO_TENANT, acrossClients, tenantId } from "../tenant.ts";
+import { isCopy, notInCopy } from "../copy.ts";
 
 // The back office's sign-in (docs/BACK-OFFICE.md, step 1): the Orchestra team's own accounts, separate from the banks'
 // support console. An Orchestra team account is not an account at any bank, and a bank's account can't open the back
@@ -146,6 +147,7 @@ export async function currentOps(sql: Sql, req: Request): Promise<OpsUser | null
 
 /** The signed-in Orchestra team member if their role allows this, or the response to send. Changes must come from this site. */
 export async function requireOps(sql: Sql, req: Request, p: OpsPermission): Promise<OpsUser | Response> {
+  if (isCopy()) return notInCopy(); // the back office lives only on the shared platform
   if (req.method !== "GET" && req.method !== "HEAD") {
     const origin = req.headers.get("origin");
     if (origin && origin !== new URL(req.url).origin) return Response.json({ ok: false, error: "forbidden" }, { status: 403 });
