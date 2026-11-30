@@ -45,9 +45,12 @@ Roles (one per person):
    its hash; a new invite cancels the old). `/invite/{token}` (outside the site password and the console frame) lets them
    choose a password: they become the client's first operations admin, signed in to its console. Found on the way and
    fixed: Reset demo is now only for the Demo bank's own staff (`canFor` in lib/auth.ts); another client's admin had it.
-4. **Activity and performance**: per client and for everyone together, by day and month: conversations, resolved by
-   Alexis, handed to the team, cases waiting and overdue, the time Alexis saved (the same figures the console's dashboard
-   uses).
+4. **Activity and performance** (built Dec 1): `lib/backoffice/activity.ts`, `/api/back-office/activity` and each client's
+   page: per client the same figures as its own console Dashboard (`buildDashboard` from its conversations and its own Time
+   saved rules, worked out inside the client with `withTenant`, so the database wall applies), conversations this month and
+   last, resolved by Alexis and handed to a team, cases open and overdue, time saved, the last 7 days; and the totals for
+   every client together. Figures only; viewing the overview is in the access log. (The figures come from each client's
+   latest 300 conversations, as the Dashboard's do.)
 5. **Issues**: what needs the Orchestra team's attention, per client: AI service errors, Bank Connector checks failing,
    webhooks failing, outage mode or Alexis switched off, cases overdue, the database wall off.
 6. **Usage and billing**: each client's monthly bill and AI cost (the console's Plan and usage, for every client side by

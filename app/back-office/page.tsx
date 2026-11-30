@@ -138,10 +138,11 @@ function Inside({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         </div>
       </header>
       <main className="dev-body">
-        <p className="label">The Orchestra team&apos;s own place to set up clients and watch over them. Each client&apos;s activity, issues and billing arrive in the next steps.</p>
+        <p className="label">The Orchestra team&apos;s own place to set up clients and watch over them. Issues and billing for each client arrive in the next steps.</p>
         {err && <div className="case-error" role="alert">{err}</div>}
         {msg && <div className="label" role="status">{msg}</div>}
 
+        {me.can.clients_view && <Activity />}
         {me.can.clients_view && <Clients canManage={Boolean(me.can.clients_manage)} onChange={load} />}
 
         {me.can.team_manage && (
@@ -234,6 +235,7 @@ function Clients({ canManage, onChange }: { canManage: boolean; onChange: () => 
   const [markets, setMarkets] = useState<Opt[]>([]);
   const [statuses, setStatuses] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<Client | null>(null);
+  const [openAct, setOpenAct] = useState<Act | null>(null);
   const [adding, setAdding] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -248,7 +250,7 @@ function Clients({ canManage, onChange }: { canManage: boolean; onChange: () => 
   async function openClient(id: string) {
     setErr(null);
     const j = await fetch(`/api/back-office/clients/${encodeURIComponent(id)}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
-    if (j.client) { setOpen(j.client); setAdding(false); }
+    if (j.client) { setOpen(j.client); setOpenAct(j.activity ?? null); setAdding(false); }
   }
   async function act(body: object, done: string) {
     if (!open) return;
@@ -272,7 +274,7 @@ function Clients({ canManage, onChange }: { canManage: boolean; onChange: () => 
       {msg && <div className="label" role="status">{msg}</div>}
       {adding && <AddClient kinds={kinds} markets={markets} onCancel={() => setAdding(false)}
         onAdded={async (id, name) => { setAdding(false); setMsg(`${name} added, with the standard rule set. Next: its onboarding.`); await load(); await openClient(id); onChange(); }} />}
-      {open && <ClientPanel c={open} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
+      {open && <ClientPanel c={open} act0={openAct} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
       <div className="bo-wrap">
         <table className="bo-table">
           <thead><tr><th scope="col">Client</th><th scope="col">Kind</th><th scope="col">Markets</th><th scope="col">Status</th><th scope="col">Bank Connector</th><th scope="col">Team</th><th scope="col">Last activity</th></tr></thead>
@@ -346,8 +348,8 @@ function AddClient({ kinds, markets, onCancel, onAdded }: { kinds: Opt[]; market
   );
 }
 
-function ClientPanel({ c, canManage, kindName, statuses, kinds, markets, onClose, act, onReload }: {
-  c: Client; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[];
+function ClientPanel({ c, act0, canManage, kindName, statuses, kinds, markets, onClose, act, onReload }: {
+  c: Client; act0: Act | null; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[];
   onClose: () => void; act: (body: object, done: string) => Promise<void>; onReload: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -393,6 +395,7 @@ function ClientPanel({ c, canManage, kindName, statuses, kinds, markets, onClose
           </div>
         </div>
       )}
+      {!editing && act0 && <ClientFigures a={act0} />}
       {!editing && <Onboarding c={c} canManage={canManage} onLive={onReload} />}
       <p className="label">Customer conversations aren&apos;t shown here. Opening this page is in the access log.</p>
       {canManage && !editing && (
@@ -489,6 +492,78 @@ function Onboarding({ c, canManage, onLive }: { c: Client; canManage: boolean; o
           )}
         </>
       )}
+    </div>
+  );
+}
+
+interface Act {
+  id: string; name: string; status: string; conversations: number; thisMonth: number; lastMonth: number; resolvedByAlexis: number; handedOff: number;
+  resolutionRate: number | null; casesOpen: number; casesOverdue: number; minutesSaved: number; costSaved: number; costUnit: string;
+  days: { day: string; conversations: number; minutesSaved: number }[]; lastActivity: string | null;
+}
+interface Overview {
+  totals: { clients: number; live: number; conversations: number; thisMonth: number; lastMonth: number; resolvedByAlexis: number; handedOff: number; resolutionRate: number | null; casesOpen: number; casesOverdue: number; minutesSaved: number };
+  days: { day: string; conversations: number }[];
+  clients: Act[];
+}
+const hours = (m: number) => (m >= 60 ? `${Math.round((m / 60) * 10) / 10} h` : `${m} min`);
+const pct = (n: number | null) => (n === null ? "—" : `${n}%`);
+const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short" });
+
+/** Step 4: activity and performance for every client and everyone together (figures only). */
+function Activity() {
+  const [o, setO] = useState<Overview | null>(null);
+  useEffect(() => { fetch("/api/back-office/activity", { cache: "no-store" }).then((r) => r.json()).then((j) => j.totals && setO(j)).catch(() => {}); }, []);
+  if (!o) return null;
+  const t = o.totals;
+  const top = Math.max(1, ...o.days.map((d) => d.conversations));
+  return (
+    <>
+      <h3 className="dev-h">Activity</h3>
+      <div className="bo-stats">
+        <div><span className="label">Clients</span><b>{t.clients}</b><span className="label">{t.live} live</span></div>
+        <div><span className="label">Conversations this month</span><b>{t.thisMonth}</b><span className="label">{t.lastMonth} last month</span></div>
+        <div><span className="label">Resolved by Alexis</span><b>{pct(t.resolutionRate)}</b><span className="label">{t.resolvedByAlexis} resolved · {t.handedOff} handed to a team</span></div>
+        <div><span className="label">Cases open</span><b>{t.casesOpen}</b><span className="label">{t.casesOverdue} overdue</span></div>
+        <div><span className="label">Time saved</span><b>{hours(t.minutesSaved)}</b><span className="label">{t.conversations} conversations in all</span></div>
+      </div>
+      <div className="bo-days" aria-label="Conversations each day, last 7 days, every client">
+        {o.days.map((d) => (
+          <div key={d.day} className="bo-day" title={`${d.day}: ${d.conversations}`}>
+            <span className="bo-bar" style={{ height: `${Math.round((d.conversations / top) * 48)}px` }} />
+            <span className="label">{dayName(d.day)}</span>
+          </div>
+        ))}
+      </div>
+      <div className="bo-wrap">
+        <table className="bo-table">
+          <thead><tr><th scope="col">Client</th><th scope="col">This month</th><th scope="col">Resolved by Alexis</th><th scope="col">Handed to a team</th><th scope="col">Cases open</th><th scope="col">Overdue</th><th scope="col">Time saved</th></tr></thead>
+          <tbody>
+            {o.clients.map((c) => (
+              <tr key={c.id}>
+                <td>{c.name}</td><td>{c.thisMonth}</td><td>{pct(c.resolutionRate)} ({c.resolvedByAlexis})</td><td>{c.handedOff}</td>
+                <td>{c.casesOpen}</td><td>{c.casesOverdue ? <span className="tag tag-declined">{c.casesOverdue}</span> : 0}</td><td>{hours(c.minutesSaved)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="label">The same figures as each client&apos;s own Dashboard, from its conversations and its own handling times. No conversation is shown here.</p>
+    </>
+  );
+}
+
+function ClientFigures({ a }: { a: Act }) {
+  return (
+    <div className="bo-onb">
+      <h4 className="int-lbl">Activity</h4>
+      <dl className="summary">
+        <div><dt>Conversations</dt><dd>{a.thisMonth} this month · {a.lastMonth} last month · {a.conversations} in all</dd></div>
+        <div><dt>Resolved by Alexis</dt><dd>{pct(a.resolutionRate)} ({a.resolvedByAlexis} resolved, {a.handedOff} handed to their team)</dd></div>
+        <div><dt>Cases</dt><dd>{a.casesOpen} open · {a.casesOverdue} overdue</dd></div>
+        <div><dt>Time saved</dt><dd>{hours(a.minutesSaved)} (about {a.costUnit}{a.costSaved.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} at their staff cost)</dd></div>
+        <div><dt>Last 7 days</dt><dd>{a.days.map((d) => `${dayName(d.day)} ${d.conversations}`).join(" · ")}</dd></div>
+      </dl>
     </div>
   );
 }

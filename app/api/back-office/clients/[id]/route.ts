@@ -2,6 +2,7 @@ import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { requireOps } from "@/lib/backoffice/auth.ts";
 import { clientPage, editClient, pauseClient, resumeClient } from "@/lib/backoffice/clients.ts";
+import { activityFor } from "@/lib/backoffice/activity.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
@@ -16,7 +17,8 @@ async function handleGET(req: Request, { params }: { params: Promise<{ id: strin
   const me = await requireOps(sql, req, "clients_view");
   if (me instanceof Response) return me;
   const c = await clientPage(sql, me, id);
-  return c ? Response.json({ client: c }, { headers: { "Cache-Control": "no-store" } }) : Response.json({ error: "not_found" }, { status: 404 });
+  if (!c) return Response.json({ error: "not_found" }, { status: 404 });
+  return Response.json({ client: c, activity: await activityFor(sql, c) }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /** Edit, pause (with a reason) or resume a client (Owners and Admins). */

@@ -975,3 +975,9 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .bo-checklist li.done .bo-tick { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-line); }
 .bo-how { display: block; }
 .bo-link-code { word-break: break-all; }
+.bo-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); }
+.bo-stats > div { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--edge); border-radius: var(--radius-md); }
+.bo-stats b { font: 700 24px/32px var(--font-heading); }
+.bo-days { display: flex; align-items: flex-end; gap: var(--space-3); height: 72px; }
+.bo-day { display: grid; justify-items: center; gap: var(--space-1); }
+.bo-bar { width: 24px; min-height: 2px; background: var(--brand-accent); border-radius: 3px 3px 0 0; }

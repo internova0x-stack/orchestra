@@ -102,11 +102,11 @@ test("back office clients: add with the standard rule set, open (logged), edit, 
   const support = { ...owner, id: "o-sup", name: "Sade Support", role: "support" as const };
   try {
     assert.equal(cl.idFrom("North Bank plc!"), "north-bank-plc");
-    assert.match((await cl.addClient(sql!, owner, { name: "North Bank plc", kind: "bank", markets: ["UK", "XX"] })).error!, /Unknown market: XX/);
-    assert.match((await cl.addClient(sql!, owner, { name: "North Bank plc", kind: "bank", markets: [] })).error!, /at least one market/);
+    assert.match(((await cl.addClient(sql!, owner, { name: "North Bank plc", kind: "bank", markets: ["UK", "XX"] })) as { error?: string }).error!, /Unknown market: XX/);
+    assert.match(((await cl.addClient(sql!, owner, { name: "North Bank plc", kind: "bank", markets: [] })) as { error?: string }).error!, /at least one market/);
     const added = await cl.addClient(sql!, owner, { name: "North Bank plc", kind: "bank", markets: ["UK", "NG"], plan: "Pilot" });
     assert.deepEqual(added, { ok: true, id: "north-bank-plc" });
-    assert.match((await cl.addClient(sql!, owner, { name: "North Bank plc", kind: "bank", markets: ["UK"] })).error!, /already exists/);
+    assert.match(((await cl.addClient(sql!, owner, { name: "North Bank plc", kind: "bank", markets: ["UK"] })) as { error?: string }).error!, /already exists/);
     // The standard rule set, with its sample values (not the demo bank's edits) and its market values.
     await raw!`update rules set value = '2000' where tenant_id = 'demo' and id = 'recall_cap_usd'`;
     const [{ n }] = await raw!`select count(*)::int as n from rules where tenant_id = 'north-bank-plc'`;
@@ -257,6 +257,52 @@ test("onboarding: the checklist from the client's records, the one-use first-adm
     for (const a of ["sent the first-admin invite", "first admin accepted the invite", "ticked rules reviewed", "made a client live"]) assert.ok(actions.includes(a), a);
   } finally {
     for (const t of ["bank_connectors", "api_keys", "conversations", "staff_sessions", "staff_users", "audit_log", "client_invites", "client_onboarding", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
+    await raw!`delete from ops_access_log where tenant_id = ${T}`;
+    await raw!`delete from tenants where id = ${T}`;
+    await seed(raw!, new Date());
+  }
+});
+
+// Step 4 (Dec 1): activity and performance.
+test("activity: each client's figures match its own Dashboard and never mix; the overview adds them up; viewing is logged", { skip }, async () => {
+  const cl = await import("../lib/backoffice/clients.ts");
+  const act = await import("../lib/backoffice/activity.ts");
+  const { dashboard } = await import("../lib/dashboard.ts");
+  const { withTenant } = await import("../lib/tenant.ts");
+  const { randomUUID } = await import("node:crypto");
+  await seed(raw!, new Date());
+  const owner = { id: "o-test", name: "Tomi Owner", email: "tomi@orchestra.example", role: "owner" as const, must_change: false };
+  const T = "north-bank";
+  const msgs = raw!.json([{ role: "user", content: "Where is my payout?" }, { role: "assistant", content: [{ type: "text", text: "Let me check." }] }] as never);
+  try {
+    assert.ok((await cl.addClient(sql!, owner, { name: "North Bank", kind: "bank", markets: ["UK"] })).ok);
+    // Two demo conversations (one handed off, overdue) and three at North Bank.
+    const d1 = randomUUID();
+    await raw!`insert into conversations (id, messages, last_activity, created_at) values (${d1}, ${msgs}, now() - interval '1 hour', now() - interval '1 hour'), (${randomUUID()}, ${msgs}, now() - interval '2 hours', now() - interval '2 hours')`;
+    await raw!`insert into escalations (reference, conversation_id, urgency, trigger, summary, overdue_at) values ('ESC-D1', ${d1}, 'high', 'records_missing_or_contradictory', '{}', now())`;
+    for (let i = 0; i < 3; i++) await raw!`insert into conversations (tenant_id, id, messages, last_activity, created_at) values (${T}, ${randomUUID()}, ${msgs}, now() - interval '30 minutes', now() - interval '30 minutes')`;
+
+    const clients = await cl.listClients(sql!);
+    const demo = await act.activityFor(sql!, clients.find((c) => c.id === "demo")!);
+    const north = await act.activityFor(sql!, clients.find((c) => c.id === T)!);
+    // The same figures as each client's own console Dashboard.
+    const own = await dashboard(sql!);
+    assert.deepEqual([demo.conversations, demo.resolvedByAlexis, demo.handedOff, demo.minutesSaved], [own.totals.conversations, own.totals.resolvedByAlexis, own.totals.handedOff, own.totals.minutesSaved]);
+    const ownNorth = await withTenant(T, () => dashboard(sql!));
+    assert.equal(north.conversations, ownNorth.totals.conversations);
+    assert.deepEqual([demo.conversations, north.conversations, north.thisMonth], [2, 3, 3]);
+    assert.deepEqual([demo.casesOpen, demo.casesOverdue, north.casesOpen], [1, 1, 0]);
+
+    // The overview adds every client up, and viewing it is logged.
+    const o = await act.activityOverview(sql!, owner);
+    assert.equal(o.totals.conversations, 5);
+    assert.equal(o.totals.casesOverdue, 1);
+    assert.equal(o.days.at(-1)!.conversations, o.clients.reduce((n, c) => n + c.days.at(-1)!.conversations, 0));
+    assert.ok(!JSON.stringify(o).includes("Where is my payout"), "figures only, never a conversation");
+    const [log] = await raw!`select action from ops_access_log order by id desc limit 1`;
+    assert.equal(log.action, "viewed activity for every client");
+  } finally {
+    for (const t of ["conversations", "escalations", "audit_log", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
     await raw!`delete from ops_access_log where tenant_id = ${T}`;
     await raw!`delete from tenants where id = ${T}`;
     await seed(raw!, new Date());

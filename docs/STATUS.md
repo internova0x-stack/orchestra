@@ -617,6 +617,16 @@ Demo bank; it is now only for the Demo bank's own staff. Checked: a new test (15
 institution resumed, its invite created, accepted in a separate browser, its admin in North Bank's own console with the Bank
 Connector "not connected", the link refused a second time, the checklist updated).
 
+## Back office, step 4: activity and performance (Dec 1)
+
+The back office now opens on Activity: for every institution together, the clients (and how many are live), conversations
+this month and last, the share resolved by Alexis and how many were handed to a team, cases open and overdue, time saved,
+and a bar for each of the last 7 days; then a row per institution. Each institution's page shows its own figures too. They
+are exactly the figures its own console Dashboard shows (the test checks they match), worked out inside that institution so
+the database wall applies, and never include a conversation. Viewing the overview is in the access log. Checked: a new test
+(158 pass), the build, and in a browser. One older test (policy upload, Select all) failed once and passed when run again:
+it looks intermittent and is unrelated to this change; to watch.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),
