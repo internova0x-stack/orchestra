@@ -334,7 +334,8 @@ test("actions are each client's own: one per record within a client, invisible a
   await sql!`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, markets)
     select 'northbank', id, category, name, kind, origin, value, unit, source_url, sort, markets from rules where tenant_id = 'demo'`;
   const now = new Date();
-  // Until step 4 gives North Bank its own Bank Connector, both clients read the simulated bank here.
+  // North Bank's own Bank Connector (step 4): a stand-in bank server serving the same sample records over HTTP.
+  const stop = await northBankServer();
   const as = (tenant: string) => withTenant(tenant, async () => {
     const conv = await createConversation(sql!, randomUUID(), "ada");
     await sql!`update conversations set verified_user_id = 'ada', verified_at = ${now} where id = ${conv.id}`;
@@ -374,6 +375,7 @@ test("actions are each client's own: one per record within a client, invisible a
     await watch(sql!, { conversationId: null, holderId: "brightline", userId: "ada", kind: "recall", reference: "SAME-REF", label: "x", status: "requested" });
     assert.equal((await sql!`select count(*)::int as n from case_watches where reference = 'SAME-REF'`)[0].n, 2);
   } finally {
+    await stop();
     for (const t of ["case_watches", "outbox", "proofs", "recalls", "disputes", "escalations", "conversations", "audit_log", "rules"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
     await sql!`delete from tenants where id = 'northbank'`;
     await seed(sql!, new Date());
@@ -519,6 +521,105 @@ test("AI usage and the bill are each client's own; retention runs on each client
     for (const t of ["ai_usage", "audit_log", "rules"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
     await sql!`delete from app_meta where key = 'retention_ran_at:northbank'`;
     await sql!`delete from tenants where id = 'northbank'`;
+    await seed(sql!, new Date());
+  }
+});
+
+/** A stand-in for North Bank's own bank (the reference implementation over HTTP), stored as its Bank Connector. */
+async function northBankServer(): Promise<() => Promise<void>> {
+  const http = await import("node:http");
+  const { simulatedBank } = await import("../lib/bank/simulated.ts");
+  const { serveBank } = await import("../lib/bank/serve.ts");
+  const { sealCreds } = await import("../lib/crm/credentials.ts");
+  const { forgetBankCache } = await import("../lib/bank/clientBank.ts");
+  const KEY = "north-bank-test-key";
+  const server = http.createServer(async (req, res) => {
+    let raw = "";
+    for await (const c of req) raw += c;
+    const url = new URL(req.url!, "http://x");
+    if (req.headers.authorization !== `Bearer ${KEY}`) { res.writeHead(401).end("{}"); return; }
+    const path = url.pathname.replace(/^\/v1\//, "").split("/").filter(Boolean).map(decodeURIComponent);
+    const out = await serveBank(simulatedBank(sql!), req.method!, path, url.searchParams, raw ? JSON.parse(raw) : null, (req.headers["idempotency-key"] as string) ?? null);
+    res.writeHead(out.status, { "Content-Type": "application/json" }).end(JSON.stringify(out.body));
+  });
+  await new Promise<void>((r) => server.listen(0, r));
+  const port = (server.address() as { port: number }).port;
+  await sql!`insert into bank_connectors (tenant_id, base_url, key_sealed, key_last4, connected_by)
+    values ('northbank', ${`http://127.0.0.1:${port}/v1`}, ${sealCreds({ key: KEY })}, ${KEY.slice(-4)}, 'test')
+    on conflict (tenant_id) do update set base_url = excluded.base_url, key_sealed = excluded.key_sealed`;
+  forgetBankCache();
+  return async () => {
+    await sql!`delete from bank_connectors where tenant_id = 'northbank'`;
+    forgetBankCache();
+    await new Promise<void>((r) => server.close(() => r()));
+  };
+}
+
+// Step 4 (Dec 1): each client's own Bank Connector.
+test("each client's own Bank Connector: checked before it's stored, key sealed; no connector, no bank; the demo keeps the simulated bank", { skip }, async () => {
+  const cb = await import("../lib/bank/clientBank.ts");
+  const { bank } = await import("../lib/bank/index.ts");
+  const { runTool } = await import("../lib/tools.ts");
+  const { createConversation, verifiedUser } = await import("../lib/session.ts");
+  const { randomUUID } = await import("node:crypto");
+  await seed(sql!, new Date());
+  await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
+  await sql!`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, markets)
+    select 'northbank', id, category, name, kind, origin, value, unit, source_url, sort, markets from rules where tenant_id = 'demo'`;
+  cb.forgetBankCache();
+  try {
+    // Not connected: North Bank never sees the simulated bank's invented records.
+    assert.equal((await withTenant("northbank", () => cb.bankView(sql!))).source, "none");
+    await assert.rejects(withTenant("northbank", () => bank(sql!).getUser("ada")), /No Bank Connector/);
+    assert.equal((await cb.bankView(sql!)).source, "simulated", "the demo bank keeps the simulated bank");
+    assert.equal((await bank(sql!).getUser("ada"))?.full_name, "Ada Okafor");
+
+    // Connecting: a public https address only, and the key is checked before anything is stored.
+    const seen: string[] = [];
+    const stub = (status: number) => (async (url: URL | string, init?: RequestInit) => { seen.push(`${String(url)} ${(init?.headers as Record<string, string>).Authorization}`); return new Response("{}", { status }); }) as typeof fetch;
+    const connect = (url: string, key: string, status = 404) => withTenant("northbank", () => cb.connectBank(sql!, "Nadia North", { url, key }, stub(status)));
+    assert.match((await connect("http://bank.north.example/v1", "k".repeat(20))).error!, /https/);
+    assert.match((await connect("https://10.0.0.5/v1", "k".repeat(20))).error!, /public/);
+    assert.match((await connect("https://bank.north.example/v1", "short")).error!, /API key/);
+    assert.match((await connect("https://bank.north.example/v1", "north-secret-key-0001", 401)).error!, /refused the API key/);
+    assert.equal((await sql!`select count(*)::int as n from bank_connectors`)[0].n, 0, "nothing stored after a failed check");
+    const ok = await connect("https://bank.north.example/v1/", "north-secret-key-0001");
+    assert.deepEqual(ok, { ok: true, host: "bank.north.example" });
+    assert.match(seen.at(-1)!, /^https:\/\/bank\.north\.example\/v1\/users\/orchestra-connection-check Bearer north-secret-key-0001$/);
+    const [row] = await sql!`select tenant_id, base_url, key_sealed, key_last4 from bank_connectors`;
+    assert.deepEqual([row.tenant_id, row.base_url, row.key_last4], ["northbank", "https://bank.north.example/v1", "0001"]);
+    assert.ok(!String(row.key_sealed).includes("north-secret-key"), "the key is stored sealed");
+    const view = await withTenant("northbank", () => cb.bankView(sql!));
+    assert.equal(view.source, "client");
+    assert.ok(!JSON.stringify(view).includes("north-secret-key"), "the key never goes back to the browser");
+    assert.equal((await cb.bankView(sql!)).source, "simulated", "North Bank's connector is North Bank's alone");
+    assert.ok((await withTenant("northbank", () => cb.disconnectBank(sql!, "Nadia North"))).ok);
+    assert.equal((await sql!`select count(*)::int as n from bank_connectors`)[0].n, 0);
+
+    // Connected for real (a stand-in bank server): Alexis's tools read North Bank's bank, and Orchestra's own records
+    // for its payouts no longer need the simulated bank's tables.
+    const stop = await northBankServer();
+    try {
+      const now = new Date();
+      const tool = await withTenant("northbank", async () => {
+        const conv = await createConversation(sql!, randomUUID(), null);
+        await sql!`update conversations set verified_user_id = 'ada', verified_at = ${now} where id = ${conv.id}`;
+        const c = { ...conv, verified_user_id: "ada", verified_at: now, last_activity: now };
+        const user = await verifiedUser(sql!, c, now);
+        return (name: string, input: unknown) => withTenant("northbank", () => runTool(name, input, { sql: sql!, conv: c, user, now, toolUseId: randomUUID(), emit: () => {} } as Parameters<typeof runTool>[2]));
+      });
+      const status = await tool("get_transfer_status", { recipient: "Lumen Print" }) as { ok: boolean; data: unknown };
+      assert.ok(status.ok, JSON.stringify(status));
+      assert.match(JSON.stringify(status.data), /PO-88190/);
+      await sql!`insert into recalls (tenant_id, reference, transfer_id, business_id, user_id, amount, currency, status)
+        values ('northbank', 'REC-N9', 'NB-PAYOUT-1', 'nb-business', 'nb-user', 10, 'USD', 'requested')`;
+    } finally {
+      await stop();
+    }
+  } finally {
+    for (const t of ["bank_connectors", "recalls", "conversations", "audit_log", "rules"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
+    await sql!`delete from tenants where id = 'northbank'`;
+    cb.forgetBankCache();
     await seed(sql!, new Date());
   }
 });

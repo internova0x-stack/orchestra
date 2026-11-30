@@ -57,8 +57,14 @@ systems behind their Bank Connector.
      conversations. All 31 client tables are now scoped; what still looks across clients is only what finds a request's
      client (sign-in, sessions, login attempts, first setup, API keys, widget key, email inbound secret, connector
      webhook token, email form link) and the schema upgrade (new rules reach every client).
-4. **Per-client Bank Connector:** each client's address and key stored encrypted (not in Vercel), the simulated bank
-   only for the demo client.
+4. **Per-client Bank Connector** (built Dec 1): `bank_connectors` (one row per client: base address, the key sealed with
+   AES-256-GCM, last 4, who connected it, last check), set on the API page → Bank Connector (operations and IT admins:
+   a public https address only, checked with one harmless read before it's stored; Check the connection; Disconnect).
+   `bank(sql)` (lib/bank/clientBank.ts `lazyBank`) works out the current client's bank on each call: its own connector;
+   for the demo client only, otherwise BANK_API_URL + BANK_API_KEY, otherwise the simulated bank; any other client
+   without a connector is refused ("not connected"), never shown the simulated bank. Orchestra's own records no longer
+   have database links to the simulated bank's tables (24 dropped). Still to come for real clients: names in Messages
+   and the proof download read the customer from the simulated bank's tables (they come back empty for a real client).
 5. **A second wall in the database:** row-level security on every client table, set per transaction, so a query that
    forgets its client finds nothing; plus a test that scans the code for client tables queried without a client.
 6. **The demo stays the demo:** Reset demo resets only the demo client.

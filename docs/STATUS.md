@@ -535,6 +535,20 @@ key, the support email's address, a helpdesk's webhook address, the email form l
 (149 pass; twelve two-client tests in all), the build, and the built app (Plan and usage, Dashboard, Messages and Cases,
 retention recorded for the demo client). Next: step 4, each client's own Bank Connector.
 
+## Clients on one platform, step 4: each client's own Bank Connector (Dec 1)
+
+Each institution connects its own bank on the API page (Bank Connector → "Connect your bank"): its technical team gives
+the base address of their Bank Connector API and a key; Orchestra checks them with one harmless lookup before saving,
+stores the key encrypted and only ever shows its last 4. "Check the connection" and "Disconnect" are there too, and a
+failing check shows the connector as needing attention. Alexis then reads and acts through that bank only. An institution
+that hasn't connected its bank is refused plainly ("not connected"); it never sees the simulated bank's invented records.
+The demo bank is unchanged: the simulated bank (or Vercel's settings, if set). Orchestra's own records (recalls, cases…)
+no longer depend on the simulated bank's tables. Checked: a new test (connect checks: https only, public addresses only,
+a refused key stores nothing, the key sealed and never sent back; not connected is refused; Alexis's tools reading another
+bank through its own connector), 150 pass, the build, and in a browser (the panel, and an unreachable address refused with
+a plain message). Still to come for real clients: customer names in Messages and the proof download read the simulated
+bank. Next: step 5, the second wall in the database.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

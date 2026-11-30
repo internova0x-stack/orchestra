@@ -908,6 +908,30 @@ do $$ begin
   end if;
 end $$;
 create unique index if not exists crm_connectors_webhook_token on crm_connectors (webhook_token);
+-- Step 4, each client's own Bank Connector (Dec 1): its address and key (sealed, lib/bank/clientBank.ts).
+create table if not exists bank_connectors (
+  tenant_id text primary key references tenants(id),
+  base_url text not null,
+  key_sealed text not null,
+  key_last4 text not null,
+  connected_by text not null,
+  connected_at timestamptz not null default now(),
+  last_ok_at timestamptz,
+  last_error text,
+  last_error_at timestamptz
+);
+-- Orchestra's own records no longer point at the simulated bank's tables (a real client's payouts, cards and customers
+-- live in its own systems). Reset demo still clears both together.
+do $$ declare r record; begin
+  for r in select c.conrelid::regclass::text as t, c.conname from pg_constraint c
+    where c.contype = 'f' and c.confrelid::regclass::text in
+      ('businesses','business_users','transfers','transactions','payments','fees','cards','loans')
+      and c.conrelid::regclass::text in ('card_replacements','case_watches','claim_drafts','conversations','deferral_requests',
+        'disputes','escalations','outbox','proofs','recalls','reversals','waivers')
+  loop
+    execute format('alter table %I drop constraint %I', r.t, r.conname);
+  end loop;
+end $$;
 
 `;
 

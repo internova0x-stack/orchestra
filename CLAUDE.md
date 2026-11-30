@@ -97,7 +97,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   elsewhere) → `rules.markets` (set on every upgrade); the Rules screen with a market chosen leaves out other markets' rules
   and empty categories (`hidden` count); Alexis's tools still read every rule.
 - Clients on one platform (Tomi, Dec 1: shared platform, dedicated copies as an enterprise feature; plan and steps in
-  `docs/MULTI-TENANCY.md`): steps 1 to 3 built: `tenants` ("demo" = Demo bank), `tenant_id` (default 'demo') on the 31
+  `docs/MULTI-TENANCY.md`): steps 1 to 4 built: `tenants` ("demo" = Demo bank), `tenant_id` (default 'demo') on the 31
   tables Orchestra keeps, `lib/tenant.ts` (`withTenant`, `tenantId`; every route handler is
   `export const POST = tenantRequest(handlePOST)`, a test checks; `useTenant` names the client in currentStaff/signIn,
   checkApiKey, liveWidget, inboundSecretOk, webhookTokenOk, conversationForLink). Step 3 (scope every query) is built
@@ -164,7 +164,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
 - Bank Connector API (`lib/bank/`): tools reach every bank record and action (customer, contact, payouts, incoming
   payments, verification, balances, fees, restrictions, cards, card transactions, payments and timelines, loans,
   merchant payouts and holds, bills, USSD) through `bank(sql)`, never with their own SQL for those records; Orchestra's
-  own case records (disputes, reversals, deferrals, waivers, recalls, escalations) stay local; `BANK_API_URL` + `BANK_API_KEY` switch to a real bank; `/api/bank/v1` is the reference
+  own case records (disputes, reversals, deferrals, waivers, recalls, escalations) stay local; each client's own connector (API page → Bank Connector, `bank_connectors`, key sealed; `lib/bank/clientBank.ts`), and for the demo client only `BANK_API_URL` + `BANK_API_KEY`, else the simulated bank; a client without one is refused; `/api/bank/v1` is the reference
   implementation; `public/openapi/bank-connector-v1.yaml` is the contract (a test keeps it in step with the server).
   API page: `/developers`.
 - Orchestra API (`lib/api/`, `/api/v1`, `public/openapi/orchestra-api-v1.yaml`): Channel API (`channel.ts`), Events API
