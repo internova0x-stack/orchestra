@@ -84,4 +84,5 @@ systems behind their Bank Connector.
 
 Phase 1 is complete (Dec 1).
 
-Then Phase 2 (the back office) and Phase 3 (dedicated copies reporting to it).
+Then Phase 2 (the back office; previewed in `docs/BACK-OFFICE.md`, waiting for Tomi's agreement) and Phase 3 (dedicated
+copies reporting to it).
