@@ -80,3 +80,25 @@ test("rules by market: every market-specific rule exists; the Rules screen leave
   assert.ok(us.some((r) => r.id === "limits_standard") && !ng.some((r) => r.id === "limits_standard"));
   assert.ok(ng.some((r) => r.category === "USSD and agents") && us.some((r) => r.id === "settle_swift") && ng.some((r) => r.id === "settle_swift"), "routes everyone can use stay");
 });
+
+test("routing page: every category with its team, an example and the team's people; a change applies to the next case", { skip }, async () => {
+  const { routingView, routeRuleId } = await import("../lib/routing.ts");
+  const { proposeChange } = await import("../lib/ruleChanges.ts");
+  await seed(sql!, new Date());
+  await sql!`update staff_users set teams = '{"Customer support","Payments team"}' where id = 'ife'`;
+  const v = await routingView(sql!);
+  const disputes = v.categories.find((c) => c.category === "Transactions and disputes")!;
+  assert.equal(disputes.team, "Cards team");
+  assert.match(disputes.example!, /failed card payment/);
+  // A supervisor sends it to a new Payments team member's team; an agent's change waits.
+  const bayo = (await staffUser(sql!, "bayo"))!;
+  const ife = (await staffUser(sql!, "ife"))!;
+  assert.equal((await proposeChange(sql!, { ruleId: routeRuleId("Transactions and disputes"), market: null, value: "Payments team", staff: bayo, source: "Routing page" })).ok, true);
+  const after = (await routingView(sql!)).categories.find((c) => c.category === "Transactions and disputes")!;
+  assert.equal(after.team, "Payments team");
+  assert.ok(after.members.includes("Ife Adeyemi"));
+  assert.equal((await proposeChange(sql!, { ruleId: routeRuleId("Merchant payouts"), market: null, value: "Settlements team", staff: ife, source: "Routing page" })).ok, true);
+  const waiting = (await routingView(sql!)).categories.find((c) => c.category === "Merchant payouts")!;
+  assert.equal(waiting.team, "Merchant team");
+  assert.equal(waiting.pending?.team, "Settlements team");
+});

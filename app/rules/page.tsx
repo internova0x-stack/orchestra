@@ -551,7 +551,8 @@ export default function RulesPage() {
       setMarkets(json.markets ?? []);
       if (!res.ok) { setProblem("The database isn't connected yet."); setRules([]); return; }
       setProblem(null);
-      setRules(json.rules);
+      // Routing has its own page, and its two case-handling switches sit on the Cases screen (Nov 30).
+      setRules((json.rules ?? []).filter((r: Rule) => r.category !== "Routing"));
       setHidden(json.hidden ?? 0);
       setPending(json.pending ?? []);
     } catch {

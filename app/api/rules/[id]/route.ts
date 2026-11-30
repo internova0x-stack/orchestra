@@ -23,13 +23,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
  */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const body = (await req.json().catch(() => null)) as { value?: unknown; market?: unknown; staffId?: string } | null;
+  const body = (await req.json().catch(() => null)) as { value?: unknown; market?: unknown; staffId?: string; source?: unknown } | null;
   if (body?.value !== null && typeof body?.value !== "string") return Response.json({ ok: false, error: "A value is needed." }, { status: 400 });
   if (!process.env.DATABASE_URL) return Response.json({ ok: false, error: "The database isn't connected." }, { status: 503 });
   const sql = db();
   const staff = await requirePermission(sql, req, "rules_propose");
   if (staff instanceof Response) return staff;
   const market = MARKETS.some((m) => m.id === body.market) ? (body.market as Market) : null;
-  const out = await proposeChange(sql, { ruleId: id, market, value: body.value as string | null, staff });
+  // Changes made on the Routing page or the Cases screen say so in the history (Nov 30).
+  const source = body.source === "Routing page" || body.source === "Cases screen" ? body.source : undefined;
+  const out = await proposeChange(sql, { ruleId: id, market, value: body.value as string | null, staff, source });
   return Response.json(out, { status: out.ok ? 200 : 400 });
 }

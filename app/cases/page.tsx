@@ -122,6 +122,21 @@ export default function StaffPage() {
   const [myTeams, setMyTeams] = useState<string[]>([]);
   const [members, setMembers] = useState<{ id: string; name: string; teams: string[]; open: number }[]>([]);
   const teamsPicked = useRef(false);
+  // How the team works cases (Nov 30): two Routing switches, changed here through the rules' change workflow.
+  const [switches, setSwitches] = useState<{ route_auto_assign: boolean; route_overdue_raise: boolean } | null>(null);
+  const [perms, setPerms] = useState<string[]>([]);
+  const [switchNote, setSwitchNote] = useState<string | null>(null);
+  async function setSwitch(id: "route_auto_assign" | "route_overdue_raise", on: boolean) {
+    setSwitchNote(null);
+    const before = switches;
+    // Show the change at once (a supervisor's applies now); put it back if the server refuses it or it waits for approval.
+    if (switches) setSwitches({ ...switches, [id]: on });
+    const r = await fetch(`/api/rules/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: on ? "on" : "off", source: "Cases screen" }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) { setSwitches(before); setSwitchNote(j.error ?? "That didn't go through."); return; }
+    setSwitchNote(perms.includes("rules_approve") ? "Saved: it applies to the next case." : "Your change is waiting for a supervisor's approval.");
+    load();
+  }
   const [view, setView] = useState<"open" | "mine" | "unassigned" | "overdue" | "all">("open");
   const [reply, setReply] = useState("");
   const [replyMsg, setReplyMsg] = useState<string | null>(null);
@@ -131,7 +146,7 @@ export default function StaffPage() {
   // Read-only roles (compliance, operations) see everything but can't act on conversations or cases (lib/auth.ts).
   const canAct = Boolean(staff && (staff.role === "support_agent" || staff.role === "supervisor"));
   useEffect(() => {
-    fetch("/api/staff/users", { cache: "no-store" }).then((r) => r.json()).then((j) => { setStaffList(j.staff ?? []); setStaffId(j.staff?.[0]?.id ?? ""); }).catch(() => {});
+    fetch("/api/staff/users", { cache: "no-store" }).then((r) => r.json()).then((j) => { setStaffList(j.staff ?? []); setStaffId(j.staff?.[0]?.id ?? ""); setPerms(j.permissions ?? []); }).catch(() => {});
   }, []);
 
   const load = useCallback(async () => {
@@ -143,6 +158,7 @@ export default function StaffPage() {
       setCases(json.cases);
       setTeams(json.teams ?? []);
       setMembers(json.members ?? []);
+      setSwitches(json.switches ?? null);
       setMyTeams(json.myTeams ?? []);
       if (!teamsPicked.current) { teamsPicked.current = true; if ((json.myTeams ?? []).length) setTeamFilter("mine"); }
     } catch {
@@ -277,6 +293,20 @@ export default function StaffPage() {
             </select>
           </label>
         </div>
+        {switches && (
+          <details className="cases-switches">
+            <summary className="label">How cases are handled</summary>
+            <label className="cases-switch">
+              <input type="checkbox" checked={switches.route_auto_assign} disabled={!perms.includes("rules_propose")} onChange={(e) => setSwitch("route_auto_assign", e.target.checked)} />
+              <span><b>Share each new case out</b> to the member of its team with the fewest open cases. Off: cases wait for someone to pick them up.</span>
+            </label>
+            <label className="cases-switch">
+              <input type="checkbox" checked={switches.route_overdue_raise} disabled={!perms.includes("rules_propose")} onChange={(e) => setSwitch("route_overdue_raise", e.target.checked)} />
+              <span><b>Raise a case&apos;s urgency</b> one step when it passes its response target with nobody on it.</span>
+            </label>
+            {switchNote && <span className="label" role="status">{switchNote}</span>}
+          </details>
+        )}
         <div className="case-list">
           {problem && <div className="empty">{problem}</div>}
           {cases === null && <div className="empty">Loading cases…</div>}

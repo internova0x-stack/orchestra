@@ -435,3 +435,12 @@ airtime, the NIP route and the naira caps are hidden (37 rules), and the screen 
 goes (payout routes, SWIFT, fees) and caps in currencies any customer may hold stay in every market. All markets shows
 everything. Checked: a new test (135 pass) and in a browser (Nigeria 25 categories, the United States 22).
 
+## Routing page (Nov 30, Tomi: "build with switches on cases")
+
+Routing is its own item in the sidebar: one row per category of issue (with an example of what falls in it), the team it
+goes to (a dropdown of the teams, plus "New team…"), and the people in that team. A supervisor's or operations admin's
+change applies to the next case; a support agent's waits, and can be approved or declined on the same row. The Rules
+screen no longer lists Routing. The two switches about how the team works cases (share each new case out; raise urgency
+when overdue) are on the Cases screen under "How cases are handled". Checked: a new test (136 pass) and in a browser
+(Merchant payouts sent to a new Settlements team; the switch saved from Cases; Routing gone from Rules).
+

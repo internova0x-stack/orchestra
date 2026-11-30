@@ -150,3 +150,51 @@ export async function flagOverdue(sql: Sql, now = new Date()): Promise<string[]>
   }
   return flagged;
 }
+
+// ---------------------------------------------------------------- the Routing page (Tomi, Nov 30)
+// Its own console page: which team each category of issue goes to. The two switches about how the team works cases
+// (route_auto_assign, route_overdue_raise) live on the Cases screen. Changes go through the rules' change workflow
+// (proposeChange): a supervisor's or admin's goes live, anyone else's waits for approval.
+
+/** A plain example of what falls into each category, for the Routing page. */
+export const CATEGORY_EXAMPLES: Record<string, string> = {
+  "Account access": "locked out, a password reset",
+  "Airtime and bills": "airtime or a bill paid but not delivered",
+  Balances: "a balance that looks wrong",
+  Cards: "a lost, frozen or replacement card",
+  "Checkout payments": "paid a merchant, nothing arrived",
+  Complaint: "a formal complaint",
+  "Failed payments and reversals": "a failed payment still debited, a reversal",
+  "Fees and limits": "a fee disputed, a limit to change",
+  "Fraud and scams": "a scam in progress, a charge they didn't make",
+  "General question": "how something works",
+  "Incoming payments": "a payment to them that hasn't arrived",
+  Loans: "a payoff quote, a deferral",
+  "Merchant payouts": "a delayed settlement, a held payout",
+  "Payment tracing": "tracing a payment across banks",
+  Payouts: "a late or failed payout, a recall",
+  "Transactions and disputes": "a failed card payment, a double charge",
+  "USSD and agent banking": "a USSD debit, an agent deposit",
+  "Verification (KYC)": "documents rejected, a review taking long",
+};
+
+export async function routingView(sql: Sql) {
+  const rows = await sql<{ id: string; value: string }[]>`select id, value from rules where id in ${sql(ALL_CATEGORIES.map(routeRuleId))}`;
+  const value = new Map(rows.map((r) => [r.id, r.value.trim()]));
+  const pending = await sql<{ id: number; rule_id: string; new_value: string; changed_by: string }[]>`
+    select id, rule_id, new_value, changed_by from rule_changes where status = 'pending' and market is null and rule_id in ${sql(ALL_CATEGORIES.map(routeRuleId))}`;
+  const people = await members(sql);
+  return {
+    categories: ALL_CATEGORIES.filter((c) => value.has(routeRuleId(c))).map((category) => {
+      const rule = routeRuleId(category);
+      const team = value.get(rule) || DEFAULT_TEAM;
+      const p = pending.find((x) => x.rule_id === rule);
+      return {
+        category, rule, team, example: CATEGORY_EXAMPLES[category] ?? null,
+        members: people.filter((m) => m.teams.includes(team)).map((m) => m.name),
+        pending: p ? { id: p.id, team: p.new_value, by: p.changed_by } : null,
+      };
+    }),
+    teams: await teams(sql),
+  };
+}

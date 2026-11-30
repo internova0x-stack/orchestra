@@ -931,3 +931,20 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .team-teams-btn { width: 100%; min-height: 32px; text-align: left; padding: var(--space-1) var(--space-2); border: 1px solid var(--edge-strong); border-radius: var(--radius-md); background: var(--surface-sunk); color: var(--text-1); font: inherit; font-size: var(--size-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .team-teams-pop { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 240px; display: grid; gap: var(--space-2); padding: var(--space-3); background: var(--surface-panel); border: 1px solid var(--edge-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); }
 .team-check { display: flex; align-items: center; gap: var(--space-2); font-size: var(--size-sm); min-height: 28px; }
+
+/* ---------- Routing (Nov 30): which team each category of issue goes to ---------- */
+.routing-page { padding: var(--space-6) var(--space-8); display: grid; gap: var(--space-4); max-width: 1100px; }
+.routing-lead { max-width: 80ch; }
+.routing-panel { overflow-x: auto; }
+.routing-table { width: 100%; min-width: 620px; }
+.routing-table th, .routing-table td { text-align: left; vertical-align: top; }
+.routing-cat { font-weight: 600; }
+.routing-select { min-width: 220px; min-height: 36px; padding: 0 var(--space-2); border-radius: var(--radius-md); border: 1px solid var(--edge-strong); background: var(--surface-sunk); color: var(--text-1); }
+.routing-new { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.routing-pending { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
+.cases-switches { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--edge); }
+.cases-switch { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--size-sm); }
+.cases-switch input { margin-top: 3px; }
+@media (max-width: 760px) { .routing-page { padding: var(--space-4); } }
+.dash-table.routing-table th, .dash-table.routing-table td, .dash-table.routing-table thead th:not(:first-child) { text-align: left; }
+.dash-table.routing-table td:nth-child(2) { width: 280px; }
