@@ -36,10 +36,15 @@ Roles (one per person):
    the standard rule set, `seedClientRules`); edit; pause with a reason (its Alexis stops answering and every message waits
    for its own team, `operations()` in lib/agent.ts; its console shows "Orchestra has paused this institution") and resume
    to the status it had. `/api/status` now reads the signed-in person's institution.
-3. **Onboarding**: a checklist per client worked out from what it has done (Bank Connector connected and checked, rules
-   reviewed, team invited, a channel connected, a test conversation, go live), and the first-admin invite: a one-use link,
-   valid for 72 hours, that lets the bank's first operations admin choose their password. Their rules start from the
-   standard rule set.
+3. **Onboarding** (built Dec 1): on each client's page (`lib/backoffice/onboarding.ts`,
+   `/api/back-office/clients/{id}/onboarding`) a checklist worked out from the client's own records: first admin signed in,
+   Bank Connector connected with its last check working (the simulated bank counts for the demo), rules reviewed (ticked by
+   the Orchestra team, `client_onboarding`, or done when the client changes a rule), team invited (2+ active accounts), a
+   channel set up (website chat or support email live, or an API key), a test conversation. Go live needs every item. The
+   first-admin invite is a one-use link for a named person, valid 72 hours, shown once to copy (`client_invites` keeps only
+   its hash; a new invite cancels the old). `/invite/{token}` (outside the site password and the console frame) lets them
+   choose a password: they become the client's first operations admin, signed in to its console. Found on the way and
+   fixed: Reset demo is now only for the Demo bank's own staff (`canFor` in lib/auth.ts); another client's admin had it.
 4. **Activity and performance**: per client and for everyone together, by day and month: conversations, resolved by
    Alexis, handed to the team, cases waiting and overdue, the time Alexis saved (the same figures the console's dashboard
    uses).

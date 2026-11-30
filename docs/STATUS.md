@@ -604,6 +604,19 @@ log) except one: only an Owner can make someone an Owner or change, switch off o
 this). Anyone who had the Onboarding role became an Admin automatically. Checked: a new test (156 pass), the build, and
 through the app (an Admin opened clients, the team and the access log, and was refused switching off the Owner).
 
+## Back office, step 3: onboarding (Dec 1)
+
+Each client's page in the back office now has its onboarding checklist, worked out from the client's own records: first
+admin signed in, Bank Connector connected and working, rules reviewed (the Orchestra team ticks this, or it is done when
+the client changes a rule), team invited, a channel set up, a test conversation. "Go live" works once every item is done.
+The first-admin invite: enter their name and work email, and the back office shows a one-use link, valid for 72 hours, to
+copy and send; opening it, they choose a password and arrive in their own institution's console as its first operations
+admin. A new invite replaces an unused one; a used, expired or replaced link explains itself. Every step is in the access
+log. Found on the way and fixed: another institution's operations admin could see and press Reset demo, which resets the
+Demo bank; it is now only for the Demo bank's own staff. Checked: a new test (157 pass), the build, and in a browser (an
+institution resumed, its invite created, accepted in a separate browser, its admin in North Bank's own console with the Bank
+Connector "not connected", the link refused a second time, the checklist updated).
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

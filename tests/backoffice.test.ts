@@ -195,3 +195,70 @@ test("back office Admin: every right except making someone an Owner or changing 
     await raw!`delete from ops_users`;
   }
 });
+
+// Step 3 (Dec 1): onboarding.
+test("onboarding: the checklist from the client's records, the one-use first-admin invite, and go live", { skip }, async () => {
+  const cl = await import("../lib/backoffice/clients.ts");
+  const ob = await import("../lib/backoffice/onboarding.ts");
+  const auth = await import("../lib/auth.ts");
+  const { randomUUID } = await import("node:crypto");
+  await seed(raw!, new Date());
+  const owner = { id: "o-test", name: "Tomi Owner", email: "tomi@orchestra.example", role: "owner" as const, must_change: false };
+  const T = "north-bank";
+  try {
+    assert.ok((await cl.addClient(sql!, owner, { name: "North Bank", kind: "bank", markets: ["UK"] })).ok);
+    let c = await ob.checklist(sql!, T);
+    assert.deepEqual(c.items.map((i) => i.done), [false, false, false, false, false, false]);
+    assert.match((await ob.goLive(sql!, owner, T)).error!, /Not ready yet: First admin signed in/);
+
+    // The invite: an email already in use is refused; a new invite replaces the old one; only its hash is kept.
+    await raw!`update staff_users set email = 'zainab@yourbank.example' where id = 'zainab'`;
+    assert.match((await ob.createInvite(sql!, owner, T, { name: "Zed", email: "zainab@yourbank.example" })).error!, /already has a console account/);
+    const first = await ob.createInvite(sql!, owner, T, { name: "Nadia North", email: "nadia@north.example" });
+    const second = await ob.createInvite(sql!, owner, T, { name: "Nadia North", email: "nadia@north.example" });
+    assert.ok(first.ok && second.ok);
+    const tok = (p: string) => p.replace("/invite/", "");
+    assert.equal(await ob.inviteFor(sql!, tok((first as { path: string }).path)), null, "replaced");
+    const t2 = tok((second as { path: string }).path);
+    assert.equal((await ob.inviteFor(sql!, t2))?.client, "North Bank");
+    assert.equal((await raw!`select count(*)::int as n from client_invites where token_hash = ${t2}`)[0].n, 0, "the link itself isn't stored");
+    c = await ob.checklist(sql!, T);
+    assert.match(c.items[0].detail!, /Invite sent to nadia@north.example/);
+
+    // Accepting: a weak password is refused; then the first operations admin of North Bank, signed in to its console.
+    assert.match((await ob.acceptInvite(sql!, t2, "short", null)).error!, /10 characters/);
+    const ok = await ob.acceptInvite(sql!, t2, "north-admin-1", null);
+    assert.ok(ok.ok && ok.token);
+    const staff = await auth.currentStaff(sql!, new Request("https://orc.example/", { headers: { cookie: `${auth.SESSION_COOKIE}=${ok.token}` } }));
+    assert.deepEqual([staff?.name, staff?.role, staff?.tenant], ["Nadia North", "operations_admin", T]);
+    assert.equal((await ob.acceptInvite(sql!, t2, "north-admin-1", null)).ok, false, "one use only");
+    // Another institution's operations admin can't reset the demo (Reset demo is the Demo bank's own), nor see the button.
+    const reset = await auth.requirePermission(sql!, new Request("https://orc.example/api/reset", { method: "POST", headers: { cookie: `${auth.SESSION_COOKIE}=${ok.token}`, origin: "https://orc.example" } }), "demo_reset");
+    assert.ok(reset instanceof Response && reset.status === 403);
+    assert.equal(auth.canFor({ role: "operations_admin", tenant: T }, "demo_reset"), false);
+    assert.equal(auth.canFor({ role: "operations_admin", tenant: "demo" }, "demo_reset"), true);
+
+    // The rest of the checklist, from North Bank's own records.
+    await ob.markRulesReviewed(sql!, owner, T, true);
+    await raw!`insert into staff_users (tenant_id, id, name, email, role) values (${T}, 'u-nb2', 'Ned North', 'ned@north.example', 'support_agent')`;
+    await raw!`insert into api_keys (tenant_id, id, name, prefix, hash, created_by) values (${T}, 'nbkey001', 'North CRM', 'orc_nbkey001_…', 'x', 'Nadia')`;
+    await raw!`insert into conversations (tenant_id, id, messages) values (${T}, ${randomUUID()}, '[{"role":"user","content":"hi"}]')`;
+    c = await ob.checklist(sql!, T);
+    assert.deepEqual(c.items.filter((i) => !i.done).map((i) => i.id), ["bank"]);
+    await raw!`insert into bank_connectors (tenant_id, base_url, key_sealed, key_last4, connected_by, last_ok_at) values (${T}, 'https://bank.north.example/v1', 'x', '0001', 'Nadia', now())`;
+    c = await ob.checklist(sql!, T);
+    assert.equal(c.ready, true);
+    assert.deepEqual(await ob.goLive(sql!, owner, T), { ok: true });
+    assert.equal((await raw!`select status from tenants where id = ${T}`)[0].status, "live");
+    assert.equal((await ob.goLive(sql!, owner, T)).ok, false, "already live");
+    // The demo bank's checklist counts the simulated bank as its Bank Connector.
+    assert.equal((await ob.checklist(sql!, "demo")).items.find((i) => i.id === "bank")!.done, true);
+    const actions = (await raw!`select action from ops_access_log where tenant_id = ${T}`).map((r) => r.action);
+    for (const a of ["sent the first-admin invite", "first admin accepted the invite", "ticked rules reviewed", "made a client live"]) assert.ok(actions.includes(a), a);
+  } finally {
+    for (const t of ["bank_connectors", "api_keys", "conversations", "staff_sessions", "staff_users", "audit_log", "client_invites", "client_onboarding", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
+    await raw!`delete from ops_access_log where tenant_id = ${T}`;
+    await raw!`delete from tenants where id = ${T}`;
+    await seed(raw!, new Date());
+  }
+});

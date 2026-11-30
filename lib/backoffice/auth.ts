@@ -14,7 +14,7 @@ export const OPS_ROLES = ["owner", "admin", "support", "finance"] as const;
 export type OpsRole = (typeof OPS_ROLES)[number];
 export const OPS_ROLE_NAME: Record<OpsRole, string> = { owner: "Owner", admin: "Admin", support: "Support", finance: "Finance" };
 export const OPS_ROLE_ABOUT: Record<OpsRole, string> = {
-  owner: "Everything, including adding Orchestra team members and reading the access log.",
+  owner: "Everything, and the only role that can make someone an Owner or change an Owner's account.",
   admin: "Everything an Owner does (clients, onboarding, usage and billing, the Orchestra team, the access log), except making someone an Owner or changing an Owner's account.",
   support: "Reads figures and issues for every client; changes nothing.",
   finance: "Reads usage and billing for every client.",

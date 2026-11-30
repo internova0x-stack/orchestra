@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { Sql } from "./db.ts";
-import { tenantId, useTenant, acrossClients } from "./tenant.ts";
+import { DEMO_TENANT, tenantId, useTenant, acrossClients } from "./tenant.ts";
 
 // Console sign-in and roles (Tomi, Nov 23: "build the roles and log in"). Each member of the bank's team has their
 // own account (email and password) and one role; what they can see and do follows the role, checked on the server
@@ -49,6 +49,8 @@ export const PERMISSIONS = {
 } satisfies Record<string, Role[]>;
 export type Permission = keyof typeof PERMISSIONS;
 export const can = (role: Role, p: Permission) => (PERMISSIONS[p] as readonly Role[]).includes(role);
+/** What a signed-in person may do: their role's permissions; Reset demo only for the Demo bank's own staff (it resets the demo). */
+export const canFor = (s: { role: Role; tenant?: string }, p: Permission) => can(s.role, p) && (p !== "demo_reset" || (s.tenant ?? DEMO_TENANT) === DEMO_TENANT);
 
 export interface Staff { id: string; name: string; email: string | null; role: Role; must_change: boolean; /** The client the account belongs to (docs/MULTI-TENANCY.md). */ tenant?: string }
 
@@ -173,7 +175,7 @@ export async function requirePermission(sql: Sql, req: Request, p: Permission): 
   const s = await currentStaff(sql, req);
   if (!s) return Response.json({ ok: false, error: "sign_in", message: "Sign in to the console first." }, { status: 401 });
   if (s.must_change && p !== "rules_view") return Response.json({ ok: false, error: "change_password", message: "Choose a new password first (your account page)." }, { status: 403 });
-  if (!can(s.role, p)) return Response.json({ ok: false, error: "not_allowed", message: `Your role (${ROLE_NAME[s.role]}) doesn't include this.` }, { status: 403 });
+  if (!canFor(s, p)) return Response.json({ ok: false, error: "not_allowed", message: `Your role (${ROLE_NAME[s.role]}) doesn't include this.` }, { status: 403 });
   return s;
 }
 

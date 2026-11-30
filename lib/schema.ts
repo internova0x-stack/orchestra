@@ -942,6 +942,27 @@ do $$ declare t text; begin
     end if;
   end loop;
 end $$;
+-- Back office step 3, onboarding (Dec 1): the one-use first-admin invite (only its hash is kept) and the checklist items
+-- the Orchestra team ticks by hand. Created before the wall below so it covers them from the first run.
+create table if not exists client_invites (
+  id bigserial primary key,
+  tenant_id text not null references tenants(id) on delete cascade,
+  token_hash text not null unique,
+  name text not null,
+  email text not null,
+  created_by text not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  cancelled_at timestamptz
+);
+create table if not exists client_onboarding (
+  tenant_id text not null references tenants(id) on delete cascade,
+  item text not null,
+  done_by text not null,
+  done_at timestamptz not null default now(),
+  primary key (tenant_id, item)
+);
 -- Step 5, the second wall (Dec 1; lib/wall.ts): the role the app's queries run as sees only the current client's rows.
 -- Each part may be refused by a host that doesn't allow it; the wall then stays off and the app works as before.
 do $$ begin

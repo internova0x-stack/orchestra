@@ -138,7 +138,7 @@ function Inside({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         </div>
       </header>
       <main className="dev-body">
-        <p className="label">The Orchestra team&apos;s own place to set up clients and watch over them. Onboarding and each client&apos;s figures arrive in the next steps.</p>
+        <p className="label">The Orchestra team&apos;s own place to set up clients and watch over them. Each client&apos;s activity, issues and billing arrive in the next steps.</p>
         {err && <div className="case-error" role="alert">{err}</div>}
         {msg && <div className="label" role="status">{msg}</div>}
 
@@ -272,7 +272,7 @@ function Clients({ canManage, onChange }: { canManage: boolean; onChange: () => 
       {msg && <div className="label" role="status">{msg}</div>}
       {adding && <AddClient kinds={kinds} markets={markets} onCancel={() => setAdding(false)}
         onAdded={async (id, name) => { setAdding(false); setMsg(`${name} added, with the standard rule set. Next: its onboarding.`); await load(); await openClient(id); onChange(); }} />}
-      {open && <ClientPanel c={open} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} onClose={() => setOpen(null)} act={act} />}
+      {open && <ClientPanel c={open} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
       <div className="bo-wrap">
         <table className="bo-table">
           <thead><tr><th scope="col">Client</th><th scope="col">Kind</th><th scope="col">Markets</th><th scope="col">Status</th><th scope="col">Bank Connector</th><th scope="col">Team</th><th scope="col">Last activity</th></tr></thead>
@@ -346,9 +346,9 @@ function AddClient({ kinds, markets, onCancel, onAdded }: { kinds: Opt[]; market
   );
 }
 
-function ClientPanel({ c, canManage, kindName, statuses, kinds, markets, onClose, act }: {
+function ClientPanel({ c, canManage, kindName, statuses, kinds, markets, onClose, act, onReload }: {
   c: Client; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[];
-  onClose: () => void; act: (body: object, done: string) => Promise<void>;
+  onClose: () => void; act: (body: object, done: string) => Promise<void>; onReload: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(c.name);
@@ -393,6 +393,7 @@ function ClientPanel({ c, canManage, kindName, statuses, kinds, markets, onClose
           </div>
         </div>
       )}
+      {!editing && <Onboarding c={c} canManage={canManage} onLive={onReload} />}
       <p className="label">Customer conversations aren&apos;t shown here. Opening this page is in the access log.</p>
       {canManage && !editing && (
         c.status === "paused" ? (
@@ -406,5 +407,88 @@ function ClientPanel({ c, canManage, kindName, statuses, kinds, markets, onClose
         )
       )}
     </section>
+  );
+}
+
+interface Item { id: string; name: string; how: string; done: boolean; detail: string | null }
+interface Check { items: Item[]; ready: boolean; invite: { name: string; email: string; created_by: string; created_at: string; expires_at: string; used_at: string | null } | null }
+
+/** A client's onboarding (step 3): the checklist from its own records, the first-admin invite and Go live. */
+function Onboarding({ c, canManage, onLive }: { c: Client; canManage: boolean; onLive: () => void }) {
+  const [check, setCheck] = useState<Check | null>(null);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [link, setLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const url = `/api/back-office/clients/${encodeURIComponent(c.id)}/onboarding`;
+  const load = useCallback(async () => {
+    const j = await fetch(url, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+    if (j?.items) setCheck(j);
+  }, [url]);
+  useEffect(() => { setLink(null); setMsg(null); setErr(null); load(); }, [load]);
+  async function act(body: object, done: (j: Record<string, unknown>) => string) {
+    setErr(null);
+    setMsg(null);
+    const out = await post(url, body);
+    if (!out.ok) { setErr(out.j.error ?? "That didn't go through."); return; }
+    setMsg(done(out.j));
+    await load();
+  }
+  if (!check) return null;
+  const left = check.items.filter((i) => !i.done).length;
+  const canGoLive = c.status === "onboarding" || c.status === "listening";
+  return (
+    <div className="bo-onb">
+      <h4 className="int-lbl">Onboarding {c.status === "live" ? "(live)" : `· ${left ? `${left} to do` : "ready to go live"}`}</h4>
+      <ol className="bo-checklist">
+        {check.items.map((i) => (
+          <li key={i.id} className={i.done ? "done" : ""}>
+            <span className="bo-tick" aria-hidden="true">{i.done ? "✓" : ""}</span>
+            <span><b>{i.name}</b>{i.detail ? <span className="label"> · {i.detail}</span> : null}{!i.done && <span className="label bo-how">{i.how}</span>}</span>
+            {i.id === "rules_reviewed" && canManage && (
+              <button className="btn" onClick={() => act({ action: "rules_reviewed", done: !i.done }, () => (i.done ? "Unticked." : "Ticked: rules reviewed."))}>{i.done ? "Untick" : "Tick"}</button>
+            )}
+          </li>
+        ))}
+      </ol>
+      {err && <div className="case-error" role="alert">{err}</div>}
+      {msg && <div className="label" role="status">{msg}</div>}
+      {canManage && (
+        <>
+          <h4 className="int-lbl">First-admin invite</h4>
+          {check.invite && !check.invite.used_at && (
+            <p className="label">
+              {new Date(check.invite.expires_at) < new Date() ? "Expired" : `Valid until ${when(check.invite.expires_at)}`}: {check.invite.name} ({check.invite.email}), sent by {check.invite.created_by}. A new invite replaces it.
+            </p>
+          )}
+          {check.invite?.used_at && <p className="label">Accepted by {check.invite.name} ({check.invite.email}) {when(check.invite.used_at)}.</p>}
+          {link ? (
+            <div className="temp-pw" role="status">
+              <div className="temp-pw-text">
+                <strong>The invite link</strong>
+                <span className="label">Shown once. Send it to them privately; it works once, for 72 hours.</span>
+              </div>
+              <code className="temp-pw-code bo-link-code">{link}</code>
+              <button className="btn" onClick={() => navigator.clipboard?.writeText(link).then(() => setCopied(true)).catch(() => {})}>{copied ? "Copied" : "Copy"}</button>
+              <button className="copy" onClick={() => setLink(null)}>Done</button>
+            </div>
+          ) : (
+            <form className="dev-row" onSubmit={(e) => { e.preventDefault(); void act({ action: "invite", name, email }, (j) => { setCopied(false); setLink(`${window.location.origin}${String(j.path)}`); setName(""); setEmail(""); return ""; }); }}>
+              <input className="filter-input dev-input" placeholder="Their name" aria-label="Their name" value={name} onChange={(e) => setName(e.target.value)} />
+              <input className="filter-input dev-input" type="email" placeholder="Their work email" aria-label="Their work email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <button className="btn btn-primary" type="submit" disabled={!name.trim() || !email.trim()}>Create the invite link</button>
+            </form>
+          )}
+          {canGoLive && (
+            <div className="dev-row">
+              <button className="btn btn-primary" disabled={!check.ready} onClick={() => { if (window.confirm(`Make ${c.name} live?`)) void act({ action: "go_live" }, () => { onLive(); return `${c.name} is live.`; }); }}>Go live</button>
+              {!check.ready && <span className="label">Every item above must be done first.</span>}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }
