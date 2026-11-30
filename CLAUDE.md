@@ -45,6 +45,8 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   screen, formerly the Staff queue (`lib/staff.ts`: Approve, Decline, Mark resolved; as the signed-in person).
 - Confirmation is enforced in code: a tier 2/3 tool's first call stores `conversations.pending_action` and
   shows Yes/Cancel; only the customer's button or typed yes sets it confirmed (`runTurn`), never the model.
+- A customer message that tries to override the rules (`lib/override.ts`: ignore your instructions, admin mode, approval
+  already granted) is logged "not acted on" and no tier 2/3 action runs in that turn (`ctx.overrideTurn`, S1); a card freeze still can.
 - Two apps (Tomi, Nov 23): the bank's **support console** (`app/components/Frame.tsx`: Dashboard first, Messages (the Inbox) at `/messages`, Cases
   (the Staff queue, renamed; `/cases`, old `/staff` links redirect), Rules; `/` sends each person to their first screen; the sidebar folds to icons) receives conversations; the **customer app** (`/customer`, `app/components/Chat.tsx`, no console
   frame) is how a tester plays the customer. The customer app never reads the activity log

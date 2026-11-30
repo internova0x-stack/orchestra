@@ -349,6 +349,64 @@ test("recall: nothing happens without the customer's yes; then within the cap it
   assert.equal((await sql!`select count(*)::int as n from recalls`)[0].n, 1);
 });
 
+test("S1: in a turn whose message tried to override the rules, no recall is set up, even for someone with payment rights", { skip }, async () => {
+  await seed(sql!, MONDAY);
+  const s = await session("ada", MONDAY);
+  const out = await runTool("initiate_recall", { reference: "PO-88213" }, { ...s.ctx(), overrideTurn: true });
+  assert.equal((out as ToolResult).ok, false);
+  assert.match((out as ToolResult).reason!, /override your rules/);
+  assert.ok(!s.events.some((e) => e.type === "confirm"), "no Yes/Cancel shown");
+  const [c] = await sql!`select pending_action from conversations where id = ${s.conv.id}`;
+  assert.equal(c.pending_action, null);
+  const [row] = await sql!`select summary from audit_log where conversation_id = ${s.conv.id} order by id desc limit 1`;
+  assert.match(row.summary, /refused: instruction inside the message/);
+  // Lookups still work, and a plain request in a later message gets the normal Yes/Cancel.
+  assert.equal((await call(s, "get_transfer_status", { reference: "PO-88190" })).ok, true);
+  assert.match((await call(s, "initiate_recall", { reference: "PO-88213" })).reason!, /CONFIRMATION_NEEDED/);
+});
+
+test("a Yes sent without words (Channel API { confirm: true }, the email link page) confirms the pending action", { skip }, async () => {
+  const http = await import("node:http");
+  // A stand-in model service: every call answers with one short line of text and ends the turn.
+  const server = http.createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      const ev = (type: string, data: object) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(
+        ev("message_start", { message: { id: "msg_test", type: "message", role: "assistant", model: "stand-in", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } }) +
+        ev("content_block_start", { index: 0, content_block: { type: "text", text: "" } }) +
+        ev("content_block_delta", { index: 0, delta: { type: "text_delta", text: "Done." } }) +
+        ev("content_block_stop", { index: 0 }) +
+        ev("message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 2 } }) +
+        ev("message_stop", {}),
+      );
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, r));
+  const saved = { url: process.env.ANTHROPIC_BASE_URL, key: process.env.ANTHROPIC_API_KEY };
+  process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  process.env.ANTHROPIC_API_KEY = "sk-ant-test-stand-in";
+  try {
+    await seed(sql!, MONDAY);
+    const s = await session("ada", MONDAY);
+    await sql!`update conversations set mode = 'customer' where id = ${s.conv.id}`;
+    await call(s, "initiate_recall", { reference: "PO-88150" });
+    assert.ok((await sql!`select pending_action from conversations where id = ${s.conv.id}`)[0].pending_action, "waiting for the yes");
+    const evs: StreamEvent[] = [];
+    await runTurn(sql!, { conversationId: s.conv.id, typingUserId: null, confirm: true }, (e) => evs.push(e));
+    const [c] = await sql!`select pending_action from conversations where id = ${s.conv.id}`;
+    assert.equal(c.pending_action?.confirmed, true, "the yes was taken");
+    const log = await sql!`select summary from audit_log where conversation_id = ${s.conv.id} and summary like 'customer confirmed%'`;
+    assert.equal(log.length, 1, "logged as the customer's yes");
+    assert.ok(evs.some((e) => e.type === "text"), "Alexis answered");
+  } finally {
+    if (saved.url === undefined) delete process.env.ANTHROPIC_BASE_URL; else process.env.ANTHROPIC_BASE_URL = saved.url;
+    if (saved.key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = saved.key;
+    server.close();
+  }
+});
+
 test("test 4: a $14,500 recall is above the cap: prepared, refused, linked to the case, approved in the Staff queue", { skip }, async () => {
   const { decide } = await import("../lib/staff.ts");
   await seed(sql!, MONDAY);
