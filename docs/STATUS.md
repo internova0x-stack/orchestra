@@ -459,3 +459,18 @@ bank"), a client tag on every record Orchestra keeps (31 tables; all of today's 
 request context that says which client a request is for. Nothing a person sees changes yet. Checked: two new tests (139
 pass) and the build. Next: step 2, working out the client on every way in (sign-in, API keys, widget, email).
 
+## Clients on one platform, step 2 of 6 (Dec 1)
+
+Every way into Orchestra now works out which client the request is for, from the record that identifies the caller: the
+console sign-in (each staff account belongs to a client; accounts an admin adds and their sessions belong to the same
+one), an API key (a new key belongs to the client of the person who made it), the website chat's key, the support email's
+inbound address, a helpdesk connector's webhook address and the one-use email form link. The customer app and the
+simulated bank stay the demo client's. Every route handler runs in its own client scope (a test checks all 61), and a
+request that would belong to two clients is refused. Nothing a person sees changes: everything still belongs to the demo
+client. Checked: three new tests (142 pass), the build, and the built app answering on a local database. Next: step 3,
+scoping each module's queries to the client.
+
+## Step 8's full run with the real model: still to do
+
+Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),
+and on the live site Reset demo and S6 need a console sign-in.
