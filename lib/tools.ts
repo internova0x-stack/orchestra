@@ -29,7 +29,7 @@ import { dataKindOf } from "./dataAccess.ts";
 import { setCustomerCountry } from "./tools/country.ts";
 import { checkPaymentEvidence, checkTransferStatus, getCheckoutPayment, refundCheckoutPayment, resendMerchantNotification } from "./tools/checkout.ts";
 import { freezeCard, getCard, orderReplacement, unfreezeCard, changeCardSettings } from "./tools/cards.ts";
-import { routeCase } from "./routing.ts";
+import { autoAssign, routeCase } from "./routing.ts";
 import { listTransactions, openDispute } from "./tools/transactions.ts";
 import { findPayments, getReversalStatus, requestReversal } from "./tools/payments.ts";
 import { getAccountLimits, waiveFee } from "./tools/fees.ts";
@@ -263,6 +263,7 @@ const escalateToHuman = {
       values (${reference}, ${ctx.conv.id}, ${ctx.user?.business_id ?? null}, ${ctx.user?.id ?? null}, ${urgency},
               ${input.trigger}, ${sql.json(summary)}, ${due.at}, ${action ? sql.json(action) : null}, ${route.team})`;
     await audit(ctx, { kind: "handoff", tool: "escalate_to_human", summary: `escalate_to_human · ${reference} · ${urgency} · to ${route.team}`, input, result: summary });
+    await autoAssign(sql, reference, route.team, rules);
     await emitEvent(sql, "case.created", { reference, conversation_id: ctx.conv.id, urgency, team: route.team, category: route.category, trigger: input.trigger, respond_by: due.at.toISOString(), customer: ctx.user ? { user_id: ctx.user.id, holder_id: ctx.user.business_id } : null, summary, action });
     if (ctx.user) {
       await watch(sql, { conversationId: ctx.conv.id, holderId: ctx.user.business_id, userId: ctx.user.id, kind: "case", reference, label: `case with our team (${TRIGGERS[input.trigger].label.toLowerCase()})`, status: "open", expectedBy: due.at });

@@ -47,7 +47,54 @@ async function log(sql: Sql, conversationId: string | null, staff: string, summa
     values (${conversationId}, ${`routing-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`}, 'handoff', 'routing', ${summary}, ${staff})`;
 }
 
-export type RoutingError = "not_found" | "closed" | "unknown_team" | "already_assigned";
+export type RoutingError = "not_found" | "closed" | "unknown_team" | "already_assigned" | "not_a_member";
+
+// Team members (Tomi, Nov 30). Each account belongs to one or more teams (staff_users.teams, set on the Team page).
+// People who can work cases (support agents and supervisors) are a team's members. A supervisor can assign a case
+// to a named person, and the rule route_auto_assign shares each new case out to the member of its team with the fewest
+// open cases (the one who was given a case longest ago breaks a tie).
+
+export interface Member { id: string; name: string; role: string; teams: string[]; open: number }
+
+/** Everyone who can work cases, with their teams and how many open cases they hold. */
+export async function members(sql: Sql): Promise<Member[]> {
+  return sql<Member[]>`
+    select u.id, u.name, u.role, u.teams,
+      (select count(*)::int from escalations e where e.status = 'open' and e.assigned_to = u.name) as open
+    from staff_users u where u.active and u.role in ('support_agent','supervisor') order by u.name`;
+}
+
+/** A new case, shared out to its team's member with the fewest open cases when the institution switches that on. */
+export async function autoAssign(sql: Sql, reference: string, team: string, rules: Rules): Promise<string | null> {
+  if (!rules.on("route_auto_assign")) return null;
+  const [m] = await sql<{ name: string }[]>`
+    select u.name from staff_users u
+    where u.active and u.role in ('support_agent','supervisor') and ${team} = any(u.teams)
+    order by (select count(*) from escalations e where e.status = 'open' and e.assigned_to = u.name),
+      (select max(e.assigned_at) from escalations e where e.assigned_to = u.name) asc nulls first, u.name
+    limit 1`;
+  if (!m) return null;
+  const done = await sql`update escalations set assigned_to = ${m.name}, assigned_at = now() where reference = ${reference} and assigned_to is null returning conversation_id`;
+  if (!done.length) return null;
+  await log(sql, (done[0] as { conversation_id: string | null }).conversation_id, "Routing", `${reference} shared out to ${m.name} (${team}): fewest open cases`);
+  await emitEvent(sql, "case.updated", { reference, status: "open", assigned_to: m.name, team });
+  return m.name;
+}
+
+/** A supervisor gives an open case to a named person who can work cases (a member of its team or not). */
+export async function assignTo(sql: Sql, reference: string, staffId: string, by: StaffUser): Promise<RoutingError | null> {
+  const [who] = await sql<{ name: string }[]>`select name from staff_users where id = ${staffId} and active and role in ('support_agent','supervisor')`;
+  if (!who) return "not_a_member";
+  const [c] = await sql<{ conversation_id: string | null; status: string; assigned_to: string | null }[]>`
+    select conversation_id, status, assigned_to from escalations where reference = ${reference}`;
+  if (!c) return "not_found";
+  if (c.status !== "open") return "closed";
+  if (c.assigned_to === who.name) return null;
+  await sql`update escalations set assigned_to = ${who.name}, assigned_at = now() where reference = ${reference}`;
+  await log(sql, c.conversation_id, by.name, `${reference} assigned to ${who.name} by ${by.name}${c.assigned_to ? ` (was ${c.assigned_to})` : ""}`);
+  await emitEvent(sql, "case.updated", { reference, status: "open", assigned_to: who.name, assigned_by: by.name });
+  return null;
+}
 
 /** A member of the team picks the case up: it's theirs, and it's no longer at risk of going overdue unattended. */
 export async function pickUp(sql: Sql, reference: string, staff: StaffUser): Promise<RoutingError | null> {

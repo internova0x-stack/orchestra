@@ -2,7 +2,7 @@ import { applyRetention } from "@/lib/privacy.ts";
 import { requirePermission } from "@/lib/auth.ts";
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
-import { flagOverdue, teams } from "@/lib/routing.ts";
+import { flagOverdue, members, teams } from "@/lib/routing.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,5 +22,6 @@ export async function GET(req: Request) {
       e.team, e.assigned_to, e.respond_by, e.overdue_at is not null as overdue
     from escalations e left join businesses b on b.id = e.business_id
     order by (e.status = 'open') desc, (e.status = 'open' and e.overdue_at is not null and e.assigned_to is null) desc, e.created_at desc limit 100`;
-  return Response.json({ cases, teams: await teams(sql) }, { headers: { "Cache-Control": "no-store" } });
+  const [me] = await sql<{ teams: string[] }[]>`select teams from staff_users where id = ${viewer.id}`;
+  return Response.json({ cases, teams: await teams(sql), members: await members(sql), myTeams: me?.teams ?? [] }, { headers: { "Cache-Control": "no-store" } });
 }

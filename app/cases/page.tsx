@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { UrgencyChip, StatusChip } from "../components/Chat";
 import { RESET_EVENT } from "../components/events";
 import DraftButton from "../components/DraftButton";
@@ -118,6 +118,10 @@ export default function StaffPage() {
   const [show, setShow] = useState<"summary" | "claim" | "reply" | "assist" | "transcript" | "activity">("summary");
   const [teams, setTeams] = useState<string[]>([]);
   const [teamFilter, setTeamFilter] = useState("all");
+  // Team members (Nov 30): the signed-in person's teams open first; supervisors can assign a case to a named person.
+  const [myTeams, setMyTeams] = useState<string[]>([]);
+  const [members, setMembers] = useState<{ id: string; name: string; teams: string[]; open: number }[]>([]);
+  const teamsPicked = useRef(false);
   const [view, setView] = useState<"open" | "mine" | "unassigned" | "overdue" | "all">("open");
   const [reply, setReply] = useState("");
   const [replyMsg, setReplyMsg] = useState<string | null>(null);
@@ -138,6 +142,9 @@ export default function StaffPage() {
       setProblem(null);
       setCases(json.cases);
       setTeams(json.teams ?? []);
+      setMembers(json.members ?? []);
+      setMyTeams(json.myTeams ?? []);
+      if (!teamsPicked.current) { teamsPicked.current = true; if ((json.myTeams ?? []).length) setTeamFilter("mine"); }
     } catch {
       setProblem("Couldn't reach the app's server.");
       setCases([]);
@@ -194,7 +201,7 @@ export default function StaffPage() {
     }
   }
 
-  async function route(body: { route: "pick_up" | "move"; team?: string }) {
+  async function route(body: { route: "pick_up" | "move" | "assign"; team?: string; assignee?: string }) {
     if (!selected) return;
     setBusy(true);
     setActError(null);
@@ -229,7 +236,7 @@ export default function StaffPage() {
   }
 
   const shown = (cases ?? []).filter((k) => {
-    if (teamFilter !== "all" && k.team !== teamFilter) return false;
+    if (teamFilter === "mine" ? !myTeams.includes(k.team ?? "") : teamFilter !== "all" && k.team !== teamFilter) return false;
     if (view === "all") return true;
     if (k.status !== "open") return false;
     if (view === "mine") return k.assigned_to === staff?.name;
@@ -254,6 +261,7 @@ export default function StaffPage() {
           <label className="picker">
             <span className="label">Team</span>
             <select value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)} aria-label="Filter by team">
+              {myTeams.length > 0 && <option value="mine">My teams ({myTeams.join(", ")})</option>}
               <option value="all">All teams</option>
               {teams.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
@@ -312,6 +320,14 @@ export default function StaffPage() {
               {c.status === "open" && canAct && (
                 <span className="route-actions">
                   {!c.assigned_to && <button className="btn btn-primary" disabled={busy || !canAct} onClick={() => route({ route: "pick_up" })}>Pick up</button>}
+                  {staff?.role === "supervisor" && (
+                    <select aria-label="Assign to a person" value="" disabled={busy} onChange={(e) => e.target.value && route({ route: "assign", assignee: e.target.value })}>
+                      <option value="">Assign to…</option>
+                      {[...members].sort((a, b) => Number(b.teams.includes(c.team ?? "")) - Number(a.teams.includes(c.team ?? "")) || a.open - b.open).filter((m) => m.name !== c.assigned_to).map((m) => (
+                        <option key={m.id} value={m.id}>{m.name}{m.teams.includes(c.team ?? "") ? "" : " (other team)"} · {m.open} open</option>
+                      ))}
+                    </select>
+                  )}
                   <select aria-label="Move to another team" value="" disabled={busy || !canAct} onChange={(e) => e.target.value && route({ route: "move", team: e.target.value })}>
                     <option value="">Move to…</option>
                     {teams.filter((t) => t !== c.team).map((t) => <option key={t} value={t}>{t}</option>)}

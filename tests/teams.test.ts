@@ -1,0 +1,69 @@
+// Team members (Nov 30): accounts belong to teams; supervisors assign cases; new cases can be shared out automatically.
+// The database tests need TEST_DATABASE_URL, e.g. postgres://postgres@localhost:54329/postgres
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import postgres from "postgres";
+import { seed } from "../lib/seed.ts";
+import { cleanTeams, listTeam, updateMember } from "../lib/auth.ts";
+import { assignTo, autoAssign, members, teams } from "../lib/routing.ts";
+import { staffUser } from "../lib/staff.ts";
+import { Rules } from "../lib/rules.ts";
+
+const url = process.env.TEST_DATABASE_URL;
+const sql = url ? postgres(url, { prepare: false, onnotice: () => {} }) : null;
+const skip = !sql && "TEST_DATABASE_URL not set";
+after(async () => { await sql?.end(); });
+
+test("teams: only the routing rules' team names, each once, at most 10", () => {
+  const known = ["Payments team", "Cards team"];
+  assert.deepEqual(cleanTeams(["Payments team", "Payments team", " Cards team "], known), { ok: true, teams: ["Payments team", "Cards team"] });
+  assert.equal(cleanTeams(["Settlements team"], known).ok, false);
+  assert.equal(cleanTeams("Payments team", known).ok, false);
+  assert.deepEqual(cleanTeams([], known), { ok: true, teams: [] });
+});
+
+async function openCase(ref: string, team: string) {
+  await sql!`insert into escalations (reference, urgency, trigger, summary, team) values (${ref}, 'normal', 'records_missing_or_contradictory', '{}', ${team})`;
+}
+
+test("team members: set on the Team page; a supervisor assigns; new cases are shared out by fewest open cases when switched on", { skip }, async () => {
+  await seed(sql!, new Date());
+  // Team accounts survive a reseed (as Reset demo keeps them): start from the sample team's own teams.
+  await sql!`update staff_users set teams = '{"Customer support","Payments team"}' where id = 'ife'`;
+  await sql!`update staff_users set teams = '{"Payments team","Cards team"}' where id = 'bayo'`;
+  const zainab = { ...(await staffUser(sql!, "zainab"))!, email: null, must_change: false };
+  const bayo = (await staffUser(sql!, "bayo"))!;
+  const known = await teams(sql!);
+  assert.ok(known.includes("Payments team") && known.includes("Cards team"));
+  // The sample team starts with Ife in Customer support and Payments, Bayo in Payments and Cards.
+  const m = await members(sql!);
+  assert.deepEqual(m.find((x) => x.id === "ife")?.teams, ["Customer support", "Payments team"]);
+  assert.ok(!m.some((x) => x.id === "zainab"), "only people who can work cases are members");
+  // An admin changes Ife's teams; an unknown team is refused and changes nothing.
+  assert.equal((await updateMember(sql!, zainab, "ife", { teams: ["Settlements team"] }, known)).ok, false);
+  assert.equal((await updateMember(sql!, zainab, "ife", { teams: ["Payments team"] }, known)).ok, true);
+  assert.deepEqual((await listTeam(sql!)).find((x) => x.id === "ife")?.teams, ["Payments team"]);
+
+  // Sharing out is off by default.
+  await openCase("ESC-7001", "Payments team");
+  assert.equal(await autoAssign(sql!, "ESC-7001", "Payments team", await Rules.load(sql!)), null);
+  // Switched on: the member with the fewest open cases gets it, then the next one.
+  await sql!`update rules set value = 'on' where id = 'route_auto_assign'`;
+  const rules = await Rules.load(sql!);
+  const first = await autoAssign(sql!, "ESC-7001", "Payments team", rules);
+  await openCase("ESC-7002", "Payments team");
+  const second = await autoAssign(sql!, "ESC-7002", "Payments team", rules);
+  assert.deepEqual([first, second].sort(), ["Bayo Martins", "Ife Adeyemi"]);
+  // A team with no members stays unassigned, for anyone to pick up.
+  await openCase("ESC-7003", "Fraud team");
+  assert.equal(await autoAssign(sql!, "ESC-7003", "Fraud team", rules), null);
+
+  // A supervisor assigns a case to a named person; someone who can't work cases is refused.
+  assert.equal(await assignTo(sql!, "ESC-7003", "ife", bayo), null);
+  const [c] = await sql!<{ assigned_to: string }[]>`select assigned_to from escalations where reference = 'ESC-7003'`;
+  assert.equal(c.assigned_to, "Ife Adeyemi");
+  assert.equal(await assignTo(sql!, "ESC-7003", "zainab", bayo), "not_a_member");
+  const [log] = await sql!`select summary from audit_log where tool = 'routing' and summary like 'ESC-7003 assigned%' order by id desc limit 1`;
+  assert.match(log.summary, /assigned to Ife Adeyemi by Bayo Martins/);
+  await sql!`update rules set value = 'off' where id = 'route_auto_assign'`;
+});

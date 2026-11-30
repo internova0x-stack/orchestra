@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 // Team accounts (operations and IT admins): add people with a role, change roles, switch accounts off, reset passwords.
 // New and reset passwords are temporary: shown once here, and the person chooses their own when they sign in.
 
-interface Member { id: string; name: string; email: string | null; role: string; active: boolean; has_password: boolean; must_change: boolean; last_login_at: string | null }
+interface Member { id: string; name: string; email: string | null; role: string; active: boolean; has_password: boolean; must_change: boolean; last_login_at: string | null; teams: string[] }
 interface RoleInfo { id: string; name: string; about: string }
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Never");
@@ -13,6 +13,9 @@ const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB"
 export default function TeamPage() {
   const [team, setTeam] = useState<Member[]>([]);
   const [roles, setRoles] = useState<RoleInfo[]>([]);
+  // Team members (Nov 30): each account's teams, from the names the routing rules use.
+  const [allTeams, setAllTeams] = useState<string[]>([]);
+  const [editing, setEditing] = useState<{ id: string; teams: string[] } | null>(null);
   const [meId, setMeId] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -23,13 +26,14 @@ export default function TeamPage() {
   const [err, setErr] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  useEffect(() => { const close = () => setMenu(null); window.addEventListener("click", close); return () => window.removeEventListener("click", close); }, []);
+  useEffect(() => { const close = () => { setMenu(null); setEditing(null); }; window.addEventListener("click", close); return () => window.removeEventListener("click", close); }, []);
 
   const load = useCallback(async () => {
     const j = await fetch("/api/team", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
     setTeam(j.team ?? []);
     setRoles(j.roles ?? []);
     setMeId(j.me ?? "");
+    setAllTeams(j.teams ?? []);
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -72,8 +76,8 @@ export default function TeamPage() {
 
       <div className="team-wrap">
         <table className="dash-table team-table">
-          <colgroup><col className="c-name" /><col className="c-email" /><col className="c-role" /><col className="c-when" /><col className="c-more" /></colgroup>
-          <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Last sign-in</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+          <colgroup><col className="c-name" /><col className="c-email" /><col className="c-role" /><col className="c-teams" /><col className="c-when" /><col className="c-more" /></colgroup>
+          <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Teams</th><th scope="col">Last sign-in</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {team.map((m) => (
               <tr key={m.id}>
@@ -86,6 +90,28 @@ export default function TeamPage() {
                   <select value={m.role} disabled={m.id === meId} aria-label={`Role for ${m.name}`} className="team-select" onChange={(e) => call(`/api/team/${m.id}`, "PATCH", { role: e.target.value })}>
                     {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                   </select>
+                </td>
+                <td className="team-teams">
+                  <button className="team-teams-btn" aria-expanded={editing?.id === m.id} aria-label={`Teams for ${m.name}`} title={m.teams.join(", ")}
+                    onClick={(e) => { e.stopPropagation(); setEditing(editing?.id === m.id ? null : { id: m.id, teams: [...m.teams] }); }}>
+                    {m.teams.length ? m.teams.join(", ") : <span className="label">No team</span>}
+                  </button>
+                  {editing?.id === m.id && (
+                    <div className="team-teams-pop" role="dialog" aria-label={`Teams for ${m.name}`} onClick={(e) => e.stopPropagation()}>
+                      {allTeams.map((t) => (
+                        <label key={t} className="team-check">
+                          <input type="checkbox" checked={editing.teams.includes(t)}
+                            onChange={(e) => setEditing({ id: m.id, teams: e.target.checked ? [...editing.teams, t] : editing.teams.filter((x) => x !== t) })} />
+                          {t}
+                        </label>
+                      ))}
+                      <span className="label">Teams come from the routing rules (Rules screen, Routing).</span>
+                      <div className="dev-row">
+                        <button className="btn btn-primary" onClick={async () => { const j = await call(`/api/team/${m.id}`, "PATCH", { teams: editing.teams }); if (j) { setEditing(null); setMsg(`Teams saved for ${m.name}.`); } }}>Save</button>
+                        <button className="btn" onClick={() => setEditing(null)}>Cancel</button>
+                      </div>
+                    </div>
+                  )}
                 </td>
                 <td>{when(m.last_login_at)}</td>
                 <td className="team-more">

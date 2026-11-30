@@ -1,6 +1,7 @@
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { addMember, listTeam, requirePermission, ROLE_ABOUT, ROLE_NAME, ROLES } from "@/lib/auth.ts";
+import { teams } from "@/lib/routing.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export async function GET(req: Request) {
   await ensureSeeded(sql);
   const me = await requirePermission(sql, req, "team_manage");
   if (me instanceof Response) return me;
-  return Response.json({ team: await listTeam(sql), roles: ROLES.map((r) => ({ id: r, name: ROLE_NAME[r], about: ROLE_ABOUT[r] })), me: me.id }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ team: await listTeam(sql), roles: ROLES.map((r) => ({ id: r, name: ROLE_NAME[r], about: ROLE_ABOUT[r] })), me: me.id, teams: await teams(sql) }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /** Add an account: the temporary password is in this response only. */
@@ -21,6 +22,6 @@ export async function POST(req: Request) {
   const sql = db();
   const me = await requirePermission(sql, req, "team_manage");
   if (me instanceof Response) return me;
-  const out = await addMember(sql, me, (await req.json().catch(() => ({}))) ?? {});
+  const out = await addMember(sql, me, (await req.json().catch(() => ({}))) ?? {}, await teams(sql));
   return Response.json(out, { status: out.ok ? 200 : 400 });
 }

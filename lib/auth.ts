@@ -185,28 +185,40 @@ export async function changeOwnPassword(sql: Sql, staff: Staff, current: unknown
 // ---------------------------------------------------------------- team accounts (operations or IT admins)
 
 export async function listTeam(sql: Sql) {
-  return sql<{ id: string; name: string; email: string | null; role: Role; active: boolean; has_password: boolean; must_change: boolean; last_login_at: string | null }[]>`
-    select id, name, email, role, active, password_hash is not null as has_password, must_change, last_login_at from staff_users order by active desc, name`;
+  return sql<{ id: string; name: string; email: string | null; role: Role; active: boolean; has_password: boolean; must_change: boolean; last_login_at: string | null; teams: string[] }[]>`
+    select id, name, email, role, active, password_hash is not null as has_password, must_change, last_login_at, teams from staff_users order by active desc, name`;
+}
+
+/** The teams an account belongs to: only names the routing rules use (`known`), each once, at most 10. */
+export function cleanTeams(input: unknown, known: string[]): { ok: true; teams: string[] } | { ok: false; error: string } {
+  if (!Array.isArray(input)) return { ok: false, error: "Choose teams from the list." };
+  const out = [...new Set(input.map((t) => String(t).trim()).filter(Boolean))];
+  const unknown = out.find((t) => !known.includes(t));
+  if (unknown) return { ok: false, error: `"${unknown.slice(0, 60)}" isn't a team in the routing rules.` };
+  if (out.length > 10) return { ok: false, error: "Up to 10 teams per person." };
+  return { ok: true, teams: out };
 }
 
 const tempPassword = () => `${randomBytes(9).toString("base64url")}7`;
 
 /** A new account with a temporary password, shown once to the admin; the person chooses their own at first sign-in. */
-export async function addMember(sql: Sql, by: Staff, input: { name?: unknown; email?: unknown; role?: unknown }) {
+export async function addMember(sql: Sql, by: Staff, input: { name?: unknown; email?: unknown; role?: unknown; teams?: unknown }, known: string[] = []) {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
   const email = cleanEmail(input.email);
   if (!name || !emailOk(email)) return { ok: false as const, error: "Give a name and a valid email." };
   if (!ROLES.includes(input.role as Role)) return { ok: false as const, error: "Choose a role." };
+  const t = input.teams === undefined ? { ok: true as const, teams: [] as string[] } : cleanTeams(input.teams, known);
+  if (!t.ok) return { ok: false as const, error: t.error };
   const [taken] = await sql`select 1 from staff_users where email = ${email}`;
   if (taken) return { ok: false as const, error: "Someone already has that email." };
   const temp = tempPassword();
   const id = `u-${randomBytes(4).toString("hex")}`;
-  await sql`insert into staff_users (id, name, email, role, password_hash, must_change) values (${id}, ${name}, ${email}, ${input.role as Role}, ${await hashPassword(temp)}, true)`;
-  await log(sql, by.name, `account added · ${name} · ${ROLE_NAME[input.role as Role]}`, "rule_edit");
+  await sql`insert into staff_users (id, name, email, role, password_hash, must_change, teams) values (${id}, ${name}, ${email}, ${input.role as Role}, ${await hashPassword(temp)}, true, ${t.teams})`;
+  await log(sql, by.name, `account added · ${name} · ${ROLE_NAME[input.role as Role]}${t.teams.length ? ` · ${t.teams.join(", ")}` : ""}`, "rule_edit");
   return { ok: true as const, id, tempPassword: temp };
 }
 
-export async function updateMember(sql: Sql, by: Staff, id: string, input: { role?: unknown; active?: unknown; reset?: unknown }) {
+export async function updateMember(sql: Sql, by: Staff, id: string, input: { role?: unknown; active?: unknown; reset?: unknown; teams?: unknown }, known: string[] = []) {
   const [u] = await sql<{ id: string; name: string; role: Role; active: boolean }[]>`select id, name, role, active from staff_users where id = ${id}`;
   if (!u) return { ok: false as const, error: "No such account." };
   if (u.id === by.id && (input.active === false || (input.role !== undefined && input.role !== u.role))) return { ok: false as const, error: "You can't change your own role or switch yourself off. Ask another admin." };
@@ -214,6 +226,12 @@ export async function updateMember(sql: Sql, by: Staff, id: string, input: { rol
     if (!ROLES.includes(input.role as Role)) return { ok: false as const, error: "Choose a role." };
     await sql`update staff_users set role = ${input.role as Role} where id = ${id}`;
     await log(sql, by.name, `role changed · ${u.name} · ${ROLE_NAME[u.role]} → ${ROLE_NAME[input.role as Role]}`, "rule_edit");
+  }
+  if (input.teams !== undefined) {
+    const t = cleanTeams(input.teams, known);
+    if (!t.ok) return { ok: false as const, error: t.error };
+    await sql`update staff_users set teams = ${t.teams} where id = ${id}`;
+    await log(sql, by.name, `teams changed · ${u.name} · ${t.teams.length ? t.teams.join(", ") : "no team"}`, "rule_edit");
   }
   if (typeof input.active === "boolean") {
     await sql`update staff_users set active = ${input.active} where id = ${id}`;

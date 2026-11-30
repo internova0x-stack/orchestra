@@ -925,3 +925,9 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .ych-call .dev-code { max-height: 260px; overflow: auto; margin: 0; }
 @media (max-width: 900px) { .ych { padding: var(--space-4); } .ych-grid { grid-template-columns: 1fr; } .ych-chat, .ych-calls { height: auto; } .ych-chat .messages { min-height: 320px; } }
 .erase-bar { border-color: var(--stop-line); background: var(--stop-bg); }
+/* Team members (Nov 30): each account's teams. */
+.team-table .c-name { width: 19%; } .team-table .c-email { width: 23%; } .team-table .c-role { width: 18%; } .team-table .c-teams { width: 22%; } .team-table .c-when { width: 13%; }
+.team-teams { position: relative; }
+.team-teams-btn { width: 100%; min-height: 32px; text-align: left; padding: var(--space-1) var(--space-2); border: 1px solid var(--edge-strong); border-radius: var(--radius-md); background: var(--surface-sunk); color: var(--text-1); font: inherit; font-size: var(--size-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.team-teams-pop { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 240px; display: grid; gap: var(--space-2); padding: var(--space-3); background: var(--surface-panel); border: 1px solid var(--edge-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); }
+.team-check { display: flex; align-items: center; gap: var(--space-2); font-size: var(--size-sm); min-height: 28px; }

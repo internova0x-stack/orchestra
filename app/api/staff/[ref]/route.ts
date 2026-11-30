@@ -2,7 +2,7 @@ import { requirePermission } from "@/lib/auth.ts";
 import { db } from "@/lib/db.ts";
 import { decide, type Decision } from "@/lib/staff.ts";
 import { transcriptOf } from "@/lib/cases.ts";
-import { moveTeam, pickUp } from "@/lib/routing.ts";
+import { moveTeam, pickUp, assignTo } from "@/lib/routing.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,12 +32,23 @@ export async function GET(req: Request, { params }: { params: Promise<{ ref: str
 const ROUTING_ERRORS: Record<string, string> = {
   not_found: "That case isn't there any more.", closed: "This case is already closed.",
   unknown_team: "Choose one of the teams in the list.", already_assigned: "Someone else has already picked this case up.",
+  not_a_member: "Choose someone who can work cases (a support agent or supervisor).",
 };
 
 /** Approve or decline a prepared action, mark the case resolved, pick it up, or move it to another team. */
 export async function POST(req: Request, { params }: { params: Promise<{ ref: string }> }) {
   const { ref } = await params;
-  const body = (await req.json().catch(() => null)) as { decision?: Decision; note?: string; staffId?: string; route?: "pick_up" | "move"; team?: string } | null;
+  const body = (await req.json().catch(() => null)) as { decision?: Decision; note?: string; staffId?: string; route?: "pick_up" | "move" | "assign"; team?: string; assignee?: string } | null;
+  if (body?.route === "assign") {
+    // A supervisor gives the case to a named person (Team members, Nov 30).
+    if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
+    const sql = db();
+    const staff = await requirePermission(sql, req, "case_approve");
+    if (staff instanceof Response) return staff;
+    const err = await assignTo(sql, ref.toUpperCase(), String(body.assignee ?? ""), staff);
+    if (err) return Response.json({ ok: false, error: err, message: ROUTING_ERRORS[err] }, { status: err === "not_found" ? 404 : 409 });
+    return Response.json({ ok: true });
+  }
   if (body?.route === "pick_up" || body?.route === "move") {
     if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
     const sql = db();

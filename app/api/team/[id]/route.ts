@@ -1,5 +1,6 @@
 import { db } from "@/lib/db.ts";
 import { requirePermission, updateMember } from "@/lib/auth.ts";
+import { teams } from "@/lib/routing.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const sql = db();
   const me = await requirePermission(sql, req, "team_manage");
   if (me instanceof Response) return me;
-  const out = await updateMember(sql, me, id, (await req.json().catch(() => ({}))) ?? {});
+  const out = await updateMember(sql, me, id, (await req.json().catch(() => ({}))) ?? {}, await teams(sql));
   return Response.json(out, { status: out.ok ? 200 : 400 });
 }

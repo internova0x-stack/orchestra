@@ -133,7 +133,10 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   rules for role and amount limits, second-supervisor approval as an escalation action `staff_action`); the customer
   answers via `pending_action.staff` / `pending_code.staff`, shown by `customerView` and handled in `runTurnInner`.
 - Routing and drafts: `lib/routing.ts` (team from the category via the `route_*` rules; `pickUp`, `moveTeam`,
-  `flagOverdue` run by the Staff queue's list; escalations.team/assigned_to/overdue_at); `lib/drafting.ts` +
+  `flagOverdue` run by the Staff queue's list; escalations.team/assigned_to/overdue_at). Team members (Nov 30):
+  `staff_users.teams` (Team page, `cleanTeams` against `teams()`), `members()` (support agents and supervisors), Cases opens
+  on "My teams", `assignTo` (supervisors, route 'assign'), `autoAssign` after a case is created (rule `route_auto_assign`,
+  off by default: the team member with the fewest open cases); `lib/drafting.ts` +
   `/api/drafts` ("Draft with Alexis" in the Inbox and the Staff queue; a draft is never sent by itself).
 - Card controls: `unfreeze_card`, `change_card_settings` (lib/tools/cards.ts), configured by the `card_*` rules and
   the `action_unfreeze_card` / `action_change_card_settings` switches; loosening may need the code, tightening never;

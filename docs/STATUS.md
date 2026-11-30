@@ -417,3 +417,13 @@ Checked: six new tests (132 pass) and in a browser with a stand-in for the AI (p
 data's preview, the new rule categories). Not yet tried with the live AI: whether the real check recognises the sample
 licence photo needs a try on the live site.
 
+## Team members (Nov 30, Tomi: "yes")
+
+Each account on the Team page has its teams (chosen from the names the routing rules use). Cases opens on the
+signed-in person's teams ("My teams"), with All teams and each team one choice away. Supervisors can assign an open case
+to a named person ("Assign to…", the case's team members first, with how many open cases each holds). A new Routing rule,
+"Share each new case out to the member of its team with the fewest open cases", is off by default; switched on, a new
+case goes straight to that person (a team with no members stays for anyone to pick up). Every assignment is logged and
+sent as a case.updated webhook. The sample team: Ife in Customer support and Payments, Bayo in Payments and Cards.
+Checked: two new tests (134 pass); in a browser, the Team page's Teams column and Cases opening on My teams.
+

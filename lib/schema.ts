@@ -599,6 +599,11 @@ alter table staff_users add column if not exists active boolean not null default
 alter table staff_users add column if not exists must_change boolean not null default false;
 alter table staff_users add column if not exists last_login_at timestamptz;
 alter table staff_users add column if not exists demo boolean not null default false;
+-- Team members (Nov 30): the teams (routing rules' names) each account belongs to.
+alter table staff_users add column if not exists teams text[] not null default '{}';
+-- The sample team (invented people) gets its sample teams once, on a database from before (never overwrites a choice).
+update staff_users set teams = '{"Customer support","Payments team"}' where id = 'ife' and demo and teams = '{}';
+update staff_users set teams = '{"Payments team","Cards team"}' where id = 'bayo' and demo and teams = '{}';
 create unique index if not exists staff_users_email on staff_users (email);
 create table if not exists staff_sessions (
   token_hash text primary key,

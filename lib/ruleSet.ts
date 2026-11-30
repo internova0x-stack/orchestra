@@ -279,6 +279,7 @@ export const RULE_SET: RuleSeed[] = [
   a("route_transactions_and_disputes", "Routing", "Team for: Transactions and disputes", "Cards team", "sample"),
   a("route_ussd_and_agent_banking", "Routing", "Team for: USSD and agent banking", "Payments team", "sample"),
   a("route_verification", "Routing", "Team for: Verification (KYC)", "Compliance team", "sample"),
+  l("route_auto_assign", "Routing", "Share each new case out to the member of its team with the fewest open cases", "off"),
   l("route_overdue_raise", "Routing", "Raise a case's urgency one step when it passes its response target with nobody on it", "on"),
 
   // Staff actions (Nov 23): account actions the team takes from the console (lib/staffActions.ts). The same checks as
