@@ -3,6 +3,8 @@ import type { Sql } from "../db.ts";
 import { hashPassword, passwordProblem, signIn } from "../auth.ts";
 import { DEMO_TENANT, acrossClients, useTenant } from "../tenant.ts";
 import { logAccess, type OpsUser } from "./auth.ts";
+import { latestReport } from "./copies.ts";
+import { isCopy } from "../copy.ts";
 
 // Onboarding a client (docs/BACK-OFFICE.md, step 3): a checklist worked out from what the institution has done, and the
 // first-admin invite. The invite is a one-use link, valid for 72 hours, that the Orchestra team copies and sends (Tomi,
@@ -33,6 +35,15 @@ export interface Checklist {
 
 /** The client's checklist, from its own records. */
 export async function checklist(sql: Sql, tenant: string): Promise<Checklist> {
+  // A dedicated client's checklist is worked out in its copy and arrives with its reports.
+  if (!isCopy()) {
+    const [t] = await acrossClients(async () => sql<{ hosting: string }[]>`select hosting from tenants where id = ${tenant}`);
+    if (t?.hosting === "dedicated") {
+      const r = (await latestReport(sql, tenant)).report?.checklist as Checklist | undefined;
+      if (r?.items) return r;
+      return { items: ITEMS.map((i) => ({ ...i, done: false, detail: "Waiting for its copy's first report" })), ready: false, invite: null };
+    }
+  }
   return acrossClients(async () => {
     const [f] = await sql<{
       admin_in: boolean; admin_named: string | null; bank_ok: boolean; bank_err: string | null; bank_set: boolean; ticked_by: string | null;
@@ -87,8 +98,9 @@ export async function createInvite(sql: Sql, by: OpsUser, tenant: string, input:
   if (!name || !emailOk(email)) return { ok: false as const, error: "Give their name and work email." };
   const token = randomBytes(24).toString("base64url");
   const out = await acrossClients(async () => {
-    const [t] = await sql`select id from tenants where id = ${tenant}`;
+    const [t] = await sql<{ hosting: string }[]>`select hosting from tenants where id = ${tenant}`;
     if (!t) return "no_client" as const;
+    if (t.hosting === "dedicated") return "dedicated" as const;
     // An email is one console account on the whole platform.
     const [taken] = await sql`select 1 from staff_users where email = ${email}`;
     if (taken) return "taken" as const;
@@ -98,6 +110,7 @@ export async function createInvite(sql: Sql, by: OpsUser, tenant: string, input:
     return "ok" as const;
   });
   if (out === "no_client") return { ok: false as const, error: "No such client." };
+  if (out === "dedicated") return { ok: false as const, error: "A dedicated copy's first admin is invited through its own settings (its setup guide), not from here." };
   if (out === "taken") return { ok: false as const, error: "That email already has a console account. Use another, or ask them to sign in." };
   await logAccess(sql, by, "sent the first-admin invite", { tenant, detail: `${name} · ${email} · valid ${INVITE_HOURS} hours` });
   return { ok: true as const, path: `/invite/${token}`, hours: INVITE_HOURS };

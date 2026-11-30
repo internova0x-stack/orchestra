@@ -63,12 +63,29 @@ export async function receiveReport(sql: Sql, copyId: string | null, signature: 
     const secret = openCreds(c.secret_sealed)?.secret;
     if (!secret || !signatureOk(secret, signature, body, now)) return refuse(401, "bad_signature");
     if (body.length > MAX_BYTES) return refuse(413, "too_large");
-    let r: { version?: unknown; activity?: unknown; issues?: unknown; billing?: unknown };
+    let r: { version?: unknown; activity?: unknown; issues?: unknown; billing?: unknown; client?: unknown; checklist?: unknown };
     try { r = JSON.parse(body); } catch { return refuse(400, "not_json"); }
     if (!r || typeof r !== "object" || !r.activity || !Array.isArray(r.issues) || !r.billing) return refuse(400, "incomplete");
     const version = typeof r.version === "string" ? r.version.slice(0, 40) : null;
-    await sql`update ops_copies set last_report_at = now(), report = ${sql.json({ activity: r.activity, issues: r.issues, billing: r.billing } as never)},
+    await sql`update ops_copies set last_report_at = now(),
+      report = ${sql.json({ client: r.client ?? null, activity: r.activity, issues: r.issues, billing: r.billing, checklist: r.checklist ?? null } as never)},
       version = ${version}, last_refused = null, last_refused_at = null where client_id = ${copyId}`;
-    return { ok: true as const };
+    // The answer tells the copy the status the back office holds for it (a pause, resume or go live reaches it this way).
+    const [t] = await sql<{ status: string; pause_reason: string | null }[]>`select status, pause_reason from tenants where id = ${copyId}`;
+    return { ok: true as const, instructions: { status: t.status, pauseReason: t.pause_reason } };
   });
 }
+
+// ---------------------------------------------------------------- reading the latest reports (step 3)
+
+/** A dedicated client's latest report, as the back office uses it (never inside a copy itself, which reads its own records). */
+export interface Latest { at: Date | null; secret: boolean; version: string | null; report: Record<string, unknown> | null }
+
+export async function latestReport(sql: Sql, clientId: string): Promise<Latest> {
+  const [r] = await acrossClients(async () => sql<{ last_report_at: Date | null; version: string | null; report: Record<string, unknown> | null }[]>`
+    select last_report_at, version, report from ops_copies where client_id = ${clientId}`);
+  return { at: r?.last_report_at ?? null, secret: Boolean(r), version: r?.version ?? null, report: r?.report ?? null };
+}
+
+export const STALE_HOURS = 2;
+export const hoursSince = (d: Date | null, now = Date.now()) => (d ? Math.floor((now - new Date(d).getTime()) / 3_600_000) : null);
