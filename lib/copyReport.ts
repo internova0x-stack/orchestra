@@ -5,6 +5,7 @@ import { copyMode, copyReporting } from "./copy.ts";
 import { listClients } from "./backoffice/clients.ts";
 import { activityFor } from "./backoffice/activity.ts";
 import { issuesFor } from "./backoffice/issues.ts";
+import { checklist } from "./backoffice/onboarding.ts";
 import { acrossClients } from "./tenant.ts";
 
 // A dedicated copy's report to the back office (docs/DEDICATED-COPIES.md, step 2): figures only (activity, issues,
@@ -22,12 +23,12 @@ export async function buildReport(sql: Sql, now = new Date()) {
   if (!copy) throw new Error("not a dedicated copy");
   const c = (await listClients(sql)).find((x) => x.id === copy.id);
   if (!c) throw new Error("the copy's institution isn't set up yet");
-  const [activity, issues, b] = await Promise.all([activityFor(sql, c, now), issuesFor(sql, c), billing(sql, null, now)]);
+  const [activity, issues, b, check] = await Promise.all([activityFor(sql, c, now), issuesFor(sql, c), billing(sql, null, now), checklist(sql, c.id)]);
   return {
     version: (process.env.VERCEL_GIT_COMMIT_SHA ?? "local").slice(0, 12),
     at: now.toISOString(),
     client: { id: c.id, name: c.name, status: c.status, team: c.team, bank: c.bank, lastActivity: c.last_activity },
-    activity, issues,
+    activity, issues, checklist: check,
     billing: { month: b.month, currency: b.currency, usage: b.usage, invoice: b.invoice, ai: { calls: b.ai.calls, cost: b.ai.cost }, plan: b.plan },
   };
 }
@@ -44,7 +45,14 @@ export async function sendReport(sql: Sql, fetcher: Fetch = fetch): Promise<{ ok
       headers: { "Content-Type": "application/json", "Orchestra-Copy": copyMode()!.id, "Orchestra-Signature": signature(to.secret, body) },
       body, signal: AbortSignal.timeout(15_000),
     });
-    out = res.ok ? { ok: true } : { ok: false, error: `the back office answered ${res.status}: ${(await res.text().catch(() => "")).slice(0, 120)}` };
+    if (res.ok) {
+      out = { ok: true };
+      // The back office's answer carries the client's status there: a pause, resume or go live reaches the copy this way.
+      const j = (await res.json().catch(() => ({}))) as { instructions?: { status?: string; pauseReason?: string | null } };
+      await applyInstructions(sql, j.instructions);
+    } else {
+      out = { ok: false, error: `the back office answered ${res.status}: ${(await res.text().catch(() => "")).slice(0, 120)}` };
+    }
   } catch (err) {
     out = { ok: false, error: `couldn't send: ${(err as Error).message.slice(0, 160)}` };
   }
@@ -74,4 +82,22 @@ export function maybeReport(sql: Sql) {
 export async function lastReport(sql: Sql): Promise<{ at: string; ok: boolean; error?: string } | null> {
   const [row] = await acrossClients(async () => sql<{ value: string }[]>`select value from app_meta where key = 'copy_report'`);
   return row ? JSON.parse(row.value) : null;
+}
+
+const STATUSES = ["onboarding", "listening", "live", "paused"];
+
+/** The status the back office holds for this copy's institution, applied here (and noted in its activity log). */
+export async function applyInstructions(sql: Sql, ins: { status?: string; pauseReason?: string | null } | undefined) {
+  const copy = copyMode();
+  const status = ins?.status;
+  const reason = ins?.pauseReason ?? null;
+  if (!copy || !status || !STATUSES.includes(status)) return;
+  await acrossClients(async () => {
+    const [t] = await sql<{ status: string }[]>`select status from tenants where id = ${copy.id}`;
+    if (!t || t.status === status) return;
+    await sql`update tenants set status = ${status}, pause_reason = ${status === "paused" ? reason : null},
+      paused_at = ${status === "paused" ? new Date().toISOString() : null}, paused_by = ${status === "paused" ? "Orchestra" : null} where id = ${copy.id}`;
+    await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${copy.id}, 'rule_edit', 'orchestra',
+      ${`Orchestra changed this institution's status: ${t.status} → ${status}${status === "paused" && reason ? ` (${reason})` : ""}`}, 'Orchestra')`;
+  });
 }

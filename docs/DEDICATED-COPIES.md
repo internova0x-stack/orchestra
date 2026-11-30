@@ -35,9 +35,16 @@ agreed by Tomi on Dec 1 ("Yes, start step 1"), with the decisions at the end.
    `GET /api/copy/report` with `Authorization: Bearer <CRON_SECRET>` (a Vercel cron job can, on a plan that allows hourly
    ones; not in vercel.json, which the shared platform shares). Unsigned, wrongly signed, older than 5 minutes, unknown
    or not dedicated: refused, and noted on the copy. The client's page shows the last report, version and last refusal.
-3. **Dedicated clients in the back office**: shown beside shared ones in Clients, Activity, Issues and Usage and billing,
-   from their latest report, with "last heard from" and an issue when a copy hasn't reported for 2 hours. Pause, resume
-   and go live send an instruction the copy picks up with its next report.
+3. **Dedicated clients in the back office** (built Dec 1): a dedicated client's Clients row, Overview figures and issues,
+   page (activity, onboarding checklist) and Usage and billing come from its copy's latest report (`latestReport` in
+   lib/backoffice/copies.ts; reports now also carry the client's team, Bank Connector, last activity and checklist), each
+   showing when it arrived. Issues: copy not connected (no secret), not reported yet, or no report for 2 hours ("Act now"
+   when live). Usage and billing: the copy's bill for that month plus its monthly hosting charge (`tenants.hosting_fee`, set
+   in Edit, dedicated clients only); a month with no report shows the hosting charge only. The report's answer carries the
+   status the back office holds (`instructions`), which the copy applies (`applyInstructions` in lib/copyReport.ts, noted in
+   its activity log): pause, resume and go live reach it with its next report (within the hour as it is used). Go live uses
+   the reported checklist. The first-admin invite and reading conversations aren't offered for a dedicated client (they
+   live in the copy); "Rules reviewed" is done when their team changes a rule in their copy.
 4. **Setting up a copy**: a page in the back office that walks through it step by step for a named client (create the
    Supabase project, create the Vercel project from this repository, paste the settings it shows, add the address), with
    a check at the end that the new copy answers and has reported.

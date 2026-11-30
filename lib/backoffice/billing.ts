@@ -3,6 +3,7 @@ import { billing, monthOf, type Billing } from "../billing.ts";
 import { withTenant } from "../tenant.ts";
 import { listClients } from "./clients.ts";
 import { logAccess, type OpsUser } from "./auth.ts";
+import { latestReport } from "./copies.ts";
 
 // Usage and billing for every client (docs/BACK-OFFICE.md, step 6): each client's month exactly as its own console's Plan
 // and usage page shows it (lib/billing.ts, from its conversations, its own plan on its Rules screen and its measured AI
@@ -13,6 +14,8 @@ export interface ClientBill {
   id: string; name: string; status: string; currency: string;
   conversations: number; resolvedByAlexis: number; handedOff: number; listened: number;
   invoice: Billing["invoice"]; aiCost: number; aiCalls: number; aiPaidBy: "orchestra" | "client"; margin: number; marginPct: number | null;
+  /** Dedicated clients: the monthly hosting charge (in the bill's total) and when their copy's figures arrived. */
+  hostingFee: number; reportAt: Date | null; noReport?: boolean;
 }
 
 export async function billingOverview(sql: Sql, by: OpsUser, month?: string | null, now = new Date()) {
@@ -20,13 +23,14 @@ export async function billingOverview(sql: Sql, by: OpsUser, month?: string | nu
   const bills: ClientBill[] = [];
   const months = new Set<string>([monthOf(now)]);
   for (const c of await listClients(sql)) {
+    if (c.hosting === "dedicated") { bills.push(await dedicatedBill(sql, c, m)); continue; }
     const b = await withTenant(c.id, () => billing(sql, m, now));
     b.months.forEach((x) => months.add(x));
     bills.push({
       id: c.id, name: c.name, status: c.status, currency: b.currency,
       conversations: b.usage.conversations, resolvedByAlexis: b.usage.resolvedByAlexis, handedOff: b.usage.handedOff, listened: b.usage.listened,
       invoice: b.invoice, aiCost: b.ai.cost, aiCalls: b.ai.calls, aiPaidBy: b.plan.bankPaysAi ? "client" : "orchestra",
-      margin: b.orchestra.margin, marginPct: b.orchestra.marginPct,
+      margin: b.orchestra.margin, marginPct: b.orchestra.marginPct, hostingFee: 0, reportAt: null,
     });
   }
   const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -38,4 +42,25 @@ export async function billingOverview(sql: Sql, by: OpsUser, month?: string | nu
   });
   await logAccess(sql, by, "viewed usage and billing for every client", { detail: m });
   return { month: m, months: [...months].sort().reverse().slice(0, 12), bills, totals };
+}
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** A dedicated client's month: its copy's reported bill (when the report is for that month) plus its hosting charge. */
+async function dedicatedBill(sql: Sql, c: { id: string; name: string; status: string; hosting_fee: number | null }, month: string): Promise<ClientBill> {
+  const l = await latestReport(sql, c.id);
+  const b = l.report?.billing as { month?: string; currency?: string; usage?: Billing["usage"]; invoice?: Billing["invoice"]; ai?: { calls: number; cost: number }; plan?: { bankPaysAi: boolean } } | undefined;
+  const fee = c.hosting_fee ?? 0;
+  const has = Boolean(b && b.month === month && b.invoice);
+  const invoice = has ? { ...b!.invoice!, total: r2(b!.invoice!.total + fee) } : { platformFee: 0, resolvedCharge: 0, handoffCharge: 0, listenCharge: 0, total: r2(fee) };
+  const aiPaidBy = b?.plan?.bankPaysAi ? "client" as const : "orchestra" as const;
+  const aiCost = has ? b!.ai?.cost ?? 0 : 0;
+  const margin = r2(invoice.total - (aiPaidBy === "orchestra" ? aiCost : 0));
+  return {
+    id: c.id, name: c.name, status: c.status, currency: b?.currency ?? "$",
+    conversations: has ? b!.usage?.conversations ?? 0 : 0, resolvedByAlexis: has ? b!.usage?.resolvedByAlexis ?? 0 : 0,
+    handedOff: has ? b!.usage?.handedOff ?? 0 : 0, listened: has ? b!.usage?.listened ?? 0 : 0,
+    invoice, aiCost, aiCalls: has ? b!.ai?.calls ?? 0 : 0, aiPaidBy, margin, marginPct: invoice.total > 0 ? Math.round((margin / invoice.total) * 100) : null,
+    hostingFee: fee, reportAt: l.at, noReport: !has,
+  };
 }

@@ -2,6 +2,7 @@ import type { Sql } from "../db.ts";
 import { MARKETS } from "../rules.ts";
 import { seedClientRules } from "../seed.ts";
 import { DEMO_TENANT, acrossClients } from "../tenant.ts";
+import { isCopy } from "../copy.ts";
 import { logAccess, type OpsUser } from "./auth.ts";
 
 // The back office's clients (docs/BACK-OFFICE.md, step 2): the institutions on the platform. The list and each client's
@@ -20,16 +21,23 @@ export interface ClientRow {
   id: string; name: string; kind: string; hosting: string; status: string; plan: string | null; markets: string[];
   created_at: Date; created_by: string | null; paused_at: Date | null; paused_by: string | null; pause_reason: string | null;
   team: number; bank: "own" | "demo" | "none"; last_activity: Date | null;
+  /** Dedicated clients (Phase 3): the monthly hosting charge, and when their copy last reported (its figures come from there). */
+  hosting_fee: number | null; report_at: Date | null;
 }
 
 async function rows(sql: Sql, id?: string): Promise<ClientRow[]> {
-  return acrossClients(async () => sql<ClientRow[]>`
+  const list = await acrossClients(async () => sql<(ClientRow & { report_client: { team?: number; bank?: string; lastActivity?: string | null } | null })[]>`
     select t.id, t.name, t.kind, t.hosting, t.status, t.plan, t.markets, t.created_at, t.created_by, t.paused_at, t.paused_by, t.pause_reason,
+      t.hosting_fee::float8 as hosting_fee, o.last_report_at as report_at, o.report->'client' as report_client,
       (select count(*)::int from staff_users u where u.tenant_id = t.id and u.active) as team,
       case when exists (select 1 from bank_connectors b where b.tenant_id = t.id) then 'own' when t.id = ${DEMO_TENANT} then 'demo' else 'none' end as bank,
       (select max(c.last_activity) from conversations c where c.tenant_id = t.id and c.mode = 'customer') as last_activity
-    from tenants t ${id ? sql`where t.id = ${id}` : sql``}
+    from tenants t left join ops_copies o on o.client_id = t.id ${id ? sql`where t.id = ${id}` : sql``}
     order by (t.id = ${DEMO_TENANT}), t.name`);
+  // A dedicated client's team, Bank Connector and last activity are in its copy: they come from its latest report.
+  return list.map(({ report_client: rc, ...c }) => (c.hosting === "dedicated" && !isCopy()
+    ? { ...c, team: rc?.team ?? 0, bank: rc?.bank === "own" ? "own" : "none", last_activity: rc?.lastActivity ? new Date(rc.lastActivity) : null }
+    : c));
 }
 
 export async function listClients(sql: Sql) {
@@ -82,7 +90,7 @@ export async function addClient(sql: Sql, by: OpsUser, input: { name?: unknown; 
 }
 
 /** Change a client's name, kind, markets or plan. */
-export async function editClient(sql: Sql, by: OpsUser, id: string, input: { name?: unknown; kind?: unknown; markets?: unknown; plan?: unknown }) {
+export async function editClient(sql: Sql, by: OpsUser, id: string, input: { name?: unknown; kind?: unknown; markets?: unknown; plan?: unknown; hostingFee?: unknown }) {
   const [c] = await rows(sql, id);
   if (!c) return { ok: false as const, error: "No such client." };
   const name = input.name === undefined ? c.name : typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
@@ -96,8 +104,16 @@ export async function editClient(sql: Sql, by: OpsUser, id: string, input: { nam
     markets = m.markets;
   }
   const plan = input.plan === undefined ? c.plan : typeof input.plan === "string" ? input.plan.trim().slice(0, 40) || null : null;
-  await acrossClients(async () => { await sql`update tenants set name = ${name}, kind = ${kind}, markets = ${markets}, plan = ${plan} where id = ${id}`; });
-  const changed = [name !== c.name && `name → ${name}`, kind !== c.kind && `kind → ${kind}`, markets.join() !== c.markets.join() && `markets → ${markets.join(", ")}`, plan !== c.plan && `plan → ${plan ?? "none"}`].filter(Boolean);
+  // The monthly hosting charge, for a dedicated client only (Tomi, Dec 1: "plan plus a hosting charge").
+  let fee = c.hosting_fee;
+  if (input.hostingFee !== undefined && input.hostingFee !== "") {
+    if (c.hosting !== "dedicated") return { ok: false as const, error: "Only a dedicated client has a hosting charge." };
+    const n = Number(String(input.hostingFee).replace(/[,\s$£€₦]/g, ""));
+    if (!Number.isFinite(n) || n < 0 || n > 1_000_000) return { ok: false as const, error: "Give the monthly hosting charge as a number, e.g. 500." };
+    fee = Math.round(n * 100) / 100;
+  }
+  await acrossClients(async () => { await sql`update tenants set name = ${name}, kind = ${kind}, markets = ${markets}, plan = ${plan}, hosting_fee = ${fee} where id = ${id}`; });
+  const changed = [name !== c.name && `name → ${name}`, kind !== c.kind && `kind → ${kind}`, markets.join() !== c.markets.join() && `markets → ${markets.join(", ")}`, plan !== c.plan && `plan → ${plan ?? "none"}`, fee !== c.hosting_fee && `hosting charge → ${fee ?? "none"}`].filter(Boolean);
   if (changed.length) await logAccess(sql, by, "changed a client", { tenant: id, detail: changed.join(" · ") });
   return { ok: true as const };
 }

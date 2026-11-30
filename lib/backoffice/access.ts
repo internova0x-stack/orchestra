@@ -23,8 +23,9 @@ export async function orchestraAccessHere(sql: Sql, limit = 100) {
 export async function listConversationsFor(sql: Sql, by: OpsUser, tenant: string, reason: unknown) {
   const why = cleanReason(reason);
   if (why.length < REASON_MIN) return { ok: false as const, error: "Write why you need to look (at least a few words). The client's admins will see it." };
-  const [t] = await acrossClients(async () => sql`select id from tenants where id = ${tenant}`);
+  const [t] = await acrossClients(async () => sql<{ hosting: string }[]>`select hosting from tenants where id = ${tenant}`);
   if (!t) return { ok: false as const, error: "No such client." };
+  if (t.hosting === "dedicated") return { ok: false as const, error: "A dedicated client's conversations stay in its own copy: they can't be read from the back office." };
   const rows = await withTenant(tenant, () => listCases(sql));
   await logAccess(sql, by, "listed customer conversations", { tenant, detail: why });
   return {

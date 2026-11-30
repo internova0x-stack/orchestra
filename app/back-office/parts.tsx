@@ -263,6 +263,7 @@ interface Client {
   id: string; name: string; kind: string; hosting: string; status: string; plan: string | null; markets: string[];
   created_at: string; created_by: string | null; paused_at: string | null; paused_by: string | null; pause_reason: string | null;
   team: number; bank: "own" | "demo" | "none"; last_activity: string | null;
+  hosting_fee: number | null; report_at: string | null;
 }
 interface Opt { id: string; name: string }
 
@@ -399,6 +400,7 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
   const [kind, setKind] = useState(c.kind);
   const [picked, setPicked] = useState<string[]>(c.markets);
   const [plan, setPlan] = useState(c.plan ?? "");
+  const [fee, setFee] = useState(c.hosting_fee != null ? String(c.hosting_fee) : "");
   const [reason, setReason] = useState("");
   useEffect(() => { setName(c.name); setKind(c.kind); setPicked(c.markets); setPlan(c.plan ?? ""); setEditing(false); setReason(""); }, [c]);
   return (
@@ -417,6 +419,8 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
           <div><dt>Markets</dt><dd>{c.markets.join(", ") || "—"}</dd></div>
           <div><dt>Plan</dt><dd>{c.plan ?? "—"}</dd></div>
           <div><dt>Hosting</dt><dd>{c.hosting === "dedicated" ? "Dedicated copy (enterprise)" : "Shared platform"}</dd></div>
+          {c.hosting === "dedicated" && <div><dt>Hosting charge</dt><dd>{c.hosting_fee != null ? `${c.hosting_fee.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} a month` : "Not set"}</dd></div>}
+          {c.hosting === "dedicated" && <div><dt>Figures</dt><dd>{c.report_at ? `From its copy's report, ${when(c.report_at)}` : "Waiting for its copy's first report"}</dd></div>}
           <div><dt>Status</dt><dd>{statuses[c.status] ?? c.status}</dd></div>
           <div><dt>Bank Connector</dt><dd>{BANK[c.bank]}</dd></div>
           <div><dt>Team accounts</dt><dd>{c.team}</dd></div>
@@ -431,8 +435,9 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
           <span className="label">Markets</span>
           <MarketPicks markets={markets} value={picked} onChange={setPicked} />
           <label><span className="label">Plan</span><input className="filter-input" value={plan} onChange={(e) => setPlan(e.target.value)} /></label>
+          {c.hosting === "dedicated" && <label><span className="label">Monthly hosting charge (in its billing currency)</span><input className="filter-input" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="For example 500" /></label>}
           <div className="dev-row">
-            <button className="btn btn-primary" onClick={() => act({ action: "edit", name, kind, markets: picked, plan }, "Saved.")}>Save</button>
+            <button className="btn btn-primary" onClick={() => act({ action: "edit", name, kind, markets: picked, plan, ...(c.hosting === "dedicated" ? { hostingFee: fee } : {}) }, "Saved.")}>Save</button>
             <button className="btn" onClick={() => setEditing(false)}>Cancel</button>
           </div>
         </div>
@@ -446,8 +451,8 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
       {!editing && c.hosting === "dedicated" && <CopyLink c={c} copy={copy} canManage={canManage} onDone={onReload} />}
       {!editing && act0 && <ClientFigures a={act0} />}
       {!editing && <Onboarding c={c} canManage={canManage} onLive={onReload} />}
-      {!editing && canRead && <ReadConversation c={c} />}
-      <p className="label">Customer conversations aren&apos;t shown here{canRead ? " unless you give a reason below" : ""}. Opening this page is in the access log.</p>
+      {!editing && canRead && c.hosting !== "dedicated" && <ReadConversation c={c} />}
+      <p className="label">{c.hosting === "dedicated" ? "Its customer conversations stay in its own copy and are never shown here." : `Customer conversations aren't shown here${canRead ? " unless you give a reason below" : ""}.`} Opening this page is in the access log.</p>
       {canManage && !editing && (
         c.status === "paused" ? (
           <div className="dev-row"><button className="btn btn-primary" onClick={() => act({ action: "resume" }, `${c.name} resumed: its Alexis answers again.`)}>Resume</button></div>
@@ -465,6 +470,12 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
 
 interface Item { id: string; name: string; how: string; done: boolean; detail: string | null }
 interface Check { items: Item[]; ready: boolean; invite: { name: string; email: string; created_by: string; created_at: string; expires_at: string; used_at: string | null } | null }
+
+/** For a dedicated copy, each item is done in the copy itself and arrives with its next report. */
+const DEDICATED_HOW: Record<string, string> = {
+  first_admin: "Done once the first admin has used the invite link from the copy's settings.",
+  rules_reviewed: "Done once their team changes a rule in their copy (after going through the Rules screen with them).",
+};
 
 /** A client's onboarding (step 3): the checklist from its own records, the first-admin invite and Go live. */
 function Onboarding({ c, canManage, onLive }: { c: Client; canManage: boolean; onLive: () => void }) {
@@ -499,8 +510,8 @@ function Onboarding({ c, canManage, onLive }: { c: Client; canManage: boolean; o
         {check.items.map((i) => (
           <li key={i.id} className={i.done ? "done" : ""}>
             <span className="bo-tick" aria-hidden="true">{i.done ? "✓" : ""}</span>
-            <span><b>{i.name}</b>{i.detail ? <span className="label"> · {i.detail}</span> : null}{!i.done && <span className="label bo-how">{i.how}</span>}</span>
-            {i.id === "rules_reviewed" && canManage && (
+            <span><b>{i.name}</b>{i.detail ? <span className="label"> · {i.detail}</span> : null}{!i.done && <span className="label bo-how">{c.hosting === "dedicated" ? DEDICATED_HOW[i.id] ?? i.how : i.how}</span>}</span>
+            {i.id === "rules_reviewed" && canManage && c.hosting !== "dedicated" && (
               <button className="btn" onClick={() => act({ action: "rules_reviewed", done: !i.done }, () => (i.done ? "Unticked." : "Ticked: rules reviewed."))}>{i.done ? "Untick" : "Tick"}</button>
             )}
           </li>
@@ -511,13 +522,14 @@ function Onboarding({ c, canManage, onLive }: { c: Client; canManage: boolean; o
       {canManage && (
         <>
           <h4 className="int-lbl">First-admin invite</h4>
+          {c.hosting === "dedicated" && <p className="label">A dedicated copy&apos;s first admin is invited through the copy&apos;s own settings (its setup guide); the checklist above comes from its reports.</p>}
           {check.invite && !check.invite.used_at && (
             <p className="label">
               {new Date(check.invite.expires_at) < new Date() ? "Expired" : `Valid until ${when(check.invite.expires_at)}`}: {check.invite.name} ({check.invite.email}), sent by {check.invite.created_by}. A new invite replaces it.
             </p>
           )}
           {check.invite?.used_at && <p className="label">Accepted by {check.invite.name} ({check.invite.email}) {when(check.invite.used_at)}.</p>}
-          {link ? (
+          {c.hosting === "dedicated" ? null : link ? (
             <div className="temp-pw" role="status">
               <div className="temp-pw-text">
                 <strong>The invite link</strong>
@@ -654,6 +666,7 @@ interface Bill {
   id: string; name: string; status: string; currency: string; conversations: number; resolvedByAlexis: number; handedOff: number; listened: number;
   invoice: { platformFee: number; resolvedCharge: number; handoffCharge: number; listenCharge: number; total: number };
   aiCost: number; aiCalls: number; aiPaidBy: "orchestra" | "client"; margin: number; marginPct: number | null;
+  hostingFee: number; reportAt: string | null; noReport?: boolean;
 }
 interface BillingView { month: string; months: string[]; bills: Bill[]; totals: { currency: string; clients: number; conversations: number; revenue: number; aiCost: number; margin: number }[] }
 const money = (cur: string, n: number) => `${cur}${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -689,7 +702,7 @@ export function BillingSection() {
           <tbody>
             {v.bills.map((b) => (
               <tr key={b.id}>
-                <td>{b.name}</td><td>{b.conversations}</td><td>{b.resolvedByAlexis}</td><td>{b.handedOff}</td>
+                <td>{b.name}{b.hostingFee ? <span className="label"> · hosting {money(b.currency, b.hostingFee)}</span> : null}{b.noReport ? <span className="label"> · no report for this month</span> : null}</td><td>{b.conversations}</td><td>{b.resolvedByAlexis}</td><td>{b.handedOff}</td>
                 <td>{money(b.currency, b.invoice.platformFee)}</td>
                 <td>{money(b.currency, b.invoice.resolvedCharge + b.invoice.handoffCharge + b.invoice.listenCharge)}</td>
                 <td><b>{money(b.currency, b.invoice.total)}</b></td>
@@ -700,7 +713,7 @@ export function BillingSection() {
           </tbody>
         </table>
       </div>
-      <p className="label">Each client&apos;s month as its own Plan and usage page shows it: its plan from its Rules screen (sample values until agreed), its conversations and its measured AI usage. Viewing this is in the access log.</p>
+      <p className="label">Each client&apos;s month as its own Plan and usage page shows it: its plan from its Rules screen (sample values until agreed), its conversations and its measured AI usage. A dedicated client&apos;s comes from its copy&apos;s latest report, with its monthly hosting charge added to the bill. Viewing this is in the access log.</p>
     </>
   );
 }

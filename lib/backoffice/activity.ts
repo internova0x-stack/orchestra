@@ -5,6 +5,8 @@ import { buildDashboard, type Dashboard } from "../dashboard.ts";
 import { tenantId, withTenant } from "../tenant.ts";
 import { listClients } from "./clients.ts";
 import { logAccess, type OpsUser } from "./auth.ts";
+import { latestReport } from "./copies.ts";
+import { isCopy } from "../copy.ts";
 
 // Activity and performance (docs/BACK-OFFICE.md, step 4): per client and for everyone together, the same figures the
 // client's own console Dashboard shows (lib/dashboard.ts, from its conversations and its own "Time saved" rules), plus its
@@ -16,12 +18,26 @@ export interface ClientActivity {
   conversations: number; thisMonth: number; lastMonth: number; resolvedByAlexis: number; handedOff: number; resolutionRate: number | null;
   casesOpen: number; casesOverdue: number; minutesSaved: number; costSaved: number; costUnit: string;
   days: Dashboard["days"]; lastActivity: Date | null;
+  /** A dedicated client's figures come from its copy's latest report (Phase 3): when it arrived; null for a shared client. */
+  reportAt?: Date | null;
 }
 
 const monthKey = (d: Date) => d.toISOString().slice(0, 7);
 
 /** One client's figures, worked out inside that client. */
-export async function activityFor(sql: Sql, client: { id: string; name: string; status: string; last_activity: Date | null }, now = new Date()): Promise<ClientActivity> {
+export async function activityFor(sql: Sql, client: { id: string; name: string; status: string; last_activity: Date | null; hosting?: string }, now = new Date()): Promise<ClientActivity> {
+  // A dedicated client's records are in its own copy: its figures are the ones its latest report carried.
+  if (client.hosting === "dedicated" && !isCopy()) {
+    const l = await latestReport(sql, client.id);
+    const a = (l.report?.activity ?? null) as Partial<ClientActivity> | null;
+    return {
+      id: client.id, name: client.name, status: client.status,
+      conversations: a?.conversations ?? 0, thisMonth: a?.thisMonth ?? 0, lastMonth: a?.lastMonth ?? 0,
+      resolvedByAlexis: a?.resolvedByAlexis ?? 0, handedOff: a?.handedOff ?? 0, resolutionRate: a?.resolutionRate ?? null,
+      casesOpen: a?.casesOpen ?? 0, casesOverdue: a?.casesOverdue ?? 0, minutesSaved: a?.minutesSaved ?? 0, costSaved: a?.costSaved ?? 0,
+      costUnit: a?.costUnit ?? "$", days: a?.days ?? [], lastActivity: client.last_activity, reportAt: l.at,
+    };
+  }
   return withTenant(client.id, async () => {
     const [rows, rules, [cases]] = await Promise.all([
       listCases(sql, now),
@@ -51,7 +67,7 @@ export async function activityOverview(sql: Sql, by: OpsUser, now = new Date()) 
   for (const c of clients) per.push(await activityFor(sql, c, now));
   const sum = (k: keyof ClientActivity) => per.reduce((n, c) => n + (c[k] as number), 0);
   const resolved = sum("resolvedByAlexis"), handed = sum("handedOff");
-  const days = (per[0]?.days ?? []).map((d, i) => ({ day: d.day, conversations: per.reduce((n, c) => n + (c.days[i]?.conversations ?? 0), 0) }));
+  const days = (per.find((c) => c.days.length)?.days ?? []).map((d, i) => ({ day: d.day, conversations: per.reduce((n, c) => n + (c.days.find((x) => x.day === d.day)?.conversations ?? 0), 0) }));
   await logAccess(sql, by, "viewed activity for every client");
   return {
     totals: {

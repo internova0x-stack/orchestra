@@ -690,6 +690,18 @@ Team and Access log. Each role sees only the pages it may open (Finance goes str
 menu becomes a row of tabs. Nothing else changed. Checked: 163 tests pass, the build, and in a browser (each page as an
 Owner, Finance's single page, and a phone).
 
+## Dedicated copies, step 3: dedicated clients in the back office (Dec 1)
+
+A dedicated institution now appears in the back office beside shared ones: its Clients row, Overview figures and issues,
+its page (activity and onboarding checklist) and Usage and billing all come from its copy's latest report, each saying
+when that arrived. The back office flags a copy that isn't connected yet, hasn't reported yet, or hasn't reported for 2
+hours ("Act now" if it is live). Its bill is the copy's bill plus its monthly hosting charge, set on its page. Pausing,
+resuming or making it live in the back office reaches the copy with its next report, and stops or restarts its Alexis.
+Its first-admin invite and its conversations stay in the copy, so the back office doesn't offer them. Checked: new tests
+(the copy applies a pause; the shared side's figures, issues, checklist, stale report, hosting charge, pause answer and
+refusals; 164 pass), the build, and two built servers in a browser (a dedicated institution's page and bill from its copy's
+report).
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

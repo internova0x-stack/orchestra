@@ -1001,6 +1001,8 @@ alter table tenants add column if not exists paused_at timestamptz;
 alter table tenants add column if not exists paused_by text;
 alter table tenants add column if not exists pause_reason text;
 alter table tenants add column if not exists created_by text;
+-- Dedicated copies step 3 (Dec 1, Tomi: plan plus a hosting charge): a dedicated client's monthly hosting charge.
+alter table tenants add column if not exists hosting_fee numeric;
 create table if not exists ops_users (
   id text primary key,
   name text not null,

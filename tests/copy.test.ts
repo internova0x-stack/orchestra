@@ -119,6 +119,15 @@ test("copy reports: built in the copy, signed with its secret, stored by the bac
     assert.equal(row.report.activity.conversations, 1);
     assert.equal(row.report.billing.currency, "$");
     assert.equal((await rep.lastReport(sql!))?.ok, true);
+    assert.ok(row.report.checklist.items.length, "the checklist travels with the report");
+    // The back office's answer carries the status it holds: here, a pause reaches the copy and stops its Alexis.
+    const { operations } = await import("../lib/agent.ts");
+    await rep.applyInstructions(sql!, { status: "paused", pauseReason: "Contract on hold" });
+    assert.deepEqual(await operations(sql!), { alexisOn: false, outage: null, paused: true });
+    const [note] = await raw!`select summary from audit_log where tenant_id = 'north-bank' and tool = 'orchestra'`;
+    assert.match(note.summary, /onboarding → paused \(Contract on hold\)/);
+    await rep.applyInstructions(sql!, { status: "onboarding" });
+    assert.equal((await operations(sql!)).paused, false);
 
     // Refused: a wrong signature, an old one, an unknown copy, a client that isn't dedicated.
     const body = sent[0].body;
@@ -141,6 +150,80 @@ test("copy reports: built in the copy, signed with its secret, stored by the bac
     for (const k of [...Object.keys(ENV), "ORCHESTRA_BACK_OFFICE_URL", "ORCHESTRA_COPY_SECRET"]) delete process.env[k];
     await acrossClients(async () => await raw!.unsafe(`drop schema public cascade; create schema public;`));
     fresh();
+    await seed(raw!, new Date());
+  }
+});
+
+// Step 3 (Dec 1): dedicated clients in the back office, from their copies' reports.
+test("dedicated clients in the back office: figures, issues and checklist from the copy's report; stale reports; hosting charge; pause travels back", { skip }, async () => {
+  const cl = await import("../lib/backoffice/clients.ts");
+  const cp = await import("../lib/backoffice/copies.ts");
+  const act = await import("../lib/backoffice/activity.ts");
+  const is = await import("../lib/backoffice/issues.ts");
+  const bb = await import("../lib/backoffice/billing.ts");
+  const ob = await import("../lib/backoffice/onboarding.ts");
+  const ac = await import("../lib/backoffice/access.ts");
+  const { signature } = await import("../lib/api/webhooks.ts");
+  await seed(raw!, new Date());
+  const owner = { id: "o", name: "Tomi Owner", email: "t@o.example", role: "owner" as const, must_change: false };
+  const T = "north-bank";
+  try {
+    assert.ok((await cl.addClient(sql!, owner, { name: "North Bank", kind: "bank", markets: ["UK"], hosting: "dedicated" })).ok);
+    const north = async () => (await cl.listClients(sql!)).find((c) => c.id === T)!;
+    // Before its copy is connected, and before its first report.
+    assert.deepEqual((await is.issuesFor(sql!, await north())).map((i) => [i.kind, i.severity]), [["copy", "info"]]);
+    const made = await cp.newCopySecret(sql!, owner, T);
+    assert.match((await is.issuesFor(sql!, await north()))[0].text, /hasn't reported yet/);
+    assert.equal((await ob.checklist(sql!, T)).items[0].detail, "Waiting for its copy's first report");
+
+    // A report arrives (as a copy builds it).
+    const month = new Date().toISOString().slice(0, 7);
+    const report = {
+      version: "abc1234", client: { id: T, name: "North Bank", status: "onboarding", team: 4, bank: "own", lastActivity: new Date().toISOString() },
+      activity: { conversations: 12, thisMonth: 9, lastMonth: 3, resolvedByAlexis: 8, handedOff: 2, resolutionRate: 80, casesOpen: 2, casesOverdue: 1, minutesSaved: 90, costSaved: 22.5, costUnit: "£", days: [] },
+      issues: [{ client: T, clientName: "North Bank", kind: "overdue", severity: "warn", text: "1 open case is overdue", since: new Date().toISOString() }],
+      billing: { month, currency: "£", usage: { conversations: 9, resolvedByAlexis: 8, handedOff: 2, listened: 0 }, invoice: { platformFee: 1000, resolvedCharge: 0, handoffCharge: 0.4, listenCharge: 0, total: 1000.4 }, ai: { calls: 30, cost: 2.5 }, plan: { bankPaysAi: false } },
+      checklist: { items: ob.ITEMS.map((i) => ({ ...i, done: true, detail: null })), ready: true, invite: null },
+    };
+    const body = JSON.stringify(report);
+    const got = await cp.receiveReport(sql!, T, signature(made.secret!, body), body);
+    assert.deepEqual(got, { ok: true, instructions: { status: "onboarding", pauseReason: null } });
+
+    // Clients, activity, issues, checklist: from the report.
+    const c = await north();
+    assert.deepEqual([c.team, c.bank, Boolean(c.report_at)], [4, "own", true]);
+    const a = await act.activityFor(sql!, c);
+    assert.deepEqual([a.conversations, a.thisMonth, a.casesOverdue, a.costUnit, Boolean(a.reportAt)], [12, 9, 1, "£", true]);
+    assert.deepEqual((await is.issuesFor(sql!, c)).map((i) => i.text), ["1 open case is overdue"]);
+    assert.equal((await ob.checklist(sql!, T)).ready, true);
+    // Go live works from the reported checklist.
+    assert.deepEqual(await ob.goLive(sql!, owner, T), { ok: true });
+
+    // Usage and billing: the copy's bill plus the hosting charge, set only for a dedicated client.
+    assert.match(((await cl.editClient(sql!, owner, "demo", { hostingFee: "100" })) as { error?: string }).error!, /Only a dedicated client/);
+    assert.ok((await cl.editClient(sql!, owner, T, { hostingFee: "£500" })).ok);
+    const bill = (await bb.billingOverview(sql!, owner)).bills.find((b) => b.id === T)!;
+    assert.deepEqual([bill.currency, bill.hostingFee, bill.invoice.total, bill.conversations, bill.noReport], ["£", 500, 1500.4, 9, false]);
+    const other = (await bb.billingOverview(sql!, owner, "2020-01")).bills.find((b) => b.id === T)!;
+    assert.deepEqual([other.noReport, other.invoice.total], [true, 500], "a month with no report: the hosting charge only");
+
+    // A copy that has gone quiet is flagged (live: "Act now").
+    await raw!`update ops_copies set last_report_at = now() - interval '3 hours' where client_id = ${T}`;
+    const stale = await is.issuesFor(sql!, await north());
+    assert.deepEqual([stale[0].kind, stale[0].severity], ["copy", "stop"]);
+    assert.match(stale[0].text, /hasn't reported for 3 hours/);
+
+    // Pausing it in the back office: the next report's answer tells the copy.
+    assert.ok((await cl.pauseClient(sql!, owner, T, "Contract on hold")).ok);
+    assert.deepEqual((await cp.receiveReport(sql!, T, signature(made.secret!, body), body)), { ok: true, instructions: { status: "paused", pauseReason: "Contract on hold" } });
+
+    // What stays in the copy: its first-admin invite and its conversations.
+    assert.match((await ob.createInvite(sql!, owner, T, { name: "Nadia", email: "nadia@north.example" })).error!, /its own settings/);
+    assert.match((await ac.listConversationsFor(sql!, owner, T, "Customer complaint to look into")).error!, /stay in its own copy/);
+  } finally {
+    for (const t of ["audit_log", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
+    await raw!`delete from ops_access_log where tenant_id = ${T}`;
+    await raw!`delete from tenants where id = ${T}`;
     await seed(raw!, new Date());
   }
 });

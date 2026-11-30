@@ -4,6 +4,8 @@ import { wallOn } from "../wall.ts";
 import { DEMO_TENANT, acrossClients, tenantId, withTenant } from "../tenant.ts";
 import { listClients, type ClientRow } from "./clients.ts";
 import { logAccess, type OpsUser } from "./auth.ts";
+import { hoursSince, latestReport, STALE_HOURS } from "./copies.ts";
+import { isCopy } from "../copy.ts";
 
 // Issues (docs/BACK-OFFICE.md, step 5): what needs the Orchestra team's attention, per client, read from what the app
 // already records: AI service errors and conversations left waiting by them, the Bank Connector's last check, webhook
@@ -16,7 +18,18 @@ export interface Issue { client: string | null; clientName: string | null; kind:
 const WINDOW_HOURS = 24;
 
 /** One client's issues. */
-export async function issuesFor(sql: Sql, c: Pick<ClientRow, "id" | "name" | "status">): Promise<Issue[]> {
+export async function issuesFor(sql: Sql, c: Pick<ClientRow, "id" | "name" | "status"> & { hosting?: string }): Promise<Issue[]> {
+  // A dedicated client: the issues its copy reported, and whether its copy is reporting at all.
+  if (c.hosting === "dedicated" && !isCopy()) {
+    const l = await latestReport(sql, c.id);
+    const mine = (kind: string, severity: Severity, text: string, since: Date | null = null): Issue => ({ client: c.id, clientName: c.name, kind, severity, text, since });
+    if (!l.secret) return [mine("copy", "info", "Dedicated copy not connected yet: make its copy secret on its page")];
+    if (!l.at) return [mine("copy", c.status === "live" ? "stop" : "warn", "Its copy hasn't reported yet")];
+    const h = hoursSince(l.at)!;
+    const out = h >= STALE_HOURS ? [mine("copy", c.status === "live" ? "stop" : "warn", `Its copy hasn't reported for ${h} hours: its figures may be out of date`, l.at)] : [];
+    const reported = Array.isArray(l.report?.issues) ? (l.report!.issues as Issue[]) : [];
+    return [...out, ...reported.map((i) => ({ ...i, client: c.id, clientName: c.name, since: i.since ? new Date(i.since) : null }))];
+  }
   return withTenant(c.id, async () => {
     const t = tenantId();
     const [[f], ops] = await Promise.all([
