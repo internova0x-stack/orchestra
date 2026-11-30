@@ -53,7 +53,13 @@ agreed by Tomi on Dec 1 ("Yes, start step 1"), with the decisions at the end.
    then Deploy; (4) its address (public https only); (5) "Check the copy": it must answer at its address as a dedicated
    copy (`/api/status`) and have reported; then the first admin's invite link is shown to send (kept sealed until then; not
    offered once its report says the first admin has signed in). Every step is in the access log.
-5. **Updates**: how a copy gets new versions (see decision 2), with each copy's version shown in the back office.
+5. **Updates** (built Dec 1; Phase 3 complete): each copy's Vercel project follows `main` (production branch left as `main`,
+   said in the setup guide), so every release of the shared platform reaches every copy by itself. The back office knows
+   the platform's version (`platformVersion` in lib/backoffice/copies.ts: the deployed commit, and since when, in
+   `app_meta`) and shows it beside each copy's reported version (Clients page and the client's page: "up to date" or
+   "behind the platform"). A copy still reporting an older version more than an hour after the platform moved
+   (`copyBehind`, `UPDATE_GRACE_MS`) raises a warning issue: its automatic update may have failed (check the copy's
+   deployments in Vercel). Not judged when the platform runs locally.
 
 ## Decisions (Tomi, Dec 1)
 

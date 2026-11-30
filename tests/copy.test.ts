@@ -284,3 +284,49 @@ test("copy setup guide: settings prepared once (no database string or AI key), a
     await seed(raw!, new Date());
   }
 });
+
+// Step 5 (Dec 1): versions. Copies update by themselves; one still behind an hour after the platform moved is flagged.
+test("copy versions: the platform's version and since when; a copy still behind after the grace hour is an issue", { skip }, async () => {
+  const cl = await import("../lib/backoffice/clients.ts");
+  const cp = await import("../lib/backoffice/copies.ts");
+  const is = await import("../lib/backoffice/issues.ts");
+  await seed(raw!, new Date());
+  const owner = { id: "o", name: "Tomi Owner", email: "t@o.example", role: "owner" as const, must_change: false };
+  const T = "north-bank";
+  const had = process.env.VERCEL_GIT_COMMIT_SHA;
+  try {
+    await raw!`delete from app_meta where key = 'platform_version'`;
+    process.env.VERCEL_GIT_COMMIT_SHA = "aaaaaaaaaaaa1111";
+    const v1 = await cp.platformVersion(sql!);
+    assert.equal(v1.sha, "aaaaaaaaaaaa");
+    assert.equal((await cp.platformVersion(sql!)).since.getTime(), v1.since.getTime(), "recorded once per version");
+    process.env.VERCEL_GIT_COMMIT_SHA = "bbbbbbbbbbbb2222";
+    const v2 = await cp.platformVersion(sql!);
+    assert.ok(v2.sha === "bbbbbbbbbbbb" && v2.since >= v1.since, "a new version starts its own clock");
+
+    // The rule on its own.
+    const at = (ms: number) => new Date(v2.since.getTime() + ms);
+    assert.equal(cp.copyBehind({ version: "bbbbbbbbbbbb", at: at(2 * 3_600_000) }, v2), false, "same version");
+    assert.equal(cp.copyBehind({ version: "aaaaaaaaaaaa", at: at(10 * 60_000) }, v2), false, "still within the grace hour");
+    assert.equal(cp.copyBehind({ version: "aaaaaaaaaaaa", at: at(2 * 3_600_000) }, v2), true, "behind after the hour");
+    assert.equal(cp.copyBehind({ version: "aaaaaaaaaaaa", at: at(2 * 3_600_000) }, { sha: "local", since: v2.since }), false, "not judged on a local copy");
+
+    // As an issue on a dedicated client: the platform moved two hours ago; its copy reported just now, still on the old one.
+    assert.ok((await cl.addClient(sql!, owner, { name: "North Bank", kind: "bank", markets: ["UK"], hosting: "dedicated" })).ok);
+    await raw!`update app_meta set value = ${JSON.stringify({ sha: "bbbbbbbbbbbb", since: new Date(Date.now() - 2 * 3_600_000).toISOString() })} where key = 'platform_version'`;
+    await raw!`insert into ops_copies (client_id, secret_sealed, secret_last4, created_by, last_report_at, version, report)
+      values (${T}, 'x', 'xxxx', 'test', now(), 'aaaaaaaaaaaa', ${raw!.json({ issues: [] } as never)})`;
+    const north = (await cl.listClients(sql!)).find((c) => c.id === T)!;
+    const issue = (await is.issuesFor(sql!, north)).find((i) => i.kind === "copy_version");
+    assert.match(issue!.text, /runs version aaaaaaaaaaaa; the platform runs bbbbbbbbbbbb/);
+    await raw!`update ops_copies set version = 'bbbbbbbbbbbb' where client_id = ${T}`;
+    assert.ok(!(await is.issuesFor(sql!, north)).some((i) => i.kind === "copy_version"), "up to date: no issue");
+  } finally {
+    if (had === undefined) delete process.env.VERCEL_GIT_COMMIT_SHA; else process.env.VERCEL_GIT_COMMIT_SHA = had;
+    await raw!`delete from app_meta where key = 'platform_version'`;
+    for (const t of ["audit_log", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
+    await raw!`delete from ops_access_log where tenant_id = ${T}`;
+    await raw!`delete from tenants where id = ${T}`;
+    await seed(raw!, new Date());
+  }
+});

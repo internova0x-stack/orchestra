@@ -275,6 +275,7 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
   const [kinds, setKinds] = useState<Opt[]>([]);
   const [markets, setMarkets] = useState<Opt[]>([]);
   const [statuses, setStatuses] = useState<Record<string, string>>({});
+  const [platformV, setPlatformV] = useState("");
   const [open, setOpen] = useState<Client | null>(null);
   const [openAct, setOpenAct] = useState<Act | null>(null);
   const [openIssues, setOpenIssues] = useState<IssueRow[]>([]);
@@ -288,6 +289,7 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
     setKinds(j.kinds ?? []);
     setMarkets(j.markets ?? []);
     setStatuses(j.statuses ?? {});
+    setPlatformV(j.platformVersion ?? "");
   }, []);
   useEffect(() => { load(); }, [load]);
   async function openClient(id: string) {
@@ -310,7 +312,7 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
   return (
     <>
       <div className="bo-row">
-        <span className="label">Every institution on the platform. Select one to open its page.</span>
+        <span className="label">Every institution on the platform. Select one to open its page.{platformV ? ` The platform runs version ${platformV}.` : ""}</span>
         {canManage && <button className="btn btn-primary" onClick={() => { setAdding(true); setOpen(null); setErr(null); }}>Add a client</button>}
       </div>
       {err && <div className="case-error" role="alert">{err}</div>}
@@ -771,7 +773,7 @@ function ReadConversation({ c }: { c: Client }) {
   );
 }
 
-interface CopyInfo { secret_last4: string; created_by: string; created_at: string; last_report_at: string | null; version: string | null; last_refused_at: string | null; last_refused: string | null }
+interface CopyInfo { platformVersion?: string; behind?: boolean; secret_last4: string; created_by: string; created_at: string; last_report_at: string | null; version: string | null; last_refused_at: string | null; last_refused: string | null }
 
 /** Dedicated copies (Phase 3, step 2): the copy's secret and when it last reported. */
 function CopyLink({ c, copy, canManage, onDone }: { c: Client; copy: CopyInfo | null; canManage: boolean; onDone: () => void }) {
@@ -792,7 +794,8 @@ function CopyLink({ c, copy, canManage, onDone }: { c: Client; copy: CopyInfo | 
     <div className="bo-onb">
       <h4 className="int-lbl">Dedicated copy</h4>
       <dl className="summary">
-        <div><dt>Last report</dt><dd>{copy?.last_report_at ? `${when(copy.last_report_at)}${copy.version ? ` · version ${copy.version}` : ""}` : "Never"}</dd></div>
+        <div><dt>Last report</dt><dd>{copy?.last_report_at ? when(copy.last_report_at) : "Never"}</dd></div>
+        {copy?.version && <div><dt>Version</dt><dd>{copy.version} {copy.version === copy.platformVersion ? <span className="tag tag-live">up to date</span> : copy.behind ? <span className="tag tag-pending">behind the platform ({copy.platformVersion})</span> : <span className="label">(the platform runs {copy.platformVersion}; copies update by themselves within the hour)</span>}</dd></div>}
         {copy?.last_refused && <div><dt>Last refused</dt><dd>{when(copy.last_refused_at)}: {copy.last_refused.replace(/_/g, " ")}</dd></div>}
         <div><dt>Copy secret</dt><dd>{copy ? `ending ${copy.secret_last4}, made ${when(copy.created_at)} by ${copy.created_by}` : "None yet"}</dd></div>
       </dl>
@@ -859,7 +862,7 @@ function CopySetup({ c, onDone }: { c: Client; onDone: () => void }) {
           </li>
           <li>
             <b>Create its project in Vercel.</b>
-            <span className="label">In Orchestra&apos;s Vercel account: Add New, Project, import the <span className="ref">orchestra</span> repository from GitHub, and name it <span className="ref">{project}</span>. Don&apos;t deploy yet: first open Environment Variables (step 3).</span>
+            <span className="label">In Orchestra&apos;s Vercel account: Add New, Project, import the <span className="ref">orchestra</span> repository from GitHub, and name it <span className="ref">{project}</span>. Leave its production branch as <span className="ref">main</span>: that is how it updates by itself with every release. Don&apos;t deploy yet: first open Environment Variables (step 3).</span>
           </li>
           <li>
             <b>Paste its settings.</b>
