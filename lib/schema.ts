@@ -894,6 +894,20 @@ do $$ begin
   end if;
 end $$;
 create unique index if not exists email_channel_inbound_secret on email_channel (inbound_secret);
+-- Step 3, API keys, webhooks, events and connectors (Dec 1): one connector per product per client, and the bank's event
+-- ids are applied once per client.
+do $$ begin
+  if exists (select 1 from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+             where c.conname = 'crm_connectors_pkey' and a.attname = 'kind' and array_length(c.conkey, 1) = 1) then
+    alter table crm_connectors drop constraint crm_connectors_pkey;
+    alter table crm_connectors add primary key (tenant_id, kind);
+  end if;
+  if exists (select 1 from pg_constraint c where c.conname = 'api_events_received_pkey' and array_length(c.conkey, 1) = 1) then
+    alter table api_events_received drop constraint api_events_received_pkey;
+    alter table api_events_received add primary key (tenant_id, id);
+  end if;
+end $$;
+create unique index if not exists crm_connectors_webhook_token on crm_connectors (webhook_token);
 
 `;
 

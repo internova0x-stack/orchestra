@@ -515,6 +515,16 @@ demo bank by themselves. Checked: a new two-client test (147 pass), the build, a
 made live in the console, then opened by its key and a chat started).
 Next in step 3: API keys, webhooks, events and the helpdesk connectors.
 
+## Clients on one platform, step 3 (sixth part: API keys, webhooks, events and helpdesk connectors) (Dec 1)
+
+Each client's API keys, webhook addresses and their delivery history, the bank events it has received and its helpdesk
+connectors are its own. The API page lists only the client's own keys and webhooks, and one client can't revoke another's
+key; an event at one bank is sent only to that bank's webhook addresses; the same event id from two banks is applied at
+each; each bank has its own Zendesk (or other helpdesk) settings and its own webhook address. A key or a helpdesk address
+still tells Orchestra which bank is calling. Existing setups carry over to the demo bank by themselves. Checked: a new
+two-client test (148 pass), the build, and the built app (API key created on the API page, a conversation opened with it
+through the Channel API, keys and webhooks listed). Next: billing and data protection, the last part of step 3.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

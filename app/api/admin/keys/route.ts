@@ -3,7 +3,7 @@ import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { createApiKey } from "@/lib/api/keys.ts";
 import { logAdmin, requireApiAdmin } from "@/lib/api/admin.ts";
-import { tenantRequest } from "@/lib/tenant.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ async function handleGET(req: Request) {
   const viewer = await requirePermission(sql, req, "api_view");
   if (viewer instanceof Response) return viewer;
   await ensureSeeded(sql);
-  const keys = await sql`select id, name, prefix, created_by, created_at, last_used_at, revoked_at from api_keys order by created_at desc`;
+  const keys = await sql`select id, name, prefix, created_by, created_at, last_used_at, revoked_at from api_keys where tenant_id = ${tenantId()} order by created_at desc`;
   return Response.json({ keys }, { headers: { "Cache-Control": "no-store" } });
 }
 

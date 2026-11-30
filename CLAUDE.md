@@ -104,7 +104,9 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   for rules (`rules` keyed by tenant_id + id), conversations, audit_log, conversation_reviews, escalations and staff_users
   (not sign-in/sessions/login attempts, which find the client), and the actions (recalls, disputes, reversals, waivers,
   deferral_requests, proofs, claim_drafts, card_replacements, case_watches, outbox; one per record per client), and the
-  channels (chat_widget, email_channel keyed by client; liveWidget and inboundSecretOk find the client by key or secret): every query on
+  channels (chat_widget, email_channel keyed by client; liveWidget and inboundSecretOk find the client by key or secret),
+  and API keys, webhooks, events and CRM (crm_connectors keyed by client + kind; checkApiKey and webhookTokenOk find the
+  client; `later()` keeps the client for after-response work): every query on
   them says `tenant_id = ${tenantId()}` (inserts carry it, joins match on it; only the lookups that find a request's client
   look across clients). The other modules aren't scoped yet, and a new query on any client table must name its client.
 - Data protection (Tomi, Nov 27: banks won't expose regulated data): the Bank Connector sends only last 4 digits

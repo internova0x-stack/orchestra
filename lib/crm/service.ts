@@ -52,10 +52,10 @@ export function healthOf(c: ConnectorSettings & { envReady: boolean }): { state:
 /** Record one call to the CRM for the API page's health (never throws). */
 export async function noteHealth(sql: Sql, kind: CrmKind, ok: boolean, err?: { message: string; status?: number }) {
   try {
-    await sql`insert into crm_connectors (kind) values (${kind}) on conflict (kind) do nothing`;
-    if (ok) await sql`update crm_connectors set last_ok_at = clock_timestamp(), recent = (jsonb_build_array(true) || recent) - 20 where kind = ${kind}`;
+    await sql`insert into crm_connectors (tenant_id, kind) values (${tenantId()}, ${kind}) on conflict (tenant_id, kind) do nothing`;
+    if (ok) await sql`update crm_connectors set last_ok_at = clock_timestamp(), recent = (jsonb_build_array(true) || recent) - 20 where tenant_id = ${tenantId()} and kind = ${kind}`;
     else await sql`update crm_connectors set last_error = ${(err?.message ?? "").slice(0, 300)}, last_error_status = ${err?.status ?? null}, last_error_at = clock_timestamp(),
-      recent = (jsonb_build_array(false) || recent) - 20 where kind = ${kind}`;
+      recent = (jsonb_build_array(false) || recent) - 20 where tenant_id = ${tenantId()} and kind = ${kind}`;
   } catch (e) {
     console.error("connector health", e);
   }
@@ -72,7 +72,7 @@ const DEFAULTS = (kind: CrmKind): ConnectorSettings => ({ kind, mode: "off", wri
 export async function connectorSettings(sql: Sql): Promise<(ConnectorSettings & { name: string; envReady: boolean; envNeeded: string[]; fromTeam: boolean })[]> {
   const rows = await sql<(ConnectorSettings & { has_creds: boolean })[]>`select kind, mode, write_back, data_entry, groups, updated_by, updated_at,
     last_received_at, last_ok_at, last_error, last_error_status, last_error_at, recent, account, secret_last4, connected_by, connected_at,
-    credentials is not null as has_creds from crm_connectors`;
+    credentials is not null as has_creds from crm_connectors where tenant_id = ${tenantId()}`;
   return CRM_KINDS.map((k) => {
     const { has_creds, ...row } = rows.find((r) => r.kind === k) ?? { has_creds: false };
     const team = Boolean(fromEnv(k));
@@ -82,7 +82,7 @@ export async function connectorSettings(sql: Sql): Promise<(ConnectorSettings & 
 
 /** The live connector: the bank's own details from the table, or the Orchestra team's from Vercel. */
 async function liveConnector(sql: Sql, kind: CrmKind): Promise<CrmConnector | null> {
-  const [row] = await sql<{ credentials: string | null }[]>`select credentials from crm_connectors where kind = ${kind}`;
+  const [row] = await sql<{ credentials: string | null }[]>`select credentials from crm_connectors where tenant_id = ${tenantId()} and kind = ${kind}`;
   const creds = openCreds(row?.credentials ?? null);
   return creds ? connectorFor(kind, creds) : fromEnv(kind);
 }
@@ -104,11 +104,11 @@ export async function connectWithCredentials(sql: Sql, kind: CrmKind, input: Rec
       : `Couldn't reach ${CRM_NAME[kind]} with that address. Check it and try again.` };
   }
   const { account, last4 } = describeCreds(kind, clean.creds);
-  await sql`insert into crm_connectors (kind) values (${kind}) on conflict (kind) do nothing`;
+  await sql`insert into crm_connectors (tenant_id, kind) values (${tenantId()}, ${kind}) on conflict (tenant_id, kind) do nothing`;
   await sql`update crm_connectors set credentials = ${sealCreds(clean.creds)}, account = ${account}, secret_last4 = ${last4}, mode = 'live',
     connected_by = ${by}, connected_at = now(), updated_by = ${by}, updated_at = now(), webhook_token = coalesce(webhook_token, ${newWebhookToken()}),
     last_error = null, last_error_status = null, last_error_at = null, last_received_at = null, recent = '[]'
-    where kind = ${kind}`;
+    where tenant_id = ${tenantId()} and kind = ${kind}`;
   await noteHealth(sql, kind, true);
   await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, 'action', 'crm_connector', ${`${CRM_NAME[kind]} · connected to ${account} · details checked and stored encrypted`}, ${by})`;
   return { ok: true as const, account };
@@ -116,23 +116,25 @@ export async function connectWithCredentials(sql: Sql, kind: CrmKind, input: Rec
 
 /** Disconnect: off, and the bank's details are forgotten (connecting again asks for them). */
 export async function disconnect(sql: Sql, kind: CrmKind, by: string) {
-  await sql`update crm_connectors set mode = 'off', credentials = null, account = null, secret_last4 = null, updated_by = ${by}, updated_at = now() where kind = ${kind}`;
+  await sql`update crm_connectors set mode = 'off', credentials = null, account = null, secret_last4 = null, updated_by = ${by}, updated_at = now() where tenant_id = ${tenantId()} and kind = ${kind}`;
   await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, 'action', 'crm_connector', ${`${CRM_NAME[kind]} · disconnected · stored details removed`}, ${by})`;
   return { ok: true as const };
 }
 
 /** The connector's webhook token, made on first use (the secret part of the address a helpdesk calls). */
 export async function webhookToken(sql: Sql, kind: CrmKind): Promise<string> {
-  await sql`insert into crm_connectors (kind) values (${kind}) on conflict (kind) do nothing`;
+  await sql`insert into crm_connectors (tenant_id, kind) values (${tenantId()}, ${kind}) on conflict (tenant_id, kind) do nothing`;
   const [row] = await sql<{ webhook_token: string }[]>`
-    update crm_connectors set webhook_token = coalesce(webhook_token, ${newWebhookToken()}) where kind = ${kind} returning webhook_token`;
+    update crm_connectors set webhook_token = coalesce(webhook_token, ${newWebhookToken()}) where tenant_id = ${tenantId()} and kind = ${kind} returning webhook_token`;
   return row.webhook_token;
 }
 
 /** Whether a webhook call carries this connector's token (compared in constant time). */
 export async function webhookTokenOk(sql: Sql, kind: CrmKind, token: string): Promise<boolean> {
-  const [row] = await sql<{ webhook_token: string | null; tenant_id: string }[]>`select webhook_token, tenant_id from crm_connectors where kind = ${kind}`;
-  if (!row?.webhook_token || !token) return false;
+  if (!token) return false;
+  // Across clients: the token in the address is how a helpdesk's call finds its client.
+  const [row] = await sql<{ webhook_token: string | null; tenant_id: string }[]>`select webhook_token, tenant_id from crm_connectors where kind = ${kind} and webhook_token = ${token}`;
+  if (!row?.webhook_token) return false;
   const a = Buffer.from(row.webhook_token), b = Buffer.from(token);
   const ok = a.length === b.length && timingSafeEqual(a, b);
   if (ok) useTenant(row.tenant_id, "connector webhook");
@@ -144,9 +146,9 @@ export async function saveConnector(sql: Sql, kind: CrmKind, s: Partial<Pick<Con
   const next = { ...cur, ...s };
   if (next.mode === "live" && !cur.envReady) return { ok: false as const, error: `Connect your ${CRM_NAME[kind]} account first.` };
   const groups = Object.fromEntries(Object.entries(next.groups ?? {}).map(([t, g]) => [String(t).trim().slice(0, 80), String(g).trim().slice(0, 80)]).filter(([t, g]) => t && g));
-  await sql`insert into crm_connectors (kind, mode, write_back, data_entry, groups, updated_by, updated_at)
-    values (${kind}, ${next.mode}, ${next.write_back}, ${next.data_entry}, ${sql.json(groups)}, ${by}, now())
-    on conflict (kind) do update set mode = excluded.mode, write_back = excluded.write_back, data_entry = excluded.data_entry,
+  await sql`insert into crm_connectors (tenant_id, kind, mode, write_back, data_entry, groups, updated_by, updated_at)
+    values (${tenantId()}, ${kind}, ${next.mode}, ${next.write_back}, ${next.data_entry}, ${sql.json(groups)}, ${by}, now())
+    on conflict (tenant_id, kind) do update set mode = excluded.mode, write_back = excluded.write_back, data_entry = excluded.data_entry,
       groups = excluded.groups, updated_by = excluded.updated_by, updated_at = excluded.updated_at`;
   await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, 'rule', 'crm_connector', ${`${CRM_NAME[kind]} connector · ${next.mode}${next.write_back ? " · write-back on" : ""}${next.data_entry ? " · data entry on" : ""}`}, ${by})`;
   return { ok: true as const };
@@ -202,7 +204,7 @@ export async function handleCrmWebhook(sql: Sql, kind: CrmKind, body: unknown, o
   }
   const id = c.conn.ticketIdFrom(body);
   if (!id) return { ok: false, error: "bad_request", message: "No ticket id in the webhook body.", status: 400 };
-  await sql`update crm_connectors set last_received_at = now() where kind = ${kind}`;
+  await sql`update crm_connectors set last_received_at = now() where tenant_id = ${tenantId()} and kind = ${kind}`;
   let ticket;
   try {
     ticket = await c.conn.fetchTicket(id);
@@ -236,7 +238,7 @@ export async function handleCrmWebhook(sql: Sql, kind: CrmKind, body: unknown, o
 /** The sandbox's record of what Orchestra wrote into each stand-in CRM (newest first). */
 export async function sandboxCalls(sql: Sql, kind: CrmKind) {
   return sql<{ id: number; method: string; path: string; body: unknown; at: string }[]>`
-    select id, method, path, body, at from crm_sandbox_calls where kind = ${kind} order by id desc limit 20`;
+    select id, method, path, body, at from crm_sandbox_calls where tenant_id = ${tenantId()} and kind = ${kind} order by id desc limit 20`;
 }
 
 /** "Reconnect": check the credentials with a cheap read, and record the result. */

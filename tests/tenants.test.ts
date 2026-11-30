@@ -432,3 +432,62 @@ test("each client has its own website chat and support email; the key and inboun
     await seed(sql!, new Date());
   }
 });
+
+// Step 3, API keys, webhooks, events and connectors (Dec 1).
+test("API keys, webhook endpoints and deliveries, bank events and helpdesk connectors are each client's own", { skip }, async () => {
+  const keys = await import("../lib/api/keys.ts");
+  const hooks = await import("../lib/api/webhooks.ts");
+  const { receiveEvent } = await import("../lib/api/events.ts");
+  const crm = await import("../lib/crm/service.ts");
+  await seed(sql!, new Date());
+  await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
+  const sent: string[] = [];
+  hooks.setWebhookFetcher((async (url: string) => { sent.push(url); return new Response("ok", { status: 200 }); }) as never);
+  try {
+    // API keys: each client lists and revokes its own only; a key still finds its client.
+    const nk = await withTenant("northbank", () => keys.createApiKey(sql!, "North CRM", "Nadia"));
+    const dk = await keys.createApiKey(sql!, "Demo CRM", "Bayo");
+    assert.equal(await keys.revokeApiKey(sql!, nk.id), false, "the demo bank can't revoke North Bank's key");
+    assert.equal((await tenantRequest(async () => { await keys.checkApiKey(sql!, `Bearer ${nk.key}`); return tenantId(); })()), "northbank");
+    assert.equal((await tenantRequest(async () => { await keys.checkApiKey(sql!, `Bearer ${dk.key}`); return tenantId(); })()), "demo");
+
+    // Webhooks: an event at North Bank goes to North Bank's endpoints only.
+    await sql!`delete from webhook_endpoints`;
+    await sql!`insert into webhook_endpoints (tenant_id, id, url, secret, events, created_by) values
+      ('northbank', 'we_north', 'https://hooks.north.example/orc', 'whsec_n', '{case.updated}', 'Nadia'),
+      ('demo', 'we_demo', 'https://hooks.demo.example/orc', 'whsec_d', '{case.updated}', 'Bayo')`;
+    await withTenant("northbank", () => hooks.emitEvent(sql!, "case.updated", { reference: "ESC-N1", status: "resolved" }));
+    for (let i = 0; i < 50 && !sent.length; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(sent, ["https://hooks.north.example/orc"]);
+    const deliveries = await sql!`select tenant_id, endpoint_id, status from webhook_deliveries`;
+    assert.deepEqual(deliveries.map((d) => [d.tenant_id, d.endpoint_id, d.status]), [["northbank", "we_north", "delivered"]]);
+    assert.equal(await hooks.retryPending(sql!), 0);
+
+    // The bank's events: the same event id from two banks is applied once at each.
+    const evId = `ev-same-${Date.now()}`;
+    const a = await receiveEvent(sql!, { id: evId, type: "recall.updated", data: { reference: "REC-NONE", status: "approved" } });
+    const b = await withTenant("northbank", () => receiveEvent(sql!, { id: evId, type: "recall.updated", data: { reference: "REC-NONE", status: "approved" } }));
+    assert.equal((a as { error?: string }).error, "not_found");
+    assert.equal((b as { error?: string }).error, "not_found", "North Bank's copy wasn't taken for a repeat of the demo bank's");
+
+    // Helpdesk connectors: each client's Zendesk has its own settings and webhook address.
+    await crm.saveConnector(sql!, "zendesk", { mode: "sandbox" }, "Bayo");
+    const dt = await crm.webhookToken(sql!, "zendesk");
+    const nt = await withTenant("northbank", () => crm.webhookToken(sql!, "zendesk"));
+    assert.notEqual(dt, nt);
+    assert.equal((await withTenant("northbank", () => crm.connectorSettings(sql!))).find((c) => c.kind === "zendesk")!.mode, "off");
+    assert.equal((await crm.connectorSettings(sql!)).find((c) => c.kind === "zendesk")!.mode, "sandbox");
+    assert.equal((await tenantRequest(async () => { await crm.webhookTokenOk(sql!, "zendesk", nt); return tenantId(); })()), "northbank");
+    assert.equal((await tenantRequest(async () => { await crm.webhookTokenOk(sql!, "zendesk", dt); return tenantId(); })()), "demo");
+    assert.equal(await crm.webhookTokenOk(sql!, "freshdesk", nt), false, "a token is for its own product");
+  } finally {
+    hooks.setWebhookFetcher(null);
+    for (const t of ["webhook_deliveries", "webhook_endpoints", "api_events_received", "api_keys", "crm_connectors", "audit_log"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
+    // Reset demo keeps keys, endpoints and connector settings: remove the demo bank's test ones too.
+    await sql!`delete from webhook_endpoints where id = 'we_demo'`;
+    await sql!`delete from api_keys where name = 'Demo CRM'`;
+    await sql!`delete from crm_connectors where tenant_id = 'demo' and kind = 'zendesk'`;
+    await sql!`delete from tenants where id = 'northbank'`;
+    await seed(sql!, new Date());
+  }
+});

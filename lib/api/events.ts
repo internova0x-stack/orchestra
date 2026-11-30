@@ -24,11 +24,11 @@ export async function receiveEvent(sql: Sql, ev: { id?: unknown; type?: unknown;
   if (FAILURE_TYPES.includes(ev.type as FailureType)) {
     const d = ev.data ?? {};
     if (typeof d.user_id !== "string") return { ok: false, error: "bad_request", message: "data.user_id (the customer to tell) is needed." };
-    const [seen] = await sql<{ id: string }[]>`select id from api_events_received where id = ${ev.id}`;
+    const [seen] = await sql<{ id: string }[]>`select id from api_events_received where tenant_id = ${tenantId()} and id = ${ev.id}`;
     if (seen) return { ok: true, applied: false, duplicate: true };
     const r = await notifyFailure(sql, ev.type as FailureType, d);
     if (!r.sent && r.why === "not_found") return { ok: false, error: "not_found", message: "No such customer, or no such record on their account." };
-    await sql`insert into api_events_received (id, type, result) values (${ev.id}, ${String(ev.type)}, ${sql.json(r as never)}) on conflict do nothing`;
+    await sql`insert into api_events_received (tenant_id, id, type, result) values (${tenantId()}, ${ev.id}, ${String(ev.type)}, ${sql.json(r as never)}) on conflict do nothing`;
     await sql`insert into audit_log (tenant_id, kind, tool, summary, input) values (${tenantId()}, 'rule', 'events_api', ${`event received · ${String(ev.type)} · ${r.sent ? "customer messaged" : `no message (${r.why.replace(/_/g, " ")})`}`}, ${sql.json({ id: ev.id, data: d } as never)})`;
     return r.sent ? { ok: true, applied: true, notified: true } : { ok: true, applied: true, notified: false, why: r.why };
   }
@@ -37,7 +37,7 @@ export async function receiveEvent(sql: Sql, ev: { id?: unknown; type?: unknown;
   const d = ev.data ?? {};
   const status = String(d.status ?? "");
   if (!(def.statuses as readonly string[]).includes(status)) return { ok: false, error: "bad_status", message: `status must be one of: ${def.statuses.join(", ")}.` };
-  const [seen] = await sql<{ id: string }[]>`select id from api_events_received where id = ${ev.id}`;
+  const [seen] = await sql<{ id: string }[]>`select id from api_events_received where tenant_id = ${tenantId()} and id = ${ev.id}`;
   if (seen) return { ok: true, applied: false, duplicate: true };
 
   let rows: readonly unknown[] = [];
@@ -54,7 +54,7 @@ export async function receiveEvent(sql: Sql, ev: { id?: unknown; type?: unknown;
     if (ev.type === "dispute.updated") rows = await sql`update disputes set status = ${status} where tenant_id = ${tenantId()} and reference = ${ref} returning reference`;
   }
   if (!rows.length) return { ok: false, error: "not_found", message: "No record with that reference (or holder id)." };
-  await sql`insert into api_events_received (id, type, result) values (${ev.id}, ${String(ev.type)}, ${sql.json({ status } as never)}) on conflict do nothing`;
+  await sql`insert into api_events_received (tenant_id, id, type, result) values (${tenantId()}, ${ev.id}, ${String(ev.type)}, ${sql.json({ status } as never)}) on conflict do nothing`;
   await sql`insert into audit_log (tenant_id, kind, tool, summary, input) values (${tenantId()}, 'rule', 'events_api', ${`event received · ${String(ev.type)} · ${status}`}, ${sql.json({ id: ev.id, data: d } as never)})`;
   // Proactive updates go out now for whatever this changed.
   await runUpdates(sql);

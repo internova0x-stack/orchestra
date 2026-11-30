@@ -47,6 +47,11 @@ systems behind their Bank Connector.
      email each, upgraded in place); every read and change names the client, practice emails carry it. `liveWidget` (by
      the public key) and `inboundSecretOk` (by the secret in the inbound address, unique) look across clients: they are
      how a widget or email request's client is found.
+   - API keys, webhooks, events and CRM (built Dec 1): every query on api_keys, webhook_endpoints, webhook_deliveries,
+     api_events_received, crm_connectors, crm_records and crm_sandbox_calls names its client; one connector per product
+     per client (`crm_connectors` keyed by client + kind) and a bank's event id applied once per client
+     (`api_events_received` keyed by client + id). `checkApiKey` (by key id) and `webhookTokenOk` (by kind + token,
+     unique) look across clients. `later()` runs after-response work inside the requesting client's scope.
 4. **Per-client Bank Connector:** each client's address and key stored encrypted (not in Vercel), the simulated bank
    only for the demo client.
 5. **A second wall in the database:** row-level security on every client table, set per transaction, so a query that
