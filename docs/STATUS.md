@@ -730,6 +730,19 @@ could change the Demo bank's simulated record; now only the Demo bank's own even
 pass), the build, and the changed staff and download queries run against the test database. Existing demo conversations
 are filled in from the simulated bank once, on the next start.
 
+## Case emails to the team (Dec 1)
+
+Tomi's choices: email the team a case is routed to (its members, plus an optional shared inbox), for urgent and high cases,
+from Orchestra's own notifications address. When such a case opens, and when any case passes its response target with
+nobody on it, the team gets one email per case: the reference, urgency, team, why it was handed over, the response target
+and a link to the case, never the customer's details or what they wrote. The switches (urgent, high, normal, overdue) are on
+the Cases screen under "How cases are handled"; each team's shared inbox is on the Routing page (supervisors and operations
+admins); the case's page shows who was emailed. Overdue cases are now found every 5 minutes as the site is used, not only
+when someone opens Cases. Until Vercel has `POSTMARK_SERVER_TOKEN` and `ORCHESTRA_NOTIFY_FROM` (an address Postmark has
+verified), it runs in practice mode: each email is recorded on the case ("practice: recorded, not sent"), nothing is sent.
+Checked: a new test (168 pass), the build, and in a browser: the switches on Cases, a shared inbox saved on Routing, and a
+case showing who was emailed.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

@@ -942,6 +942,11 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .routing-select { min-width: 220px; min-height: 36px; padding: 0 var(--space-2); border-radius: var(--radius-md); border: 1px solid var(--edge-strong); background: var(--surface-sunk); color: var(--text-1); }
 .routing-new { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .routing-pending { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
+.routing-inbox th:first-child { width: 35%; }
+.routing-inbox .routing-new { flex-wrap: nowrap; }
+.routing-inbox .routing-new input { flex: 1; min-width: 200px; max-width: 360px; }
+.routing-h { font-size: var(--size-md); margin: 0; padding: var(--space-3) var(--space-4) 0; }
+.routing-panel > p.label { padding: var(--space-1) var(--space-4) var(--space-2); margin: 0; max-width: 90ch; }
 .cases-switches { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--edge); }
 .cases-switch { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--size-sm); }
 .cases-switch input { margin-top: 3px; }

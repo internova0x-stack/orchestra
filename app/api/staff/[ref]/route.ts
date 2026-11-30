@@ -4,6 +4,7 @@ import { decide, type Decision } from "@/lib/staff.ts";
 import { transcriptOf } from "@/lib/cases.ts";
 import { moveTeam, pickUp, assignTo } from "@/lib/routing.ts";
 import { tenantId, tenantRequest } from "@/lib/tenant.ts";
+import { caseEmailsFor } from "@/lib/caseEmails.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ async function handleGET(req: Request, { params }: { params: Promise<{ ref: stri
     : [];
   const { messages: _m, ...rest } = c;
   const claim = c.action?.type === "claim" ? (await sql`select reference, to_party, draft, deadline, status, sent_at from claim_drafts where tenant_id = ${tenantId()} and reference = ${c.action.reference}`)[0] ?? null : null;
-  return Response.json({ case: rest, transcript, activity, claim }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ case: rest, transcript, activity, claim, emails: await caseEmailsFor(sql, c.reference) }, { headers: { "Cache-Control": "no-store" } });
 }
 
 const ROUTING_ERRORS: Record<string, string> = {

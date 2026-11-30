@@ -5,7 +5,7 @@ Everything after the 2-day demo (`docs/DEMO-SPEC.md`), in the PRD's phase order.
 
 ## Added Nov 23
 
-- **Stronger identity check (one-time code)**: `send_one_time_code` (tier 0, session only) sends a
+- **Stronger identity check (one-time code)** (built since: `send_one_time_code` and the stronger check are in the app): `send_one_time_code` (tier 0, session only) sends a
   simulated code to the contact on file and marks the session stronger-verified. Once it lands, every
   tier 3 tool and all of account access and recovery require it. Rules: the code only goes to contact
   details already on file, never to a number or address given in chat; the agent never asks the
@@ -46,7 +46,7 @@ Everything after the 2-day demo (`docs/DEMO-SPEC.md`), in the PRD's phase order.
   connected app is still the way, or External Client Apps, and plan "Sign in with Salesforce" with
   Orchestra's own app for many banks (AppExchange review if listed).
 
-- **Tell the team when a case arrives** (Tomi, Nov 25): today a new case shows only on the Cases screen,
+- **Tell the team when a case arrives** (Tomi, Nov 25; **built Dec 1**, see `lib/caseEmails.ts` and docs/STATUS.md): today a new case shows only on the Cases screen,
   or reaches the company's own tools if they set up the "case created" webhook. Add a simple option:
   email the routed team (or a chosen address) when a case opens, at least for high urgency, and again
   when one goes overdue. Settings on the Rules screen (which urgencies, which address per team). Send

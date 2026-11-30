@@ -681,6 +681,8 @@ export const ensureSeeded: typeof ensureSeededAcross = (...a) => acrossClients(a
   await ensureSeededAcross(...a);
   // A dedicated copy reports its figures to the back office at most once an hour, after the response (lib/copyReport.ts).
   if (copyMode()) void import("./copyReport.ts").then((m) => m.maybeReport(a[0])).catch(() => {});
+  // Overdue cases (and their emails to the team) are found at most every 5 minutes, after the response (lib/caseEmails.ts).
+  void import("./caseEmails.ts").then((m) => m.maybeSweepOverdue(a[0])).catch(() => {});
 });
 
 /**
