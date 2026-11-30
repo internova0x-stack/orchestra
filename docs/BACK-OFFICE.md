@@ -13,15 +13,16 @@ client, never their customers' conversations or details unless the decision belo
 Orchestra team opens a client's page, that is written to an access log.
 
 Roles (one per person):
-- **Owner**: everything, including adding Orchestra team members.
-- **Onboarding**: adds clients, works their onboarding, sends the first-admin invite.
+- **Owner**: everything, and the only role that can make someone an Owner or change an Owner's account.
+- **Admin** (was Onboarding; Tomi, Dec 1): every right an Owner has (clients, onboarding, usage and billing, the Orchestra
+  team, the access log), except making someone an Owner or changing an Owner's account.
 - **Support**: reads figures and issues for every client; changes nothing.
 - **Finance**: reads usage and billing.
 
 ## Steps (each one tested and pushed on its own; the banks' console works as before throughout)
 
 1. **Sign-in and roles for the Orchestra team** (built Dec 1): `/back-office` (outside the console frame) with its own
-   accounts (`ops_users`, roles owner, onboarding, support, finance; `OPS_PERMISSIONS` in `lib/backoffice/auth.ts`,
+   accounts (`ops_users`, roles owner, admin, support, finance; `OPS_PERMISSIONS` in `lib/backoffice/auth.ts`,
    checked by `requireOps` on every back-office route), sessions (`ops_sessions`, cookie `orc_ops_session`, SameSite=Strict,
    4 hours idle or 24 hours), sign-in attempts (5 wrong in 15 minutes lock the email) and the access log (`ops_access_log`).
    The first Owner only by a Demo bank operations admin signed in to the console, and only while there is none. Owners add,
@@ -31,7 +32,7 @@ Roles (one per person):
 2. **Clients** (built Dec 1): the Clients section of `/back-office` (`lib/backoffice/clients.ts`, `/api/back-office/clients`,
    `/clients/{id}`): every client with its kind, markets, status, Bank Connector (connected, simulated for the demo, or not),
    active team accounts and last customer activity; a page per client (opening it is in the access log); add a client
-   (Owners and Onboarding: name, short name from it, kind, markets, plan, shared or dedicated; it starts in onboarding with
+   (Owners and Admins: name, short name from it, kind, markets, plan, shared or dedicated; it starts in onboarding with
    the standard rule set, `seedClientRules`); edit; pause with a reason (its Alexis stops answering and every message waits
    for its own team, `operations()` in lib/agent.ts; its console shows "Orchestra has paused this institution") and resume
    to the status it had. `/api/status` now reads the signed-in person's institution.
@@ -59,3 +60,6 @@ Then Phase 3 (dedicated copies reporting their figures here).
 3. **Where it lives:** `/back-office` on the same site, with its own sign-in.
 4. **The first Owner** (a build decision, step 1): created only by someone signed in to the console as an operations admin
    of the Demo bank (the Orchestra team's own), and only while the back office has no Owner. A first visitor can't claim it.
+5. **The Admin role** (Tomi, Dec 1: "Make the onboarding role admin and have all rights", and only Owners assign Owner
+   rights): the Onboarding role is now Admin, with every right except `owners_manage` (making someone an Owner, or changing,
+   switching off or resetting an Owner's account). Existing Onboarding accounts became Admins on upgrade.

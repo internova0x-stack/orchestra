@@ -22,7 +22,7 @@ async function handleGET(req: Request) {
   }, { headers: { "Cache-Control": "no-store" } });
 }
 
-/** Add a client (Owners and Onboarding). */
+/** Add a client (Owners and Admins). */
 async function handlePOST(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   const sql = db();

@@ -597,6 +597,13 @@ had. The console's status bar now reads the signed-in person's own institution (
 Checked: a new test (155 pass; a customer message to a paused institution waits for its team), the build, and in a browser
 (an institution added, opened and paused, with each step in the access log). Next: step 3, onboarding.
 
+## Back office: the Onboarding role is now Admin (Dec 1, Tomi: "Make the onboarding role admin and have all rights")
+
+Admin has every right in the back office (clients and their onboarding, usage and billing, the Orchestra team, the access
+log) except one: only an Owner can make someone an Owner or change, switch off or reset an Owner's account (Tomi chose
+this). Anyone who had the Onboarding role became an Admin automatically. Checked: a new test (156 pass), the build, and
+through the app (an Admin opened clients, the team and the access log, and was refused switching off the Owner).
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

@@ -10,24 +10,26 @@ import { DEMO_TENANT, acrossClients, tenantId } from "../tenant.ts";
 // sessions are a random token in an httpOnly cookie, stored only as a hash, ending after 4 hours idle or 24 hours.
 // Every sign-in, failed sign-in, sign-out and team change is written to the access log.
 
-export const OPS_ROLES = ["owner", "onboarding", "support", "finance"] as const;
+export const OPS_ROLES = ["owner", "admin", "support", "finance"] as const;
 export type OpsRole = (typeof OPS_ROLES)[number];
-export const OPS_ROLE_NAME: Record<OpsRole, string> = { owner: "Owner", onboarding: "Onboarding", support: "Support", finance: "Finance" };
+export const OPS_ROLE_NAME: Record<OpsRole, string> = { owner: "Owner", admin: "Admin", support: "Support", finance: "Finance" };
 export const OPS_ROLE_ABOUT: Record<OpsRole, string> = {
   owner: "Everything, including adding Orchestra team members and reading the access log.",
-  onboarding: "Adds clients, works their onboarding and sends the first-admin invite.",
+  admin: "Everything an Owner does (clients, onboarding, usage and billing, the Orchestra team, the access log), except making someone an Owner or changing an Owner's account.",
   support: "Reads figures and issues for every client; changes nothing.",
   finance: "Reads usage and billing for every client.",
 };
 
 /** What each back-office role may do. Checked on the server on every back-office request. */
 export const OPS_PERMISSIONS = {
-  overview: ["owner", "onboarding", "support", "finance"],
-  clients_view: ["owner", "onboarding", "support"],
-  clients_manage: ["owner", "onboarding"],
-  billing_view: ["owner", "finance"],
-  team_manage: ["owner"],
-  access_log_view: ["owner"],
+  overview: ["owner", "admin", "support", "finance"],
+  clients_view: ["owner", "admin", "support"],
+  clients_manage: ["owner", "admin"],
+  billing_view: ["owner", "admin", "finance"],
+  team_manage: ["owner", "admin"],
+  access_log_view: ["owner", "admin"],
+  /** Making someone an Owner, or changing, switching off or resetting an Owner's account (Tomi, Dec 1). */
+  owners_manage: ["owner"],
 } satisfies Record<string, OpsRole[]>;
 export type OpsPermission = keyof typeof OPS_PERMISSIONS;
 export const opsCan = (role: OpsRole, p: OpsPermission) => (OPS_PERMISSIONS[p] as readonly OpsRole[]).includes(role);
@@ -165,7 +167,7 @@ export async function changeOpsPassword(sql: Sql, me: OpsUser, current: unknown,
   });
 }
 
-// ---------------------------------------------------------------- the Orchestra team (Owners only)
+// ---------------------------------------------------------------- the Orchestra team (Owners and Admins; only Owners touch Owners)
 
 const tempPassword = () => `${randomBytes(9).toString("base64url")}7`;
 
@@ -180,6 +182,7 @@ export async function addOps(sql: Sql, by: OpsUser, input: { name?: unknown; ema
   const email = cleanEmail(input.email);
   if (!name || !emailOk(email)) return { ok: false as const, error: "Give a name and a valid email." };
   if (!OPS_ROLES.includes(input.role as OpsRole)) return { ok: false as const, error: "Choose a role." };
+  if (input.role === "owner" && !opsCan(by.role, "owners_manage")) return { ok: false as const, error: "Only an Owner can make someone an Owner." };
   const temp = tempPassword();
   const id = `o-${randomBytes(4).toString("hex")}`;
   const done = await acrossClients(async () => {
@@ -199,6 +202,7 @@ export async function updateOps(sql: Sql, by: OpsUser, id: string, input: { role
     const [u] = await sql<{ id: string; name: string; role: OpsRole; active: boolean }[]>`select id, name, role, active from ops_users where id = ${id}`;
     if (!u) return { ok: false as const, error: "No such account." };
     if (u.id === by.id && (input.role !== undefined || input.active === false)) return { ok: false as const, error: "You can't change your own role or switch yourself off." };
+    if (!opsCan(by.role, "owners_manage") && (u.role === "owner" || input.role === "owner")) return { ok: false as const, error: "Only an Owner can make someone an Owner or change an Owner's account." };
     let temp: string | null = null;
     if (input.role !== undefined) {
       if (!OPS_ROLES.includes(input.role as OpsRole)) return { ok: false as const, error: "Choose a role." };

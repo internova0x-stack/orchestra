@@ -19,7 +19,7 @@ async function handleGET(req: Request, { params }: { params: Promise<{ id: strin
   return c ? Response.json({ client: c }, { headers: { "Cache-Control": "no-store" } }) : Response.json({ error: "not_found" }, { status: 404 });
 }
 
-/** Edit, pause (with a reason) or resume a client (Owners and Onboarding). */
+/** Edit, pause (with a reason) or resume a client (Owners and Admins). */
 async function handlePATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   const { id } = await params;

@@ -984,7 +984,7 @@ create table if not exists ops_users (
   id text primary key,
   name text not null,
   email text not null unique,
-  role text not null check (role in ('owner','onboarding','support','finance')),
+  role text not null,
   password_hash text,
   must_change boolean not null default false,
   active boolean not null default true,
@@ -1007,6 +1007,10 @@ create table if not exists ops_login_attempts (
   at timestamptz not null default now()
 );
 create index if not exists ops_login_attempts_email on ops_login_attempts (email, at);
+-- The Onboarding role became Admin (Tomi, Dec 1: "Make the onboarding role admin and have all rights").
+alter table ops_users drop constraint if exists ops_users_role_check;
+update ops_users set role = 'admin' where role = 'onboarding';
+alter table ops_users add constraint ops_users_role_check check (role in ('owner','admin','support','finance'));
 create table if not exists ops_access_log (
   id bigserial primary key,
   ops_user_id text,

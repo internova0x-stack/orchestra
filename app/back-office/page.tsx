@@ -162,7 +162,7 @@ function Inside({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
               <input className="filter-input dev-input" placeholder="Name" aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} />
               <input className="filter-input dev-input" type="email" placeholder="Email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
               <select className="team-select" aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
-                {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                {roles.filter((r) => r.id !== "owner" || me.can.owners_manage).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
               </select>
               <button className="btn btn-primary" type="submit" disabled={!name.trim() || !email.trim()}>Add</button>
             </form>
@@ -170,26 +170,27 @@ function Inside({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
               <table className="bo-table">
                 <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Last sign-in</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>
-                  {team.map((m) => (
+                  {team.map((m) => { const locked = m.id === me.id || (m.role === "owner" && !me.can.owners_manage); return (
                     <tr key={m.id}>
                       <td>{m.name}{m.id === me.id ? " (you)" : ""} {!m.active ? <span className="tag tag-declined">Off</span> : m.must_change ? <span className="tag tag-pending">Temporary password</span> : null}</td>
                       <td>{m.email}</td>
                       <td>
-                        <select className="team-select" aria-label={`Role for ${m.name}`} value={m.role} disabled={m.id === me.id}
+                        <select className="team-select" aria-label={`Role for ${m.name}`} value={m.role} disabled={locked}
                           onChange={(e) => act(`/api/back-office/team/${m.id}`, { role: e.target.value }, "PATCH", () => setMsg(`Role changed for ${m.name}.`))}>
-                          {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                          {roles.filter((r) => r.id !== "owner" || me.can.owners_manage || m.role === "owner").map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                         </select>
                       </td>
                       <td>{when(m.last_login_at)}</td>
                       <td className="bo-actions">
-                        {m.id !== me.id && <button className="btn" onClick={() => act(`/api/back-office/team/${m.id}`, { reset: true }, "PATCH", (j) => setSecret({ who: m.name, password: String(j.tempPassword) }))}>Reset password</button>}
-                        {m.id !== me.id && <button className="btn" onClick={() => act(`/api/back-office/team/${m.id}`, { active: !m.active }, "PATCH", () => setMsg(`${m.name} switched ${m.active ? "off" : "on"}.`))}>{m.active ? "Switch off" : "Switch on"}</button>}
+                        {!locked && <button className="btn" onClick={() => act(`/api/back-office/team/${m.id}`, { reset: true }, "PATCH", (j) => setSecret({ who: m.name, password: String(j.tempPassword) }))}>Reset password</button>}
+                        {!locked && <button className="btn" onClick={() => act(`/api/back-office/team/${m.id}`, { active: !m.active }, "PATCH", () => setMsg(`${m.name} switched ${m.active ? "off" : "on"}.`))}>{m.active ? "Switch off" : "Switch on"}</button>}
                       </td>
                     </tr>
-                  ))}
+                  ); })}
                 </tbody>
               </table>
             </div>
+            {!me.can.owners_manage && <p className="label">Only an Owner can make someone an Owner or change an Owner&apos;s account.</p>}
             <h3 className="dev-h">What each role can do</h3>
             <dl className="summary">{roles.map((r) => <div key={r.id}><dt>{r.name}</dt><dd>{r.about}</dd></div>)}</dl>
           </>

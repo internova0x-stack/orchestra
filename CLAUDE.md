@@ -112,7 +112,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   them says `tenant_id = ${tenantId()}` (inserts carry it, joins match on it; only the lookups that find a request's client
   look across clients). The other modules aren't scoped yet, and a new query on any client table must name its client.
 - Back office (Phase 2, plan and decisions in `docs/BACK-OFFICE.md`; Tomi agreed Dec 1): `/back-office`, the Orchestra
-  team's own sign-in (`lib/backoffice/auth.ts`: `ops_users`/`ops_sessions`/`ops_access_log`, roles and `OPS_PERMISSIONS`,
+  team's own sign-in (`lib/backoffice/auth.ts`: `ops_users`/`ops_sessions`/`ops_access_log`, roles owner, admin (all but `owners_manage`), support, finance and `OPS_PERMISSIONS`,
   `requireOps` in every `/api/back-office/*` route; a console account never opens it). Steps 1 (sign-in) and 2 (clients: `lib/backoffice/clients.ts`; pausing makes `operations()` report Alexis off for that client) built; every back-office query
   runs across clients, and its tables are closed to the banks' database role.
 - Data protection (Tomi, Nov 27: banks won't expose regulated data): the Bank Connector sends only last 4 digits

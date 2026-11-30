@@ -6,7 +6,7 @@ import { tenantRequest } from "@/lib/tenant.ts";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Change a member's role, switch them off or on, or reset their password (Owners only). */
+/** Change a member's role, switch them off or on, or reset their password (Owners and Admins). */
 async function handlePATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   const { id } = await params;

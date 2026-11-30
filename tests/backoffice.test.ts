@@ -147,11 +147,51 @@ test("back office clients: add with the standard rule set, open (logged), edit, 
     const actions = (await bo.accessLog(sql!)).filter((l) => l.tenant_id === "north-bank-plc").map((l) => l.action);
     for (const a of ["added a client", "opened a client page", "changed a client", "paused a client", "resumed a client"]) assert.ok(actions.includes(a), a);
     // Support reads; only Owners and Onboarding change clients.
-    assert.ok(bo.opsCan("support", "clients_view") && !bo.opsCan("support", "clients_manage") && bo.opsCan("onboarding", "clients_manage") && !bo.opsCan("finance", "clients_view"));
+    assert.ok(bo.opsCan("support", "clients_view") && !bo.opsCan("support", "clients_manage") && bo.opsCan("admin", "clients_manage") && !bo.opsCan("finance", "clients_view"));
   } finally {
     for (const t of ["audit_log", "conversations", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = 'north-bank-plc'`;
     await raw!`delete from ops_access_log where tenant_id = 'north-bank-plc'`;
     await raw!`delete from tenants where id = 'north-bank-plc'`;
     await seed(raw!, new Date());
+  }
+});
+
+// Tomi, Dec 1: "Make the onboarding role admin and have all rights", only Owners assign Owner rights.
+test("back office Admin: every right except making someone an Owner or changing an Owner's account", { skip }, async () => {
+  const bo = await import("../lib/backoffice/auth.ts");
+  const { SCHEMA } = await import("../lib/schema.ts");
+  await seed(raw!, new Date());
+  await raw!`delete from ops_users`;
+  try {
+    for (const p of Object.keys(bo.OPS_PERMISSIONS) as (keyof typeof bo.OPS_PERMISSIONS)[]) {
+      assert.equal(bo.opsCan("admin", p), p !== "owners_manage", p);
+      assert.equal(bo.opsCan("owner", p), true, p);
+    }
+    // An account that had the old Onboarding role becomes an Admin when the app upgrades.
+    await raw!`alter table ops_users drop constraint if exists ops_users_role_check`;
+    await raw!`insert into ops_users (id, name, email, role) values ('o-on', 'Ola Onboarding', 'ola@orchestra.example', 'onboarding')`;
+    await raw!.unsafe(SCHEMA);
+    assert.equal((await raw!`select role from ops_users where id = 'o-on'`)[0].role, "admin");
+    await assert.rejects(raw!`update ops_users set role = 'onboarding' where id = 'o-on'`, /ops_users_role_check/);
+
+    const owner = { id: "o-own", name: "Tomi Owner", email: "tomi@orchestra.example", role: "owner" as const, must_change: false };
+    const admin = { id: "o-on", name: "Ola Onboarding", email: "ola@orchestra.example", role: "admin" as const, must_change: false };
+    await raw!`insert into ops_users (id, name, email, role, password_hash) values ('o-own', 'Tomi Owner', 'tomi@orchestra.example', 'owner', 'x')`;
+    // An Admin manages the rest of the team…
+    const sup = await bo.addOps(sql!, admin, { name: "Sade Support", email: "sade@orchestra.example", role: "support" });
+    assert.ok(sup.ok);
+    assert.ok((await bo.updateOps(sql!, admin, (sup as { id: string }).id, { role: "finance" })).ok);
+    assert.ok((await bo.updateOps(sql!, admin, (sup as { id: string }).id, { reset: true })).ok);
+    // …but never makes an Owner or touches an Owner's account.
+    assert.match((await bo.addOps(sql!, admin, { name: "New Owner", email: "new@orchestra.example", role: "owner" })).error!, /Only an Owner/);
+    assert.match((await bo.updateOps(sql!, admin, (sup as { id: string }).id, { role: "owner" })).error!, /Only an Owner/);
+    for (const change of [{ role: "support" }, { active: false }, { reset: true }]) {
+      assert.match((await bo.updateOps(sql!, admin, "o-own", change)).error!, /Only an Owner/, JSON.stringify(change));
+    }
+    assert.equal((await raw!`select role, active from ops_users where id = 'o-own'`)[0].role, "owner");
+    // An Owner can make an Admin an Owner.
+    assert.ok((await bo.updateOps(sql!, owner, "o-on", { role: "owner" })).ok);
+  } finally {
+    await raw!`delete from ops_users`;
   }
 });
