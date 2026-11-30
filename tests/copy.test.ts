@@ -227,3 +227,60 @@ test("dedicated clients in the back office: figures, issues and checklist from t
     await seed(raw!, new Date());
   }
 });
+
+// Step 4 (Dec 1): the guide to set up a copy.
+test("copy setup guide: settings prepared once (no database string or AI key), address checked, then the copy checked and its invite shown", { skip }, async () => {
+  const cl = await import("../lib/backoffice/clients.ts");
+  const cs = await import("../lib/backoffice/copySetup.ts");
+  const cp = await import("../lib/backoffice/copies.ts");
+  const { signature } = await import("../lib/api/webhooks.ts");
+  await seed(raw!, new Date());
+  const owner = { id: "o", name: "Tomi Owner", email: "t@o.example", role: "owner" as const, must_change: false };
+  const T = "north-bank";
+  try {
+    assert.ok((await cl.addClient(sql!, owner, { name: "North Bank", kind: "bank", markets: ["UK", "EU"], hosting: "dedicated" })).ok);
+    assert.match(((await cs.prepareCopy(sql!, owner, "demo", { adminName: "X", adminEmail: "x@d.example" }, "https://orc.example")) as { error?: string }).error!, /Only a dedicated client/);
+    assert.match(((await cs.prepareCopy(sql!, owner, T, { adminName: "", adminEmail: "nope" }, "https://orc.example")) as { error?: string }).error!, /first admin/);
+    const p = await cs.prepareCopy(sql!, owner, T, { adminName: "Nadia North", adminEmail: "Nadia@North.example" }, "https://orc.example");
+    assert.ok(p.ok);
+    const env = Object.fromEntries(p.settings!.map((s) => [s.name, s.value]));
+    assert.deepEqual([env.ORCHESTRA_COPY, env.ORCHESTRA_COPY_ID, env.ORCHESTRA_COPY_MARKETS, env.ORCHESTRA_COPY_ADMIN_EMAIL, env.ORCHESTRA_BACK_OFFICE_URL], ["1", T, "UK,EU", "nadia@north.example", "https://orc.example"]);
+    assert.ok(!("DATABASE_URL" in env) && !("ANTHROPIC_API_KEY" in env), "those two are pasted by hand, never prepared here");
+    assert.ok(env.ORCHESTRA_COPY_INVITE.length >= 20 && env.ORCHESTRA_COPY_SECRET.startsWith("ocs_") && env.CREDENTIALS_KEY.length === 64);
+    // The copy secret it prepared is the one the back office checks reports with.
+    const body = JSON.stringify({ activity: {}, issues: [], billing: {} });
+    assert.ok((await cp.receiveReport(sql!, T, signature(env.ORCHESTRA_COPY_SECRET, body), body)).ok);
+    await raw!`update ops_copies set last_report_at = null where client_id = ${T}`;
+
+    // The address: https and public only.
+    assert.match((await cs.setCopyUrl(sql!, owner, T, "http://support.north.example")).error!, /https/);
+    assert.match((await cs.setCopyUrl(sql!, owner, T, "https://192.168.1.9")).error!, /public/);
+    assert.ok((await cs.setCopyUrl(sql!, owner, T, "https://support.north.example/")).ok);
+
+    // The check, step by step: not reachable; reachable but not a copy; a copy that hasn't reported; working.
+    const answer = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+    const down = (async () => { throw new Error("ENOTFOUND"); }) as unknown as typeof fetch;
+    assert.match((await cs.checkCopy(sql!, owner, T, down)).problem!, /Couldn't reach/);
+    assert.match((await cs.checkCopy(sql!, owner, T, answer(200, { copy: false }))).problem!, /not as a dedicated copy/);
+    const noReport = await cs.checkCopy(sql!, owner, T, answer(200, { copy: true }));
+    assert.deepEqual([noReport.ready, noReport.invite], [false, null], "no invite link until it works");
+    assert.match(noReport.problem!, /hasn't reported yet/);
+    await raw!`update ops_copies set last_report_at = now() where client_id = ${T}`;
+    const ok = await cs.checkCopy(sql!, owner, T, answer(200, { copy: true }));
+    assert.equal(ok.ready, true);
+    assert.equal(ok.invite!.link, `https://support.north.example/invite/${env.ORCHESTRA_COPY_INVITE}`);
+    assert.equal((await cs.setupState(sql!, T))!.check_result, "working");
+    // Once its report says the first admin has signed in, the used link isn't offered again.
+    await raw!`update ops_copies set report = ${raw!.json({ checklist: { items: [{ id: "first_admin", done: true }] } } as never)} where client_id = ${T}`;
+    const after = await cs.checkCopy(sql!, owner, T, answer(200, { copy: true }));
+    assert.deepEqual([after.ready, after.adminSignedIn, after.invite], [true, true, null]);
+    assert.ok(!JSON.stringify(await cs.setupState(sql!, T)).includes(env.ORCHESTRA_COPY_INVITE), "the state never shows a secret");
+    const actions = (await raw!`select action from ops_access_log where tenant_id = ${T}`).map((r) => r.action);
+    for (const a of ["prepared a copy's settings", "saved a copy's address", "checked a copy"]) assert.ok(actions.includes(a), a);
+  } finally {
+    for (const t of ["audit_log", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
+    await raw!`delete from ops_access_log where tenant_id = ${T}`;
+    await raw!`delete from tenants where id = ${T}`;
+    await seed(raw!, new Date());
+  }
+});

@@ -702,6 +702,16 @@ Its first-admin invite and its conversations stay in the copy, so the back offic
 refusals; 164 pass), the build, and two built servers in a browser (a dedicated institution's page and bill from its copy's
 report).
 
+## Dedicated copies, step 4: the guide to set up a copy (Dec 1)
+
+A dedicated institution's page in the back office now has "Set up its copy": five numbered steps (its Supabase database,
+its Vercel project, its settings, its address, the check). The back office prepares the settings for the person who will
+be its first admin and shows them once as one block to paste into Vercel; the database string and the Anthropic key are
+pasted by hand and never pass through the back office. "Check the copy" confirms it answers at its address, runs as a
+dedicated copy and has reported, then shows the first admin's invite link to send. Checked: a new test (165 pass), the
+build, and a walkthrough in a browser: settings prepared, a real copy started with exactly those settings, checked from the
+back office (three green checks), and its invite link used to sign its first admin in to the copy's own console.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

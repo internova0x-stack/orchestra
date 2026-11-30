@@ -45,9 +45,14 @@ agreed by Tomi on Dec 1 ("Yes, start step 1"), with the decisions at the end.
    its activity log): pause, resume and go live reach it with its next report (within the hour as it is used). Go live uses
    the reported checklist. The first-admin invite and reading conversations aren't offered for a dedicated client (they
    live in the copy); "Rules reviewed" is done when their team changes a rule in their copy.
-4. **Setting up a copy**: a page in the back office that walks through it step by step for a named client (create the
-   Supabase project, create the Vercel project from this repository, paste the settings it shows, add the address), with
-   a check at the end that the new copy answers and has reported.
+4. **Setting up a copy** (built Dec 1): "Set up its copy" on a dedicated client's page (`lib/backoffice/copySetup.ts`,
+   `/api/back-office/clients/{id}/copy-setup`), five steps: (1) its Supabase project and the Transaction pooler string;
+   (2) its Vercel project from this repository; (3) its settings: `DATABASE_URL` and `ANTHROPIC_API_KEY` pasted by hand (the
+   back office never holds them), the rest prepared here for a named first admin (copy id, name, markets, the admin, a
+   one-use invite, the back office's address, a new copy secret, a `CREDENTIALS_KEY`), shown once as one block to paste,
+   then Deploy; (4) its address (public https only); (5) "Check the copy": it must answer at its address as a dedicated
+   copy (`/api/status`) and have reported; then the first admin's invite link is shown to send (kept sealed until then; not
+   offered once its report says the first admin has signed in). Every step is in the access log.
 5. **Updates**: how a copy gets new versions (see decision 2), with each copy's version shown in the back office.
 
 ## Decisions (Tomi, Dec 1)

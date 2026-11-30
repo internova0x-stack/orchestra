@@ -996,3 +996,10 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
   .bo-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--edge); padding: var(--space-2) var(--space-4); }
   .bo-nav-link { white-space: nowrap; }
 }
+.bo-guide { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-4); }
+.bo-guide > li { padding-left: var(--space-1); }
+.bo-guide > li > * { display: block; margin-top: var(--space-2); }
+.bo-guide > li > b { margin-top: 0; }
+.bo-guide > li > .dev-row { display: flex; }
+.bo-guide > li > .temp-pw { display: flex; }
+.bo-guide > li > .bo-issues { display: grid; }

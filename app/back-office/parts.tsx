@@ -448,6 +448,7 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
           {issues.length ? <IssueList issues={issues} showClient={false} /> : <p className="label">Nothing needs attention.</p>}
         </div>
       )}
+      {!editing && c.hosting === "dedicated" && canManage && <CopySetup c={c} onDone={onReload} />}
       {!editing && c.hosting === "dedicated" && <CopyLink c={c} copy={copy} canManage={canManage} onDone={onReload} />}
       {!editing && act0 && <ClientFigures a={act0} />}
       {!editing && <Onboarding c={c} canManage={canManage} onLive={onReload} />}
@@ -808,6 +809,116 @@ function CopyLink({ c, copy, canManage, onDone }: { c: Client; copy: CopyInfo | 
       )}
       {err && <div className="case-error" role="alert">{err}</div>}
       {canManage && !shown && <div className="dev-row"><button className="btn" onClick={make}>{copy ? "Make a new copy secret" : "Make the copy secret"}</button></div>}
+    </div>
+  );
+}
+
+interface SetupState { copy_url: string | null; prepared_at: string | null; admin_name: string | null; admin_email: string | null; checked_at: string | null; check_result: string | null; last_report_at: string | null }
+interface CheckResult { ready: boolean; answers: boolean; isCopy: boolean; reported: boolean; problem: string | null; adminSignedIn?: boolean; invite: { link: string; name: string | null; email: string | null } | null }
+
+/** Dedicated copies, step 4: the guide to set up a client's copy, step by step. */
+function CopySetup({ c, onDone }: { c: Client; onDone: () => void }) {
+  const [st, setSt] = useState<SetupState | null>(null);
+  const [open, setOpen] = useState(false);
+  const [adminName, setAdminName] = useState("");
+  const [adminEmail, setAdminEmail] = useState("");
+  const [settings, setSettings] = useState<{ name: string; value: string; note: string }[] | null>(null);
+  const [url, setUrl] = useState("");
+  const [check, setCheck] = useState<CheckResult | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [copied, setCopied] = useState("");
+  const base = `/api/back-office/clients/${encodeURIComponent(c.id)}/copy-setup`;
+  const load = useCallback(async () => {
+    const j = await fetch(base, { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
+    setSt(j.setup ?? null);
+    if (j.setup?.copy_url) setUrl(j.setup.copy_url);
+  }, [base]);
+  useEffect(() => { setSettings(null); setCheck(null); setErr(null); load(); }, [load]);
+  async function act(body: object) {
+    setErr(null);
+    const out = await post(base, body);
+    if (!out.ok) { setErr(out.j.error ?? "That didn't go through."); return null; }
+    await load();
+    onDone();
+    return out.j;
+  }
+  const copyText = (key: string, text: string) => navigator.clipboard?.writeText(text).then(() => setCopied(key)).catch(() => {});
+  const working = st?.check_result === "working";
+  const project = `orchestra-${c.id}`;
+  return (
+    <div className="bo-onb">
+      <div className="bo-row">
+        <h4 className="int-lbl">Set up its copy {working ? "· working" : st?.prepared_at ? "· in progress" : ""}</h4>
+        <button className="btn" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Hide the guide" : "Open the guide"}</button>
+      </div>
+      {open && (
+        <ol className="bo-guide">
+          <li>
+            <b>Create its database in Supabase.</b>
+            <span className="label">In Orchestra&apos;s Supabase account: New project, named <span className="ref">{project}</span>, in the region nearest {c.name}; save the database password somewhere safe. When it is ready, press Connect and copy the <b>Transaction pooler</b> string (port 6543), with the password filled in.</span>
+          </li>
+          <li>
+            <b>Create its project in Vercel.</b>
+            <span className="label">In Orchestra&apos;s Vercel account: Add New, Project, import the <span className="ref">orchestra</span> repository from GitHub, and name it <span className="ref">{project}</span>. Don&apos;t deploy yet: first open Environment Variables (step 3).</span>
+          </li>
+          <li>
+            <b>Paste its settings.</b>
+            <span className="label">Add these two by hand (only you have them): <span className="ref">DATABASE_URL</span> = the string from step 1, and <span className="ref">ANTHROPIC_API_KEY</span> = Orchestra&apos;s key. Then prepare the rest here: they include a one-use invite for its first admin. They are shown once; paste them all into Vercel&apos;s Environment Variables (it takes the whole block), then Deploy.</span>
+            {!settings ? (
+              <form className="dev-row" onSubmit={async (e) => { e.preventDefault(); const j = await act({ action: "prepare", adminName, adminEmail }); if (j) { setSettings(j.settings as never); setCopied(""); } }}>
+                <input className="filter-input dev-input" placeholder="First admin's name" aria-label="First admin's name" value={adminName} onChange={(e) => setAdminName(e.target.value)} />
+                <input className="filter-input dev-input" type="email" placeholder="Their work email" aria-label="First admin's work email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />
+                <button className="btn btn-primary" type="submit" disabled={!adminName.trim() || !adminEmail.trim()}>{st?.prepared_at ? "Prepare new settings" : "Prepare the settings"}</button>
+              </form>
+            ) : (
+              <div className="temp-pw" role="status">
+                <div className="temp-pw-text">
+                  <strong>Its settings (shown once)</strong>
+                  <span className="label">Copy the block and paste it into Vercel&apos;s Environment Variables, for Production.</span>
+                </div>
+                <code className="temp-pw-code bo-link-code bo-pre">{settings.map((x) => `${x.name}=${x.value}`).join("\n")}</code>
+                <button className="btn" onClick={() => copyText("settings", settings.map((x) => `${x.name}=${x.value}`).join("\n"))}>{copied === "settings" ? "Copied" : "Copy"}</button>
+                <button className="copy" onClick={() => setSettings(null)}>Done</button>
+              </div>
+            )}
+            {st?.prepared_at && !settings && <span className="label">Prepared {when(st.prepared_at)} for {st.admin_name} ({st.admin_email}). Preparing again makes a new secret and invite: paste the new block and redeploy.</span>}
+          </li>
+          <li>
+            <b>Give it its address.</b>
+            <span className="label">In the Vercel project: Settings, Domains, add its address (for example support.{c.id.replace(/-/g, "")}.com) and add the DNS record Vercel shows at the institution&apos;s domain provider. Until then, the address Vercel gives it (ending .vercel.app) works too.</span>
+            <form className="dev-row" onSubmit={(e) => { e.preventDefault(); void act({ action: "address", url }); }}>
+              <input className="filter-input dev-input" type="url" placeholder="https://support.northbank.com" aria-label="The copy's address" value={url} onChange={(e) => setUrl(e.target.value)} />
+              <button className="btn" type="submit" disabled={!url.trim()}>Save the address</button>
+            </form>
+          </li>
+          <li>
+            <b>Check it, then send the first admin their invite.</b>
+            <span className="label">Open its address once in a browser (a copy reports as it is used), then check.</span>
+            <div className="dev-row"><button className="btn btn-primary" disabled={!st?.copy_url} onClick={async () => { const j = await act({ action: "check" }); if (j) setCheck(j as never); }}>Check the copy</button></div>
+            {check && (
+              <ul className="bo-issues">
+                <li><span className={`tag ${check.answers ? "tag-live" : "tag-declined"}`}>{check.answers ? "✓" : "✗"}</span><span>It answers at its address</span></li>
+                <li><span className={`tag ${check.isCopy ? "tag-live" : "tag-declined"}`}>{check.isCopy ? "✓" : "✗"}</span><span>It runs as a dedicated copy</span></li>
+                <li><span className={`tag ${check.reported ? "tag-live" : "tag-declined"}`}>{check.reported ? "✓" : "✗"}</span><span>It has reported to the back office</span></li>
+              </ul>
+            )}
+            {check?.problem && <div className="case-error" role="status">{check.problem}</div>}
+            {check?.ready && check.adminSignedIn && <p className="label">The copy works, and its first admin has already signed in: nothing more to send.</p>}
+            {check?.invite && (
+              <div className="temp-pw" role="status">
+                <div className="temp-pw-text">
+                  <strong>The copy works. Send this to {check.invite.name} ({check.invite.email})</strong>
+                  <span className="label">Their one-use invite: valid 72 hours from the copy&apos;s first start. They choose a password and arrive in their own console.</span>
+                </div>
+                <code className="temp-pw-code bo-link-code">{check.invite.link}</code>
+                <button className="btn" onClick={() => copyText("invite", check.invite!.link)}>{copied === "invite" ? "Copied" : "Copy"}</button>
+              </div>
+            )}
+            {!check && st?.checked_at && <span className="label">Last checked {when(st.checked_at)}: {st.check_result}</span>}
+          </li>
+        </ol>
+      )}
+      {err && <div className="case-error" role="alert">{err}</div>}
     </div>
   );
 }
