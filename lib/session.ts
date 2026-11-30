@@ -2,6 +2,7 @@ import type { Sql } from "./db.ts";
 import type { Role } from "./auth.ts";
 import { SESSION_IDLE_MINUTES } from "./config.ts";
 import { bank } from "./bank/index.ts";
+import { tenantId } from "./tenant.ts";
 
 export interface Conversation {
   id: string;
@@ -74,14 +75,14 @@ export interface VerifiedUser {
 }
 
 export async function loadConversation(sql: Sql, id: string): Promise<Conversation | null> {
-  const rows = await sql<Conversation[]>`select * from conversations where id = ${id}`;
+  const rows = await sql<Conversation[]>`select * from conversations where tenant_id = ${tenantId()} and id = ${id}`;
   return rows[0] ?? null;
 }
 
 export async function createConversation(sql: Sql, id: string, typingUserId: string | null, channel: Channel = "app", subject: string | null = null): Promise<Conversation> {
   const rows = await sql<Conversation[]>`
-    insert into conversations (id, typing_user_id, channel, email_subject)
-    values (${id}, ${typingUserId}, ${channel}, ${channel === "email" ? subject : null}) returning *`;
+    insert into conversations (tenant_id, id, typing_user_id, channel, email_subject)
+    values (${tenantId()}, ${id}, ${typingUserId}, ${channel}, ${channel === "email" ? subject : null}) returning *`;
   return rows[0];
 }
 

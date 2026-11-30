@@ -478,6 +478,14 @@ another client's staff. Existing databases upgrade by themselves (the rules' key
 Nothing a person sees changes. Checked: a new two-client test (143 pass), an upgrade of a database made by the previous
 version, first-time setup of a fresh one, and the build. Next in step 3: conversations, the audit log and Messages.
 
+## Clients on one platform, step 3 (second part: conversations, the activity log and Messages) (Dec 1)
+
+Each client's conversations, activity log and reviews are its own: Messages lists only that client's conversations, and a
+conversation from another client can't be opened, taken over, reviewed, replied to or erased; retention and "Delete data"
+only touch the client's own records. Nothing a person sees changes. Checked: a new two-client test (144 pass), the build,
+and the built app on a fresh database (first admin set up, signed in, Messages and a conversation's activity shown). Next
+in step 3: cases, routing and team members.
+
 ## Step 8's full run with the real model: still to do
 
 Not run on Nov 30: the build session had no Anthropic API key (the environment's `ANTHROPIC_API_KEY` didn't reach it),

@@ -1,7 +1,7 @@
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { DEMO_FAILURES as SCENARIOS, notifyFailure } from "@/lib/proactive.ts";
-import { tenantRequest } from "@/lib/tenant.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ async function handlePOST(req: Request) {
   const sql = db();
   await ensureSeeded(sql);
   const r = await notifyFailure(sql, s.type, { ...s.data, user_id: s.user });
-  await sql`insert into audit_log (kind, tool, summary) values ('rule', 'events_api', ${`simulated event · ${s.type} · ${r.sent ? "customer messaged" : `no message (${r.why.replace(/_/g, " ")})`}`})`;
+  await sql`insert into audit_log (tenant_id, kind, tool, summary) values (${tenantId()}, 'rule', 'events_api', ${`simulated event · ${s.type} · ${r.sent ? "customer messaged" : `no message (${r.why.replace(/_/g, " ")})`}`})`;
   return Response.json(r);
 }
 

@@ -16,6 +16,7 @@ import { AWAITING_CODE, AWAITING_IDENTITY, audit, runTool, toolDefinitions, type
 import { appendTurn, forModel, hadStaff } from "./takeover.ts";
 import { answerStaffAction, answerStaffCode } from "./staffActions.ts";
 import { emitEvent } from "./api/webhooks.ts";
+import { tenantId } from "./tenant.ts";
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
@@ -134,7 +135,7 @@ export async function storeForTeam(sql: Sql, conv: Conversation, input: TurnInpu
   if (open) {
     const closed = { type: "tool_result", tool_use_id: open, content: JSON.stringify({ ok: false, reason: "The conversation went to the support team before this was completed." }), is_error: true };
     history = appendTurn(history as never, "user", [...((conv.pending_results ?? []) as never[]), closed] as never) as unknown as MessageParam[];
-    await sql`update conversations set pending_identity_tool_id = null, pending_code = null, pending_results = '[]', pending_action = null where id = ${conv.id}`;
+    await sql`update conversations set pending_identity_tool_id = null, pending_code = null, pending_results = '[]', pending_action = null where tenant_id = ${tenantId()} and id = ${conv.id}`;
   }
   const raw = (input.message ?? "").trim() || (input.image ? "(screenshot attached)" : "");
   if (raw && input.identity === undefined && input.code === undefined) {
@@ -152,7 +153,7 @@ export async function storeForTeam(sql: Sql, conv: Conversation, input: TurnInpu
     blocks.push({ type: "text", text });
     history = appendTurn(history as never, "user", blocks as never) as unknown as MessageParam[];
   }
-  await sql`update conversations set messages = ${sql.json(history as never)}, last_activity = ${now} where id = ${conv.id}`;
+  await sql`update conversations set messages = ${sql.json(history as never)}, last_activity = ${now} where tenant_id = ${tenantId()} and id = ${conv.id}`;
 }
 
 export interface TurnInput {
@@ -204,8 +205,8 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
       emit({ type: "image_removed", message: screened.notice! });
       const note = screened.kind === "id_document" ? "an ID document" : screened.kind === "payment_card" ? "a payment card" : "something that couldn't be checked";
       input = { ...input, image: undefined, message: `${(input.message ?? "").trim()}\n[The customer sent a photo of ${note}. It was removed before you saw it and was not stored. Tell them documents and card photos are never taken in chat, and where to upload documents if that's what they need.]`.trim() };
-      await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary, refusal_reason)
-        values (${input.conversationId}, ${`photo-${now.getTime()}`}, 'refusal', 'message', ${`message · photo of ${note} removed before Alexis or the team saw it`}, 'ID document or card photo in chat')`;
+      await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary, refusal_reason)
+        values (${tenantId()}, ${input.conversationId}, ${`photo-${now.getTime()}`}, 'refusal', 'message', ${`message · photo of ${note} removed before Alexis or the team saw it`}, 'ID document or card photo in chat')`;
     }
   }
   let conv = await loadConversation(sql, input.conversationId);
@@ -217,14 +218,14 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
   let user = await verifiedUser(sql, conv, now);
   if (!user && conv.verified_user_id) {
     // The verified session expired after inactivity: back to unverified.
-    await sql`update conversations set verified_user_id = null, verified_at = null, stronger_verified_at = null where id = ${conv.id}`;
+    await sql`update conversations set verified_user_id = null, verified_at = null, stronger_verified_at = null where tenant_id = ${tenantId()} and id = ${conv.id}`;
     conv = { ...conv, verified_user_id: null, verified_at: null, stronger_verified_at: null };
   }
 
   // A member of the team has taken this conversation over, or Alexis is switched off on the Rules screen:
   // store what the customer sent for the team to answer in the console, and don't run Alexis.
   if (input.language && LANGUAGES[input.language] && input.language !== conv.language) {
-    await sql`update conversations set language = ${input.language} where id = ${conv.id}`;
+    await sql`update conversations set language = ${input.language} where tenant_id = ${tenantId()} and id = ${conv.id}`;
     conv = { ...conv, language: input.language };
   }
   const ops = await operations(sql);
@@ -245,7 +246,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
     if (conv.taken_over_by) emit({ type: "taken_over", by: conv.taken_over_by });
     else {
       if (conv.awaiting_team !== "switched_off") {
-        await sql`update conversations set awaiting_team = 'switched_off' where id = ${conv.id}`;
+        await sql`update conversations set awaiting_team = 'switched_off' where tenant_id = ${tenantId()} and id = ${conv.id}`;
         await audit({ sql, conv, user, toolUseId: `queue-${Date.now()}` }, { kind: "handoff", tool: "alexis_enabled", summary: "Alexis is switched off · message queued for the team" });
       }
       emit({ type: "team_queue", message: "Our AI assistant is switched off right now. A member of the team will reply here as soon as they can." });
@@ -256,7 +257,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
   // Alexis answers again: a conversation that was waiting for the team (switched off, or the AI service
   // was down) carries on with her, and she reads everything the customer sent meanwhile.
   if (conv.awaiting_team) {
-    await sql`update conversations set awaiting_team = null where id = ${conv.id}`;
+    await sql`update conversations set awaiting_team = null where tenant_id = ${tenantId()} and id = ${conv.id}`;
     conv = { ...conv, awaiting_team: null };
   }
 
@@ -276,14 +277,14 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
     const ctxBase = { sql, conv, user, toolUseId: pc.tool_use_id };
     let result: ToolResult;
     if (ok) {
-      await sql`update conversations set stronger_verified_at = ${now}, pending_code = null where id = ${conv.id}`;
+      await sql`update conversations set stronger_verified_at = ${now}, pending_code = null where tenant_id = ${tenantId()} and id = ${conv.id}`;
       conv = { ...conv, stronger_verified_at: now, pending_code: null };
       if (user) user = { ...user, stronger: true };
       result = { ok: true, data: { stronger_check: "passed" } };
       await audit(ctxBase, { kind: "identity", tool: "send_one_time_code", summary: "send_one_time_code · code confirmed · stronger check passed" });
     } else {
       const ended = attempts >= 3;
-      await sql`update conversations set pending_code = ${ended ? null : sql.json({ ...pc, attempts } as never)} where id = ${conv.id}`;
+      await sql`update conversations set pending_code = ${ended ? null : sql.json({ ...pc, attempts } as never)} where tenant_id = ${tenantId()} and id = ${conv.id}`;
       result = { ok: false, reason: ended ? "The code was wrong three times. The stronger check has failed: take no action, offer the in-person or documented route, and hand off." : "The code didn't match. The customer can try again in the form." };
       await audit(ctxBase, { kind: ended ? "refusal" : "identity", tool: "send_one_time_code", summary: `send_one_time_code · wrong code (${attempts} of 3)` });
       if (!ended) {
@@ -293,7 +294,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
       }
     }
     content.push(...pending, { type: "tool_result", tool_use_id: pc.tool_use_id, content: JSON.stringify(result), is_error: !result.ok });
-    await sql`update conversations set pending_code = null where id = ${conv.id}`;
+    await sql`update conversations set pending_code = null where tenant_id = ${tenantId()} and id = ${conv.id}`;
   } else if (input.identity) {
     if (!conv.pending_identity_tool_id) {
       emit({ type: "error", message: "The identity form has expired. Send a message to start again." });
@@ -307,7 +308,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
     const ctxBase = { sql, conv, user: null, toolUseId };
     let result: ToolResult;
     if (matched) {
-      await sql`update conversations set verified_user_id = ${matched}, verified_at = ${now}, last_activity = ${now} where id = ${conv.id}`;
+      await sql`update conversations set verified_user_id = ${matched}, verified_at = ${now}, last_activity = ${now} where tenant_id = ${tenantId()} and id = ${conv.id}`;
       conv = { ...conv, verified_user_id: matched, verified_at: now, last_activity: now };
       user = await verifiedUser(sql, conv, now);
       result = { ok: true, data: { verified: true, first_name: user!.first_name, business: user!.business_name, role: user!.role } };
@@ -320,7 +321,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
       });
     } else {
       const failed = conv.failed_attempts + 1;
-      await sql`update conversations set failed_attempts = ${failed} where id = ${conv.id}`;
+      await sql`update conversations set failed_attempts = ${failed} where tenant_id = ${tenantId()} and id = ${conv.id}`;
       conv = { ...conv, failed_attempts: failed };
       const ended = failed >= limit;
       result = {
@@ -382,7 +383,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
         content: JSON.stringify({ ok: false, reason: "The customer sent a message instead of entering the code in the form." }),
         is_error: true,
       });
-      await sql`update conversations set pending_code = null where id = ${conv.id}`;
+      await sql`update conversations set pending_code = null where tenant_id = ${tenantId()} and id = ${conv.id}`;
     }
     if (conv.pending_identity_tool_id) {
       // The customer typed instead of using the form: close the open tool call, then their message.
@@ -406,17 +407,17 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
       const no = input.confirm === false || (input.confirm === undefined && NO.test(text));
       if (yes) {
         const next = { ...pa, confirmed: true };
-        await sql`update conversations set pending_action = ${sql.json(next as never)} where id = ${conv.id}`;
+        await sql`update conversations set pending_action = ${sql.json(next as never)} where tenant_id = ${tenantId()} and id = ${conv.id}`;
         conv = { ...conv, pending_action: next };
         await audit({ sql, conv, user, toolUseId: `confirm-${Date.now()}` }, { kind: "rule", tool: pa.tool, summary: `customer confirmed · ${pa.label}` });
       } else if (no) {
-        await sql`update conversations set pending_action = null where id = ${conv.id}`;
+        await sql`update conversations set pending_action = null where tenant_id = ${tenantId()} and id = ${conv.id}`;
         conv = { ...conv, pending_action: null };
         await audit({ sql, conv, user, toolUseId: `confirm-${Date.now()}` }, { kind: "rule", tool: pa.tool, summary: `customer cancelled · ${pa.label}` });
       }
     }
   }
-  await sql`update conversations set pending_identity_tool_id = null, pending_results = '[]', last_activity = ${now} where id = ${conv.id}`;
+  await sql`update conversations set pending_identity_tool_id = null, pending_results = '[]', last_activity = ${now} where tenant_id = ${tenantId()} and id = ${conv.id}`;
   conv = { ...conv, pending_identity_tool_id: null, pending_results: [] };
   // After a hand back the history can end with the customer's messages to the team: join them into one turn.
   const joined = appendTurn(messages as never, "user", content as never) as unknown as MessageParam[];
@@ -433,7 +434,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
     await sql`update conversations set messages = ${sql.json(saved as never)},
       pending_identity_tool_id = ${extra.pending_identity_tool_id ?? null},
       pending_results = ${sql.json((extra.pending_results ?? []) as never)},
-      last_activity = ${new Date()} where id = ${conv.id}`;
+      last_activity = ${new Date()} where tenant_id = ${tenantId()} and id = ${conv.id}`;
   };
 
   const tools = toolDefinitions();
@@ -548,7 +549,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
     } else if (why.transient) {
       // The AI service is down or overloaded even after retries: the conversation waits for the team in
       // the console (not a case), and Alexis picks it up again on the customer's next message.
-      await sql`update conversations set awaiting_team = 'ai_unavailable' where id = ${conv.id}`.catch(() => {});
+      await sql`update conversations set awaiting_team = 'ai_unavailable' where tenant_id = ${tenantId()} and id = ${conv.id}`.catch(() => {});
       await audit(base, { kind: "handoff", summary: "AI service unavailable · conversation queued for the team" }).catch(() => {});
       emit({ type: "team_queue", message: "I can't reply right now, so your message is with our team. A member of the team will reply here, or I'll pick it up again if you write back in a few minutes." });
     } else {

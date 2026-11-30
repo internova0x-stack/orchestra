@@ -6,6 +6,7 @@ import { transcriptOf } from "./cases.ts";
 import { bank } from "./bank/index.ts";
 import { LANGUAGES } from "./session.ts";
 import type { StaffUser } from "./staff.ts";
+import { tenantId } from "./tenant.ts";
 
 // Drafted replies (Tomi, Nov 23): one click in the Inbox or the Staff queue and Alexis drafts the team's
 // reply to the customer from the conversation, the handoff summaries and the team's decisions. It is only a
@@ -36,14 +37,14 @@ export async function draftReply(
   opts: { customerName?: string | null } = {},
 ): Promise<{ draft: string } | { error: DraftError }> {
   const [c] = await sql<{ messages: never; verified_user_id: string | null; language: string | null; channel: string | null }[]>`
-    select messages, verified_user_id, language, channel from conversations where id = ${conversationId} and mode = 'customer'`;
+    select messages, verified_user_id, language, channel from conversations where tenant_id = ${tenantId()} and id = ${conversationId} and mode = 'customer'`;
   if (!c) return { error: "not_found" };
   const transcript = transcriptOf(c.messages);
   if (!transcript.length) return { error: "empty" };
   const cases = await sql<{ reference: string; status: string; trigger: string; summary: Record<string, unknown>; resolution: string | null; team: string | null }[]>`
     select reference, status, trigger, summary, resolution, team from escalations where conversation_id = ${conversationId} order by created_at`;
   const decisions = (await sql<{ result: { message?: string } | null }[]>`
-    select result from audit_log where conversation_id = ${conversationId} and approver is not null order by id`).map((r) => r.result?.message).filter(Boolean);
+    select result from audit_log where tenant_id = ${tenantId()} and conversation_id = ${conversationId} and approver is not null order by id`).map((r) => r.result?.message).filter(Boolean);
   const user = c.verified_user_id ? await bank(sql).getUser(c.verified_user_id) : null;
   const held = cases.some((k) => k.trigger === "review_hold" || JSON.stringify(k.summary).toLowerCase().includes("review hold"));
   const language = c.language && c.language !== "en" ? LANGUAGES[c.language] ?? null : null;
@@ -73,7 +74,7 @@ export async function draftReply(
   });
   await recordUsage(sql, { conversationId, purpose: "draft_reply", model: MODEL, usage: (res as { usage?: Usage }).usage });
   const draft = res.content.map((b) => (b.type === "text" ? b.text ?? "" : "")).join("").trim();
-  await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary, staff)
-    values (${conversationId}, ${`draft-${Date.now()}`}, 'action', 'draft_reply', ${`reply drafted for ${staff.name} to edit · not sent`}, ${staff.name})`;
+  await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary, staff)
+    values (${tenantId()}, ${conversationId}, ${`draft-${Date.now()}`}, 'action', 'draft_reply', ${`reply drafted for ${staff.name} to edit · not sent`}, ${staff.name})`;
   return { draft };
 }

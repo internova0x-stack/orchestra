@@ -1,6 +1,6 @@
 import { db } from "@/lib/db.ts";
 import { requirePermission } from "@/lib/auth.ts";
-import { tenantRequest } from "@/lib/tenant.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ async function handleGET(req: Request) {
   const key = Boolean(process.env.BANK_API_KEY?.trim());
   let host: string | null = null;
   try { host = url ? new URL(url).host : null; } catch { host = "an address that isn't valid"; }
-  const recent = await sql<{ n: number }[]>`select count(*)::int as n from audit_log where created_at > now() - interval '7 days' and tool is not null and kind = 'lookup'`;
+  const recent = await sql<{ n: number }[]>`select count(*)::int as n from audit_log where tenant_id = ${tenantId()} and created_at > now() - interval '7 days' and tool is not null and kind = 'lookup'`;
   return Response.json({
     mode: url && key ? "live" : "simulated", host, urlSet: Boolean(url), keySet: key, lookupsWeek: recent[0].n,
     referenceServer: key ? "on" : "off (set BANK_API_KEY to serve /api/bank/v1)",

@@ -199,3 +199,68 @@ test("rules are each client's own: values, market values, changes, history and r
     await seed(sql!, new Date());
   }
 });
+
+// Step 3, conversations, the activity log and Messages (Dec 1).
+test("conversations and the activity log are each client's own: Messages, a case's activity, take-over, reviews, retention, erasure", { skip }, async () => {
+  const { createConversation, loadConversation } = await import("../lib/session.ts");
+  const { listCases } = await import("../lib/cases.ts");
+  const { takeOver } = await import("../lib/takeover.ts");
+  const { saveReview } = await import("../lib/review.ts");
+  const { applyRetention, eraseCustomer } = await import("../lib/privacy.ts");
+  const { staffUser } = await import("../lib/staff.ts");
+  const { randomUUID } = await import("node:crypto");
+  await seed(sql!, new Date());
+  const bayo = (await staffUser(sql!, "bayo"))!;
+  const zainab = (await staffUser(sql!, "zainab"))!;
+  await sql!`insert into tenants (id, name) values ('northbank', 'North Bank (test)') on conflict (id) do nothing`;
+  await sql!`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, markets)
+    select 'northbank', id, category, name, kind, origin, value, unit, source_url, sort, markets from rules where tenant_id = 'demo'`;
+  const msg = [{ role: "user", content: "Where is my payout?" }, { role: "assistant", content: [{ type: "text", text: "Let me check." }] }];
+  const make = async (tenant: string, user: string) => withTenant(tenant, async () => {
+    const id = randomUUID();
+    await createConversation(sql!, id, user);
+    await sql!`update conversations set messages = ${sql!.json(msg as never)}, verified_user_id = ${user}, last_activity = now() where id = ${id}`;
+    await sql!`insert into audit_log (tenant_id, conversation_id, user_id, tool_use_id, kind, tool, summary) values (${tenant}, ${id}, ${user}, ${`t-${id}`}, 'identity', 'verify_identity', 'verified')`;
+    return id;
+  });
+  try {
+    const north = await make("northbank", "ada");
+    const demo = await make("demo", "ada");
+    const [row] = await sql!`select tenant_id from conversations where id = ${north}`;
+    assert.equal(row.tenant_id, "northbank", "a new conversation belongs to the request's client");
+
+    // Messages lists only the client's own conversations; a conversation can't be opened from another client.
+    const demoList = (await listCases(sql!)).map((c) => c.id);
+    const northList = (await withTenant("northbank", () => listCases(sql!))).map((c) => c.id);
+    assert.ok(demoList.includes(demo) && !demoList.includes(north));
+    assert.ok(northList.includes(north) && !northList.includes(demo));
+    assert.equal(await loadConversation(sql!, north), null);
+    assert.ok(await withTenant("northbank", () => loadConversation(sql!, north)));
+
+    // Acting on another client's conversation finds nothing.
+    assert.ok(await takeOver(sql!, north, bayo), "take-over refused");
+    assert.equal((await sql!`select taken_over_by from conversations where id = ${north}`)[0].taken_over_by, null);
+    assert.equal(await saveReview(sql!, north, bayo, "good", null), "not_found");
+    assert.equal((await sql!`select count(*)::int as n from conversation_reviews where conversation_id = ${north}`)[0].n, 0);
+
+    // Erasing Ada's data at the demo bank leaves North Bank's conversation and its activity alone.
+    const erased = await eraseCustomer(sql!, zainab, demo);
+    assert.ok(erased.ok);
+    assert.equal((await sql!`select count(*)::int as n from conversations where id = ${demo}`)[0].n, 0);
+    assert.equal((await sql!`select count(*)::int as n from conversations where id = ${north}`)[0].n, 1);
+    const [act] = await sql!`select summary from audit_log where conversation_id = ${north}`;
+    assert.equal(act.summary, "verified");
+    assert.equal((await eraseCustomer(sql!, zainab, north)).ok, false, "another client's conversation doesn't exist here");
+
+    // Retention at the demo bank never deletes North Bank's old conversations.
+    await sql!`update conversations set last_activity = now() - interval '4000 days' where id = ${north}`;
+    await applyRetention(sql!, new Date(), true);
+    assert.equal((await sql!`select count(*)::int as n from conversations where id = ${north}`)[0].n, 1);
+  } finally {
+    await sql!`delete from conversations where tenant_id = 'northbank'`;
+    await sql!`delete from audit_log where tenant_id = 'northbank'`;
+    await sql!`delete from rules where tenant_id = 'northbank'`;
+    await sql!`delete from tenants where id = 'northbank'`;
+    await seed(sql!, new Date());
+  }
+});

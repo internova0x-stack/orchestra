@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, refuse, type Tier, type ToolCtx, type ToolResult } from "../toolkit.ts";
 import type { Rules } from "../rules.ts";
 import { dateTime } from "../time.ts";
+import { tenantId } from "../tenant.ts";
 
 // Use case 19: staff mode. These tools hand Alexis the case's materials; Alexis writes the summary,
 // the customer reply or the case notes from them, and the staff member edits and sends or saves.
@@ -14,12 +15,12 @@ async function caseMaterials(ctx: ToolCtx) {
   const [c] = await ctx.sql<{ reference: string; urgency: string; trigger: string; status: string; summary: Record<string, unknown>; conversation_id: string | null; resolution: string | null; respond_by: Date | null; action: unknown }[]>`
     select reference, urgency, trigger, status, summary, conversation_id, resolution, respond_by, action from escalations where reference = ${ref}`;
   if (!c) return null;
-  const [conv] = c.conversation_id ? await ctx.sql<{ messages: { role: string; content: string | Block[] }[] }[]>`select messages from conversations where id = ${c.conversation_id}` : [];
+  const [conv] = c.conversation_id ? await ctx.sql<{ messages: { role: string; content: string | Block[] }[] }[]>`select messages from conversations where tenant_id = ${tenantId()} and id = ${c.conversation_id}` : [];
   const transcript = (conv?.messages ?? [])
     .map((m) => ({ who: m.role === "assistant" ? "Alexis" : "Customer", text: typeof m.content === "string" ? m.content : m.content.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text).join(" ") }))
     .filter((m) => m.text);
   const activity = c.conversation_id
-    ? (await ctx.sql<{ summary: string; created_at: Date }[]>`select summary, created_at from audit_log where conversation_id = ${c.conversation_id} order by id`).map((r) => `${dateTime(new Date(r.created_at))}: ${r.summary}`)
+    ? (await ctx.sql<{ summary: string; created_at: Date }[]>`select summary, created_at from audit_log where tenant_id = ${tenantId()} and conversation_id = ${c.conversation_id} order by id`).map((r) => `${dateTime(new Date(r.created_at))}: ${r.summary}`)
     : [];
   const reviewHold = JSON.stringify(c.summary).toLowerCase().includes("review hold") || c.trigger === "review_hold";
   return { case: c.reference, urgency: c.urgency, status: c.status, handoff_summary: c.summary, ...(c.resolution ? { resolution: c.resolution } : {}), ...(c.respond_by ? { respond_by: dateTime(new Date(c.respond_by)) } : {}), transcript, activity, review_hold: reviewHold };

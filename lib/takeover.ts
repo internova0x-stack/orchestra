@@ -5,6 +5,7 @@ import { emitEvent } from "./api/webhooks.ts";
 import type { StaffUser } from "./staff.ts";
 import { customerPending } from "./staffActions.ts";
 import type { Conversation } from "./session.ts";
+import { tenantId } from "./tenant.ts";
 
 // A member of the team takes over a conversation from the console, replies in person, then hands it
 // back to Alexis. The conversation's history stays one list in the model's format (user and assistant
@@ -47,8 +48,8 @@ export function forModel(messages: Message[]): Message[] {
 export const hadStaff = (messages: Message[]) => messages.some((m) => typeof m.content !== "string" && m.content.some((b) => b.staff));
 
 async function log(sql: Sql, conversationId: string, staff: string, kind: "handoff" | "action", tool: string, summary: string) {
-  await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary, staff)
-    values (${conversationId}, ${`${tool}-${Date.now()}`}, ${kind}, ${tool}, ${summary}, ${staff})`;
+  await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary, staff)
+    values (${tenantId()}, ${conversationId}, ${`${tool}-${Date.now()}`}, ${kind}, ${tool}, ${summary}, ${staff})`;
 }
 
 const roleWord = (s: StaffUser) => ROLE_NAME[s.role].toLowerCase();
@@ -69,7 +70,7 @@ async function takeOverInTx(sql: Sql, conversationId: string, staff: StaffUser):
   return sql.begin(async (tx) => {
     const [c] = await tx<{ messages: Message[]; taken_over_by: string | null; pending_identity_tool_id: string | null; pending_code: { tool_use_id: string } | null; pending_results: Block[]; pending_action: { label: string } | null }[]>`
       select messages, taken_over_by, pending_identity_tool_id, pending_code, pending_results, pending_action
-      from conversations where id = ${conversationId} and mode = 'customer' for update`;
+      from conversations where tenant_id = ${tenantId()} and id = ${conversationId} and mode = 'customer' for update`;
     if (!c) return "not_found";
     if (c.taken_over_by === staff.name) return null;
     if (c.taken_over_by) return "taken_over_by_someone_else";
@@ -81,7 +82,7 @@ async function takeOverInTx(sql: Sql, conversationId: string, staff: StaffUser):
     }
     await tx`update conversations set taken_over_by = ${staff.name}, taken_over_at = now(), awaiting_team = null, messages = ${tx.json(messages as never)},
       pending_identity_tool_id = null, pending_code = null, pending_results = '[]', pending_action = null
-      where id = ${conversationId}`;
+      where tenant_id = ${tenantId()} and id = ${conversationId}`;
     if (c.pending_action) await log(tx as unknown as Sql, conversationId, staff.name, "handoff", "takeover", `waiting confirmation cancelled · ${c.pending_action.label}`);
     await log(tx as unknown as Sql, conversationId, staff.name, "handoff", "takeover", `${staff.name} (${roleWord(staff)}) took over the conversation · Alexis paused`);
     return null;
@@ -90,11 +91,11 @@ async function takeOverInTx(sql: Sql, conversationId: string, staff: StaffUser):
 
 /** Hand the conversation back to Alexis. She answers the customer's next message. */
 export async function handBack(sql: Sql, conversationId: string, staff: StaffUser): Promise<TakeoverError | null> {
-  const [c] = await sql<{ taken_over_by: string | null }[]>`select taken_over_by from conversations where id = ${conversationId} and mode = 'customer'`;
+  const [c] = await sql<{ taken_over_by: string | null }[]>`select taken_over_by from conversations where tenant_id = ${tenantId()} and id = ${conversationId} and mode = 'customer'`;
   if (!c) return "not_found";
   if (!c.taken_over_by) return "not_taken_over";
   if (c.taken_over_by !== staff.name) return "taken_over_by_someone_else";
-  await sql`update conversations set taken_over_by = null, taken_over_at = null where id = ${conversationId}`;
+  await sql`update conversations set taken_over_by = null, taken_over_at = null where tenant_id = ${tenantId()} and id = ${conversationId}`;
   await log(sql, conversationId, staff.name, "handoff", "handback", `${staff.name} handed the conversation back to Alexis`);
   await emitEvent(sql, "conversation.handed_back", { conversation_id: conversationId, by: staff.name });
   return null;
@@ -112,12 +113,12 @@ export async function staffReply(sql: Sql, conversationId: string, staff: StaffU
 async function staffReplyInTx(sql: Sql, conversationId: string, staff: StaffUser, clean: string): Promise<TakeoverError | null> {
   return sql.begin(async (tx) => {
     const [c] = await tx<{ messages: Message[]; taken_over_by: string | null }[]>`
-      select messages, taken_over_by from conversations where id = ${conversationId} and mode = 'customer' for update`;
+      select messages, taken_over_by from conversations where tenant_id = ${tenantId()} and id = ${conversationId} and mode = 'customer' for update`;
     if (!c) return "not_found";
     if (!c.taken_over_by) return "not_taken_over";
     if (c.taken_over_by !== staff.name) return "taken_over_by_someone_else";
     const messages = appendTurn(c.messages ?? [], "assistant", [{ type: "text", text: clean, staff: staff.name }]);
-    await tx`update conversations set messages = ${tx.json(messages as never)}, last_activity = now() where id = ${conversationId}`;
+    await tx`update conversations set messages = ${tx.json(messages as never)}, last_activity = now() where tenant_id = ${tenantId()} and id = ${conversationId}`;
     await log(tx as unknown as Sql, conversationId, staff.name, "action", "staff_reply", `${staff.name} replied to the customer`);
     return null;
   });
@@ -126,7 +127,7 @@ async function staffReplyInTx(sql: Sql, conversationId: string, staff: StaffUser
 /** What the customer's app needs while it's open: who is handling the chat, the team's replies, and decisions. */
 export async function customerView(sql: Sql, conversationId: string) {
   const [c] = await sql<{ messages: Message[]; taken_over_by: string | null; pending_action: Conversation["pending_action"]; pending_code: Conversation["pending_code"] }[]>`
-    select messages, taken_over_by, pending_action, pending_code from conversations where id = ${conversationId} and mode = 'customer'`;
+    select messages, taken_over_by, pending_action, pending_code from conversations where tenant_id = ${tenantId()} and id = ${conversationId} and mode = 'customer'`;
   if (!c) return { takenOverBy: null, staff: [], updates: [], pendingAction: null, pendingCode: null };
   const staff: { key: string; name: string; text: string }[] = [];
   (c.messages ?? []).forEach((m, i) => {
@@ -135,7 +136,7 @@ export async function customerView(sql: Sql, conversationId: string) {
   });
   // The team's decisions on this conversation's cases (approve, decline, resolve), as the Staff queue words them.
   const rows = await sql<{ id: number; result: { message?: string } | null }[]>`
-    select id, result from audit_log where conversation_id = ${conversationId} and approver is not null order by id`;
+    select id, result from audit_log where tenant_id = ${tenantId()} and conversation_id = ${conversationId} and approver is not null order by id`;
   const updates = rows.filter((r) => r.result?.message).map((r) => ({ id: r.id, message: r.result!.message! }));
   return { takenOverBy: c.taken_over_by, staff, updates, ...(c.taken_over_by ? customerPending(c) : { pendingAction: null, pendingCode: null }) };
 }

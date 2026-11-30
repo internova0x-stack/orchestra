@@ -4,6 +4,7 @@ import type { Role } from "./auth.ts";
 import type { Conversation, PendingAction, VerifiedUser } from "./session.ts";
 import type { Rules } from "./rules.ts";
 import { money } from "./format.ts";
+import { tenantId } from "./tenant.ts";
 
 // Shared pieces every tool uses: the result shape, the audit log, refusals, rule reads and the
 // checks in DEMO-SPEC's order. Each tool file imports these; lib/tools.ts holds the registry.
@@ -111,8 +112,8 @@ export async function audit(
   },
 ) {
   const { sql } = ctx;
-  await sql`insert into audit_log (conversation_id, user_id, tool_use_id, kind, tool, summary, input, result, refusal_reason, staff)
-    values (${ctx.conv.id}, ${ctx.user?.id ?? null}, ${ctx.toolUseId}, ${row.kind}, ${row.tool ?? null}, ${ctx.staffAction ? `${row.summary} · by ${ctx.staffAction.name}${ctx.staffAction.approvedBy ? `, approved by ${ctx.staffAction.approvedBy}` : ""}` : (ctx as { staff?: string }).staff ? `${row.summary} · for ${(ctx as { staff?: string }).staff}` : row.summary},
+  await sql`insert into audit_log (tenant_id, conversation_id, user_id, tool_use_id, kind, tool, summary, input, result, refusal_reason, staff)
+    values (${tenantId()}, ${ctx.conv.id}, ${ctx.user?.id ?? null}, ${ctx.toolUseId}, ${row.kind}, ${row.tool ?? null}, ${ctx.staffAction ? `${row.summary} · by ${ctx.staffAction.name}${ctx.staffAction.approvedBy ? `, approved by ${ctx.staffAction.approvedBy}` : ""}` : (ctx as { staff?: string }).staff ? `${row.summary} · for ${(ctx as { staff?: string }).staff}` : row.summary},
             ${row.input === undefined ? null : sql.json(row.input as never)},
             ${row.result === undefined ? null : sql.json(row.result as never)}, ${row.refusal_reason ?? null}, ${ctx.staffAction?.name ?? (ctx as { staff?: string }).staff ?? null})`;
 }
@@ -161,12 +162,12 @@ export async function confirmFirst(
 ): Promise<ToolResult | null> {
   const pending = ctx.conv.pending_action;
   if (pending && pending.tool === tool && pending.record === record && pending.confirmed) {
-    await ctx.sql`update conversations set pending_action = null where id = ${ctx.conv.id}`;
+    await ctx.sql`update conversations set pending_action = null where tenant_id = ${tenantId()} and id = ${ctx.conv.id}`;
     ctx.conv.pending_action = null;
     return null;
   }
   const next: PendingAction = { tool, record, label, confirmed: false, asked_at: ctx.now.toISOString() };
-  await ctx.sql`update conversations set pending_action = ${ctx.sql.json(next as never)} where id = ${ctx.conv.id}`;
+  await ctx.sql`update conversations set pending_action = ${ctx.sql.json(next as never)} where tenant_id = ${tenantId()} and id = ${ctx.conv.id}`;
   ctx.conv.pending_action = next;
   ctx.emit({ type: "confirm", action, consequence });
   await audit(ctx, { kind: "rule", tool, summary: `${tool} · ${record} · waiting for the customer's yes` });

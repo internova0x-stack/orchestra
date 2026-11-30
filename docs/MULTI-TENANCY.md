@@ -30,6 +30,11 @@ systems behind their Bank Connector.
      client's rule); every read and change in `lib/rules.ts`, `ruleChanges.ts`, `ruleEdit.ts`, `policyExtract.ts`, the
      routing teams and `/api/rules` names `tenantId()`; rules a new version adds reach every client. Reset demo still
      reloads the rules of all clients until step 6.
+   - Conversations, the audit log and Messages (built Dec 1): every query on `conversations`, `audit_log` and
+     `conversation_reviews` names its client (inserts carry `tenant_id`; joins match on it), including the Cases list,
+     a case's activity, take-over, team replies, reviews, drafts, staff actions, listen mode, proactive messages, email
+     threading, the widget's per-visitor limit, retention and erasure. The email form link alone looks across clients,
+     because it is how a request's client is found (step 2).
 4. **Per-client Bank Connector:** each client's address and key stored encrypted (not in Vercel), the simulated bank
    only for the demo client.
 5. **A second wall in the database:** row-level security on every client table, set per transaction, so a query that

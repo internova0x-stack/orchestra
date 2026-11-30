@@ -2,7 +2,7 @@ import { db } from "@/lib/db.ts";
 import { proofPdf } from "@/lib/proofPdf.ts";
 import type { ProofDoc } from "@/lib/tools.ts";
 import { isWidgetConversation, liveWidget } from "@/lib/widget.ts";
-import { tenantRequest } from "@/lib/tenant.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ async function handleGET(req: Request, { params }: { params: Promise<{ key: stri
   if (!(await liveWidget(sql, key)) || !(await isWidgetConversation(sql, conversation))) return new Response("Not found", { status: 404 });
   const rows = await sql<{ details: ProofDoc }[]>`
     select p.details from proofs p
-    join conversations c on c.id = ${conversation}
+    join conversations c on c.id = ${conversation} and c.tenant_id = ${tenantId()}
     join business_users u on u.id = c.verified_user_id
     where p.reference = ${ref} and p.business_id = u.business_id`;
   if (!rows[0]) return new Response("Not found", { status: 404 });

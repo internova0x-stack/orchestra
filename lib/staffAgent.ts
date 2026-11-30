@@ -10,6 +10,7 @@ import { staffUser } from "./staff.ts";
 import { loadConversation, verifiedUser, type Conversation } from "./session.ts";
 import { dateTime, longDate } from "./time.ts";
 import { runTool, toolDefinitions, type StreamEvent, type ToolResult } from "./tools.ts";
+import { tenantId } from "./tenant.ts";
 
 // Use case 19: staff mode. The same Alexis, used by a signed-in staff member on one case: it
 // investigates with the lookup tools, summarises, drafts replies and case notes. No actions on the
@@ -40,8 +41,8 @@ export async function runStaffTurn(
   if (!conv) {
     // The staff member works on the case's customer, whose identity was verified in the original chat.
     const rows = await sql<Conversation[]>`
-      insert into conversations (id, mode, staff_id, case_reference, verified_user_id, verified_at, last_activity)
-      values (${input.sessionId}, 'staff', ${staff.id}, ${kase.reference}, ${kase.user_id}, ${kase.user_id ? now : null}, ${now}) returning *`;
+      insert into conversations (tenant_id, id, mode, staff_id, case_reference, verified_user_id, verified_at, last_activity)
+      values (${tenantId()}, ${input.sessionId}, 'staff', ${staff.id}, ${kase.reference}, ${kase.user_id}, ${kase.user_id ? now : null}, ${now}) returning *`;
     conv = rows[0];
   }
   if ((conv as unknown as { mode: string }).mode !== "staff" || (conv as unknown as { case_reference: string }).case_reference !== kase.reference) {
@@ -49,7 +50,7 @@ export async function runStaffTurn(
     emit({ type: "done" });
     return;
   }
-  await sql`update conversations set last_activity = ${now} where id = ${conv.id}`;
+  await sql`update conversations set last_activity = ${now} where tenant_id = ${tenantId()} and id = ${conv.id}`;
   const user = await verifiedUser(sql, { ...conv, last_activity: now }, now);
   const label = `${staff.name} (${ROLE_NAME[staff.role]})`;
   const context = [
@@ -117,7 +118,7 @@ export async function runStaffTurn(
     console.error("staff turn failed", err);
     emit({ type: "error", message: err instanceof Anthropic.AuthenticationError ? "The AI service rejected the API key." : "Something went wrong. Try again." });
   } finally {
-    await sql`update conversations set messages = ${sql.json(saved as never)}, last_activity = ${new Date()} where id = ${conv.id}`;
+    await sql`update conversations set messages = ${sql.json(saved as never)}, last_activity = ${new Date()} where tenant_id = ${tenantId()} and id = ${conv.id}`;
     emit({ type: "done" });
   }
 }

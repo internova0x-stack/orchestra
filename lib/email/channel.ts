@@ -5,7 +5,7 @@ import { openConversation, sendToAlexis, type ChannelReply } from "../api/channe
 import { loadConversation } from "../session.ts";
 import { storeForTeam } from "../agent.ts";
 import { postmark, postmarkReady, practiceRecords, type DnsRecord, type OutgoingEmail } from "./provider.ts";
-import { useTenant } from "../tenant.ts";
+import { tenantId, useTenant } from "../tenant.ts";
 
 // The email channel (Tomi, Nov 23: "email connections can be done now"; "Forward and send"). A bank forwards its
 // support address to Orchestra's private inbound address; Orchestra replies from that address once its domain's DNS
@@ -37,7 +37,7 @@ export async function emailView(sql: Sql, manager: boolean) {
   const [today] = await sql<{ received: number; sent: number; drafts: number }[]>`
     select count(*) filter (where summary like 'email received%')::int as received, count(*) filter (where summary like 'email sent%')::int as sent,
       count(*) filter (where summary like 'email received%waiting for the team%')::int as drafts
-    from audit_log where tool = 'email' and created_at > date_trunc('day', now())`;
+    from audit_log where tenant_id = ${tenantId()} and tool = 'email' and created_at > date_trunc('day', now())`;
   const step = !c.test_received_at ? 1 : !c.dns_verified_at ? 2 : !c.live ? 3 : 4;
   return {
     connected: true as const, service, step, address: c.address, domain: c.domain, practice: c.practice,
@@ -128,8 +128,8 @@ export async function disconnectEmail(sql: Sql, staff: StaffUser) {
 
 /** One audit row (tool 'email'); `kind` is the audit log's own: setup and email traffic are actions. */
 async function log(sql: Sql, conversationId: string | null, kind: "action" | "error", summary: string, staff: string | null = null) {
-  await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary, staff)
-    values (${conversationId}, ${`email-${Date.now()}-${token(3)}`}, ${kind}, 'email', ${summary.slice(0, 500)}, ${staff})`;
+  await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary, staff)
+    values (${tenantId()}, ${conversationId}, ${`email-${Date.now()}-${token(3)}`}, ${kind}, 'email', ${summary.slice(0, 500)}, ${staff})`;
 }
 
 /** Whether a call to the inbound address carries the channel's secret. */
@@ -210,10 +210,10 @@ export async function handleInbound(sql: Sql, e: InboundEmail, opts: { fetcher?:
   const refs = [...ids(header(e, "In-Reply-To")), ...ids(header(e, "References"))];
   const own = ids(header(e, "Message-ID"));
   let [conv] = refs.length
-    ? await sql<{ id: string }[]>`select id from conversations where origin = 'email' and email_thread ?| ${refs} order by last_activity desc limit 1`
+    ? await sql<{ id: string }[]>`select id from conversations where tenant_id = ${tenantId()} and origin = 'email' and email_thread ?| ${refs} order by last_activity desc limit 1`
     : [];
   if (!conv) {
-    [conv] = await sql<{ id: string }[]>`select id from conversations where origin = 'email' and email_from = ${from}
+    [conv] = await sql<{ id: string }[]>`select id from conversations where tenant_id = ${tenantId()} and origin = 'email' and email_from = ${from}
       and lower(regexp_replace(coalesce(email_subject, ''), '^\\s*((re|fw|fwd|aw|sv)\\s*:\\s*)+', '', 'i')) = ${baseSubject(subject)}
       and last_activity > now() - interval '30 days' order by last_activity desc limit 1`;
   }
@@ -221,16 +221,16 @@ export async function handleInbound(sql: Sql, e: InboundEmail, opts: { fetcher?:
     const opened = await openConversation(sql, { channel: "email", subject: subject.replace(/^\s*((re|fw|fwd)\s*:\s*)+/i, "") || "(no subject)" });
     if ("error" in opened) return { ok: false, error: opened.error };
     conv = { id: opened.conversation_id };
-    await sql`update conversations set origin = 'email', email_from = ${from} where id = ${conv.id}`;
+    await sql`update conversations set origin = 'email', email_from = ${from} where tenant_id = ${tenantId()} and id = ${conv.id}`;
   }
   await sql`update conversations set email_thread = (select coalesce(jsonb_agg(distinct x), '[]') from jsonb_array_elements_text(email_thread || ${sql.json([...own, ...refs] as never)}) x)
-    where id = ${conv.id}`;
+    where tenant_id = ${tenantId()} and id = ${conv.id}`;
   await log(sql, conv.id, "action", `email received from ${from}${c.mode === "drafts" ? " · waiting for the team (drafts first)" : ""}`);
 
   if (c.mode === "drafts") {
     const loaded = (await loadConversation(sql, conv.id))!;
     await storeForTeam(sql, loaded, { conversationId: conv.id, typingUserId: null, message: text }, new Date(), null, () => {});
-    await sql`update conversations set awaiting_team = 'email_drafts' where id = ${conv.id} and taken_over_by is null`;
+    await sql`update conversations set awaiting_team = 'email_drafts' where tenant_id = ${tenantId()} and id = ${conv.id} and taken_over_by is null`;
     return { ok: true, kind: "queued", conversation_id: conv.id };
   }
   const reply = await (opts.answer ?? sendToAlexis)(sql, conv.id, { text });
@@ -243,7 +243,7 @@ export async function handleInbound(sql: Sql, e: InboundEmail, opts: { fetcher?:
 /** A private link for the forms Alexis needs over email, valid 24 hours (a new one replaces the old). */
 export async function formLink(sql: Sql, conversationId: string, baseUrl: string): Promise<string> {
   const t = token(18);
-  await sql`update conversations set email_link_token = ${t}, email_link_expires = now() + interval '24 hours' where id = ${conversationId}`;
+  await sql`update conversations set email_link_token = ${t}, email_link_expires = now() + interval '24 hours' where tenant_id = ${tenantId()} and id = ${conversationId}`;
   return `${baseUrl}/e/${t}`;
 }
 
@@ -270,7 +270,7 @@ export async function sendEmail(sql: Sql, conversationId: string, text: string, 
   const c = await emailChannel(sql);
   if (!c || !c.live) return { ok: false, error: "The support email isn't live." };
   const [conv] = await sql<{ email_from: string | null; email_subject: string | null; email_thread: string[] }[]>`
-    select email_from, email_subject, email_thread from conversations where id = ${conversationId}`;
+    select email_from, email_subject, email_thread from conversations where tenant_id = ${tenantId()} and id = ${conversationId}`;
   if (!conv?.email_from) return { ok: false, error: "No customer email address on this conversation." };
   const thread = conv.email_thread ?? [];
   const mine = `<orc-${conversationId.slice(0, 8)}-${Date.now().toString(36)}-${token(4)}@${c.domain}>`;
@@ -294,7 +294,7 @@ export async function sendEmail(sql: Sql, conversationId: string, text: string, 
     await log(sql, conversationId, "error", `email to ${email.to} failed: ${(err as Error).message.slice(0, 200)}`);
     return { ok: false, error: (err as Error).message };
   }
-  await sql`update conversations set email_thread = email_thread || ${sql.json([mine] as never)} where id = ${conversationId}`;
+  await sql`update conversations set email_thread = email_thread || ${sql.json([mine] as never)} where tenant_id = ${tenantId()} and id = ${conversationId}`;
   await log(sql, conversationId, "action", `email sent to ${email.to}${c.practice ? " (practice: recorded, not sent)" : ""}`);
   return { ok: true };
 }

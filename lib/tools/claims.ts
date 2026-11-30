@@ -7,6 +7,7 @@ import { watch } from "../updates.ts";
 import { emitEvent } from "../api/webhooks.ts";
 import { bank } from "../bank/index.ts";
 import { routeCase, autoAssign } from "../routing.ts";
+import { tenantId } from "../tenant.ts";
 
 // Use case 18: back-office claim and evidence drafting. Alexis gathers the facts from the records
 // and the case history into a draft for another bank, a processor or a card scheme, marks anything
@@ -31,7 +32,7 @@ const input = z.object({
 /** The facts the case history already holds: each lookup and action in this conversation. */
 async function caseHistory(ctx: ToolCtx): Promise<string[]> {
   const rows = await ctx.sql<{ summary: string; created_at: Date }[]>`
-    select summary, created_at from audit_log where conversation_id = ${ctx.conv.id} and kind in ('lookup','action','handoff')
+    select summary, created_at from audit_log where tenant_id = ${tenantId()} and conversation_id = ${ctx.conv.id} and kind in ('lookup','action','handoff')
     order by id limit 20`;
   return rows.map((r) => `${dateTime(new Date(r.created_at))}: ${r.summary}`);
 }

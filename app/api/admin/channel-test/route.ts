@@ -2,7 +2,7 @@ import { requirePermission } from "@/lib/auth.ts";
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { conversationMessages, openConversation, sendToAlexis } from "@/lib/api/channel.ts";
-import { tenantRequest } from "@/lib/tenant.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ async function handlePOST(req: Request) {
   }
 
   const id = String(body.conversation_id ?? "");
-  const [c] = /^[0-9a-f-]{36}$/i.test(id) ? await sql<{ external_ref: string | null }[]>`select external_ref from conversations where id = ${id} and mode = 'customer'` : [];
+  const [c] = /^[0-9a-f-]{36}$/i.test(id) ? await sql<{ external_ref: string | null }[]>`select external_ref from conversations where tenant_id = ${tenantId()} and id = ${id} and mode = 'customer'` : [];
   if (!c || c.external_ref !== TEST_REF) return Response.json({ status: 404, body: { error: "not_found" } });
 
   if (body.action === "send") {

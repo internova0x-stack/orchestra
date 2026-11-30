@@ -1,6 +1,6 @@
 import { requirePermission } from "@/lib/auth.ts";
 import { db } from "@/lib/db.ts";
-import { tenantRequest } from "@/lib/tenant.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ async function handleGET(req: Request) {
   if (viewer instanceof Response) return viewer;
   const rows = await sql`
     select id, tool_use_id, kind, tool, summary, input, result, refusal_reason, approver, created_at
-    from audit_log where conversation_id = ${conversation} and id > ${after}
+    from audit_log where tenant_id = ${tenantId()} and conversation_id = ${conversation} and id > ${after}
     order by id limit 200`.catch(() => []);
   return Response.json({ rows }, { headers: { "Cache-Control": "no-store" } });
 }

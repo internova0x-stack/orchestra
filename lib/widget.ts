@@ -5,7 +5,7 @@ import { openConversation } from "./api/channel.ts";
 import { bank } from "./bank/index.ts";
 import { Rules } from "./rules.ts";
 import { openCreds, sealCreds } from "./crm/credentials.ts";
-import { useTenant } from "./tenant.ts";
+import { tenantId, useTenant } from "./tenant.ts";
 
 // The website chat widget (Tomi, Nov 25: "build the chat widget"). A bank pastes one script tag on its website or in
 // its app's web view (public/widget.js). The script puts a button in the corner and opens the chat in a frame served
@@ -116,8 +116,8 @@ export async function removeWidget(sql: Sql, staff: StaffUser) {
 }
 
 async function log(sql: Sql, summary: string, staff: string) {
-  await sql`insert into audit_log (tool_use_id, kind, tool, summary, staff)
-    values (${`widget-${Date.now()}-${randomBytes(3).toString("hex")}`}, 'action', 'widget', ${summary.slice(0, 500)}, ${staff})`;
+  await sql`insert into audit_log (tenant_id, tool_use_id, kind, tool, summary, staff)
+    values (${tenantId()}, ${`widget-${Date.now()}-${randomBytes(3).toString("hex")}`}, 'action', 'widget', ${summary.slice(0, 500)}, ${staff})`;
 }
 
 // ---------------------------------------------------------------- signed-in customers
@@ -179,7 +179,7 @@ export async function startConversation(sql: Sql, w: Widget, input: { token?: un
   const rules = await Rules.load(sql);
   const max = rules.num("widget_conversations_per_hour", 10);
   const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from conversations
-    where widget_visitor = ${input.visitor} and created_at > now() - interval '1 hour'`;
+    where tenant_id = ${tenantId()} and widget_visitor = ${input.visitor} and created_at > now() - interval '1 hour'`;
   if (n >= max) return { ok: false, error: "too_many" };
   let customer: string | null = null;
   let signedIn: string | null = null;
@@ -197,13 +197,13 @@ export async function startConversation(sql: Sql, w: Widget, input: { token?: un
     ...(customer ? { verified_user_id: customer } : {}),
   });
   if ("error" in opened) return { ok: false, error: "bad_token" };
-  await sql`update conversations set widget_visitor = ${input.visitor} where id = ${opened.conversation_id}`;
+  await sql`update conversations set widget_visitor = ${input.visitor} where tenant_id = ${tenantId()} and id = ${opened.conversation_id}`;
   return { ok: true, conversation_id: opened.conversation_id, greeting: opened.greeting, signedIn };
 }
 
 /** Whether this conversation was started by the widget (the only ones its routes may touch). */
 export async function isWidgetConversation(sql: Sql, id: string): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
-  const [c] = await sql<{ origin: string | null }[]>`select origin from conversations where id = ${id} and mode = 'customer'`;
+  const [c] = await sql<{ origin: string | null }[]>`select origin from conversations where tenant_id = ${tenantId()} and id = ${id} and mode = 'customer'`;
   return c?.origin === "widget";
 }

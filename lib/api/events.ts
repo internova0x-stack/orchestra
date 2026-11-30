@@ -1,6 +1,7 @@
 import type { Sql } from "../db.ts";
 import { runUpdates } from "../updates.ts";
 import { FAILURE_TYPES, notifyFailure, type FailureType } from "../proactive.ts";
+import { tenantId } from "../tenant.ts";
 
 // The Events API (the Orchestra API, Nov 23): the bank tells Orchestra a status changed, so Alexis's
 // proactive updates go out without anyone asking. Each event has the sender's own id: the same id twice
@@ -28,7 +29,7 @@ export async function receiveEvent(sql: Sql, ev: { id?: unknown; type?: unknown;
     const r = await notifyFailure(sql, ev.type as FailureType, d);
     if (!r.sent && r.why === "not_found") return { ok: false, error: "not_found", message: "No such customer, or no such record on their account." };
     await sql`insert into api_events_received (id, type, result) values (${ev.id}, ${String(ev.type)}, ${sql.json(r as never)}) on conflict do nothing`;
-    await sql`insert into audit_log (kind, tool, summary, input) values ('rule', 'events_api', ${`event received · ${String(ev.type)} · ${r.sent ? "customer messaged" : `no message (${r.why.replace(/_/g, " ")})`}`}, ${sql.json({ id: ev.id, data: d } as never)})`;
+    await sql`insert into audit_log (tenant_id, kind, tool, summary, input) values (${tenantId()}, 'rule', 'events_api', ${`event received · ${String(ev.type)} · ${r.sent ? "customer messaged" : `no message (${r.why.replace(/_/g, " ")})`}`}, ${sql.json({ id: ev.id, data: d } as never)})`;
     return r.sent ? { ok: true, applied: true, notified: true } : { ok: true, applied: true, notified: false, why: r.why };
   }
   const def = EVENT_TYPES[ev.type as EventType];
@@ -54,7 +55,7 @@ export async function receiveEvent(sql: Sql, ev: { id?: unknown; type?: unknown;
   }
   if (!rows.length) return { ok: false, error: "not_found", message: "No record with that reference (or holder id)." };
   await sql`insert into api_events_received (id, type, result) values (${ev.id}, ${String(ev.type)}, ${sql.json({ status } as never)}) on conflict do nothing`;
-  await sql`insert into audit_log (kind, tool, summary, input) values ('rule', 'events_api', ${`event received · ${String(ev.type)} · ${status}`}, ${sql.json({ id: ev.id, data: d } as never)})`;
+  await sql`insert into audit_log (tenant_id, kind, tool, summary, input) values (${tenantId()}, 'rule', 'events_api', ${`event received · ${String(ev.type)} · ${status}`}, ${sql.json({ id: ev.id, data: d } as never)})`;
   // Proactive updates go out now for whatever this changed.
   await runUpdates(sql);
   return { ok: true, applied: true };

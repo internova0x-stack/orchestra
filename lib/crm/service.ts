@@ -5,7 +5,7 @@ import { ENV_NEEDED, freshdesk, fromEnv, hubspot, salesforce, zendesk } from "./
 import { sandboxFetch } from "./sandbox.ts";
 import { cleanCreds, connectorFor, describeCreds, newWebhookToken, openCreds, sealCreds } from "./credentials.ts";
 import { timingSafeEqual } from "node:crypto";
-import { useTenant } from "../tenant.ts";
+import { tenantId, useTenant } from "../tenant.ts";
 
 // Running the connectors: which one is on (off, sandbox or live), the team → group mapping, and the flow from the
 // helpdesk's webhook to listen mode and back: read the ticket, analyse it, write the result into the ticket.
@@ -110,14 +110,14 @@ export async function connectWithCredentials(sql: Sql, kind: CrmKind, input: Rec
     last_error = null, last_error_status = null, last_error_at = null, last_received_at = null, recent = '[]'
     where kind = ${kind}`;
   await noteHealth(sql, kind, true);
-  await sql`insert into audit_log (kind, tool, summary, staff) values ('action', 'crm_connector', ${`${CRM_NAME[kind]} · connected to ${account} · details checked and stored encrypted`}, ${by})`;
+  await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, 'action', 'crm_connector', ${`${CRM_NAME[kind]} · connected to ${account} · details checked and stored encrypted`}, ${by})`;
   return { ok: true as const, account };
 }
 
 /** Disconnect: off, and the bank's details are forgotten (connecting again asks for them). */
 export async function disconnect(sql: Sql, kind: CrmKind, by: string) {
   await sql`update crm_connectors set mode = 'off', credentials = null, account = null, secret_last4 = null, updated_by = ${by}, updated_at = now() where kind = ${kind}`;
-  await sql`insert into audit_log (kind, tool, summary, staff) values ('action', 'crm_connector', ${`${CRM_NAME[kind]} · disconnected · stored details removed`}, ${by})`;
+  await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, 'action', 'crm_connector', ${`${CRM_NAME[kind]} · disconnected · stored details removed`}, ${by})`;
   return { ok: true as const };
 }
 
@@ -148,7 +148,7 @@ export async function saveConnector(sql: Sql, kind: CrmKind, s: Partial<Pick<Con
     values (${kind}, ${next.mode}, ${next.write_back}, ${next.data_entry}, ${sql.json(groups)}, ${by}, now())
     on conflict (kind) do update set mode = excluded.mode, write_back = excluded.write_back, data_entry = excluded.data_entry,
       groups = excluded.groups, updated_by = excluded.updated_by, updated_at = excluded.updated_at`;
-  await sql`insert into audit_log (kind, tool, summary, staff) values ('rule', 'crm_connector', ${`${CRM_NAME[kind]} connector · ${next.mode}${next.write_back ? " · write-back on" : ""}${next.data_entry ? " · data entry on" : ""}`}, ${by})`;
+  await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, 'rule', 'crm_connector', ${`${CRM_NAME[kind]} connector · ${next.mode}${next.write_back ? " · write-back on" : ""}${next.data_entry ? " · data entry on" : ""}`}, ${by})`;
   return { ok: true as const };
 }
 
@@ -221,14 +221,14 @@ export async function handleCrmWebhook(sql: Sql, kind: CrmKind, body: unknown, o
   } catch (err) {
     const msg = (err as Error).message;
     await noteHealth(sql, kind, false, { message: msg, status: (err as { status?: number }).status });
-    await sql`update conversations set listen = listen || ${sql.json({ writeback: { ok: false, error: msg.slice(0, 300), at: new Date().toISOString() } } as never)} where id = ${out.conversation_id}`;
-    await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary) values (${out.conversation_id}, ${`crm-${Date.now()}`}, 'error', 'crm_write_back', ${`${CRM_NAME[kind]} ${id} · write-back failed: ${msg.slice(0, 160)}`})`;
+    await sql`update conversations set listen = listen || ${sql.json({ writeback: { ok: false, error: msg.slice(0, 300), at: new Date().toISOString() } } as never)} where tenant_id = ${tenantId()} and id = ${out.conversation_id}`;
+    await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary) values (${tenantId()}, ${out.conversation_id}, ${`crm-${Date.now()}`}, 'error', 'crm_write_back', ${`${CRM_NAME[kind]} ${id} · write-back failed: ${msg.slice(0, 160)}`})`;
     return { ok: true, conversation_id: out.conversation_id, analysed: true, written_back: false, error: msg };
   }
   await noteHealth(sql, kind, true);
-  await sql`update conversations set listen = listen || ${sql.json({ writeback: { ok: true, at: new Date().toISOString(), tags: w.tags, priority: w.priority, group: w.groupId } } as never)} where id = ${out.conversation_id}`;
-  await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary)
-    values (${out.conversation_id}, ${`crm-${Date.now()}`}, 'action', 'crm_write_back',
+  await sql`update conversations set listen = listen || ${sql.json({ writeback: { ok: true, at: new Date().toISOString(), tags: w.tags, priority: w.priority, group: w.groupId } } as never)} where tenant_id = ${tenantId()} and id = ${out.conversation_id}`;
+  await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary)
+    values (${tenantId()}, ${out.conversation_id}, ${`crm-${Date.now()}`}, 'action', 'crm_write_back',
             ${`${CRM_NAME[kind]} ${id} · tagged ${w.tags.join(", ")} · priority ${w.priority}${w.groupId ? ` · group ${w.groupId}` : ""} · internal note added`})`;
   return { ok: true, conversation_id: out.conversation_id, analysed: true, written_back: true };
 }
@@ -246,7 +246,7 @@ export async function checkConnection(sql: Sql, kind: CrmKind): Promise<{ ok: bo
   try {
     await c.conn.ping();
     await noteHealth(sql, kind, true);
-    await sql`insert into audit_log (kind, tool, summary) values ('action', 'crm_connector', ${`${CRM_NAME[kind]} · connection checked · working`})`;
+    await sql`insert into audit_log (tenant_id, kind, tool, summary) values (${tenantId()}, 'action', 'crm_connector', ${`${CRM_NAME[kind]} · connection checked · working`})`;
     return { ok: true };
   } catch (err) {
     const status = (err as { status?: number }).status;
@@ -259,6 +259,6 @@ export async function checkConnection(sql: Sql, kind: CrmKind): Promise<{ ok: bo
 export async function connectorActivity(sql: Sql, kind: CrmKind) {
   return sql<{ id: number; kind: string; summary: string; created_at: string }[]>`
     select id, kind, summary, created_at from audit_log
-    where tool in ('crm_write_back', 'crm_data_entry', 'crm_connector') and summary like ${CRM_NAME[kind] + "%"}
+    where tenant_id = ${tenantId()} and tool in ('crm_write_back', 'crm_data_entry', 'crm_connector') and summary like ${CRM_NAME[kind] + "%"}
     order by id desc limit 8`;
 }

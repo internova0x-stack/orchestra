@@ -5,6 +5,7 @@ import { money } from "../format.ts";
 import { dateTime } from "../time.ts";
 import { bank } from "../bank/index.ts";
 import type { CheckoutPayment } from "../bank/contract.ts";
+import { tenantId } from "../tenant.ts";
 
 // A payment company's checkouts (Tomi, Nov 25: "start with 1, 2, 3"). Someone who paid a merchant by Pay with
 // Transfer, a dedicated virtual account or a card usually holds no account, so they're checked by the payment
@@ -22,7 +23,7 @@ const CHANNEL: Record<CheckoutPayment["channel"], string> = { pay_with_transfer:
 /** How many payer checks in this conversation found no match (the refusals this tool wrote). */
 async function failedChecks(ctx: ToolCtx): Promise<number> {
   const [r] = await ctx.sql<{ n: number }[]>`
-    select count(*)::int as n from audit_log where conversation_id = ${ctx.conv.id} and tool = ${T_CHECK} and kind = 'refusal' and summary like ${`${T_CHECK} · refused: no match%`}`;
+    select count(*)::int as n from audit_log where tenant_id = ${tenantId()} and conversation_id = ${ctx.conv.id} and tool = ${T_CHECK} and kind = 'refusal' and summary like ${`${T_CHECK} · refused: no match%`}`;
   return r.n;
 }
 
@@ -139,7 +140,7 @@ export const checkPaymentEvidence = {
       return res;
     }
     const p = hits[0];
-    await ctx.sql`update conversations set payer_payment_id = ${p.id}, last_activity = now() where id = ${ctx.conv.id}`;
+    await ctx.sql`update conversations set payer_payment_id = ${p.id}, last_activity = now() where tenant_id = ${tenantId()} and id = ${ctx.conv.id}`;
     ctx.conv.payer_payment_id = p.id;
     const view = checkoutView(p, rules);
     await audit(ctx, { kind: "identity", tool: T_CHECK, summary: `${T_CHECK} · payer matched to ${p.id} (${p.merchant_name}) by amount, date and ${shown.given.join(", ")}`, input: shown, result: view });
@@ -219,7 +220,7 @@ export const resendMerchantNotification = {
     const max = rules.num("notification_resends_max", 2);
     await ruleRead(ctx, rules, "notification_resends_max");
     const [{ n }] = await ctx.sql<{ n: number }[]>`
-      select count(*)::int as n from audit_log where tool = ${T} and kind = 'action' and input->>'payment' = ${p.id}`;
+      select count(*)::int as n from audit_log where tenant_id = ${tenantId()} and tool = ${T} and kind = 'action' and input->>'payment' = ${p.id}`;
     if (n >= max) return refuse(ctx, T, input, `It has been re-sent ${n} time${n === 1 ? "" : "s"} already. Hand off (trigger merchant_not_delivering) so the team contacts the merchant.`, "re-send limit");
     const reference = `NTF-${p.id.replace(/^CK-/, "")}-${n + 1}`;
     const r = await bank(ctx.sql).resendMerchantNotification(p.id, { reference, requested_by: "Alexis" }, `ntf-${p.id}-${n + 1}`);

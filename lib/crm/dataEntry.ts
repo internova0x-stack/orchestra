@@ -8,6 +8,7 @@ import { listCases, transcriptOf } from "../cases.ts";
 import { recordUsage } from "../usage.ts";
 import { CRM_KINDS, CRM_NAME, offered, type CrmKind, type NewTicket } from "./contract.ts";
 import { connector, connectorSettings, noteHealth } from "./service.ts";
+import { tenantId } from "../tenant.ts";
 
 // Data entry (Tomi, Nov 23: "then 3"). For the CRM connectors with "Data entry" on, Orchestra keeps the bank's CRM
 // up to date about the conversations it handles itself, so nobody re-types them:
@@ -62,14 +63,14 @@ const render = (n: CaseNotes, extra: string[] = []) => [
 ].join("\n");
 
 async function material(sql: Sql, conversationId: string) {
-  const [c] = await sql<{ messages: never }[]>`select messages from conversations where id = ${conversationId}`;
+  const [c] = await sql<{ messages: never }[]>`select messages from conversations where tenant_id = ${tenantId()} and id = ${conversationId}`;
   const lines = transcriptOf(c?.messages ?? null);
-  const activity = (await sql<{ summary: string }[]>`select summary from audit_log where conversation_id = ${conversationId} order by id`).map((r) => r.summary);
+  const activity = (await sql<{ summary: string }[]>`select summary from audit_log where tenant_id = ${tenantId()} and conversation_id = ${conversationId} order by id`).map((r) => r.summary);
   return { lines, activity, text: ["Conversation:", ...lines.map((l) => `${l.who}: ${l.text}`), "", "Activity log:", ...activity].join("\n") };
 }
 
 async function requester(sql: Sql, conversationId: string): Promise<NewTicket["requester"]> {
-  const [c] = await sql<{ verified_user_id: string | null; typing_user_id: string | null }[]>`select verified_user_id, typing_user_id from conversations where id = ${conversationId}`;
+  const [c] = await sql<{ verified_user_id: string | null; typing_user_id: string | null }[]>`select verified_user_id, typing_user_id from conversations where tenant_id = ${tenantId()} and id = ${conversationId}`;
   const id = c?.verified_user_id;
   if (!id) return { name: null, email: null, phone: null };
   const u = await bank(sql).getUser(id);
@@ -89,12 +90,12 @@ async function targets(sql: Sql) {
 }
 
 async function log(sql: Sql, conversationId: string | null, summary: string, kind: "action" | "error" = "action") {
-  await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary) values (${conversationId}, ${`crm-entry-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`}, ${kind}, 'crm_data_entry', ${summary})`;
+  await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary) values (${tenantId()}, ${conversationId}, ${`crm-entry-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`}, ${kind}, 'crm_data_entry', ${summary})`;
 }
 
 /** Open the CRM ticket for a conversation, or add to the one already open. */
 async function upsert(sql: Sql, conversationId: string, make: () => Promise<{ ticket: NewTicket | null; note: string }>, opts: { solve?: boolean; reason: string }) {
-  const [conv] = await sql<{ origin: string | null }[]>`select origin from conversations where id = ${conversationId}`;
+  const [conv] = await sql<{ origin: string | null }[]>`select origin from conversations where tenant_id = ${tenantId()} and id = ${conversationId}`;
   if (!conv || conv.origin === "listen") return [];
   const done: { kind: CrmKind; ticket: string }[] = [];
   let built: { ticket: NewTicket | null; note: string } | null = null;

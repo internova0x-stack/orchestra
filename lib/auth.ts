@@ -82,7 +82,7 @@ const cleanEmail = (e: unknown) => (typeof e === "string" ? e.trim().toLowerCase
 const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 async function log(sql: Sql, staff: string | null, summary: string, kind: "identity" | "refusal" | "rule_edit" = "identity") {
-  await sql`insert into audit_log (kind, tool, summary, staff) values (${kind}, 'console_account', ${summary}, ${staff})`;
+  await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, ${kind}, 'console_account', ${summary}, ${staff})`;
 }
 
 /** True until the first account with a password exists: the sign-in page then offers to create it. */
@@ -107,7 +107,7 @@ export async function setupFirstAdmin(sql: Sql, input: { name?: unknown; email?:
     const id = taken ? String(taken.id) : `u-${randomBytes(4).toString("hex")}`;
     if (taken) await tx`update staff_users set name = ${name}, role = 'operations_admin', password_hash = ${hash}, active = true, must_change = false where id = ${id}`;
     else await tx`insert into staff_users (id, name, email, role, password_hash) values (${id}, ${name}, ${email}, 'operations_admin', ${hash})`;
-    await tx`insert into audit_log (kind, tool, summary, staff) values ('rule_edit', 'console_account', ${`console set up · first operations admin ${name}`}, ${name})`;
+    await tx`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, 'rule_edit', 'console_account', ${`console set up · first operations admin ${name}`}, ${name})`;
     return { ok: true as const, id };
   });
 }

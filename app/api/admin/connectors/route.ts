@@ -7,7 +7,7 @@ import { checkConnection, connectWithCredentials, connectorActivity, connectorSe
 import { FIELDS } from "@/lib/crm/credentials.ts";
 import { can } from "@/lib/auth.ts";
 import { SAMPLE_WEBHOOK } from "@/lib/crm/sandbox.ts";
-import { tenantRequest } from "@/lib/tenant.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ async function handleGET(req: Request) {
   await ensureSeeded(sql);
   const list = (await connectorSettings(sql)).filter((c) => offered(c.kind));
   const week = await sql<{ source: string; n: number }[]>`
-    select listen->>'source' as source, count(*)::int as n from conversations where listen is not null and created_at > now() - interval '7 days' group by 1`;
+    select listen->>'source' as source, count(*)::int as n from conversations where tenant_id = ${tenantId()} and listen is not null and created_at > now() - interval '7 days' group by 1`;
   // The webhook address carries a secret: only people who manage the API page see it.
   const manager = can(viewer.role, "api_manage");
   const connectors = await Promise.all(list.map(async (c) => ({

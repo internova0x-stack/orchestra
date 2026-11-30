@@ -101,8 +101,9 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   tables Orchestra keeps, `lib/tenant.ts` (`withTenant`, `tenantId`; every route handler is
   `export const POST = tenantRequest(handlePOST)`, a test checks; `useTenant` names the client in currentStaff/signIn,
   checkApiKey, liveWidget, inboundSecretOk, webhookTokenOk, conversationForLink). Step 3 (scope every query) is built
-  for rules (`rules` keyed by tenant_id + id; every query on rules, rule_overrides and rule_changes says
-  `tenant_id = ${tenantId()}`); the other modules aren't scoped yet, and a new query on those tables must name its client.
+  for rules (`rules` keyed by tenant_id + id) and for conversations, audit_log and conversation_reviews: every query on
+  them says `tenant_id = ${tenantId()}` (inserts carry it, joins match on it; only the lookups that find a request's client
+  look across clients). The other modules aren't scoped yet, and a new query on any client table must name its client.
 - Data protection (Tomi, Nov 27: banks won't expose regulated data): the Bank Connector sends only last 4 digits
   (`recipient_account_last4`, `customer_ref_last4`; never full account or card numbers, CVVs or PINs). "What Alexis can see"
   switches (`see_*` rules, `lib/dataAccess.ts` `DATA_KINDS` → tools): off = refused in `runTool` before the bank is asked

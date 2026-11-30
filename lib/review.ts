@@ -6,26 +6,27 @@ import { emitEvent } from "./api/webhooks.ts";
 import { transcriptOf } from "./cases.ts";
 import type { StaffUser } from "./staff.ts";
 import { LANGUAGES } from "./session.ts";
+import { tenantId } from "./tenant.ts";
 
 // Operations (Nov 23): the team reviews finished conversations (good, or needs work with a note), and can
 // read a conversation held in another language in English.
 
 export async function saveReview(sql: Sql, conversationId: string, staff: StaffUser, rating: "good" | "needs_work", note: string | null) {
-  const [c] = await sql<{ id: string }[]>`select id from conversations where id = ${conversationId} and mode = 'customer'`;
+  const [c] = await sql<{ id: string }[]>`select id from conversations where tenant_id = ${tenantId()} and id = ${conversationId} and mode = 'customer'`;
   if (!c) return "not_found" as const;
   const clean = note?.trim().slice(0, 1000) || null;
-  await sql`insert into conversation_reviews (conversation_id, rating, note, reviewed_by, reviewed_at)
-    values (${conversationId}, ${rating}, ${clean}, ${staff.name}, now())
+  await sql`insert into conversation_reviews (tenant_id, conversation_id, rating, note, reviewed_by, reviewed_at)
+    values (${tenantId()}, ${conversationId}, ${rating}, ${clean}, ${staff.name}, now())
     on conflict (conversation_id) do update set rating = excluded.rating, note = excluded.note, reviewed_by = excluded.reviewed_by, reviewed_at = excluded.reviewed_at`;
-  await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary, staff)
-    values (${conversationId}, ${`review-${Date.now()}`}, 'approval', 'review', ${`conversation reviewed · ${rating === "good" ? "good" : "needs work"}${clean ? ` · ${clean.slice(0, 120)}` : ""}`}, ${staff.name})`;
+  await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary, staff)
+    values (${tenantId()}, ${conversationId}, ${`review-${Date.now()}`}, 'approval', 'review', ${`conversation reviewed · ${rating === "good" ? "good" : "needs work"}${clean ? ` · ${clean.slice(0, 120)}` : ""}`}, ${staff.name})`;
   await emitEvent(sql, "conversation.reviewed", { conversation_id: conversationId, rating, note: clean, by: staff.name });
   return null;
 }
 
 /** The conversation in English for the team, one line per message; nothing is stored or sent to the customer. */
 export async function translateConversation(sql: Sql, conversationId: string): Promise<{ who: string; text: string }[] | "not_found"> {
-  const [c] = await sql<{ messages: never; language: string }[]>`select messages, language from conversations where id = ${conversationId} and mode = 'customer'`;
+  const [c] = await sql<{ messages: never; language: string }[]>`select messages, language from conversations where tenant_id = ${tenantId()} and id = ${conversationId} and mode = 'customer'`;
   if (!c) return "not_found";
   const lines = transcriptOf(c.messages);
   if (!lines.length) return [];

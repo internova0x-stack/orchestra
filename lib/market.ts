@@ -2,6 +2,7 @@ import type { Sql } from "./db.ts";
 import type { Conversation, VerifiedUser } from "./session.ts";
 import { bank } from "./bank/index.ts";
 import { MARKETS, marketOf, type Market } from "./rules.ts";
+import { tenantId } from "./tenant.ts";
 
 // Which market's rules apply to a conversation (Tomi, Nov 27: "ask for which country the user is from, and then deal
 // with the user based on their location"). The records decide wherever there are records; what the customer says
@@ -62,6 +63,6 @@ export async function setStatedCountry(sql: Sql, conversationId: string, country
   const m = marketOf(country.trim());
   if (!m) return null;
   const name = country.trim().length <= 3 ? marketName(m)! : country.trim().slice(0, 60);
-  await sql`update conversations set stated_country = ${name}, stated_country_source = ${source} where id = ${conversationId}`;
+  await sql`update conversations set stated_country = ${name}, stated_country_source = ${source} where tenant_id = ${tenantId()} and id = ${conversationId}`;
   return name;
 }

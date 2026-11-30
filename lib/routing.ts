@@ -29,7 +29,7 @@ export const DEFAULT_ROUTES: Record<string, string> = {
 /** The category and team for a new handoff, from what happened in the conversation and why it was handed off. */
 export async function routeCase(sql: Sql, conversationId: string | null, trigger: string, rules: Rules): Promise<{ category: string; team: string }> {
   const tools = conversationId
-    ? (await sql<{ tool: string }[]>`select distinct tool from audit_log where conversation_id = ${conversationId} and tool is not null`).map((r) => r.tool)
+    ? (await sql<{ tool: string }[]>`select distinct tool from audit_log where tenant_id = ${tenantId()} and conversation_id = ${conversationId} and tool is not null`).map((r) => r.tool)
     : [];
   const category = categoryOf(tools, [trigger]);
   const team = rules.get(routeRuleId(category))?.value?.trim() || DEFAULT_TEAM;
@@ -44,8 +44,8 @@ export async function teams(sql: Sql): Promise<string[]> {
 }
 
 async function log(sql: Sql, conversationId: string | null, staff: string, summary: string) {
-  await sql`insert into audit_log (conversation_id, tool_use_id, kind, tool, summary, staff)
-    values (${conversationId}, ${`routing-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`}, 'handoff', 'routing', ${summary}, ${staff})`;
+  await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary, staff)
+    values (${tenantId()}, ${conversationId}, ${`routing-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`}, 'handoff', 'routing', ${summary}, ${staff})`;
 }
 
 export type RoutingError = "not_found" | "closed" | "unknown_team" | "already_assigned" | "not_a_member";

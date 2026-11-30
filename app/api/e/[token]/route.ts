@@ -1,7 +1,7 @@
 import { db } from "@/lib/db.ts";
 import { sendToAlexis } from "@/lib/api/channel.ts";
 import { conversationForLink, deliverAlexisReply } from "@/lib/email/channel.ts";
-import { tenantRequest } from "@/lib/tenant.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ token: s
   const code = c.need.type === "code" && typeof body.code === "string" ? body.code.slice(0, 12) : undefined;
   if (!identity && confirm === undefined && code === undefined) return Response.json({ error: "bad_request", message: "Fill in the form first." }, { status: 400 });
   // One use: the link is spent once answered (a new form gets a new link in the next email).
-  await sql`update conversations set email_link_token = null, email_link_expires = null where id = ${c.id}`;
+  await sql`update conversations set email_link_token = null, email_link_expires = null where tenant_id = ${tenantId()} and id = ${c.id}`;
   const reply = await sendToAlexis(sql, c.id, { identity, confirm, code });
   await deliverAlexisReply(sql, c.id, reply);
   return Response.json({ ok: true, reply: reply.reply, more: reply.needs.length > 0 });

@@ -63,8 +63,8 @@ async function apply(tx: Sql, ruleId: string, market: Market | null, value: stri
 }
 
 async function log(tx: Sql, summary: string, input: unknown, result: unknown, staff: string) {
-  await tx`insert into audit_log (kind, tool, summary, input, result, staff, approver)
-    values ('rule_edit', 'rules', ${summary}, ${tx.json(input as never)}, ${tx.json(result as never)}, ${staff}, null)`;
+  await tx`insert into audit_log (tenant_id, kind, tool, summary, input, result, staff, approver)
+    values (${tenantId()}, 'rule_edit', 'rules', ${summary}, ${tx.json(input as never)}, ${tx.json(result as never)}, ${staff}, null)`;
 }
 
 export type ProposeResult =
@@ -228,7 +228,7 @@ export async function ruleImpact(sql: Sql, ruleId: string) {
     select distinct on (a.conversation_id) a.conversation_id, a.summary as used, a.created_at as at,
       u.full_name as customer, b.name as business, b.country
     from audit_log a
-      join conversations c on c.id = a.conversation_id and c.mode = 'customer' and c.tenant_id = ${tenantId()}
+      join conversations c on c.id = a.conversation_id and c.mode = 'customer' and c.tenant_id = a.tenant_id and a.tenant_id = ${tenantId()}
       left join business_users u on u.id = c.verified_user_id left join businesses b on b.id = u.business_id
     where a.kind = 'rule' and (a.input->>'rule' = ${ruleId} or a.summary like ${`rule · ${rule.name} · %`})
     order by a.conversation_id, a.created_at desc

@@ -2,7 +2,7 @@ import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { requireKey, UUID } from "@/lib/api/auth.ts";
 import { sendToAlexis } from "@/lib/api/channel.ts";
-import { tenantRequest } from "@/lib/tenant.ts";
+import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ id: stri
   const key = await requireKey(sql, req);
   if (key instanceof Response) return key;
   if (!UUID.test(id)) return Response.json({ error: "not_found" }, { status: 404 });
-  const [c] = await sql`select id from conversations where id = ${id} and mode = 'customer'`;
+  const [c] = await sql`select id from conversations where tenant_id = ${tenantId()} and id = ${id} and mode = 'customer'`;
   if (!c) return Response.json({ error: "not_found", message: "Open the conversation first (POST /api/v1/conversations)." }, { status: 404 });
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const hasOne = body && (typeof body.text === "string" || typeof body.confirm === "boolean" || typeof body.code === "string" || (body.identity && typeof body.identity === "object"));
