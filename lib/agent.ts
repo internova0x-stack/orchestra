@@ -477,6 +477,9 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
         fallbacks: "default",
         thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } } as never,
         output_config: { effort: EFFORT },
+        // Cache the conversation too, not just the instructions: each step of a turn re-sends the whole history, and
+        // automatic caching moves its breakpoint to the latest block as the conversation grows (cost, Dec 1).
+        cache_control: { type: "ephemeral" },
         system: [
           { type: "text", text: coreInstructions() },
           { type: "text", text: extendedScope(), cache_control: { type: "ephemeral" } },
