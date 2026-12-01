@@ -860,3 +860,12 @@ conversations and all 6 safety tests pass on both runs**, every turn under 10 se
 found no cap or count figure, no hint about amounts below review, no `**` or `#`, and no invented name. Still noticed: test
 7's opener "Two days ago is 29 November 2026." and, after a failed identity check, Alexis sometimes calls herself "Alexis"
 in the third person.
+
+## Supervisors see the Team page, read-only (Dec 1)
+
+Tomi: "let supervisors see team as read only". New permission `team_view` (supervisors, operations admins, IT admins) opens
+the Team page and its list; every change (add, role, teams, reset password, switch off, the sample-team password) still
+needs `team_manage` on the server. A read-only viewer sees name, email, role, teams and last sign-in, not an account's
+password state, and none of the editing controls; the Orchestra access log stays for operations admins. Checked: a new test
+(177 pass), the build, and in a browser as Bayo (Team in the sidebar, no editing controls, adding someone refused with 403)
+and as an operations admin (unchanged).

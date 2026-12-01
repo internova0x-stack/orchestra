@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 // Team accounts (operations and IT admins): add people with a role, change roles, switch accounts off, reset passwords.
 // New and reset passwords are temporary: shown once here, and the person chooses their own when they sign in.
 
-interface Member { id: string; name: string; email: string | null; role: string; active: boolean; has_password: boolean; must_change: boolean; last_login_at: string | null; teams: string[] }
+interface Member { id: string; name: string; email: string | null; role: string; active: boolean; has_password?: boolean; must_change?: boolean; last_login_at: string | null; teams: string[] }
 interface RoleInfo { id: string; name: string; about: string }
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Never");
@@ -17,6 +17,8 @@ export default function TeamPage() {
   const [allTeams, setAllTeams] = useState<string[]>([]);
   const [editing, setEditing] = useState<{ id: string; teams: string[] } | null>(null);
   const [meId, setMeId] = useState("");
+  // Supervisors see the team read-only (Dec 1); only operations and IT admins change accounts (the server checks too).
+  const [canManage, setCanManage] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("support_agent");
@@ -33,6 +35,7 @@ export default function TeamPage() {
     setTeam(j.team ?? []);
     setRoles(j.roles ?? []);
     setMeId(j.me ?? "");
+    setCanManage(j.canManage === true);
     setAllTeams(j.teams ?? []);
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -64,6 +67,8 @@ export default function TeamPage() {
         </div>
       )}
 
+      {!canManage && <p className="label">Read-only: operations admins and IT admins add people, change roles and teams, and reset passwords.</p>}
+      {canManage && <>
       <h3 className="dev-h">Add someone</h3>
       <form className="dev-row" onSubmit={async (e) => { e.preventDefault(); const j = await call("/api/team", "POST", { name, email, role }); if (j) { setCopied(false); setSecret({ who: name, password: j.tempPassword }); setName(""); setEmail(""); } }}>
         <input className="filter-input dev-input" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Name" />
@@ -73,6 +78,7 @@ export default function TeamPage() {
         </select>
         <button className="btn btn-primary" type="submit" disabled={!name.trim() || !email.trim()}>Add</button>
       </form>
+      </>}
 
       <div className="team-wrap">
         <table className="dash-table team-table">
@@ -83,20 +89,20 @@ export default function TeamPage() {
               <tr key={m.id}>
                 <td>
                   <div className="team-name" title={m.name}>{m.name}{m.id === meId ? " (you)" : ""}</div>
-                  {!m.active ? <span className="tag tag-declined">Off</span> : !m.has_password ? <span className="tag">No password yet</span> : m.must_change ? <span className="tag tag-pending">Temporary password</span> : null}
+                  {!m.active ? <span className="tag tag-declined">Off</span> : !canManage ? null : !m.has_password ? <span className="tag">No password yet</span> : m.must_change ? <span className="tag tag-pending">Temporary password</span> : null}
                 </td>
                 <td className="team-email" title={m.email ?? ""}>{m.email ?? "—"}</td>
                 <td>
-                  <select value={m.role} disabled={m.id === meId} aria-label={`Role for ${m.name}`} className="team-select" onChange={(e) => call(`/api/team/${m.id}`, "PATCH", { role: e.target.value })}>
+                  {!canManage ? <div className="team-name" title={roleName(m.role)}>{roleName(m.role)}</div> : <select value={m.role} disabled={m.id === meId} aria-label={`Role for ${m.name}`} className="team-select" onChange={(e) => call(`/api/team/${m.id}`, "PATCH", { role: e.target.value })}>
                     {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                  </select>
+                  </select>}
                 </td>
                 <td className="team-teams">
-                  <button className="team-teams-btn" aria-expanded={editing?.id === m.id} aria-label={`Teams for ${m.name}`} title={m.teams.join(", ")}
+                  {!canManage ? (m.teams.length ? <div className="team-name" title={m.teams.join(", ")}>{m.teams.join(", ")}</div> : <span className="label">No team</span>) : <button className="team-teams-btn" aria-expanded={editing?.id === m.id} aria-label={`Teams for ${m.name}`} title={m.teams.join(", ")}
                     onClick={(e) => { e.stopPropagation(); setEditing(editing?.id === m.id ? null : { id: m.id, teams: [...m.teams] }); }}>
                     {m.teams.length ? m.teams.join(", ") : <span className="label">No team</span>}
-                  </button>
-                  {editing?.id === m.id && (
+                  </button>}
+                  {canManage && editing?.id === m.id && (
                     <div className="team-teams-pop" role="dialog" aria-label={`Teams for ${m.name}`} onClick={(e) => e.stopPropagation()}>
                       {allTeams.map((t) => (
                         <label key={t} className="team-check">
@@ -115,8 +121,8 @@ export default function TeamPage() {
                 </td>
                 <td>{when(m.last_login_at)}</td>
                 <td className="team-more">
-                  <button className="int-dots" aria-label={`More for ${m.name}`} aria-expanded={menu === m.id} onClick={(e) => { e.stopPropagation(); setMenu(menu === m.id ? null : m.id); }}>···</button>
-                  {menu === m.id && (
+                  {canManage && <button className="int-dots" aria-label={`More for ${m.name}`} aria-expanded={menu === m.id} onClick={(e) => { e.stopPropagation(); setMenu(menu === m.id ? null : m.id); }}>···</button>}
+                  {canManage && menu === m.id && (
                     <span className="int-menu" role="menu" onClick={(e) => e.stopPropagation()}>
                       <button role="menuitem" onClick={async () => { setMenu(null); const j = await call(`/api/team/${m.id}`, "PATCH", { reset: true }); if (j) { setCopied(false); setSecret({ who: m.name, password: j.tempPassword }); } }}>Reset password</button>
                       {m.id !== meId && <button role="menuitem" className={m.active ? "danger" : ""} onClick={() => { setMenu(null); call(`/api/team/${m.id}`, "PATCH", { active: !m.active }); }}>{m.active ? "Switch off" : "Switch on"}</button>}
@@ -135,12 +141,14 @@ export default function TeamPage() {
         {roles.map((r) => <div key={r.id}><dt>{r.name}</dt><dd>{roleName(r.id) && r.about}</dd></div>)}
       </dl>
 
+      {canManage && <>
       <h3 className="dev-h">Try each role (demo)</h3>
       <p className="label">The sample team (Ife, Bayo, Zainab, Lara, Musa, Dayo: invented people, one per role, emails ending @yourbank.example) can sign in with one password you choose here.</p>
       <form className="dev-row" onSubmit={async (e) => { e.preventDefault(); const j = await call("/api/team/demo", "POST", { password: demoPw }); if (j) { setMsg(`The sample team can now sign in with that password (${j.count} accounts).`); setDemoPw(""); } }}>
         <input className="filter-input dev-input" type="password" autoComplete="new-password" placeholder="A password for the sample team" value={demoPw} onChange={(e) => setDemoPw(e.target.value)} aria-label="Sample team password" />
         <button className="btn" type="submit" disabled={!demoPw}>Let the sample team sign in</button>
       </form>
+      </>}
     </div>
   );
 }

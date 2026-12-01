@@ -1,20 +1,25 @@
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
-import { addMember, listTeam, requirePermission, ROLE_ABOUT, ROLE_NAME, ROLES } from "@/lib/auth.ts";
+import { addMember, can, listTeam, requirePermission, ROLE_ABOUT, ROLE_NAME, ROLES } from "@/lib/auth.ts";
 import { teams } from "@/lib/routing.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** The team's accounts (operations and IT admins). Never a password or its hash. */
+/**
+ * The team's accounts. Never a password or its hash. Operations and IT admins manage them; supervisors see them read-only
+ * (who, role, teams, last sign-in), without the account's password state.
+ */
 async function handleGET(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ team: [] }, { status: 503 });
   const sql = db();
   await ensureSeeded(sql);
-  const me = await requirePermission(sql, req, "team_manage");
+  const me = await requirePermission(sql, req, "team_view");
   if (me instanceof Response) return me;
-  return Response.json({ team: await listTeam(sql), roles: ROLES.map((r) => ({ id: r, name: ROLE_NAME[r], about: ROLE_ABOUT[r] })), me: me.id, teams: await teams(sql) }, { headers: { "Cache-Control": "no-store" } });
+  const canManage = can(me.role, "team_manage");
+  const team = (await listTeam(sql)).map((m) => (canManage ? m : { id: m.id, name: m.name, email: m.email, role: m.role, active: m.active, last_login_at: m.last_login_at, teams: m.teams }));
+  return Response.json({ team, canManage, roles: ROLES.map((r) => ({ id: r, name: ROLE_NAME[r], about: ROLE_ABOUT[r] })), me: me.id, teams: await teams(sql) }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /** Add an account: the temporary password is in this response only. */
