@@ -869,3 +869,10 @@ needs `team_manage` on the server. A read-only viewer sees name, email, role, te
 password state, and none of the editing controls; the Orchestra access log stays for operations admins. Checked: a new test
 (177 pass), the build, and in a browser as Bayo (Team in the sidebar, no editing controls, adding someone refused with 403)
 and as an operations admin (unchanged).
+
+## Model costs, step 1: conversation caching (Dec 1)
+
+Tomi chose the three-step plan in `docs/model-costs/README.md` (free savings, side tasks on Haiku 5.5, then Alexis's
+effort). Step 1: Alexis's turns and staff mode now cache the conversation as well as the instructions (automatic caching).
+Measured with the real model, 18 tests twice before and after: **$0.034 to $0.024 per conversation (about 29% cheaper)**,
+the same number of model calls, all 18 tests pass on both runs, every turn under 10 seconds.
