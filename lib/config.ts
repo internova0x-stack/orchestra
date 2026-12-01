@@ -11,9 +11,12 @@ export const IMAGE_SCREEN_MODEL = "claude-haiku-5-5";
  * docs/model-costs/. Alexis's own conversations use MODEL.
  */
 export const TASK_MODELS: { translate: string; case_notes: string; listen: string } = {
-  translate: MODEL,
+  // Haiku matched Sonnet on French and Pidgin conversations (16 of 16 each), at about 1/36 of the cost.
+  translate: "claude-haiku-5-5",
+  // Haiku kept mixing up who said or did what (29 of 36 against 34 of 36); these notes become the bank's CRM records.
   case_notes: MODEL,
-  listen: MODEL,
+  // Haiku matched Sonnet on category, urgency, fraud signal, references and amount (31 of 32 against 32 of 32), about 1/18 of the cost.
+  listen: "claude-haiku-5-5",
 };
 
 /** Effort for Alexis's turns: multistep tool use, kept quick for the under-10-seconds target. */
