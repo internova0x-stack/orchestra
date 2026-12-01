@@ -126,3 +126,24 @@ test("the sample team gets its sign-in emails back on a database from before the
     await sql!`update staff_users set email = id || '@yourbank.example' where tenant_id = 'demo' and demo and id in ('bayo', 'ife') and email is null`;
   }
 });
+
+test("supervisors see the team read-only; only operations and IT admins manage it; agents see neither", { skip }, async () => {
+  const auth = await import("../lib/auth.ts");
+  await seed(sql!);
+  const owner = postgres(url!, { prepare: false, onnotice: () => {} });
+  try {
+    await owner`update staff_users set password_hash = ${await auth.hashPassword("console-pass-1")}, must_change = false, active = true where id in ('bayo', 'ife', 'zainab')`;
+  } finally { await owner.end(); }
+  const cookie = async (email: string) => {
+    const s = await auth.signIn(sql!, email, "console-pass-1", null);
+    assert.ok(s.ok, email);
+    return new Request("https://orc.example/api/team", { headers: { cookie: `${auth.SESSION_COOKIE}=${(s as { token: string }).token}` } });
+  };
+  const allowed = async (email: string, perm: "team_view" | "team_manage") => !((await auth.requirePermission(sql!, await cookie(email), perm)) instanceof Response);
+  assert.equal(await allowed("bayo@yourbank.example", "team_view"), true, "a supervisor sees the team");
+  assert.equal(await allowed("bayo@yourbank.example", "team_manage"), false, "but can't change it");
+  assert.equal(await allowed("ife@yourbank.example", "team_view"), false, "a support agent doesn't see it");
+  assert.equal(await allowed("zainab@yourbank.example", "team_view"), true);
+  assert.equal(await allowed("zainab@yourbank.example", "team_manage"), true);
+  assert.equal(auth.can("it_admin", "team_view"), true);
+});

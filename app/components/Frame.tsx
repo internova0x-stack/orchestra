@@ -27,7 +27,7 @@ const TABS = [
   { href: "/rules", label: "Rules", icon: "sliders", perm: "rules_view" },
   { href: "/routing", label: "Routing", icon: "route", perm: "rules_view" },
   { href: "/billing", label: "Plan and usage", icon: "receipt", perm: "billing_view" },
-  { href: "/team", label: "Team", icon: "team", perm: "team_manage" },
+  { href: "/team", label: "Team", icon: "team", perm: "team_view" },
 ];
 const PAGE_PERM: Record<string, string> = { ...Object.fromEntries(TABS.map((t) => [t.href, t.perm])), "/": "", "/developers": "api_view", "/try-your-chat": "api_view", "/account": "" };
 interface Me { id: string; name: string; email: string | null; role: string; roleName: string; must_change: boolean }

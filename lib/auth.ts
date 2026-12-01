@@ -22,7 +22,7 @@ export const ROLE_NAME: Record<Role, string> = {
 };
 export const ROLE_ABOUT: Record<Role, string> = {
   support_agent: "Works conversations and cases: takes over, replies, takes account actions within the agent limit, proposes rule changes.",
-  supervisor: "Everything an agent does, plus approvals: recalls over the cap, large staff actions, bank freezes, rule changes.",
+  supervisor: "Everything an agent does, plus approvals: recalls over the cap, large staff actions, bank freezes, rule changes. Sees the team, read-only.",
   operations_admin: "Runs the console: rules go live, Alexis on or off, routing, plan and usage, team accounts, connectors and keys.",
   compliance: "Reads everything (conversations, activity log, cases, rule history) and changes nothing.",
   management: "Reads the dashboard and plan and usage.",
@@ -43,6 +43,8 @@ export const PERMISSIONS = {
   billing_view: ["operations_admin", "management"],
   api_view: ["supervisor", "operations_admin", "it_admin", "compliance"],
   api_manage: ["operations_admin", "it_admin"],
+  /** See the team page, read-only (Tomi, Dec 1: supervisors see who is on which team). */
+  team_view: ["supervisor", "operations_admin", "it_admin"],
   team_manage: ["operations_admin", "it_admin"],
   /** Deleting a customer's data on their request (Nov 27). */
   data_erase: ["operations_admin"],
