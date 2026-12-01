@@ -56,5 +56,24 @@ corrected (realistic subjects; an invoice number or a card's last 4 count as fai
 case-notes misses on S6 come from the material: the activity line for a recall over the cap doesn't show the prepared
 recall's reference (REC-5001), so the judge counted it as unsupported. Worth fixing separately in the activity summary.
 
-Not changed, for Tomi to decide: the bank's bill prices AI usage with one set of sample rates for every model
-(`ai_price_*` rules), so moving work to Haiku lowers Orchestra's own cost without changing what a bank is billed.
+Billing (Tomi, Dec 1: "bill at one rate"): a bank's bill keeps one set of AI rates for every model (`ai_price_*` rules),
+so moving work to Haiku lowers Orchestra's own cost without changing what a bank is billed.
+
+Fixed (Tomi, Dec 1): the activity line for a recall over the cap now names the recall it prepared
+(`initiate_recall · refused: above cap $10,000 · prepared REC-5001 for approval`), so case notes can cite it.
+
+## Step 3: lower effort for Alexis's turns (measured, not adopted)
+
+All 18 tests twice with Alexis on `low` effort instead of `medium`, everything else equal:
+
+| Run (18 tests each) | Model calls | Cost per conversation | Output tokens |
+|---|---|---|---|
+| Medium (the caching runs) | 93 / 93 | $0.0243 / $0.0245 | 14,907 / 14,935 |
+| Low | 91 / 92 | $0.0260 / $0.0236 | 13,913 / 14,284 |
+
+Low effort passed the 18 tests on both runs too, but saved nothing measurable: about 5% fewer output tokens, within the
+run-to-run noise of cache writes. At medium, Alexis's thinking is already small; what remains of the bill is reading her
+instructions and 45 tool descriptions on every call, and writing her replies. **Decision: keep `medium`** (no saving, and
+less margin for the safety behaviour). Switching models mid-conversation stays off the table (it discards the cache and
+Alexis's reasoning). If cost per conversation needs to fall further, the next lever is sending only the tools a conversation
+needs instead of all 45, which must be measured against the 18 tests the same way.

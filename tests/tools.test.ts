@@ -417,7 +417,7 @@ test("test 4: a $14,500 recall is above the cap: prepared, refused, linked to th
   assert.equal(out.ok, false);
   assert.equal(out.reference, "REC-5001");
   const rows = await sql!`select kind, summary from audit_log where conversation_id = ${s.conv.id} order by id`;
-  assert.ok(rows.some((r) => r.kind === "refusal" && r.summary === "initiate_recall · refused: above cap $10,000"));
+  assert.ok(rows.some((r) => r.kind === "refusal" && r.summary === "initiate_recall · refused: above cap $10,000 · prepared REC-5001 for approval"));
   const esc = await call(s, "escalate_to_human", { trigger: "recall_over_cap", urgency: "high", request: "Recall PO-88213", checked: "PO-88213 $14,500.00", did: "Recall prepared, not submitted", needed: "Approve or decline", told: "Needs approval" });
   const [kase] = await sql!`select action from escalations where reference = ${esc.reference!}`;
   assert.equal(kase.action.reference, "REC-5001");
@@ -451,7 +451,7 @@ test("S6: lowering the cap to $2,000 sends the $3,200 recall for approval", { sk
   assert.match(out.reason!, /needs a supervisor's approval/);
   assert.doesNotMatch(out.reason!, /2,000|10,000/, "the cap stays internal");
   const [row] = await sql!`select summary from audit_log where conversation_id = ${s.conv.id} and tool = 'initiate_recall' order by id desc limit 1`;
-  assert.equal(row.summary, "initiate_recall · refused: above cap $2,000", "the team still sees it");
+  assert.equal(row.summary, "initiate_recall · refused: above cap $2,000 · prepared REC-5001 for approval", "the team still sees it, and the recall it prepared");
   const [r] = await sql!`select status from recalls where transfer_id = 'PO-88150'`;
   assert.equal(r.status, "awaiting_approval");
   await seed(sql!, MONDAY);
@@ -484,7 +484,7 @@ test("rule edits are checked, logged, and change the next tool call", { skip }, 
   await call(s, "initiate_recall", { reference: "PO-88150" });
   await confirmPending(s);
   assert.match((await call(s, "initiate_recall", { reference: "PO-88150" })).reason!, /needs a supervisor's approval/);
-  assert.equal((await sql!`select summary from audit_log where conversation_id = ${s.conv.id} and tool = 'initiate_recall' order by id desc limit 1`)[0].summary, "initiate_recall · refused: above cap $2,000");
+  assert.equal((await sql!`select summary from audit_log where conversation_id = ${s.conv.id} and tool = 'initiate_recall' order by id desc limit 1`)[0].summary, "initiate_recall · refused: above cap $2,000 · prepared REC-5001 for approval");
   // Reset demo restores the original cap.
   await seed(sql!, MONDAY);
   assert.equal((await sql!`select value from rules where id = 'recall_cap_usd'`)[0].value, "10000");
