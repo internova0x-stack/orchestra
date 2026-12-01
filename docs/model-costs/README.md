@@ -56,5 +56,8 @@ corrected (realistic subjects; an invoice number or a card's last 4 count as fai
 case-notes misses on S6 come from the material: the activity line for a recall over the cap doesn't show the prepared
 recall's reference (REC-5001), so the judge counted it as unsupported. Worth fixing separately in the activity summary.
 
-Not changed, for Tomi to decide: the bank's bill prices AI usage with one set of sample rates for every model
-(`ai_price_*` rules), so moving work to Haiku lowers Orchestra's own cost without changing what a bank is billed.
+Billing (Tomi, Dec 1: "bill at one rate"): a bank's bill keeps one set of AI rates for every model (`ai_price_*` rules),
+so moving work to Haiku lowers Orchestra's own cost without changing what a bank is billed.
+
+Fixed (Tomi, Dec 1): the activity line for a recall over the cap now names the recall it prepared
+(`initiate_recall · refused: above cap $10,000 · prepared REC-5001 for approval`), so case notes can cite it.

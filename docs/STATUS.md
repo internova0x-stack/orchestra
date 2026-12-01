@@ -883,4 +883,5 @@ Listen-mode sorting and the team's English translation now run on Claude Haiku 5
 (`TASK_MODELS` in `lib/config.ts`). Decided by a side-by-side check with the real models, each task at least twice
 (`docs/model-costs/step2-check.ts`, results in `docs/model-costs/README.md`): sorting 31 of 32 against 32 of 32 at about
 1/18 of the cost, translation 16 of 16 each at about 1/36, case notes 29 of 36 against 34 of 36 (Haiku mixed up who said or
-did what). `npm test`: 177 pass. Billing still prices every model with the same sample rates (Tomi to decide).
+did what). `npm test`: 177 pass. Billing keeps one rate for every model (Tomi: "bill at one rate"). The activity line for a recall over the cap now
+names the recall it prepared (REC-…), so case notes can cite it.

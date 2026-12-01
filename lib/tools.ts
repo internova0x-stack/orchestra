@@ -726,7 +726,7 @@ const initiateRecall = {
     if (overCap) {
       await sql`insert into recalls (tenant_id, reference, transfer_id, business_id, conversation_id, user_id, amount, currency, status)
         values (${tenantId()}, ${reference}, ${t.id}, ${user.business_id}, ${ctx.conv.id}, ${user.id}, ${t.amount}, ${t.currency}, 'awaiting_approval')`;
-      await audit(ctx, { kind: "refusal", tool: T, summary: `${T} · refused: above cap ${capText}`, input, result: { prepared: reference }, refusal_reason: `Above the ${capText} recall cap` });
+      await audit(ctx, { kind: "refusal", tool: T, summary: `${T} · refused: above cap ${capText} · prepared ${reference} for approval`, input, result: { prepared: reference }, refusal_reason: `Above the ${capText} recall cap` });
       await watch(sql, { conversationId: ctx.conv.id, holderId: user.business_id, userId: user.id, kind: "recall", reference, label: `recall of the ${amount} payout to ${t.recipient_name}`, status: "awaiting_approval" });
       return {
         ok: false,
