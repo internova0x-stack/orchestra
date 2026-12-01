@@ -876,3 +876,11 @@ Tomi chose the three-step plan in `docs/model-costs/README.md` (free savings, si
 effort). Step 1: Alexis's turns and staff mode now cache the conversation as well as the instructions (automatic caching).
 Measured with the real model, 18 tests twice before and after: **$0.034 to $0.024 per conversation (about 29% cheaper)**,
 the same number of model calls, all 18 tests pass on both runs, every turn under 10 seconds.
+
+## Model costs, step 2: side tasks on Haiku 5.5 (Dec 1)
+
+Listen-mode sorting and the team's English translation now run on Claude Haiku 5.5; CRM case notes stay on Sonnet 5.5
+(`TASK_MODELS` in `lib/config.ts`). Decided by a side-by-side check with the real models, each task at least twice
+(`docs/model-costs/step2-check.ts`, results in `docs/model-costs/README.md`): sorting 31 of 32 against 32 of 32 at about
+1/18 of the cost, translation 16 of 16 each at about 1/36, case notes 29 of 36 against 34 of 36 (Haiku mixed up who said or
+did what). `npm test`: 177 pass. Billing still prices every model with the same sample rates (Tomi to decide).

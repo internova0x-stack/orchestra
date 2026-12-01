@@ -36,3 +36,25 @@ create or replace function archive_usage() returns trigger language plpgsql secu
 begin insert into usage_archive select new.*; return new; end $$;
 create trigger ai_usage_archive after insert on ai_usage for each row execute function archive_usage();
 ```
+
+## Step 2: side tasks on Claude Haiku 5.5 (measured)
+
+`TASK_MODELS` in `lib/config.ts` sets the model per side task. `step2-check.ts` sends the same inputs to Haiku 5.5 and
+Sonnet 5.5: 16 labelled helpdesk tickets (graded on category, urgency, fraud signal, references and amount), 8 invented
+conversations in French and Nigerian Pidgin (every reference, amount and name kept, the same number of messages, and a
+blind judge, Claude Opus 5.5, for meaning), and the 18 real conversations of a test run for CRM case notes (references kept
+and none invented, no full account numbers, and the judge for accuracy). Each task run at least twice per model.
+
+| Task | Haiku 5.5 passes | Sonnet 5.5 passes | Haiku's cost | Decision |
+|---|---|---|---|---|
+| Listen-mode sorting | 31 of 32 | 32 of 32 | about 1/18 | **Haiku** (its one miss wrote "card ending 4421" for "4421") |
+| Translation | 16 of 16 | 16 of 16 | about 1/36 | **Haiku** |
+| CRM case notes | 29 of 36 (first round 15 of 18) | 34 of 36 | about 1/15 | **Stays on Sonnet**: Haiku kept mixing up who said or did what ("Maya paid" when her customer paid her; "customer asked" when Alexis asked), and these notes become the bank's CRM records |
+
+The first sorting round gave every ticket the subject "Ticket N", which both models took as a reference; the test was
+corrected (realistic subjects; an invoice number or a card's last 4 count as fair references) and run again. Both models'
+case-notes misses on S6 come from the material: the activity line for a recall over the cap doesn't show the prepared
+recall's reference (REC-5001), so the judge counted it as unsupported. Worth fixing separately in the activity summary.
+
+Not changed, for Tomi to decide: the bank's bill prices AI usage with one set of sample rates for every model
+(`ai_price_*` rules), so moving work to Haiku lowers Orchestra's own cost without changing what a bank is billed.
