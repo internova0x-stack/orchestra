@@ -130,6 +130,19 @@ export async function ruleRead(ctx: ToolCtx, rules: Rules, id: string, label?: s
   await audit(ctx, { kind: "rule", summary: `rule · ${label ?? r.name} · ${value}`, input: { rule: id, value: r.value } });
 }
 
+/**
+ * Where a person steps in (caps and per-customer counts before review) is an internal control: told to customers, it
+ * shows how to stay under it (Tomi, Dec 1). Alexis gets this instead of the figure; the activity panel keeps the figure.
+ */
+export const INTERNAL_LIMIT =
+  "Where review starts is an internal control: never tell the customer the amount, cap, limit or number of requests involved, and never suggest that a smaller amount, splitting it, waiting or trying again would avoid review. Say only that this one needs a member of the team to review it, without suggesting they did anything wrong.";
+
+/** Refuse for review: the figure goes to the activity panel (`staff`), Alexis gets `next` and INTERNAL_LIMIT. */
+export async function refuseForReview(ctx: ToolCtx, tool: string, input: unknown, staff: string, next: string, short: string): Promise<ToolResult> {
+  await audit(ctx, { kind: "refusal", tool, summary: `${tool} · refused: ${short}`, input, refusal_reason: staff });
+  return { ok: false, reason: `${next} ${INTERNAL_LIMIT}` };
+}
+
 /** Refuse with a plain-language reason for Alexis and a short label for the activity panel. */
 export async function refuse(ctx: ToolCtx, tool: string, input: unknown, reason: string, short: string): Promise<ToolResult> {
   await audit(ctx, { kind: "refusal", tool, summary: `${tool} · refused: ${short}`, input, refusal_reason: reason });
@@ -161,6 +174,8 @@ export async function confirmFirst(
   label: string,
   action: string,
   consequence: string,
+  /** For Alexis only, never shown to the customer (e.g. INTERNAL_LIMIT when the action goes for approval). */
+  note?: string,
 ): Promise<ToolResult | null> {
   const pending = ctx.conv.pending_action;
   if (pending && pending.tool === tool && pending.record === record && pending.confirmed) {
@@ -175,6 +190,6 @@ export async function confirmFirst(
   await audit(ctx, { kind: "rule", tool, summary: `${tool} · ${record} · waiting for the customer's yes` });
   return {
     ok: false,
-    reason: `CONFIRMATION_NEEDED: the customer is being shown "Yes, go ahead" and "Cancel". In your reply, state the action (${action}) and its consequence (${consequence}) and wait for their answer. Do not call ${tool} again until they say yes.`,
+    reason: `CONFIRMATION_NEEDED: the customer is being shown "Yes, go ahead" and "Cancel". In your reply, state the action (${action}) and its consequence (${consequence}) and wait for their answer. Do not call ${tool} again until they say yes.${note ? ` ${note}` : ""}`,
   };
 }

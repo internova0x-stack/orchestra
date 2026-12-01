@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GREETINGS } from "@/lib/greeting";
 import { readImage, type Attachment } from "../../components/screenshots";
+import { plainText } from "@/lib/plainText";
 import {
   ChoiceCard, CodeForm, IdentityForm, PaymentCard, ProofCard, UrgencyChip,
   applyEvent, closeForms, mergeView, newId, readTurn, takeoverNotice, type Msg, type TeamView,
@@ -213,7 +214,7 @@ export default function WidgetChat({ widgetKey, title, colour, origins }: Props)
           <div key={m.id} className={`msg msg-${m.role}${m.update ? " update" : ""}${m.staff ? " msg-staff" : ""}`}>
             {m.role === "alexis" && m.showLabel && <div className="msg-meta">{who(m)}</div>}
             {m.image && <img className="msg-image" src={m.image} alt="Screenshot you sent" />}
-            {m.thinking && !m.text ? <span className="dots" aria-label="Alexis is thinking"><span /><span /><span /></span> : m.text}
+            {m.thinking && !m.text ? <span className="dots" aria-label="Alexis is thinking"><span /><span /><span /></span> : plainText(m.text)}
             {m.cards && m.cards.length > 1
               ? m.cards.map((c) => (
                   <ChoiceCard key={c.reference} card={c} disabled={busy || m.id !== messages[messages.length - 1]?.id}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { audit, confirmFirst, needsIdentity, refuse, ruleRead, type Tier, type ToolCtx, type ToolResult } from "../toolkit.ts";
+import { audit, confirmFirst, needsIdentity, refuse, refuseForReview, ruleRead, type Tier, type ToolCtx, type ToolResult } from "../toolkit.ts";
 import type { Rules } from "../rules.ts";
 import { money, statusLabel } from "../format.ts";
 import { dateTime } from "../time.ts";
@@ -100,7 +100,7 @@ export const orderReplacement = {
     const limit = rules.num("replacement_limit", 2);
     const [{ n }] = await ctx.sql<{ n: number }[]>`
       select count(*)::int as n from card_replacements where tenant_id = ${tenantId()} and holder_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 365 * 86_400_000)}`;
-    if (n >= limit && !ctx.staffAction) return refuse(ctx, T, input, `${limit} replacement cards have been ordered in the last 12 months, so another needs a person to review it. Say so without accusing them; hand off.`, "replacement limit reached");
+    if (n >= limit && !ctx.staffAction) return refuseForReview(ctx, T, input, `${limit} replacement cards have been ordered in the last 12 months, so another needs a person to review it.`, "Another replacement card needs a person on the team to review it. Hand off.", "replacement limit reached");
     const feeId = FEE_RULE[card.currency];
     const fee = rules.num(feeId, 0);
     await ruleRead(ctx, rules, feeId);

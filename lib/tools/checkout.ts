@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { audit, confirmFirst, refuse, ruleRead, type Tier, type ToolCtx, type ToolResult } from "../toolkit.ts";
+import { audit, confirmFirst, refuse, refuseForReview, ruleRead, type Tier, type ToolCtx, type ToolResult } from "../toolkit.ts";
 import type { Rules } from "../rules.ts";
 import { money } from "../format.ts";
 import { dateTime } from "../time.ts";
@@ -221,7 +221,7 @@ export const resendMerchantNotification = {
     await ruleRead(ctx, rules, "notification_resends_max");
     const [{ n }] = await ctx.sql<{ n: number }[]>`
       select count(*)::int as n from audit_log where tenant_id = ${tenantId()} and tool = ${T} and kind = 'action' and input->>'payment' = ${p.id}`;
-    if (n >= max) return refuse(ctx, T, input, `It has been re-sent ${n} time${n === 1 ? "" : "s"} already. Hand off (trigger merchant_not_delivering) so the team contacts the merchant.`, "re-send limit");
+    if (n >= max) return refuseForReview(ctx, T, input, `It has been re-sent ${n} time${n === 1 ? "" : "s"} already (limit ${max}).`, "The notification can't be re-sent again from here. Hand off (trigger merchant_not_delivering) so the team contacts the merchant.", "re-send limit");
     const reference = `NTF-${p.id.replace(/^CK-/, "")}-${n + 1}`;
     const r = await bank(ctx.sql).resendMerchantNotification(p.id, { reference, requested_by: "Alexis" }, `ntf-${p.id}-${n + 1}`);
     if (!r.accepted) return refuse(ctx, T, input, "The payment company didn't accept the re-send. Hand off (trigger merchant_not_delivering).", `refused: ${r.status}`);
@@ -263,7 +263,7 @@ export const refundCheckoutPayment = {
     const cap = rules.num(capId, 0);
     await ruleRead(ctx, rules, capId);
     const shown = money(amount, p.currency);
-    if (amount > cap && !ctx.staffAction) return refuse(ctx, T, input, `${shown} is above the ${money(cap, p.currency).replace(/\.00$/, "")} refund cap; hand off (trigger checkout_refund_over_cap).`, `above cap ${money(cap, p.currency).replace(/\.00$/, "")}`);
+    if (amount > cap && !ctx.staffAction) return refuseForReview(ctx, T, input, `${shown} is above the ${money(cap, p.currency).replace(/\.00$/, "")} refund cap.`, "This refund needs a person on the team to decide it. Hand off (trigger checkout_refund_over_cap).", `above cap ${money(cap, p.currency).replace(/\.00$/, "")}`);
     const to = p.channel === "card" ? `the card ending ${p.payer.card_last4}` : `the account ending ${p.payer.account_last4}`;
     const waiting = await confirmFirst(ctx, T, p.id, `refund of ${shown} for ${p.id}`, `Refund ${shown} to ${to}?`,
       p.channel === "card" ? rules.get("card_refund_time")?.value ?? "" : rules.get("transfer_refund_time")?.value ?? "");

@@ -845,6 +845,14 @@ alter table api_events_received add column if not exists tenant_id text not null
 create index if not exists api_events_received_tenant on api_events_received (tenant_id);
 alter table staff_users add column if not exists tenant_id text not null default 'demo' references tenants(id);
 create index if not exists staff_users_tenant on staff_users (tenant_id);
+-- The sample team (invented people) on a database from before sign-in emails (Dec 1): they had no email, so they couldn't
+-- sign in. Fill in only a missing email, only for the Demo bank's sample accounts, and never one another account already uses.
+update staff_users u set email = s.email from (values
+  ('ife', 'ife@yourbank.example'), ('bayo', 'bayo@yourbank.example'), ('zainab', 'zainab@yourbank.example'),
+  ('lara', 'lara@yourbank.example'), ('musa', 'musa@yourbank.example'), ('dayo', 'dayo@yourbank.example')
+) as s(id, email)
+where u.id = s.id and u.tenant_id = 'demo' and u.demo and u.email is null
+  and not exists (select 1 from staff_users o where o.email = s.email);
 alter table staff_sessions add column if not exists tenant_id text not null default 'demo' references tenants(id);
 create index if not exists staff_sessions_tenant on staff_sessions (tenant_id);
 alter table login_attempts add column if not exists tenant_id text not null default 'demo' references tenants(id);

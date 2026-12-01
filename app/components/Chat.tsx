@@ -5,6 +5,7 @@ import { GREETINGS, LANGUAGE_NAMES, openersFor } from "@/lib/greeting";
 import { RESET_CHANNEL } from "./events";
 import { drawSample, readImage, type Attachment, type Sample } from "./screenshots";
 import { ChoiceCard, CodeForm, IdentityForm, PaymentCard, ProofCard, UrgencyChip, applyEvent, closeForms, mergeView, takeoverNotice, type Msg, type TeamView } from "./chatParts";
+import { plainText } from "@/lib/plainText";
 
 export { StatusChip, UrgencyChip } from "./chatParts";
 
@@ -413,7 +414,7 @@ export default function Chat() {
               {m.thinking && !m.text ? (
                 <span className="dots" aria-label="Alexis is thinking"><span /><span /><span /></span>
               ) : (
-                m.text
+                plainText(m.text)
               )}
               {m.cards && m.cards.length > 1
                 ? m.cards.map((c) => (

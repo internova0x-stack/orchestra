@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { z } from "zod";
-import { AWAITING_CODE, audit, confirmFirst, refuse, type Tier, type ToolCtx, type ToolResult } from "../toolkit.ts";
+import { AWAITING_CODE, audit, confirmFirst, refuse, refuseForReview, type Tier, type ToolCtx, type ToolResult } from "../toolkit.ts";
 import type { Rules } from "../rules.ts";
 import { bank } from "../bank/index.ts";
 import type { Contact } from "../bank/contract.ts";
@@ -58,7 +58,7 @@ export const sendResetLink = {
     const [{ n }] = await ctx.sql<{ n: number }[]>`
       select count(*)::int as n from audit_log where tenant_id = ${tenantId()} and user_id = ${user.id} and kind = 'action' and tool = ${T}
         and created_at > ${new Date(ctx.now.getTime() - 86_400_000)}`;
-    if (n >= limit && !ctx.staffAction) return refuse(ctx, T, {}, `${limit} reset links have been sent in the last 24 hours, so another needs a person to review it. Hand off.`, "daily limit reached");
+    if (n >= limit && !ctx.staffAction) return refuseForReview(ctx, T, {}, `${limit} reset links have been sent in the last 24 hours, so another needs a person to review it.`, "Another reset link needs a person on the team to review it. Hand off.", "daily limit reached");
     const waiting = await confirmFirst(ctx, T, user.id, "password reset link", `Send a password reset link to ${maskEmail(c.email)}?`, "The link goes to the email address on file and expires after a short time.");
     if (waiting) return waiting;
     await audit(ctx, { kind: "action", tool: T, summary: `${T} · sent to ${maskEmail(c.email)}` });

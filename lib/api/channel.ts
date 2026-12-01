@@ -8,6 +8,7 @@ import { GREETINGS } from "../greeting.ts";
 import { CHANNELS, LANGUAGES, createConversation, rememberCustomer, type Channel } from "../session.ts";
 import type { StreamEvent } from "../tools.ts";
 import { tenantId } from "../tenant.ts";
+import { plainText } from "../plainText.ts";
 
 // The Channel API (the Orchestra API, Nov 23): a bank's app, a WhatsApp provider or a mailbox brings its
 // customers' messages to Alexis and gets the replies back, as JSON. The same turn as the customer app:
@@ -89,7 +90,7 @@ export async function sendToAlexis(
     identity: body.identity, confirm: typeof body.confirm === "boolean" ? body.confirm : undefined,
     code: typeof body.code === "string" ? body.code.slice(0, 12) : undefined, image: body.image,
   }, emit);
-  out.reply = text.trim() || null;
+  out.reply = plainText(text.trim()) || null;
   return out;
 }
 
