@@ -18,6 +18,7 @@ import { appendTurn, forModel, hadStaff } from "./takeover.ts";
 import { answerStaffAction, answerStaffCode } from "./staffActions.ts";
 import { emitEvent } from "./api/webhooks.ts";
 import { tenantId } from "./tenant.ts";
+import { plainText } from "./plainText.ts";
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
@@ -53,9 +54,9 @@ async function sessionContext(sql: Sql, now: Date, user: VerifiedUser | null, co
   if (user) {
     lines.push(`- Identity verified: ${user.first_name} (${user.full_name}), ${user.role === "payment_rights" ? "payment rights" : "view-only"}, ${user.business_name}.`);
   } else if (conv.failed_attempts > 0) {
-    lines.push(`- Identity not verified. Failed identity checks in this conversation: ${conv.failed_attempts}.`);
+    lines.push(`- Identity not verified. Failed identity checks in this conversation: ${conv.failed_attempts}. You don't know the customer's name: address them by no name at all.`);
   } else {
-    lines.push("- Identity not verified yet.");
+    lines.push("- Identity not verified yet. You don't know the customer's name: address them by no name at all.");
   }
   if (conv.payer_payment_id) {
     lines.push(`- A payer (no account with us) matched to checkout payment ${conv.payer_payment_id}: only that payment may be discussed.`);
@@ -79,6 +80,7 @@ async function sessionContext(sql: Sql, now: Date, user: VerifiedUser | null, co
     else lines.push(`- ${c.reference} is open with the team. If the customer asks again, give its status and reference; don't open a second case for the same issue.`);
   }
   lines.push(CHANNEL_NOTE[conv.channel ?? "app"](conv));
+  lines.push("- Write plain text: no channel shows formatting, so use no ** or # marks. For a short list, start each line with \"- \".");
   if (conv.language && conv.language !== "en") {
     lines.push(`- The customer chose ${LANGUAGES[conv.language] ?? conv.language} in the app. Reply in it, in plain everyday words. Keep references, amounts, dates and account digits exactly as the records show them. The forms and buttons stay in English.`);
   }
@@ -198,7 +200,7 @@ export async function runTurn(sql: Sql, input: TurnInput, emitToScreen: (e: Stre
   try {
     await runTurnInner(sql, input, emit);
   } finally {
-    if (replied.trim()) await emitEvent(sql, "message.created", { conversation_id: input.conversationId, from: "alexis", text: replied.trim() });
+    if (replied.trim()) await emitEvent(sql, "message.created", { conversation_id: input.conversationId, from: "alexis", text: plainText(replied.trim()) });
   }
 }
 

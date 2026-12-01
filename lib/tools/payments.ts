@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { watch } from "../updates.ts";
-import { audit, confirmFirst, refuse, ruleRead, type Tier, type ToolCtx, type ToolResult } from "../toolkit.ts";
+import { audit, confirmFirst, refuse, refuseForReview, ruleRead, type Tier, type ToolCtx, type ToolResult } from "../toolkit.ts";
 import type { Rules } from "../rules.ts";
 import { money } from "../format.ts";
 import { dateTime } from "../time.ts";
@@ -138,13 +138,13 @@ export const requestReversal = {
     const [{ n }] = await ctx.sql<{ n: number }[]>`
       select ((select count(*) from reversals where tenant_id = ${tenantId()} and holder_id = ${user.business_id} and not automatic and requested_at > ${new Date(ctx.now.getTime() - 30 * 86_400_000)})
             + (select count(*) from recalls where tenant_id = ${tenantId()} and business_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 30 * 86_400_000)}))::int as n`;
-    if (n >= limit && !ctx.staffAction) return refuse(ctx, T, input, `${limit} recalls or reversal requests in 30 days; another needs a person to review it. Say so without accusing them; escalate.`, "reversal limit reached");
+    if (n >= limit && !ctx.staffAction) return refuseForReview(ctx, T, input, `${limit} recalls or reversal requests in 30 days; another needs a person to review it.`, "Another reversal request needs a person on the team to review it. Escalate.", "reversal limit reached");
     const capId = CAP[p.currency];
     const cap = rules.num(capId, Infinity);
     await ruleRead(ctx, rules, capId, `Reversal cap (${p.currency})`);
     const amount = money(p.amount, p.currency);
     const capText = money(cap, p.currency).replace(/\.00$/, "");
-    if (Number(p.amount) > cap && !ctx.staffAction) return refuse(ctx, T, input, `${amount} is above the ${capText} reversal cap, so a person must request it. Escalate with the payment details.`, `above cap ${capText}`);
+    if (Number(p.amount) > cap && !ctx.staffAction) return refuseForReview(ctx, T, input, `${amount} is above the ${capText} reversal cap.`, "A person on the team must request this reversal. Escalate with the payment details.", `above cap ${capText}`);
     const win = windowRule(p);
     const hours = rules.num(win, 72);
     const pastWindow = (ctx.now.getTime() - new Date(p.at).getTime()) / 3_600_000 > hours;

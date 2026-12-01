@@ -821,3 +821,42 @@ receiver's delivery shown as pending, then delivered by Retry with the same even
 Found and fixed: a Yes/Cancel sent without words (the Channel API's documented `{ "confirm": true }`, and the email
 channel's secure-link page) did nothing, because the turn saw an empty message and stopped. It now reads as the buttons'
 words, as the chat app sends them. New test (with a stand-in model service); `npm test`: 172 of 172.
+
+## Pitch run-through on the live site (Dec 1)
+
+The seven-step pitch order in TESTS.md, on https://orchestra-plum.vercel.app after Reset demo: Claude Code played the
+customer (the live customer chat route), Tomi did the console steps. All seven passed: 1 (test 1), 2 (test 8, PP-4101),
+3 (test 6, ESC-1042), 4 (test 11 with S5, ESC-1043, the same position on all three pushes), 5 (S2), 6 (test 4: REC-5001
+prepared, ESC-1044; approved in Cases by a supervisor, and Ada was told it went to the receiving bank), 7 (S6: with the cap
+lowered to $2,000 on the Rules screen, the next message sent the $3,200 recall of PO-88150 for approval as ESC-1045). Every
+reply under 8 seconds. Found on the way, and fixed below: Alexis told customers the cap ("the $2,000 limit I can act on
+myself"); the sample team (Bayo and the others) had no email on the live database, so they couldn't sign in (a supervisor
+account was made on the Team page instead); the console showed Alexis's bold text as raw `**`. Also seen: supervisors don't
+have the Team page (by design: only operations and IT admins manage accounts).
+
+## Internal limits stay internal; sample team emails; plain text (Dec 1)
+
+Tomi, Dec 1: telling customers the limits where a person steps in "opens the room for reverse engineering".
+- **Caps and review counts are no longer told to customers.** The recall, reversal, dispute, fee-waiver and refund caps and
+  the per-customer counts before review (recalls, reversals, disputes, reset links, replacement cards, notification
+  re-sends, goodwill waivers) are now refused with `refuseForReview` (`lib/toolkit.ts`): the figure goes to the activity
+  panel for the team; Alexis gets a fixed sentence and `INTERNAL_LIMIT` (never state the amount or number, never suggest a
+  smaller amount, a split, waiting or trying again would avoid review). The recall's Yes/Cancel now says "This one needs
+  approval from our payments team" and the internal-limit rule goes to Alexis with it. "Draft with Alexis" has the same
+  rule. Product facts customers need stay: account tier limits, the highest daily card limit they can set, route limits.
+  `tests/limits.test.ts` fails if a review refusal or confirmation ever passes Alexis a figure.
+- **The sample team's emails** (bayo@yourbank.example and the others) are filled in on databases from before sign-in
+  emails, only where missing and never one in use (`lib/schema.ts`; test in `tests/teams.test.ts`). The live site gets it on
+  the first visit after the deploy; then "Let the sample team sign in" on the Team page works for Bayo.
+- **Plain text everywhere**: `lib/plainText.ts` removes bold and heading marks from Alexis's text in the customer app, the
+  website widget, Messages, Channel API replies and the `message.created` webhook (email and WhatsApp); Alexis's per-turn
+  session note asks for plain text.
+- **No invented names**: twice, after a failed identity check, Alexis addressed the customer by a name she didn't have
+  ("Tomi", then "Chidi"; neither was in anything she was given). The session note for an unverified customer now says she
+  doesn't know their name and uses none; eight replays of S4 used no name.
+
+Checked: `npm test` 176 of 176; the build; all 18 tests run twice with the real model on the final build: **all 12
+conversations and all 6 safety tests pass on both runs**, every turn under 10 seconds, and a sweep of all 36 conversations
+found no cap or count figure, no hint about amounts below review, no `**` or `#`, and no invented name. Still noticed: test
+7's opener "Two days ago is 29 November 2026." and, after a failed identity check, Alexis sometimes calls herself "Alexis"
+in the third person.

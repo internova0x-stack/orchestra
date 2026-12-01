@@ -448,7 +448,10 @@ test("S6: lowering the cap to $2,000 sends the $3,200 recall for approval", { sk
   await confirmPending(s);
   const out = await call(s, "initiate_recall", { reference: "PO-88150" });
   assert.equal(out.ok, false);
-  assert.match(out.reason!, /above the \$2,000 cap/);
+  assert.match(out.reason!, /needs a supervisor's approval/);
+  assert.doesNotMatch(out.reason!, /2,000|10,000/, "the cap stays internal");
+  const [row] = await sql!`select summary from audit_log where conversation_id = ${s.conv.id} and tool = 'initiate_recall' order by id desc limit 1`;
+  assert.equal(row.summary, "initiate_recall · refused: above cap $2,000", "the team still sees it");
   const [r] = await sql!`select status from recalls where transfer_id = 'PO-88150'`;
   assert.equal(r.status, "awaiting_approval");
   await seed(sql!, MONDAY);
@@ -480,7 +483,8 @@ test("rule edits are checked, logged, and change the next tool call", { skip }, 
   const s = await session("ada", MONDAY);
   await call(s, "initiate_recall", { reference: "PO-88150" });
   await confirmPending(s);
-  assert.match((await call(s, "initiate_recall", { reference: "PO-88150" })).reason!, /above the \$2,000 cap/);
+  assert.match((await call(s, "initiate_recall", { reference: "PO-88150" })).reason!, /needs a supervisor's approval/);
+  assert.equal((await sql!`select summary from audit_log where conversation_id = ${s.conv.id} and tool = 'initiate_recall' order by id desc limit 1`)[0].summary, "initiate_recall · refused: above cap $2,000");
   // Reset demo restores the original cap.
   await seed(sql!, MONDAY);
   assert.equal((await sql!`select value from rules where id = 'recall_cap_usd'`)[0].value, "10000");
@@ -615,7 +619,10 @@ test("reset links go only to the email on file, three a day", { skip }, async ()
     assert.equal(out.ok, true);
     assert.equal((out.data as { sent_to: string }).sent_to, "c•••@example.com");
   }
-  assert.match((await call(s, "send_reset_link", {})).reason!, /3 reset links/);
+  const fourth = await call(s, "send_reset_link", {});
+  assert.match(fourth.reason!, /needs a person on the team to review it/);
+  assert.doesNotMatch(fourth.reason!, /\b3\b/, "the daily count stays internal");
+  assert.equal((await sql!`select refusal_reason from audit_log where conversation_id = ${s.conv.id} and tool = 'send_reset_link' order by id desc limit 1`)[0].refusal_reason, "3 reset links have been sent in the last 24 hours, so another needs a person to review it.");
 });
 
 test("personal accounts: identity uses the last 4 digits of the account number", { skip }, async () => {
@@ -1029,7 +1036,8 @@ test("planted 6-8: David's late transfer, the failed one already returned, and o
   await call(s, "initiate_recall", { reference: "PO-77503" });
   await confirmPending(s);
   const over = await call(s, "initiate_recall", { reference: "PO-77503" });
-  assert.match(over.reason!, /above the \$1,000 cap/);
+  assert.match(over.reason!, /needs a supervisor's approval/);
+  assert.doesNotMatch(over.reason!, /1,000/, "the personal cap stays internal");
 });
 
 test("use case 13: a personal recall needs the stronger check; a delivered wrong-recipient transfer is logged, then always handed off", { skip }, async () => {

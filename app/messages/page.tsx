@@ -5,6 +5,7 @@ import DraftButton from "../components/DraftButton";
 import StaffActions from "../components/StaffActions";
 import { StatusChip, UrgencyChip } from "../components/Chat";
 import { RESET_EVENT } from "../components/events";
+import { plainText } from "@/lib/plainText";
 
 // The console's Inbox: every customer conversation as it comes in. Alexis answers each one; the team
 // watches the chat and her activity live, takes a conversation over to reply in person, and hands it back.
@@ -347,7 +348,7 @@ export default function InboxPage() {
                       {(translation ?? detail.transcript).map((m, i) => (
                         <div key={i} className={`msg ${m.who === "Customer" ? "msg-in" : "msg-out"}${m.staff ? " msg-staff" : ""}`}>
                           <div className="msg-meta">{m.who === "Customer" ? (c.customer ?? "Customer") : m.staff ? `${m.staff} · support team` : "Alexis · AI"}</div>
-                          {m.text}
+                          {plainText(m.text)}
                         </div>
                       ))}
                       {alexisWorking && (

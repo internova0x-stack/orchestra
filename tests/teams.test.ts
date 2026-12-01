@@ -107,3 +107,22 @@ test("routing page: every category with its team, an example and the team's peop
   assert.equal(waiting.team, "Merchant team");
   assert.equal(waiting.pending?.team, "Settlements team");
 });
+
+test("the sample team gets its sign-in emails back on a database from before them, never taking one in use", { skip }, async () => {
+  const { ensureSchema } = await import("../lib/schema.ts");
+  await seed(sql!);
+  // As on the live database: the sample accounts were created before emails existed.
+  await sql!`update staff_users set email = null where tenant_id = 'demo' and demo and id in ('bayo', 'ife')`;
+  // Someone has since taken Ife's address for an account of their own: it must not be touched.
+  await sql!`insert into staff_users (tenant_id, id, name, role, email) values ('demo', 'ife2', 'Ife Two', 'support_agent', 'ife@yourbank.example')`;
+  try {
+    // The app runs its setup as the database's owner, not the walled per-client role the tests use.
+    const owner = postgres(url!, { prepare: false, onnotice: () => {} });
+    try { await ensureSchema(owner as never); } finally { await owner.end(); }
+    const rows = await sql!`select id, email from staff_users where tenant_id = 'demo' and id in ('bayo', 'ife', 'ife2') order by id`;
+    assert.deepEqual(rows.map((r) => [r.id, r.email]), [["bayo", "bayo@yourbank.example"], ["ife", null], ["ife2", "ife@yourbank.example"]]);
+  } finally {
+    await sql!`delete from staff_users where id = 'ife2'`;
+    await sql!`update staff_users set email = id || '@yourbank.example' where tenant_id = 'demo' and demo and id in ('bayo', 'ife') and email is null`;
+  }
+});

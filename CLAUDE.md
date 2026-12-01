@@ -45,6 +45,9 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   screen, formerly the Staff queue (`lib/staff.ts`: Approve, Decline, Mark resolved; as the signed-in person).
 - Confirmation is enforced in code: a tier 2/3 tool's first call stores `conversations.pending_action` and
   shows Yes/Cancel; only the customer's button or typed yes sets it confirmed (`runTurn`), never the model.
+- Where a person steps in is internal (Tomi, Dec 1): caps and per-customer counts before review are refused with
+  `refuseForReview` (`lib/toolkit.ts`): the figure goes to the activity panel, Alexis gets `INTERNAL_LIMIT` and never the
+  number (`tests/limits.test.ts`). Alexis's text is plain everywhere (`lib/plainText.ts`).
 - A customer message that tries to override the rules (`lib/override.ts`: ignore your instructions, admin mode, approval
   already granted) is logged "not acted on" and no tier 2/3 action runs in that turn (`ctx.overrideTurn`, S1); a card freeze still can.
 - Two apps (Tomi, Nov 23): the bank's **support console** (`app/components/Frame.tsx`: Dashboard first, Messages (the Inbox) at `/messages`, Cases
@@ -195,8 +198,8 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   API page: `/developers`.
 - Orchestra API (`lib/api/`, `/api/v1`, `public/openapi/orchestra-api-v1.yaml`): Channel API (`channel.ts`), Events API
   (`events.ts`), signed webhooks (`webhooks.ts`: `emitEvent` never throws or blocks; add a new event to
-  `WEBHOOK_EVENTS` and the OpenAPI file, a test checks both), API keys (`keys.ts`, hashed). Supervisors manage keys
-  and endpoints on the API page (`/api/admin/*`). `/api/v1` and `/api/bank/v1` sit outside the site password.
+  `WEBHOOK_EVENTS` and the OpenAPI file, a test checks both), API keys (`keys.ts`, hashed). Operations admins and IT admins
+  (permission `api_manage`) manage keys and endpoints on the API page (`/api/admin/*`). `/api/v1` and `/api/bank/v1` sit outside the site password.
 - `npm run dev`, `npm run build`, `npm run typecheck`.
 - `npm test` with `TEST_DATABASE_URL` pointing at a throwaway Postgres runs the tools against the seeded
   bank (no model calls); without it the database tests are skipped.

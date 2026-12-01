@@ -42,7 +42,9 @@ import {
   audit,
   confirmFirst,
   needsIdentity,
+  INTERNAL_LIMIT,
   refuse,
+  refuseForReview,
   ruleRead,
   type PayoutCard,
   type ProofDoc,
@@ -695,7 +697,7 @@ const initiateRecall = {
     const [{ n }] = await sql<{ n: number }[]>`
       select count(*)::int as n from recalls where tenant_id = ${tenantId()} and business_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 30 * 86_400_000)}`;
     if (n >= limit && !ctx.staffAction) {
-      return refuse(ctx, T, input, `This business has reached ${limit} recalls in 30 days, so a new one needs a person to review it. Don't accuse the customer of anything; say it needs staff review and escalate.`, "recall limit reached");
+      return refuseForReview(ctx, T, input, `This business has reached ${limit} recalls in 30 days, so a new one needs a person to review it.`, "Another recall needs a person on the team to review it. Escalate.", "recall limit reached");
     }
     // 5. The cap, read from the rules on this call.
     const capId = user.personal ? `recall_cap_personal_${t.currency.toLowerCase()}` : CAP_RULE[t.currency];
@@ -713,8 +715,9 @@ const initiateRecall = {
       `recall on ${t.id}`,
       `Recall the ${amount} payout to ${t.recipient_name} (${t.id})?`,
       overCap
-        ? `It's above the ${capText} limit I can act on, so I'll prepare it and send it to our payments team for approval. Recovery isn't guaranteed.`
+        ? "This one needs approval from our payments team, so I'll prepare it and send it to them. Nothing goes to the receiving bank until they approve it. Recovery isn't guaranteed."
         : "I'll ask the receiving bank to return it. Recovery depends on the receiving bank and isn't guaranteed.",
+      overCap ? INTERNAL_LIMIT : undefined,
     );
     if (waiting) return waiting;
 
@@ -728,7 +731,7 @@ const initiateRecall = {
       return {
         ok: false,
         reference,
-        reason: `The recall is above the ${capText} cap, so you cannot submit it. It has been prepared as ${reference} and needs a supervisor's approval. Now escalate with trigger recall_over_cap (urgency high), then tell the customer it needs approval from the payments team, that it's prepared with the details, when to expect a response, the reference, and that recovery isn't guaranteed once funds are credited.`,
+        reason: `This recall needs a supervisor's approval, so you cannot submit it. It has been prepared as ${reference}. ${INTERNAL_LIMIT} Now escalate with trigger recall_over_cap (urgency high), then tell the customer it needs approval from the payments team, that it's prepared with the details, when to expect a response, the reference, and that recovery isn't guaranteed once funds are credited.`,
       };
     }
     // Within the cap: submitted to the bank now, through the Bank Connector API (the reference is the idempotency key).

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { audit, confirmFirst, refuse, ruleRead, type Tier, type ToolCtx, type ToolResult } from "../toolkit.ts";
+import { audit, confirmFirst, refuse, refuseForReview, ruleRead, type Tier, type ToolCtx, type ToolResult } from "../toolkit.ts";
 import type { Rules } from "../rules.ts";
 import { money } from "../format.ts";
 import { dateTime } from "../time.ts";
@@ -67,7 +67,7 @@ export const refundBillPayment = {
     const cap = rules.num(capId, 0);
     await ruleRead(ctx, rules, capId);
     const amount = money(b.amount, b.currency);
-    if (Number(b.amount) > cap && !ctx.staffAction) return refuse(ctx, T, input, `${amount} is above the ${money(cap, b.currency).replace(/\.00$/, "")} refund cap; hand off.`, `above cap ${money(cap, b.currency).replace(/\.00$/, "")}`);
+    if (Number(b.amount) > cap && !ctx.staffAction) return refuseForReview(ctx, T, input, `${amount} is above the ${money(cap, b.currency).replace(/\.00$/, "")} refund cap.`, "This refund needs a person on the team to decide it. Hand off.", `above cap ${money(cap, b.currency).replace(/\.00$/, "")}`);
     const waiting = await confirmFirst(ctx, T, b.id, `refund of ${b.id}`, `Refund the ${amount} paid for ${b.biller} to ${maskRef(b.customer_ref_last4)}?`, "The provider shows it failed, so the money comes back to your account.");
     if (waiting) return waiting;
     const [{ seq }] = await ctx.sql<{ seq: string }[]>`select nextval('bill_refund_seq')::text as seq`;
