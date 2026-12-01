@@ -885,3 +885,9 @@ Listen-mode sorting and the team's English translation now run on Claude Haiku 5
 1/18 of the cost, translation 16 of 16 each at about 1/36, case notes 29 of 36 against 34 of 36 (Haiku mixed up who said or
 did what). `npm test`: 177 pass. Billing keeps one rate for every model (Tomi: "bill at one rate"). The activity line for a recall over the cap now
 names the recall it prepared (REC-…), so case notes can cite it.
+
+## Model costs, step 3: lower effort (Dec 1)
+
+Alexis's turns on `low` effort: the 18 tests pass on both runs, but cost per conversation didn't move ($0.0236–0.0260 against
+$0.0243–0.0245 on medium). Kept on `medium`. The plan's three steps are done; the measured result is about 29% cheaper per
+conversation (step 1) plus Haiku for listen-mode sorting and translation (step 2). Details in `docs/model-costs/README.md`.
