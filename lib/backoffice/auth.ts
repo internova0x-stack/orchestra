@@ -101,6 +101,44 @@ export async function setupFirstOwner(sql: Sql, req: Request, input: { name?: un
   return out;
 }
 
+/** A Demo bank operations admin signed in to the console in this browser (the Orkestra team's own), or null. */
+async function consoleRecoverer(sql: Sql, req: Request) {
+  const staff = await currentStaff(sql, req);
+  return staff && staff.role === "operations_admin" && (staff.tenant ?? tenantId()) === DEMO_TENANT ? staff : null;
+}
+
+/** The Owners, for the reset form: only for a Demo bank operations admin signed in to the console. */
+export async function ownersForRecovery(sql: Sql, req: Request) {
+  if (!(await consoleRecoverer(sql, req))) return [];
+  return acrossClients(async () => sql<{ id: string; name: string; email: string }[]>`
+    select id, name, email from ops_users where role = 'owner' order by active desc, name`);
+}
+
+/**
+ * An Owner who forgot their password (Dec 3, Tomi: "Add a reset"): the same safeguard as creating the first Owner. Only
+ * someone signed in to the console as an operations admin of the Demo bank can set a new one; the Owner's other sessions
+ * end, the 15-minute lock is lifted and the access log records who did it.
+ */
+export async function resetOwnerFromConsole(sql: Sql, req: Request, input: { owner?: unknown; password?: unknown }) {
+  const staff = await consoleRecoverer(sql, req);
+  if (!staff) return { ok: false as const, error: "Sign in to the console as an operations admin of the Demo bank first, then come back here." };
+  const bad = passwordProblem(input.password);
+  if (bad) return { ok: false as const, error: bad };
+  const hash = await hashPassword(input.password as string);
+  const id = typeof input.owner === "string" ? input.owner : "";
+  const out = await acrossClients(async () => {
+    const [u] = await sql<{ id: string; name: string; email: string }[]>`select id, name, email from ops_users where id = ${id} and role = 'owner'`;
+    if (!u) return { ok: false as const, error: "Choose one of the Owners." };
+    await sql`update ops_users set password_hash = ${hash}, must_change = false, active = true where id = ${u.id}`;
+    await sql`delete from ops_sessions where ops_user_id = ${u.id}`;
+    await sql`delete from ops_login_attempts where email = ${u.email} and not ok`;
+    return { ok: true as const, user: u };
+  });
+  if (!out.ok) return out;
+  await logAccess(sql, { id: out.user.id, name: out.user.name }, "Owner password reset from the console", { detail: `by ${staff.name} (console)` });
+  return { ok: true as const, email: out.user.email };
+}
+
 export async function opsSignIn(sql: Sql, emailRaw: unknown, password: unknown, ua: string | null) {
   const email = cleanEmail(emailRaw);
   const generic = { ok: false as const, error: "That email and password don't match an account." };

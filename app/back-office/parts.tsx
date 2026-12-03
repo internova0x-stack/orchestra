@@ -26,10 +26,10 @@ async function post(url: string, body: object, method = "POST") {
 }
 
 export function BackOfficeShell({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<{ me: Me | null; needsSetup: boolean; consoleAdmin: string | null; copy?: boolean } | null>(null);
+  const [state, setState] = useState<{ me: Me | null; needsSetup: boolean; consoleAdmin: string | null; owners: Owner[]; copy?: boolean } | null>(null);
   const load = useCallback(async () => {
     const j = await fetch("/api/back-office/auth", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
-    setState({ me: j.me ?? null, needsSetup: Boolean(j.needsSetup), consoleAdmin: j.consoleAdmin ?? null, copy: j.error === "not_in_copy" });
+    setState({ me: j.me ?? null, needsSetup: Boolean(j.needsSetup), consoleAdmin: j.consoleAdmin ?? null, owners: j.owners ?? [], copy: j.error === "not_in_copy" });
   }, []);
   useEffect(() => { load(); }, [load]);
   if (!state) return null;
@@ -40,16 +40,21 @@ export function BackOfficeShell({ children }: { children: React.ReactNode }) {
       </AuthShell>
     );
   }
-  if (!state.me) return <Outside needsSetup={state.needsSetup} consoleAdmin={state.consoleAdmin} onDone={load} />;
+  if (!state.me) return <Outside needsSetup={state.needsSetup} consoleAdmin={state.consoleAdmin} owners={state.owners} onDone={load} />;
   if (state.me.must_change) return <Outside changePassword onDone={load} />;
   return <Shell me={state.me} onSignOut={load}>{children}</Shell>;
 }
 
-function Outside({ needsSetup, consoleAdmin, changePassword, onDone }: { needsSetup?: boolean; consoleAdmin?: string | null; changePassword?: boolean; onDone: () => void }) {
+interface Owner { id: string; label: string }
+
+function Outside({ needsSetup, consoleAdmin, owners = [], changePassword, onDone }: { needsSetup?: boolean; consoleAdmin?: string | null; owners?: Owner[]; changePassword?: boolean; onDone: () => void }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [next, setNext] = useState("");
+  const [owner, setOwner] = useState(owners[0]?.id ?? "");
+  // An Owner who forgot their password: reset by a Demo bank operations admin signed in to the console (Dec 3).
+  const [recover, setRecover] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("reset"));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent) {
@@ -58,30 +63,38 @@ function Outside({ needsSetup, consoleAdmin, changePassword, onDone }: { needsSe
     setError(null);
     const out = changePassword
       ? await post("/api/back-office/auth", { action: "password", current: password, next })
-      : await post("/api/back-office/auth", needsSetup ? { action: "setup", name, email, password } : { action: "signin", email, password });
+      : recover
+        ? await post("/api/back-office/auth", { action: "recover", owner: owner || owners[0]?.id, password })
+        : await post("/api/back-office/auth", needsSetup ? { action: "setup", name, email, password } : { action: "signin", email, password });
     setBusy(false);
     if (!out.ok) { setError(out.j.error ?? "That didn't work. Try again."); return; }
     onDone();
   }
   const notSetUp = needsSetup && !consoleAdmin;
-  const title = changePassword ? "Choose a new password" : notSetUp ? "The back office isn’t set up yet" : needsSetup ? "Set up the back office" : "Sign in to the back office";
+  const recovering = recover && !changePassword && !needsSetup;
+  const needConsole = (needsSetup || recovering) && !consoleAdmin;
+  const title = changePassword ? "Choose a new password" : notSetUp ? "The back office isn’t set up yet" : needsSetup ? "Set up the back office"
+    : recovering ? "Reset an Owner’s password" : "Sign in to the back office";
+  const back = <button type="button" className="auth-link" onClick={() => { setRecover(false); setError(null); setPassword(""); }}>Back to sign in</button>;
   return (
-    <AuthShell product="Back office" aside={changePassword || notSetUp ? undefined : "For the Orkestra team only, with its own accounts."}>
+    <AuthShell product="Back office" aside={changePassword || needConsole ? (recovering ? back : undefined) : recovering ? back : "For the Orkestra team only, with its own accounts."}>
       <form className="auth-card" onSubmit={submit} noValidate>
         <h1 className="auth-title">{title}</h1>
         {changePassword ? (
           <p className="auth-lead">Replace the temporary password with one of your own.</p>
-        ) : notSetUp ? (
+        ) : needConsole ? (
           <>
-            <p className="auth-lead">Its first Owner is created by an operations admin of the Demo bank.</p>
+            <p className="auth-lead">{recovering ? "An Owner’s password is reset by an operations admin of the Demo bank." : "Its first Owner is created by an operations admin of the Demo bank."}</p>
             <ol className="auth-steps">
               <li>Sign in to the support console as an operations admin of the Demo bank.</li>
               <li>Come back to this page in the same browser.</li>
             </ol>
-            <a className="auth-submit auth-submit-link" href="/signin?next=/back-office">Sign in to the console</a>
+            <a className="auth-submit auth-submit-link" href={recovering ? "/signin?next=%2Fback-office%3Freset" : "/signin?next=/back-office"}>Sign in to the console</a>
           </>
         ) : needsSetup ? (
           <p className="auth-lead">Create its first Owner. You&apos;re signed in to the console as {consoleAdmin}; this is a separate account, only for the Orkestra team.</p>
+        ) : recovering ? (
+          <p className="auth-lead">You&apos;re signed in to the console as {consoleAdmin}. Choose the Owner and a new password; their other sessions end and you&apos;re signed in as them.</p>
         ) : null}
         {needsSetup && consoleAdmin && (
           <div className="auth-field">
@@ -89,17 +102,28 @@ function Outside({ needsSetup, consoleAdmin, changePassword, onDone }: { needsSe
             <input id="bo-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
         )}
-        {!changePassword && !notSetUp && (
+        {recovering && consoleAdmin && (
+          <div className="auth-field">
+            <label htmlFor="bo-owner">Owner</label>
+            <select id="bo-owner" value={owner || owners[0]?.id || ""} onChange={(e) => setOwner(e.target.value)}>
+              {owners.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>
+          </div>
+        )}
+        {!changePassword && !needConsole && !recovering && (
           <div className="auth-field">
             <label htmlFor="bo-email">Email</label>
             <input id="bo-email" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
         )}
-        {!notSetUp && (
+        {!needConsole && (
           <div className="auth-field">
-            <label htmlFor="bo-password">{changePassword ? "Temporary password" : needsSetup ? "Choose a password" : "Password"}</label>
-            <input id="bo-password" type="password" autoComplete={needsSetup ? "new-password" : "current-password"} autoFocus={changePassword} value={password} onChange={(e) => setPassword(e.target.value)} />
-            {needsSetup && <span className="auth-hint">At least 10 characters, with a number.</span>}
+            <div className="auth-label-row">
+              <label htmlFor="bo-password">{changePassword ? "Temporary password" : needsSetup ? "Choose a password" : recovering ? "New password" : "Password"}</label>
+              {!changePassword && !needsSetup && !recovering && <button type="button" className="auth-link" onClick={() => { setRecover(true); setError(null); setPassword(""); }}>Forgot your password?</button>}
+            </div>
+            <input id="bo-password" type="password" autoComplete={needsSetup || recovering ? "new-password" : "current-password"} autoFocus={changePassword || recovering} value={password} onChange={(e) => setPassword(e.target.value)} />
+            {(needsSetup || recovering) && <span className="auth-hint">At least 10 characters, with a number.</span>}
           </div>
         )}
         {changePassword && (
@@ -110,9 +134,9 @@ function Outside({ needsSetup, consoleAdmin, changePassword, onDone }: { needsSe
           </div>
         )}
         {error && <div className="auth-error" role="alert">{error}</div>}
-        {!notSetUp && (
-          <button className="auth-submit" type="submit" disabled={busy || !password || (changePassword ? !next : !email || (needsSetup && !name))}>
-            {busy ? "Checking…" : changePassword ? "Save my password" : needsSetup ? "Create the first Owner and sign in" : "Sign in"}
+        {!needConsole && (
+          <button className="auth-submit" type="submit" disabled={busy || !password || (changePassword ? !next : recovering ? owners.length === 0 : !email || (needsSetup && !name))}>
+            {busy ? "Checking…" : changePassword ? "Save my password" : needsSetup ? "Create the first Owner and sign in" : recovering ? "Set the new password and sign in" : "Sign in"}
           </button>
         )}
       </form>
