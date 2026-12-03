@@ -48,7 +48,7 @@ export default function TryWidget() {
 
   return (
     <div className="try">
-      <div className="banner" role="note">Prototype · a sample bank website (invented) with your website chat on it</div>
+      <div className="banner" role="note">Demo · a sample bank website (invented) with your website chat on it</div>
       <div className="try-tester">
         <b>Playing the visitor</b>
         <label>

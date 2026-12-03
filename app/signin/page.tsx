@@ -69,7 +69,6 @@ function SignIn() {
 export default function SignInPage() {
   return (
     <div className="login-page">
-      <div className="banner" role="note">Prototype - simulated data</div>
       <div className="login-stage">
         <Suspense fallback={null}><SignIn /></Suspense>
       </div>

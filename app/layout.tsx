@@ -10,7 +10,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Orkestra · Prototype",
+  title: "Orkestra",
   description: "Orkestra support agent prototype. Simulated data only.",
 };
 

@@ -43,7 +43,6 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <div className="login-page">
-      <div className="banner" role="note">Prototype - simulated data</div>
       <div className="login-stage">
         <Suspense fallback={null}><LoginForm /></Suspense>
       </div>

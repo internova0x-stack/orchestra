@@ -40,7 +40,6 @@ export default function EmailForm({ params }: { params: Promise<{ token: string 
 
   return (
     <>
-    <div className="banner" role="note">Prototype - simulated data · the customer&apos;s side</div>
     <main className="eform">
       <section className="panel eform-card">
         <div className="eform-head"><b>Secure form</b><span className="label">From your support email conversation</span></div>
