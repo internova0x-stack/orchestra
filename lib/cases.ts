@@ -155,7 +155,7 @@ export interface CaseRow {
   started: string; lastActivity: string; messages: number; firstMessage: string | null;
   /** Set when Alexis started the conversation with a proactive failure message (lib/proactive.ts). */
   startedBy: "alexis" | null;
-  /** Listen mode: the helpdesk it came from, and Orchestra's routing. */
+  /** Listen mode: the helpdesk it came from, and Orkestra's routing. */
   listen: { source: string; externalId: string; team: string | null; urgency: string | null } | null;
 }
 
@@ -199,7 +199,7 @@ export async function listCases(sql: Sql, now = new Date()): Promise<CaseRow[]> 
       verified: c.verified,
       category: c.listen?.analysis?.category ?? categoryOf(c.tools ?? [], hs.map((h) => h.trigger), [c.email_subject, ...transcript.filter((m) => m.who === "Customer").map((m) => m.text)].filter(Boolean).join("\n")),
       // A proactive message nobody has replied to yet is waiting on the customer, never resolved (or billed).
-      // A ticket Orchestra listens to is the team's in their helpdesk: never resolved by Alexis (or billed as such).
+      // A ticket Orkestra listens to is the team's in their helpdesk: never resolved by Alexis (or billed as such).
       status: c.origin === "listen" ? "Listening" : c.origin === "alexis" && transcript.length === 0 ? "Waiting on customer" : statusOf({ handoffs: hs, waiting, lastActivity: c.last_activity, takenOverBy: c.taken_over_by, awaitingTeam: c.awaiting_team }, now),
       language: c.language ?? "en",
       awaitingTeam: c.awaiting_team,

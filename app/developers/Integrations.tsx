@@ -194,7 +194,7 @@ export default function Integrations() {
         id: `crm:${c.kind}`, tab: "connectors", name: c.name, letter: c.name[0], tile: TILE[c.kind] ?? 5,
         sub: c.mode === "off" ? "Helpdesk · Not connected"
           : demo ? `Demo · a pretend ${short} with sample tickets · nothing real connected`
-          : `Helpdesk · ${c.fromTeam ? "the Orchestra team's test account" : c.account ?? short} · ${waiting ? "waiting for the first ticket" : `${c.ticketsWeek} ticket${c.ticketsWeek === 1 ? "" : "s"} this week · last ${ago(c.last_received_at!)} ago`}`,
+          : `Helpdesk · ${c.fromTeam ? "the Orkestra team's test account" : c.account ?? short} · ${waiting ? "waiting for the first ticket" : `${c.ticketsWeek} ticket${c.ticketsWeek === 1 ? "" : "s"} this week · last ${ago(c.last_received_at!)} ago`}`,
         state: h.state,
         chip: h.state === "attention" ? { text: h.label!, tone: "warn" } : demo ? { text: "Demo", tone: "warn" } : waiting ? { text: "Step 2 to do", tone: "warn" } : live ? { text: "✓ Connected", tone: "ok" } : null,
         primary: !canManage ? null
@@ -445,14 +445,14 @@ function CrmPanel({ c, canManage, busy, act, onReload, onConnect }: {
       <div className="int-addr"><span className="ref">{address}</span>
         <button className="btn" onClick={() => { navigator.clipboard?.writeText(address).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {}); }}>{copied ? "Copied" : "Copy"}</button></div>
       <ol className="int-steps label">{HOOK_STEPS[c.kind].map((s) => <li key={s}>{s}</li>)}</ol>
-      <p className="label">Keep this address private: anyone with it can send tickets to Orchestra.</p>
+      <p className="label">Keep this address private: anyone with it can send tickets to Orkestra.</p>
     </div>
   );
 
   const settings = (
     <>
       <Toggle on={c.write_back} label="Write findings into the ticket" hint="tags, priority, team, internal note" disabled={!canManage || busy} onChange={(v) => act({ write_back: v })} />
-      <Toggle on={c.data_entry} label="Data entry" hint="record Orchestra's own conversations as tickets" disabled={!canManage || busy} onChange={(v) => act({ data_entry: v })} />
+      <Toggle on={c.data_entry} label="Data entry" hint="record Orkestra's own conversations as tickets" disabled={!canManage || busy} onChange={(v) => act({ data_entry: v })} />
       <h4 className="int-lbl">Teams → {name} {unit}</h4>
       <textarea className="reply-box" rows={3} value={groups} onChange={(e) => setGroups(e.target.value)} disabled={!canManage} aria-label={`Teams to ${unit}`} placeholder="Payments team = 360001234" />
       {canManage && <button className="btn" disabled={busy} onClick={() => act({ groups: fromLines(groups) }, () => "Teams saved.")}>Save teams</button>}
@@ -466,7 +466,7 @@ function CrmPanel({ c, canManage, busy, act, onReload, onConnect }: {
   // Not connected: the form.
   if (c.mode === "off") return (
     <div>
-      <PanelHead letter={c.name[0]} tile={TILE[c.kind] ?? 5} name={`Connect ${c.name}`} sub="Orchestra reads new tickets, sorts them and writes its findings back as tags and an internal note." />
+      <PanelHead letter={c.name[0]} tile={TILE[c.kind] ?? 5} name={`Connect ${c.name}`} sub="Orkestra reads new tickets, sorts them and writes its findings back as tags and an internal note." />
       <div className="int-stepper"><span className="on">1 · Your account</span><span>2 · New tickets</span></div>
       {canManage ? <ConnectForm c={c} busy={busy} onConnect={connect} onDemo={() => act({ mode: "sandbox" }, () => `${c.name} demo is on: a pretend ${name} with sample tickets.`)} />
         : <p className="label">An operations or IT admin connects {name}.</p>}
@@ -476,7 +476,7 @@ function CrmPanel({ c, canManage, busy, act, onReload, onConnect }: {
   // A demo: pretend product.
   if (c.mode === "sandbox") return (
     <div>
-      <PanelHead letter={c.name[0]} tile={TILE[c.kind] ?? 5} name={`${c.name} demo`} sub={`A pretend ${name} inside Orchestra with sample tickets. Nothing real is connected.`} />
+      <PanelHead letter={c.name[0]} tile={TILE[c.kind] ?? 5} name={`${c.name} demo`} sub={`A pretend ${name} inside Orkestra with sample tickets. Nothing real is connected.`} />
       {canManage && <div className="int-actions">
         <button className="btn btn-primary" disabled={busy} onClick={() => act({ action: "test" }, (j) => j.written_back ? "Sample ticket read, analysed and written back." : "Received: nothing new to analyse.")}>Send a sample ticket</button>
         <button className="btn" disabled={busy} onClick={() => act({ action: "disconnect" }, () => "Demo ended.")}>End the demo</button>
@@ -487,7 +487,7 @@ function CrmPanel({ c, canManage, busy, act, onReload, onConnect }: {
       {settings}
       {c.writes.length > 0 && (
         <details className="int-more-info">
-          <summary>What Orchestra wrote into the pretend {name} ({c.writes.length})</summary>
+          <summary>What Orkestra wrote into the pretend {name} ({c.writes.length})</summary>
           <ul className="claim-list">{c.writes.map((w) => <li key={w.id}><span className="ref">{w.method} {w.path}</span><pre className="dev-code">{JSON.stringify(w.body, null, 2)}</pre></li>)}</ul>
         </details>
       )}
@@ -498,14 +498,14 @@ function CrmPanel({ c, canManage, busy, act, onReload, onConnect }: {
   const waiting = !c.last_received_at;
   return (
     <div>
-      <PanelHead letter={c.name[0]} tile={TILE[c.kind] ?? 5} name={c.name} sub={c.fromTeam ? "Connected with the Orchestra team's test account" : `Connected to ${c.account}${c.secret_last4 ? ` · ending ${c.secret_last4}` : ""}`} />
+      <PanelHead letter={c.name[0]} tile={TILE[c.kind] ?? 5} name={c.name} sub={c.fromTeam ? "Connected with the Orkestra team's test account" : `Connected to ${c.account}${c.secret_last4 ? ` · ending ${c.secret_last4}` : ""}`} />
       {c.health.state === "attention" && (
         <div className="int-alert" role="alert"><b>{c.health.label}.</b> {c.last_error}{c.health.failures > 0 && ` ${c.health.failures} of the last 20 calls failed.`}</div>
       )}
       {waiting ? (
         <>
           <div className="int-stepper"><span className="done">✓ Your account</span><span className="on">2 · New tickets</span></div>
-          <p>So Orchestra hears about each new ticket, add this address in {name}:</p>
+          <p>So Orkestra hears about each new ticket, add this address in {name}:</p>
           {hookBox}
           <div className="int-actions"><button className="btn" onClick={onReload}>Check for the first ticket</button><span className="label">It turns green when one arrives.</span></div>
           <hr className="int-hr" />
@@ -538,7 +538,7 @@ interface EmailState {
 const FORWARD_STEPS: Record<string, string[]> = {
   google: [
     "Gmail settings for the support mailbox → See all settings → Forwarding and POP/IMAP → Add a forwarding address.",
-    "Paste the address above. Google sends a confirmation code to it: Orchestra shows the code here, enter it in Gmail.",
+    "Paste the address above. Google sends a confirmation code to it: Orkestra shows the code here, enter it in Gmail.",
     "Choose “forward a copy” and keep Gmail's copy in the inbox, so your team still sees every email.",
   ],
   microsoft: [
@@ -567,7 +567,7 @@ function EmailPanel({ e, canManage, busy, act, onReload }: {
   const [showSetup, setShowSetup] = useState(false);
   useEffect(() => { setMode(e.mode ?? "drafts"); }, [e.mode]);
   const practiceNote = e.service === "practice" && (
-    <div className="int-note-box"><b>Practice mode.</b> Orchestra has no email service yet (the Orchestra team adds Postmark's keys), so nothing is
+    <div className="int-note-box"><b>Practice mode.</b> Orkestra has no email service yet (the Orkestra team adds Postmark's keys), so nothing is
       really received or sent: you play the forwarded email here, and replies are recorded in the conversation's activity.</div>
   );
   const head = <PanelHead letter="@" tile={5} name={e.live ? "Support email" : "Connect your support email"} sub={e.live ? `${e.address} · forwarding ✓ · replies ✓` : "Customers keep emailing your usual address. Alexis reads each email and replies from that address."} />;
@@ -675,7 +675,7 @@ function BankPanel({ b, canManage, busy, act }: { b: Bank; canManage: boolean; b
   return (
     <div>
       <PanelHead letter="B" tile={5} name="Bank Connector" sub={b.mode === "live" ? `Live · your bank at ${b.host}` : b.mode === "none" ? "Not connected yet" : "The simulated bank (invented data)"} />
-      <p className="label">How Orchestra reads the bank&apos;s records and asks it to act: one published contract the bank implements once. Every check (identity, ownership, review holds, caps, approvals, confirmation) stays in Orchestra.</p>
+      <p className="label">How Orkestra reads the bank&apos;s records and asks it to act: one published contract the bank implements once. Every check (identity, ownership, review holds, caps, approvals, confirmation) stays in Orkestra.</p>
       <dl className="summary">
         <div><dt>Talking to</dt><dd>{talking}</dd></div>
         {b.own && <div><dt>API key</dt><dd>ending {b.own.keyLast4}, stored encrypted</dd></div>}
@@ -695,7 +695,7 @@ function BankPanel({ b, canManage, busy, act }: { b: Bank; canManage: boolean; b
           <h4 className="int-lbl">{b.demo ? "Connect a real bank" : "Connect your bank"}</h4>
           <ol className="dev-list">
             <li>Your bank&apos;s technical team implements the Bank Connector API (download the OpenAPI file below) and gives you its base address (for example <span className="ref">https://bank.example/orchestra/v1</span>) and an API key.</li>
-            <li>Paste both here. Orchestra checks them with one harmless lookup before saving; the key is stored encrypted and never shown again.</li>
+            <li>Paste both here. Orkestra checks them with one harmless lookup before saving; the key is stored encrypted and never shown again.</li>
           </ol>
           {canManage ? (
             <div className="int-form">
@@ -737,7 +737,7 @@ function AddKey({ busy, onAdd }: { busy: boolean; onAdd: (name: string) => void 
   const [name, setName] = useState("");
   return (
     <form onSubmit={(e) => { e.preventDefault(); onAdd(name); setName(""); }}>
-      <PanelHead letter="K" tile={5} name="New API key" sub="For a system that calls Orchestra: a channel, the bank's events, a CRM's webhooks" />
+      <PanelHead letter="K" tile={5} name="New API key" sub="For a system that calls Orkestra: a channel, the bank's events, a CRM's webhooks" />
       <label className="int-lbl" htmlFor="key-name">What it&apos;s for</label>
       <input id="key-name" className="filter-input" placeholder="e.g. Mobile app chat" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
       <p className="label">The key is shown once, then stored only as a fingerprint.</p>
@@ -751,7 +751,7 @@ function AddWebhook({ events, busy, onAdd }: { events: string[]; busy: boolean; 
   const [chosen, setChosen] = useState<string[]>(["case.created", "case.updated"]);
   return (
     <form onSubmit={(e) => { e.preventDefault(); onAdd(url, chosen); setUrl(""); }}>
-      <PanelHead letter="W" tile={5} name="New webhook endpoint" sub="Where Orchestra posts what happened: a CRM, a helpdesk, a channel" />
+      <PanelHead letter="W" tile={5} name="New webhook endpoint" sub="Where Orkestra posts what happened: a CRM, a helpdesk, a channel" />
       <label className="int-lbl" htmlFor="hook-url">Address</label>
       <input id="hook-url" className="filter-input" placeholder="https://your-crm.example/orchestra" value={url} onChange={(e) => setUrl(e.target.value)} />
       <fieldset className="dev-events">

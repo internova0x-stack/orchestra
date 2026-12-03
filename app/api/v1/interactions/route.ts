@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Listen mode: a helpdesk, CRM or support mailbox sends each ticket or message as it happens. Orchestra matches
+ * Listen mode: a helpdesk, CRM or support mailbox sends each ticket or message as it happens. Orkestra matches
  * the customer, categorises, routes, looks up the references and drafts a reply for the team (interaction.analyzed).
  */
 async function handlePOST(req: Request) {

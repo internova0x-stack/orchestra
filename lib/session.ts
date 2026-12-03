@@ -39,7 +39,7 @@ export interface Conversation {
 /** The languages the customer app offers; Alexis replies in the one chosen. */
 export const LANGUAGES: Record<string, string> = { en: "English", fr: "French", pcm: "Nigerian Pidgin" };
 
-/** "helpdesk": a ticket or mailbox thread Orchestra listens to (listen mode); never a channel Alexis answers on. */
+/** "helpdesk": a ticket or mailbox thread Orkestra listens to (listen mode); never a channel Alexis answers on. */
 export type Channel = "app" | "whatsapp" | "email" | "helpdesk";
 export const CHANNELS: Channel[] = ["app", "whatsapp", "email"];
 

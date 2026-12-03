@@ -63,7 +63,7 @@ test("case emails: the team's members and shared inbox, at the urgencies switche
     assert.deepEqual([over.kind, over.recipients], ["overdue", ["bayo@yourbank.example"]]);
     assert.deepEqual(await notifyCase(sql!, "ESC-E5", "overdue"), { sent: false, why: "someone_on_it" });
 
-    // Sent for real: from Orchestra's notifications address through Postmark, one email per person.
+    // Sent for real: from Orkestra's notifications address through Postmark, one email per person.
     process.env.POSTMARK_SERVER_TOKEN = "test-server-token";
     process.env.ORCHESTRA_NOTIFY_FROM = "notifications@orchestra.example";
     const sent: { From: string; To: string; Subject: string }[] = [];

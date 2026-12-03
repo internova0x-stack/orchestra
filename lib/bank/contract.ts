@@ -1,7 +1,7 @@
 // The Bank Connector API, v1 (Tomi, Nov 23: "build something systems can connect to").
 //
-// Orchestra reads a bank's records and asks it to act through this one contract. A bank (or its
-// middleware) implements the contract once; Orchestra calls it over HTTPS (lib/bank/http.ts). The
+// Orkestra reads a bank's records and asks it to act through this one contract. A bank (or its
+// middleware) implements the contract once; Orkestra calls it over HTTPS (lib/bank/http.ts). The
 // simulated bank implements the same contract in-process (lib/bank/simulated.ts) and also serves it
 // over HTTP at /api/bank/v1, the reference implementation. The machine-readable version is
 // public/openapi/bank-connector-v1.yaml; the readable one is the console's API page.
@@ -12,15 +12,15 @@
 // POS, ATM and web payments with their stage-by-stage timeline, loans, merchant payouts and holds, bill
 // and airtime payments (refund), USSD and agent sessions, and the online-access unlock; and a payment company's
 // checkout payments (Pay with Transfer, virtual accounts, cards), their NIBSS status, merchant notifications and refunds.
-// Orchestra's own records (disputes, reversals, deferral requests, waivers, recalls, escalations and the
-// audit log) stay in Orchestra: they're the cases it opened, not the bank's ledger.
+// Orkestra's own records (disputes, reversals, deferral requests, waivers, recalls, escalations and the
+// audit log) stay in Orkestra: they're the cases it opened, not the bank's ledger.
 //
 // Rules of the contract:
-// - Every record belongs to an account holder (a business or a personal account). Orchestra always
+// - Every record belongs to an account holder (a business or a personal account). Orkestra always
 //   passes the verified customer's holder id; the bank returns only that holder's records.
 // - Amounts are decimal strings in the currency's major unit ("4200.00"); currencies are ISO 4217.
 // - Times are ISO 8601 with a time zone.
-// - A review hold comes back as a flag only. The bank never sends Orchestra the reason.
+// - A review hold comes back as a flag only. The bank never sends Orkestra the reason.
 // - Actions carry an Idempotency-Key header: the same key twice returns the first result.
 
 export type Currency = string;
@@ -50,7 +50,7 @@ export interface Transfer {
   holder_id: string;
   recipient_name: string;
   /**
-   * Only the last 4 digits of the recipient's account (Tomi, Nov 27: data protection). The bank never sends Orchestra a
+   * Only the last 4 digits of the recipient's account (Tomi, Nov 27: data protection). The bank never sends Orkestra a
    * full account number.
    */
   recipient_account_last4: string;
@@ -122,7 +122,7 @@ export interface RecallRequest {
   transfer_id: string;
   amount: string;
   currency: Currency;
-  /** Orchestra's reference for the request, e.g. REC-5501. */
+  /** Orkestra's reference for the request, e.g. REC-5501. */
   reference: string;
   requested_by: string;
   /** Set when a supervisor approved a recall above the cap. */
@@ -132,7 +132,7 @@ export interface RecallRequest {
 export interface RecallResult { accepted: boolean; bank_reference: string | null; status: string }
 
 export interface Contact {
-  /** The phone and email on file: Orchestra masks them before Alexis sees them and sends codes and links only to these. */
+  /** The phone and email on file: Orkestra masks them before Alexis sees them and sends codes and links only to these. */
   phone: string | null;
   email: string | null;
   /** Why online access is locked: "failed_logins" (the customer can be helped to unlock it), any other value (a lock the bank placed), or null. */
@@ -145,7 +145,7 @@ export interface Card {
   status: "active" | "frozen" | "replaced" | "expired";
   currency: Currency;
   daily_limit: string | null;
-  /** The delivery address on file: Orchestra shortens it before Alexis sees it. */
+  /** The delivery address on file: Orkestra shortens it before Alexis sees it. */
   delivery_address: string | null;
   online_payments: boolean;
   international_payments: boolean;
@@ -155,7 +155,7 @@ export interface Card {
   created_at: string;
 }
 
-/** The card settings Orchestra can ask the bank to change (only the ones given change). */
+/** The card settings Orkestra can ask the bank to change (only the ones given change). */
 export interface CardSettings {
   online_payments?: boolean;
   international_payments?: boolean;
@@ -277,7 +277,7 @@ export interface UssdSession {
   at: string;
 }
 
-/** An action at the bank that Orchestra asks for with its own reference (e.g. CRD-7001, BRF-2201, WVR-3101). */
+/** An action at the bank that Orkestra asks for with its own reference (e.g. CRD-7001, BRF-2201, WVR-3101). */
 export interface ActionRequest {
   reference: string;
   requested_by: string;
@@ -291,7 +291,7 @@ export interface ActionResult { accepted: boolean; bank_reference: string | null
 // ---------------------------------------------------------------- checkout payments (Nov 25)
 // A payment company's checkouts: what a person paid a merchant by Pay with Transfer (a temporary account number
 // shown at checkout), a dedicated virtual account, or a card. The payer is usually not an account holder, so these
-// are found by the payment itself, not by a holder id: Orchestra matches the payer's evidence (amount, date, and
+// are found by the payment itself, not by a holder id: Orkestra matches the payer's evidence (amount, date, and
 // the checkout email or a card or sending account's last 4) in its own code and shows the payer only the one
 // payment that matched. A payment on a review hold says so with a flag only.
 
@@ -339,13 +339,13 @@ export interface CheckoutRefund {
   arn: string | null;
   started_at: string;
   completed_at: string | null;
-  /** Who started it: the payment company's own automatic rule, or a request (Orchestra's reference). */
+  /** Who started it: the payment company's own automatic rule, or a request (Orkestra's reference). */
   started_by: string;
 }
 
 /**
  * A bank transfer's status on its payment network (Nov 27: any network, not only NIBSS), as the bank or payment
- * company checks it by the reference on the payer's receipt. Orchestra never connects to a payment network itself.
+ * company checks it by the reference on the payer's receipt. Orkestra never connects to a payment network itself.
  */
 export interface InterbankStatus {
   reference: string;
@@ -358,7 +358,7 @@ export interface InterbankStatus {
   detail: string | null;
 }
 
-/** What Orchestra needs from a bank. */
+/** What Orkestra needs from a bank. */
 export interface BankConnector {
   readonly kind: "simulated" | "http";
   verifyIdentity(check: IdentityCheck): Promise<{ user_id: string | null }>;
@@ -399,13 +399,13 @@ export interface BankConnector {
   refundBillPayment(holderId: string, billPaymentId: string, req: ActionRequest, idempotencyKey: string): Promise<ActionResult>;
   searchUssdSessions(holderId: string, q: { amount?: number; kind?: string }): Promise<UssdSession[]>;
 
-  /** Refunds one fee (a goodwill waiver Orchestra has checked against its rules). */
+  /** Refunds one fee (a goodwill waiver Orkestra has checked against its rules). */
   refundFee(holderId: string, feeId: string, req: ActionRequest, idempotencyKey: string): Promise<ActionResult>;
 
-  /** Checkout payments of the given amount (expected or received) on a day, optionally at one merchant. Orchestra matches the payer's evidence itself. */
+  /** Checkout payments of the given amount (expected or received) on a day, optionally at one merchant. Orkestra matches the payer's evidence itself. */
   findCheckoutPayments(q: { amount: number; on: string; currency?: string; merchant?: string }): Promise<CheckoutPayment[]>;
   getCheckoutPayment(id: string): Promise<CheckoutPayment | null>;
-  /** The bank or payment company checks the transfer on its payment network by the receipt's reference; Orchestra never calls a network. */
+  /** The bank or payment company checks the transfer on its payment network by the receipt's reference; Orkestra never calls a network. */
   getTransferStatus(reference: string): Promise<InterbankStatus>;
   /** Sends the "paid" notification to the merchant's system again. */
   resendMerchantNotification(paymentId: string, req: ActionRequest, idempotencyKey: string): Promise<ActionResult>;

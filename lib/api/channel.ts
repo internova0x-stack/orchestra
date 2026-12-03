@@ -10,7 +10,7 @@ import type { StreamEvent } from "../tools.ts";
 import { tenantId } from "../tenant.ts";
 import { plainText } from "../plainText.ts";
 
-// The Channel API (the Orchestra API, Nov 23): a bank's app, a WhatsApp provider or a mailbox brings its
+// The Channel API (the Orkestra API, Nov 23): a bank's app, a WhatsApp provider or a mailbox brings its
 // customers' messages to Alexis and gets the replies back, as JSON. The same turn as the customer app:
 // every check, the audit log, take-over and hand-back. What a form-based step needs (the identity check,
 // a Yes/Cancel, a one-time code) comes back under `needs`; the channel shows it its own way (a secure

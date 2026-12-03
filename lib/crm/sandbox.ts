@@ -2,9 +2,9 @@ import type { Sql } from "../db.ts";
 import type { CrmKind } from "./contract.ts";
 import { tenantId } from "../tenant.ts";
 
-// The sandbox: a stand-in for each CRM's API, inside Orchestra, so a connector can be tried end to end without a real
+// The sandbox: a stand-in for each CRM's API, inside Orkestra, so a connector can be tried end to end without a real
 // account (and tested). It answers the same requests the connector sends, with each product's JSON shapes, from a few
-// invented tickets, and records every write Orchestra makes (crm_sandbox_calls) so the API page can show them.
+// invented tickets, and records every write Orkestra makes (crm_sandbox_calls) so the API page can show them.
 
 type Ticket = { id: string; subject: string; requester: { name: string; email: string | null; phone: string | null }; messages: { id: string; from: "customer" | "agent"; text: string; at: string }[]; tags: string[] };
 
@@ -71,7 +71,7 @@ export function sandboxFetch(sql: Sql, kind: CrmKind): typeof fetch {
   }) as typeof fetch;
 }
 
-/** The webhook body each product sends Orchestra for the sandbox ticket (what the bank configures in its CRM). */
+/** The webhook body each product sends Orkestra for the sandbox ticket (what the bank configures in its CRM). */
 export const SAMPLE_WEBHOOK: Record<CrmKind, unknown> = {
   zendesk: { ticket_id: SANDBOX_TICKETS.zendesk.id },
   freshdesk: { freshdesk_webhook: { ticket_id: Number(SANDBOX_TICKETS.freshdesk.id) } },

@@ -1,6 +1,6 @@
 import type { ActionRequest, ActionResult, BankConnector, CardSettings, BankUser, Balance, BillPayment, Card, CardTransaction, Contact, FeeRecord, IdentityCheck, IncomingPayment, Loan, MerchantHold, MerchantPayout, Payment, PaymentEvent, RecallRequest, RecallResult, Restriction, Transfer, UssdSession, Verification, CheckoutPayment, InterbankStatus } from "./contract.ts";
 
-// The Bank Connector API over HTTPS: Orchestra calls any bank that implements the contract
+// The Bank Connector API over HTTPS: Orkestra calls any bank that implements the contract
 // (public/openapi/bank-connector-v1.yaml). Set BANK_API_URL (e.g. https://bank.example/orchestra/v1) and
 // BANK_API_KEY in the environment; the key goes in the Authorization header and never reaches the browser.
 

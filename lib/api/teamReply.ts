@@ -4,7 +4,7 @@ import type { StaffUser } from "../staff.ts";
 import { tenantId } from "../tenant.ts";
 
 // CRM team replies (Tomi, Nov 23): an agent working in the bank's CRM or helpdesk answers the customer there,
-// and the reply reaches the customer through Orchestra on their channel, exactly like a reply typed in the
+// and the reply reaches the customer through Orkestra on their channel, exactly like a reply typed in the
 // console: the conversation is taken over in that person's name (Alexis pauses), the reply is masked for
 // secrets, logged and sent as a message.created webhook. Handing back returns the conversation to Alexis.
 
@@ -28,7 +28,7 @@ export async function teamReply(sql: Sql, conversationId: string, body: { name?:
     if (err === "empty") return { error: "empty", message: "The reply was empty." };
     if (err) return { error: "taken_over_by_someone_else", message: "Another member of the team is handling this conversation." };
     await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary, staff)
-      values (${tenantId()}, ${conversationId}, ${`crm-${Date.now()}`}, 'action', 'team_reply_api', ${`reply from ${name} arrived from ${keyName} (Orchestra API)`}, ${name})`;
+      values (${tenantId()}, ${conversationId}, ${`crm-${Date.now()}`}, 'action', 'team_reply_api', ${`reply from ${name} arrived from ${keyName} (Orkestra API)`}, ${name})`;
   }
   if (handBackAfter) {
     const err = await handBack(sql, conversationId, staff);

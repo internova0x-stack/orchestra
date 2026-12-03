@@ -17,9 +17,9 @@ export interface ConnectorSettings {
   mode: CrmMode;
   /** Write tags, priority, the team's group and an internal note back into the ticket. */
   write_back: boolean;
-  /** Data entry: open a ticket recording each conversation Orchestra handles, and add its outcome. */
+  /** Data entry: open a ticket recording each conversation Orkestra handles, and add its outcome. */
   data_entry: boolean;
-  /** Orchestra's team name → the helpdesk's group, queue or owner id. */
+  /** Orkestra's team name → the helpdesk's group, queue or owner id. */
   groups: Record<string, string>;
   updated_by: string | null;
   updated_at: string | null;
@@ -67,7 +67,7 @@ const DEFAULTS = (kind: CrmKind): ConnectorSettings => ({ kind, mode: "off", wri
 
 /**
  * Every connector's settings. `envReady` means live credentials exist: the ones a bank typed on the API page
- * (encrypted in the table) or, for the Orchestra team's own test accounts, Vercel's environment variables.
+ * (encrypted in the table) or, for the Orkestra team's own test accounts, Vercel's environment variables.
  */
 export async function connectorSettings(sql: Sql): Promise<(ConnectorSettings & { name: string; envReady: boolean; envNeeded: string[]; fromTeam: boolean })[]> {
   const rows = await sql<(ConnectorSettings & { has_creds: boolean })[]>`select kind, mode, write_back, data_entry, groups, updated_by, updated_at,
@@ -80,7 +80,7 @@ export async function connectorSettings(sql: Sql): Promise<(ConnectorSettings & 
   });
 }
 
-/** The live connector: the bank's own details from the table, or the Orchestra team's from Vercel. */
+/** The live connector: the bank's own details from the table, or the Orkestra team's from Vercel. */
 async function liveConnector(sql: Sql, kind: CrmKind): Promise<CrmConnector | null> {
   const [row] = await sql<{ credentials: string | null }[]>`select credentials from crm_connectors where tenant_id = ${tenantId()} and kind = ${kind}`;
   const creds = openCreds(row?.credentials ?? null);
@@ -172,15 +172,15 @@ export async function connector(sql: Sql, kind: CrmKind): Promise<{ conn: CrmCon
 
 const slug = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
-/** What Orchestra writes into the ticket: tags, priority, the team's group and an internal note for the agent. */
+/** What Orkestra writes into the ticket: tags, priority, the team's group and an internal note for the agent. */
 export function writeBackFor(a: NonNullable<ListenState["analysis"]>, groups: Record<string, string>, consoleUrl: string | null): WriteBack {
   const note = [
-    `Orchestra (AI) · ${a.category} · ${a.urgency}${a.fraud_signal ? " · FRAUD SIGNAL" : ""} · routed to ${a.team}`,
+    `Orkestra (AI) · ${a.category} · ${a.urgency}${a.fraud_signal ? " · FRAUD SIGNAL" : ""} · routed to ${a.team}`,
     `Summary: ${a.summary}`,
     `Wants: ${a.wants} · sentiment: ${a.sentiment}`,
     ...(a.findings.length ? ["In the bank's records:", ...a.findings.map((f) => `- ${f}`)] : []),
     ...(a.draft ? ["", "Suggested reply (edit before sending):", a.draft] : []),
-    ...(consoleUrl ? ["", `Open in Orchestra: ${consoleUrl}`] : []),
+    ...(consoleUrl ? ["", `Open in Orkestra: ${consoleUrl}`] : []),
     "Customer matched by contact details only: not identity-verified.",
   ].join("\n");
   return {
@@ -235,7 +235,7 @@ export async function handleCrmWebhook(sql: Sql, kind: CrmKind, body: unknown, o
   return { ok: true, conversation_id: out.conversation_id, analysed: true, written_back: true };
 }
 
-/** The sandbox's record of what Orchestra wrote into each stand-in CRM (newest first). */
+/** The sandbox's record of what Orkestra wrote into each stand-in CRM (newest first). */
 export async function sandboxCalls(sql: Sql, kind: CrmKind) {
   return sql<{ id: number; method: string; path: string; body: unknown; at: string }[]>`
     select id, method, path, body, at from crm_sandbox_calls where tenant_id = ${tenantId()} and kind = ${kind} order by id desc limit 20`;

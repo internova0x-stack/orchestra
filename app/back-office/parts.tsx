@@ -3,12 +3,13 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LogoMark } from "../components/Logo";
 
-// The back office (docs/BACK-OFFICE.md): the Orchestra team's own place, separate from the banks' support console. Its
+// The back office (docs/BACK-OFFICE.md): the Orkestra team's own place, separate from the banks' support console. Its
 // sign-in and frame (BackOfficeShell, from app/back-office/layout.tsx) and the sections its pages show (Dec 1, Tomi: one page
 // per section instead of all on one).
 // Step 1: its own sign-in (the first Owner is created by a Demo bank operations admin signed in to the console), the
-// Orchestra team's accounts and roles, and the access log. Step 2: clients (list, page, add, edit, pause, resume).
+// Orkestra team's accounts and roles, and the access log. Step 2: clients (list, page, add, edit, pause, resume).
 
 interface Me { id: string; name: string; email: string; role: string; roleName: string; must_change: boolean; can: Record<string, boolean> }
 interface Member { id: string; name: string; email: string; role: string; active: boolean; must_change: boolean; last_login_at: string | null }
@@ -34,8 +35,8 @@ export function BackOfficeShell({ children }: { children: React.ReactNode }) {
   if (state.copy) {
     return (
       <div className="login-page"><div className="login-stage"><div className="login-card panel">
-        <div className="wordmark">Orchestra <span>back office</span></div>
-        <p className="label">This is a dedicated copy for one institution. The back office lives only on the shared Orchestra platform.</p>
+        <div className="wordmark"><LogoMark />Orkestra <span>back office</span></div>
+        <p className="label">This is a dedicated copy for one institution. The back office lives only on the shared Orkestra platform.</p>
       </div></div></div>
     );
   }
@@ -67,7 +68,7 @@ function Outside({ needsSetup, consoleAdmin, changePassword, onDone }: { needsSe
       <div className="banner" role="note">Prototype - simulated data</div>
       <div className="login-stage">
         <form className="login-card panel" onSubmit={submit}>
-          <div className="wordmark">Orchestra <span>back office</span></div>
+          <div className="wordmark"><LogoMark />Orkestra <span>back office</span></div>
           {changePassword ? (
             <p className="label">Choose your own password to replace the temporary one.</p>
           ) : needsSetup && !consoleAdmin ? (
@@ -80,9 +81,9 @@ function Outside({ needsSetup, consoleAdmin, changePassword, onDone }: { needsSe
               <a className="btn btn-primary" href="/signin?next=/back-office">Sign in to the console</a>
             </>
           ) : needsSetup ? (
-            <p className="label">Set up the back office: create its first Owner (you are signed in to the console as {consoleAdmin}). This is a separate account, only for the Orchestra team.</p>
+            <p className="label">Set up the back office: create its first Owner (you are signed in to the console as {consoleAdmin}). This is a separate account, only for the Orkestra team.</p>
           ) : (
-            <p className="label">Sign in to the back office. It is for the Orchestra team only, with its own accounts.</p>
+            <p className="label">Sign in to the back office. It is for the Orkestra team only, with its own accounts.</p>
           )}
           {needsSetup && consoleAdmin && (
             <input className="filter-input" autoComplete="name" placeholder="Your name" aria-label="Your name" value={name} onChange={(e) => setName(e.target.value)} />
@@ -109,7 +110,7 @@ function Outside({ needsSetup, consoleAdmin, changePassword, onDone }: { needsSe
   );
 }
 
-/** The back office's frame for a signed-in member of the Orchestra team: the header, the menu (only the pages their role
+/** The back office's frame for a signed-in member of the Orkestra team: the header, the menu (only the pages their role
  * may open) and the page. */
 function Shell({ me, onSignOut, children }: { me: Me; onSignOut: () => void; children: React.ReactNode }) {
   const path = usePathname();
@@ -123,7 +124,7 @@ function Shell({ me, onSignOut, children }: { me: Me; onSignOut: () => void; chi
     <div className="bo-page">
       <div className="banner" role="note">Prototype - simulated data</div>
       <header className="bo-head">
-        <div className="wordmark">Orchestra <span>back office</span></div>
+        <div className="wordmark"><LogoMark />Orkestra <span>back office</span></div>
         <div className="bo-who">
           <span>{me.name}</span><span className="tag">{me.roleName}</span>
           <button className="btn" onClick={async () => { await post("/api/back-office/auth", { action: "signout" }); onSignOut(); }}>Sign out</button>
@@ -150,14 +151,14 @@ const NAV: { href: string; label: string; perm: string }[] = [
 ];
 
 const MeCtx = createContext<Me | null>(null);
-/** The signed-in member of the Orchestra team (inside the back office's frame). */
+/** The signed-in member of the Orkestra team (inside the back office's frame). */
 export function useMe(): Me {
   const me = useContext(MeCtx);
   if (!me) throw new Error("useMe outside the back office");
   return me;
 }
 
-/** The Orchestra team's accounts and what each role can do (Owners and Admins). */
+/** The Orkestra team's accounts and what each role can do (Owners and Admins). */
 export function TeamSection() {
   const me = useMe();
   const [team, setTeam] = useState<Member[]>([]);
@@ -186,7 +187,7 @@ export function TeamSection() {
     <>
       {err && <div className="case-error" role="alert">{err}</div>}
       {msg && <div className="label" role="status">{msg}</div>}
-            <h2 className="bo-title">The Orchestra team</h2>
+            <h2 className="bo-title">The Orkestra team</h2>
             {secret && (
               <div className="temp-pw" role="status">
                 <div className="temp-pw-text">
@@ -237,14 +238,14 @@ export function TeamSection() {
   );
 }
 
-/** Everything the Orchestra team does in the back office (Owners and Admins). */
+/** Everything the Orkestra team does in the back office (Owners and Admins). */
 export function AccessLogSection() {
   const [log, setLog] = useState<LogRow[]>([]);
   useEffect(() => { fetch("/api/back-office/log", { cache: "no-store" }).then((r) => r.json()).then((j) => setLog(j.log ?? [])).catch(() => {}); }, []);
   return (
     <>
             <h2 className="bo-title">Access log</h2>
-            <p className="label">Everything the Orchestra team does here: sign-ins, team changes, every client page opened and every change to a client.</p>
+            <p className="label">Everything the Orkestra team does here: sign-ins, team changes, every client page opened and every change to a client.</p>
             <div className="bo-wrap">
               <table className="bo-table">
                 <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Client</th><th scope="col">Detail</th></tr></thead>
@@ -651,7 +652,7 @@ function IssueList({ issues, showClient }: { issues: IssueRow[]; showClient: boo
   );
 }
 
-/** Step 5: what needs the Orchestra team's attention, for every client and the platform. */
+/** Step 5: what needs the Orkestra team's attention, for every client and the platform. */
 export function Issues() {
   const [issues, setIssues] = useState<IssueRow[] | null>(null);
   useEffect(() => { fetch("/api/back-office/issues", { cache: "no-store" }).then((r) => r.json()).then((j) => setIssues(j.issues ?? [])).catch(() => setIssues([])); }, []);
@@ -858,15 +859,15 @@ function CopySetup({ c, onDone }: { c: Client; onDone: () => void }) {
         <ol className="bo-guide">
           <li>
             <b>Create its database in Supabase.</b>
-            <span className="label">In Orchestra&apos;s Supabase account: New project, named <span className="ref">{project}</span>, in the region nearest {c.name}; save the database password somewhere safe. When it is ready, press Connect and copy the <b>Transaction pooler</b> string (port 6543), with the password filled in.</span>
+            <span className="label">In Orkestra&apos;s Supabase account: New project, named <span className="ref">{project}</span>, in the region nearest {c.name}; save the database password somewhere safe. When it is ready, press Connect and copy the <b>Transaction pooler</b> string (port 6543), with the password filled in.</span>
           </li>
           <li>
             <b>Create its project in Vercel.</b>
-            <span className="label">In Orchestra&apos;s Vercel account: Add New, Project, import the <span className="ref">orchestra</span> repository from GitHub, and name it <span className="ref">{project}</span>. Leave its production branch as <span className="ref">main</span>: that is how it updates by itself with every release. Don&apos;t deploy yet: first open Environment Variables (step 3).</span>
+            <span className="label">In Orkestra&apos;s Vercel account: Add New, Project, import the <span className="ref">orchestra</span> repository from GitHub, and name it <span className="ref">{project}</span>. Leave its production branch as <span className="ref">main</span>: that is how it updates by itself with every release. Don&apos;t deploy yet: first open Environment Variables (step 3).</span>
           </li>
           <li>
             <b>Paste its settings.</b>
-            <span className="label">Add these two by hand (only you have them): <span className="ref">DATABASE_URL</span> = the string from step 1, and <span className="ref">ANTHROPIC_API_KEY</span> = Orchestra&apos;s key. Then prepare the rest here: they include a one-use invite for its first admin. They are shown once; paste them all into Vercel&apos;s Environment Variables (it takes the whole block), then Deploy.</span>
+            <span className="label">Add these two by hand (only you have them): <span className="ref">DATABASE_URL</span> = the string from step 1, and <span className="ref">ANTHROPIC_API_KEY</span> = Orkestra&apos;s key. Then prepare the rest here: they include a one-use invite for its first admin. They are shown once; paste them all into Vercel&apos;s Environment Variables (it takes the whole block), then Deploy.</span>
             {!settings ? (
               <form className="dev-row" onSubmit={async (e) => { e.preventDefault(); const j = await act({ action: "prepare", adminName, adminEmail }); if (j) { setSettings(j.settings as never); setCopied(""); } }}>
                 <input className="filter-input dev-input" placeholder="First admin's name" aria-label="First admin's name" value={adminName} onChange={(e) => setAdminName(e.target.value)} />

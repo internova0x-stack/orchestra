@@ -123,7 +123,7 @@ export function simulatedBank(sql: Sql): BankConnector {
     },
 
     /**
-     * The simulated bank takes the request as given: Orchestra's own recalls table is the record, and the
+     * The simulated bank takes the request as given: Orkestra's own recalls table is the record, and the
      * simulation moves it along (lib/updates.ts). A real bank returns its own reference and status.
      */
     async requestRecall() {
@@ -300,7 +300,7 @@ export function simulatedBank(sql: Sql): BankConnector {
       return rows.map((r) => wire<UssdSession>(r, ["at"], ["amount"]));
     },
 
-    /** The simulated bank takes a checked refund as given: Orchestra's waivers table is the record. */
+    /** The simulated bank takes a checked refund as given: Orkestra's waivers table is the record. */
     async refundFee(holderId, feeId) {
       const [f] = await sql<{ id: string }[]>`select id from fees where id = ${up(feeId)} and business_id = ${holderId} and kind = 'fee'`;
       return f ? done("refunded") : refused("not_found");

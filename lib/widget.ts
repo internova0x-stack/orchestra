@@ -9,13 +9,13 @@ import { tenantId, useTenant, acrossClients } from "./tenant.ts";
 
 // The website chat widget (Tomi, Nov 25: "build the chat widget"). A bank pastes one script tag on its website or in
 // its app's web view (public/widget.js). The script puts a button in the corner and opens the chat in a frame served
-// by Orchestra (/w/{key}); browsers refuse that frame on any site not in the widget's list (frame-ancestors, set in
+// by Orkestra (/w/{key}); browsers refuse that frame on any site not in the widget's list (frame-ancestors, set in
 // proxy.ts). Conversations are ordinary customer conversations (channel 'app', origin 'widget'): the same Alexis,
 // rules, audit log, take-over and hand-back.
 //
 // A customer already signed in to the bank's site can arrive verified: the bank's server signs a short-lived token
 // with the widget's signing secret (HMAC-SHA256 over the customer's id and an expiry), the page hands it to the
-// widget, and Orchestra checks it before trusting it. The secret is shown once and kept encrypted.
+// widget, and Orkestra checks it before trusting it. The secret is shown once and kept encrypted.
 
 export interface Widget {
   key: string; title: string; colour: string; origins: string[];
@@ -188,7 +188,7 @@ export async function startConversation(sql: Sql, w: Widget, input: { token?: un
     const secret = secretOf(w);
     customer = secret ? readCustomerToken(secret, input.token) : null;
     const u = customer ? await bank(sql).getUser(customer) : null;
-    // A token Orchestra can't trust is refused outright, never quietly treated as a guest.
+    // A token Orkestra can't trust is refused outright, never quietly treated as a guest.
     if (!u) return { ok: false, error: "bad_token" };
     signedIn = u.first_name || u.full_name.split(" ")[0];
   }

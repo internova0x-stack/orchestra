@@ -7,7 +7,7 @@ import { PASS_COOKIE, passToken } from "./lib/sitePassword";
 // the sign-in page. The cookie itself is checked on the server by every console request.
 const CONSOLE_PAGES = ["/", "/messages", "/cases", "/staff", "/rules", "/dashboard", "/billing", "/developers", "/team", "/account", "/try-widget", "/try-your-chat", "/routing"];
 
-// The website chat's frame (/w/{key}) may be shown only inside the widget's listed websites (and Orchestra's own
+// The website chat's frame (/w/{key}) may be shown only inside the widget's listed websites (and Orkestra's own
 // try-it page): browsers refuse it anywhere else. The list comes from the widget's settings, cached for 30 seconds.
 const frameCache = new Map<string, { at: number; value: string }>();
 async function frameAncestors(request: NextRequest, key: string): Promise<string> {

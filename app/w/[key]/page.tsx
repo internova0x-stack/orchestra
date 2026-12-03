@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Chat" };
 
 // The chat inside the website widget (lib/widget.ts): shown in a frame on the bank's own pages by public/widget.js.
-// Always the light theme, in the bank's colour; never Orchestra's name or logo.
+// Always the light theme, in the bank's colour; never Orkestra's name or logo.
 export default async function WidgetPage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
   let w = null;

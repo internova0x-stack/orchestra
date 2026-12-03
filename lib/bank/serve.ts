@@ -26,7 +26,7 @@ const str = (v: string | null) => (v == null || v === "" ? undefined : v.slice(0
 
 const TX_STATUSES = ["pending", "settled", "declined", "reversed"] as const;
 
-/** The body of an action request: Orchestra's reference and who asked. */
+/** The body of an action request: Orkestra's reference and who asked. */
 function actionBody(body: unknown) {
   const r = body as { reference?: unknown; requested_by?: unknown; reason?: unknown } | null;
   if (!r || typeof r.reference !== "string" || typeof r.requested_by !== "string") return null;

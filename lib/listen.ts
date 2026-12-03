@@ -17,9 +17,9 @@ import { emitEvent } from "./api/webhooks.ts";
 import { recordUsage } from "./usage.ts";
 import { tenantId } from "./tenant.ts";
 
-// Listen mode (Tomi, Nov 23: "build the listen mode first"). Orchestra listens to the conversations a bank already
+// Listen mode (Tomi, Nov 23: "build the listen mode first"). Orkestra listens to the conversations a bank already
 // has in its helpdesk or CRM (Zendesk, Freshdesk, Salesforce, HubSpot, a support mailbox), not only the chats it
-// hosts. Each interaction arrives as it happens (POST /api/v1/interactions, or a CRM connector's webhook); Orchestra
+// hosts. Each interaction arrives as it happens (POST /api/v1/interactions, or a CRM connector's webhook); Orkestra
 // then, for the team:
 // 1. matches the customer by the phone or email on file (a match, never a verification);
 // 2. categorises it, sets its urgency and spots fraud signals and references;

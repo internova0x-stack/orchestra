@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Which bank Orchestra talks to for this institution (lib/bank/clientBank.ts): its own Bank Connector set up here,
+ * Which bank Orkestra talks to for this institution (lib/bank/clientBank.ts): its own Bank Connector set up here,
  * or for the demo bank the one in Vercel's settings or the simulated bank. The key itself never comes back.
  */
 async function handleGET(req: Request) {

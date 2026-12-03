@@ -1,4 +1,4 @@
-# Orchestra AI
+# Orkestra (renamed from Orchestra AI, Dec 3)
 
 An AI customer support agent for banks and fintechs that resolves requests end to end: it looks up the
 customer's records, takes the permitted action, explains what it did, and hands off to a human with a

@@ -53,7 +53,7 @@ export const draftClaimPack = {
     let subject = ref;
 
     if (i.kind === "recall") {
-      // The recall is Orchestra's record; the payout comes from the bank.
+      // The recall is Orkestra's record; the payout comes from the bank.
       const [byRecall] = await ctx.sql<{ transfer_id: string }[]>`select transfer_id from recalls where tenant_id = ${tenantId()} and reference = ${ref} and business_id = ${user.business_id}`;
       const [transfer] = await bank(ctx.sql).searchTransfers(user.business_id, { reference: byRecall?.transfer_id ?? ref });
       const [recall] = transfer ? await ctx.sql<{ reference: string; status: string }[]>`select reference, status from recalls where tenant_id = ${tenantId()} and transfer_id = ${transfer.id}` : [];
@@ -74,7 +74,7 @@ export const draftClaimPack = {
         request: "Please return the funds to the remitting account, or confirm the beneficiary's consent is being sought. We understand recovery depends on the beneficiary and isn't guaranteed.",
       };
     } else if (i.kind === "chargeback") {
-      // The dispute is Orchestra's record; the transaction comes from the bank.
+      // The dispute is Orkestra's record; the transaction comes from the bank.
       const [dispute] = await ctx.sql<{ reference: string; transaction_id: string; amount: string; currency: string; reason: string }[]>`
         select reference, transaction_id, amount, currency, reason from disputes where tenant_id = ${tenantId()} and reference = ${ref} and holder_id = ${user.business_id}`;
       const [tx] = dispute ? await bank(ctx.sql).searchCardTransactions(user.business_id, { id: dispute.transaction_id }) : [];

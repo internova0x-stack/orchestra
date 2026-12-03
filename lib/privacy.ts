@@ -3,11 +3,11 @@ import type { StaffUser } from "./staff.ts";
 import { Rules } from "./rules.ts";
 import { tenantId } from "./tenant.ts";
 
-// Data protection (Tomi, Nov 27). Two things Orchestra does with what it holds about customers; the bank's own records
+// Data protection (Tomi, Nov 27). Two things Orkestra does with what it holds about customers; the bank's own records
 // (in its systems, behind the Bank Connector) are never touched here.
 //   - Retention: conversations with no activity for `retention_conversation_days` are deleted (unless a case on them is
 //     still open), and activity log entries older than `retention_audit_days`. Run at most once an hour.
-//   - Erasure: on a customer's request, an operations admin deletes everything Orchestra holds from that customer's
+//   - Erasure: on a customer's request, an operations admin deletes everything Orkestra holds from that customer's
 //     conversations. The activity log keeps a row per lookup and action (the bank's record that they happened) with the
 //     details removed, and one row saying who erased what and when.
 
@@ -76,7 +76,7 @@ export async function erasurePreview(sql: Sql, conversationId: string) {
   return { ok: true as const, verifiedCustomer: Boolean(s.customer), conversations: s.ids.length, openCases: open };
 }
 
-/** Deletes everything Orchestra holds from the customer's conversations. Refused while one of their cases is open. */
+/** Deletes everything Orkestra holds from the customer's conversations. Refused while one of their cases is open. */
 export async function eraseCustomer(sql: Sql, staff: StaffUser, conversationId: string, now = new Date()) {
   const s = await scope(sql, conversationId);
   if (!s) return { ok: false as const, error: "That conversation doesn't exist." };

@@ -49,7 +49,7 @@ export const PERMISSIONS = {
   /** Deleting a customer's data on their request (Nov 27). */
   data_erase: ["operations_admin"],
   demo_reset: ["supervisor", "operations_admin"],
-  /** What the Orchestra team did at this institution (back office access log, Dec 1). */
+  /** What the Orkestra team did at this institution (back office access log, Dec 1). */
   orchestra_access_view: ["operations_admin"],
 } satisfies Record<string, Role[]>;
 export type Permission = keyof typeof PERMISSIONS;
@@ -102,7 +102,7 @@ async function needsSetupAcross(sql: Sql): Promise<boolean> {
 
 /** The first account, an operations admin. Only while no account has a password. */
 async function setupFirstAdminAcross(sql: Sql, input: { name?: unknown; email?: unknown; password?: unknown }) {
-  if (isCopy()) return { ok: false as const, error: "This copy's first admin uses the invite link the Orchestra team sends." };
+  if (isCopy()) return { ok: false as const, error: "This copy's first admin uses the invite link the Orkestra team sends." };
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
   const email = cleanEmail(input.email);
   if (!name || !emailOk(email)) return { ok: false as const, error: "Give your name and a valid email." };

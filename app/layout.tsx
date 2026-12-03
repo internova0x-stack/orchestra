@@ -10,8 +10,8 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Orchestra AI · Prototype",
-  description: "Orchestra AI support agent prototype. Simulated data only.",
+  title: "Orkestra · Prototype",
+  description: "Orkestra support agent prototype. Simulated data only.",
 };
 
 // Apply a saved theme before the first paint; dark is the default.

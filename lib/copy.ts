@@ -1,4 +1,4 @@
-// A dedicated copy (docs/DEDICATED-COPIES.md, step 1): one institution's own deployment of Orchestra. Settings in
+// A dedicated copy (docs/DEDICATED-COPIES.md, step 1): one institution's own deployment of Orkestra. Settings in
 // Vercel:
 //   ORCHESTRA_COPY=1                 this deployment is a dedicated copy
 //   ORCHESTRA_COPY_ID=north-bank     the institution's short name (as in the back office)

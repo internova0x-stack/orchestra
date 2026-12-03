@@ -48,7 +48,7 @@ function recordsOf(d: PmDomain): DnsRecord[] {
 
 export function postmark(fetcher: Fetch = fetch) {
   return {
-    /** The server's inbound address, and point its inbound webhook at Orchestra. */
+    /** The server's inbound address, and point its inbound webhook at Orkestra. */
     async setUpInbound(hookUrl: string): Promise<string> {
       const server = await call<{ InboundAddress: string }>(fetcher, "GET", "/server", { server: true });
       await call(fetcher, "PUT", "/server", { server: true }, { InboundHookUrl: hookUrl });

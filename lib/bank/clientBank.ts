@@ -102,7 +102,7 @@ export async function bankView(sql: Sql) {
 function checkProblem(err: unknown): string {
   const status = err instanceof BankApiError ? err.status : 0;
   if (status === 401 || status === 403) return "The bank refused the API key. Check it and try again.";
-  if (status === 0) return "Couldn't reach that address. Check it, and that the bank's server accepts calls from Orchestra.";
+  if (status === 0) return "Couldn't reach that address. Check it, and that the bank's server accepts calls from Orkestra.";
   return `The bank answered with an error (${status}). Check the address points at its Bank Connector API.`;
 }
 

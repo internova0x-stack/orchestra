@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Whether Alexis is switched on, the outage notice while outage mode is on, and whether the Orchestra team has paused
+ * Whether Alexis is switched on, the outage notice while outage mode is on, and whether the Orkestra team has paused
  * this institution: for the signed-in person's institution (the demo bank when nobody is signed in).
  */
 async function handleGET(req: Request) {

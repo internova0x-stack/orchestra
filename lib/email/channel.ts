@@ -8,7 +8,7 @@ import { postmark, postmarkReady, practiceRecords, type DnsRecord, type Outgoing
 import { tenantId, useTenant, acrossClients } from "../tenant.ts";
 
 // The email channel (Tomi, Nov 23: "email connections can be done now"; "Forward and send"). A bank forwards its
-// support address to Orchestra's private inbound address; Orchestra replies from that address once its domain's DNS
+// support address to Orkestra's private inbound address; Orkestra replies from that address once its domain's DNS
 // records are in place. Three steps on the API page: receive (a test email arrives), reply (DNS checked), go live
 // (Drafts first: the team sends from Messages; or Alexis replies). Forms Alexis needs over email (the identity
 // check, a Yes/Cancel, a one-time code) go out as a private link to /e/<token>, valid 24 hours.
@@ -122,7 +122,7 @@ export async function setEmailLive(sql: Sql, staff: StaffUser, mode: "drafts" | 
 export async function disconnectEmail(sql: Sql, staff: StaffUser) {
   const c = await emailChannel(sql);
   await sql`delete from email_channel where tenant_id = ${tenantId()}`;
-  if (c) await log(sql, null, "action", `Support email · disconnected ${c.address}: Orchestra no longer receives or sends its email`, staff.name);
+  if (c) await log(sql, null, "action", `Support email · disconnected ${c.address}: Orkestra no longer receives or sends its email`, staff.name);
   return { ok: true as const };
 }
 
@@ -146,7 +146,7 @@ async function inboundSecretOkAcross(sql: Sql, secret: string): Promise<boolean>
 
 // ---------------------------------------------------------------- receiving
 
-/** The fields Orchestra reads from Postmark's inbound JSON. */
+/** The fields Orkestra reads from Postmark's inbound JSON. */
 export interface InboundEmail {
   From?: string; FromName?: string; FromFull?: { Email?: string; Name?: string };
   To?: string; OriginalRecipient?: string; MailboxHash?: string; Subject?: string;
@@ -197,7 +197,7 @@ export async function handleInbound(sql: Sql, e: InboundEmail, opts: { fetcher?:
     await sql`update email_channel set confirm_code = ${code}, confirm_link = ${link}, updated_at = now() where tenant_id = ${tenantId()}`;
     return { ok: true, kind: "confirmation" };
   }
-  // Never answer an automatic email, a bounce or Orchestra's own: that's how mail loops start.
+  // Never answer an automatic email, a bounce or Orkestra's own: that's how mail loops start.
   const auto = (header(e, "Auto-Submitted") ?? "no").toLowerCase() !== "no" || /^(mailer-daemon|postmaster|no-?reply)@/.test(from)
     || header(e, "X-Orchestra-Conversation") !== null || from === c.address || /^(bulk|junk|list)$/i.test(header(e, "Precedence") ?? "");
   if (!c.live) {

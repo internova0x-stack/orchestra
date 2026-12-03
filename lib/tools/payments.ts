@@ -14,8 +14,8 @@ import { tenantId } from "../tenant.ts";
 export type PaymentRow = Payment;
 
 /**
- * Disputes Orchestra has opened that match this payment: the same amount on a card transaction within an
- * hour of it. Disputes are Orchestra's records; the transaction's time comes from the bank.
+ * Disputes Orkestra has opened that match this payment: the same amount on a card transaction within an
+ * hour of it. Disputes are Orkestra's records; the transaction's time comes from the bank.
  */
 export async function disputesOn(ctx: ToolCtx, p: Payment): Promise<string[]> {
   const ds = await ctx.sql<{ reference: string; transaction_id: string }[]>`

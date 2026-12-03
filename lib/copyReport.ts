@@ -96,8 +96,8 @@ export async function applyInstructions(sql: Sql, ins: { status?: string; pauseR
     const [t] = await sql<{ status: string }[]>`select status from tenants where id = ${copy.id}`;
     if (!t || t.status === status) return;
     await sql`update tenants set status = ${status}, pause_reason = ${status === "paused" ? reason : null},
-      paused_at = ${status === "paused" ? new Date().toISOString() : null}, paused_by = ${status === "paused" ? "Orchestra" : null} where id = ${copy.id}`;
+      paused_at = ${status === "paused" ? new Date().toISOString() : null}, paused_by = ${status === "paused" ? "Orkestra" : null} where id = ${copy.id}`;
     await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${copy.id}, 'rule_edit', 'orchestra',
-      ${`Orchestra changed this institution's status: ${t.status} → ${status}${status === "paused" && reason ? ` (${reason})` : ""}`}, 'Orchestra')`;
+      ${`Orkestra changed this institution's status: ${t.status} → ${status}${status === "paused" && reason ? ` (${reason})` : ""}`}, 'Orkestra')`;
   });
 }

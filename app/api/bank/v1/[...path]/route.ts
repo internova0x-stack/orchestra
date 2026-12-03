@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // The reference implementation of the Bank Connector API, backed by the simulated bank. It needs
-// BANK_API_KEY set (the same key Orchestra sends); without it the endpoint is off.
+// BANK_API_KEY set (the same key Orkestra sends); without it the endpoint is off.
 
 function authorised(req: Request): boolean {
   const key = process.env.BANK_API_KEY?.trim();

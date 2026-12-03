@@ -4,8 +4,8 @@ import { checkPassword, currentStaff, hashPassword, passwordProblem } from "../a
 import { DEMO_TENANT, acrossClients, tenantId } from "../tenant.ts";
 import { isCopy, notInCopy } from "../copy.ts";
 
-// The back office's sign-in (docs/BACK-OFFICE.md, step 1): the Orchestra team's own accounts, separate from the banks'
-// support console. An Orchestra team account is not an account at any bank, and a bank's account can't open the back
+// The back office's sign-in (docs/BACK-OFFICE.md, step 1): the Orkestra team's own accounts, separate from the banks'
+// support console. An Orkestra team account is not an account at any bank, and a bank's account can't open the back
 // office. Everything here sees every client, so it all runs across clients (lib/tenant.ts acrossClients) and the role the
 // banks' requests run as can't read these tables at all (lib/schema.ts). Passwords use the console's rules and scrypt;
 // sessions are a random token in an httpOnly cookie, stored only as a hash, ending after 4 hours idle or 24 hours.
@@ -16,7 +16,7 @@ export type OpsRole = (typeof OPS_ROLES)[number];
 export const OPS_ROLE_NAME: Record<OpsRole, string> = { owner: "Owner", admin: "Admin", support: "Support", finance: "Finance" };
 export const OPS_ROLE_ABOUT: Record<OpsRole, string> = {
   owner: "Everything, and the only role that can make someone an Owner or change an Owner's account.",
-  admin: "Everything an Owner does (clients, onboarding, usage and billing, the Orchestra team, the access log), except making someone an Owner or changing an Owner's account.",
+  admin: "Everything an Owner does (clients, onboarding, usage and billing, the Orkestra team, the access log), except making someone an Owner or changing an Owner's account.",
   support: "Reads figures and issues for every client; changes nothing.",
   finance: "Reads usage and billing for every client.",
 };
@@ -75,7 +75,7 @@ export async function opsNeedsSetup(sql: Sql): Promise<boolean> {
 
 /**
  * The first Owner. Only while there is none, and only for someone signed in to the console as an operations admin of
- * the Demo bank (the Orchestra team's own): a first visitor to /back-office can't claim it.
+ * the Demo bank (the Orkestra team's own): a first visitor to /back-office can't claim it.
  */
 export async function setupFirstOwner(sql: Sql, req: Request, input: { name?: unknown; email?: unknown; password?: unknown }) {
   const staff = await currentStaff(sql, req);
@@ -131,7 +131,7 @@ export async function opsSignOut(sql: Sql, req: Request) {
   if (me) await logAccess(sql, me, "signed out");
 }
 
-/** The signed-in member of the Orchestra team, or null. */
+/** The signed-in member of the Orkestra team, or null. */
 export async function currentOps(sql: Sql, req: Request): Promise<OpsUser | null> {
   const token = tokenFrom(req);
   if (!token) return null;
@@ -145,7 +145,7 @@ export async function currentOps(sql: Sql, req: Request): Promise<OpsUser | null
   });
 }
 
-/** The signed-in Orchestra team member if their role allows this, or the response to send. Changes must come from this site. */
+/** The signed-in Orkestra team member if their role allows this, or the response to send. Changes must come from this site. */
 export async function requireOps(sql: Sql, req: Request, p: OpsPermission): Promise<OpsUser | Response> {
   if (isCopy()) return notInCopy(); // the back office lives only on the shared platform
   if (req.method !== "GET" && req.method !== "HEAD") {
@@ -172,7 +172,7 @@ export async function changeOpsPassword(sql: Sql, me: OpsUser, current: unknown,
   });
 }
 
-// ---------------------------------------------------------------- the Orchestra team (Owners and Admins; only Owners touch Owners)
+// ---------------------------------------------------------------- the Orkestra team (Owners and Admins; only Owners touch Owners)
 
 const tempPassword = () => `${randomBytes(9).toString("base64url")}7`;
 
@@ -181,7 +181,7 @@ export async function listOps(sql: Sql) {
     select id, name, email, role, active, must_change, last_login_at from ops_users order by active desc, name`);
 }
 
-/** A new Orchestra team member with a temporary password, shown once; they choose their own at first sign-in. */
+/** A new Orkestra team member with a temporary password, shown once; they choose their own at first sign-in. */
 export async function addOps(sql: Sql, by: OpsUser, input: { name?: unknown; email?: unknown; role?: unknown }) {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
   const email = cleanEmail(input.email);
@@ -196,7 +196,7 @@ export async function addOps(sql: Sql, by: OpsUser, input: { name?: unknown; ema
     await sql`insert into ops_users (id, name, email, role, password_hash, must_change, created_by) values (${id}, ${name}, ${email}, ${input.role as OpsRole}, ${await hashPassword(temp)}, true, ${by.name})`;
     return true;
   });
-  if (!done) return { ok: false as const, error: "Someone on the Orchestra team already has that email." };
+  if (!done) return { ok: false as const, error: "Someone on the Orkestra team already has that email." };
   await logAccess(sql, by, "added a team member", { detail: `${name} · ${OPS_ROLE_NAME[input.role as OpsRole]}` });
   return { ok: true as const, id, tempPassword: temp };
 }

@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** Testing: play a helpdesk sending Orchestra a ticket (invented customers), as POST /api/v1/interactions would. */
+/** Testing: play a helpdesk sending Orkestra a ticket (invented customers), as POST /api/v1/interactions would. */
 async function handleGET() {
   if (isCopy()) return notInCopy(); // a dedicated copy has no Demo bank, simulated bank or back office (lib/copy.ts)
   return Response.json({ samples: SAMPLE_TICKETS.map((t, i) => ({ index: i, label: t.label })) });

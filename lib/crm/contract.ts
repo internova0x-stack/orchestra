@@ -2,11 +2,11 @@ import type { InteractionIn } from "../listen.ts";
 
 // CRM and helpdesk connectors (Tomi, Nov 23: "can we have 4 different connectors?"). One interface, one
 // implementation per product: Zendesk, Freshdesk, Salesforce Service Cloud and HubSpot Service Hub, each built to
-// that product's published REST API. Orchestra uses a connector to:
+// that product's published REST API. Orkestra uses a connector to:
 // - read a ticket and its thread when the helpdesk says it changed (listen mode);
 // - write back what it worked out: tags, priority, the team (a group or queue), an internal note;
-// - post a public reply in the ticket (the team's reply written in Orchestra's console);
-// - open a ticket for a conversation Orchestra handled and record its outcome (data entry).
+// - post a public reply in the ticket (the team's reply written in Orkestra's console);
+// - open a ticket for a conversation Orkestra handled and record its outcome (data entry).
 // Credentials live only in environment variables; the settings that aren't secret (which team is which group,
 // whether to write back) are kept per connector and edited on the API page.
 
@@ -43,14 +43,14 @@ export interface NewTicket {
 
 export interface CrmConnector {
   readonly kind: CrmKind;
-  /** The ticket id in a webhook the helpdesk sends Orchestra (each product's own payload shape). */
+  /** The ticket id in a webhook the helpdesk sends Orkestra (each product's own payload shape). */
   ticketIdFrom(body: unknown): string | null;
   /** The ticket and its thread, in listen mode's shape. Internal notes are left out. */
   fetchTicket(id: string): Promise<InteractionIn | null>;
   writeBack(id: string, w: WriteBack): Promise<void>;
   /** A public reply in the ticket, in the agent's name where the product allows it. */
   reply(id: string, text: string, author: string): Promise<{ public: boolean }>;
-  /** Data entry: a ticket recording a conversation Orchestra handled. Returns the new ticket's id. */
+  /** Data entry: a ticket recording a conversation Orkestra handled. Returns the new ticket's id. */
   createTicket(t: NewTicket): Promise<string>;
   /** A cheap authenticated read, to check the credentials work ("Reconnect" on the API page). */
   ping(): Promise<void>;

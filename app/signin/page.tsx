@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { LogoMark } from "../components/Logo";
 
 // Signing in to the bank's support console (lib/auth.ts). The first time, with no accounts yet, it creates the first
 // operations admin instead.
@@ -42,7 +43,7 @@ function SignIn() {
   if (setup === null) return null;
   return (
     <form className="login-card panel" onSubmit={submit}>
-      <div className="wordmark">Orchestra <span>AI</span></div>
+      <div className="wordmark"><LogoMark />Orkestra</div>
       {setup ? (
         <p className="label">Set up the support console: create the first account. It&apos;s an operations admin, who then adds the rest of the team.</p>
       ) : (

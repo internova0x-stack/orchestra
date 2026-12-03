@@ -6,7 +6,7 @@ import { postmark } from "./email/provider.ts";
 // Case emails (Tomi, Dec 1: "Email the team on new cases"). When a case opens at an urgency the institution chose (urgent
 // and high by default, switches on the Cases screen) and when a case passes its response target with nobody on it, the
 // team it was routed to is emailed: its members (Team page) and its shared inbox if one is set (Routing page). The email
-// comes from Orchestra's own notifications address (ORCHESTRA_NOTIFY_FROM, sent through Postmark with
+// comes from Orkestra's own notifications address (ORCHESTRA_NOTIFY_FROM, sent through Postmark with
 // POSTMARK_SERVER_TOKEN); without both it runs in practice mode: recorded on the case, not sent. It carries the case's
 // reference, urgency, team, why it was handed over, the response target and a link, never the customer's
 // details or what they wrote. Each case sends each kind once. Runs after the response (from emitEvent), never blocking a turn.
@@ -65,7 +65,7 @@ export async function notifyCase(sql: Sql, reference: string, kind: CaseEmailKin
       "",
       `Open it: ${consoleUrl()}/cases?case=${encodeURIComponent(reference)}`,
       "",
-      `${client?.name ?? "Your institution"} · sent by Orchestra. The case's details are in the console only. Change who gets these on the Team page (teams) and the Routing page (shared inbox), and when they're sent on the Cases screen ("How cases are handled").`,
+      `${client?.name ?? "Your institution"} · sent by Orkestra. The case's details are in the console only. Change who gets these on the Team page (teams) and the Routing page (shared inbox), and when they're sent on the Cases screen ("How cases are handled").`,
     ].join("\n");
     const practice = !notifyReady();
     // Once per case and kind: whoever claims the row sends it.

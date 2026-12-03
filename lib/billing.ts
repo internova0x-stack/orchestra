@@ -4,12 +4,12 @@ import { buildDashboard } from "./dashboard.ts";
 import { Rules } from "./rules.ts";
 import { tenantId } from "./tenant.ts";
 
-// Platform fee plus usage (Tomi, Nov 23): what an institution pays Orchestra each month, worked out from the
+// Platform fee plus usage (Tomi, Nov 23): what an institution pays Orkestra each month, worked out from the
 // month's conversations and the plan on the Rules screen ("Billing", sample values). A monthly platform fee covers
 // the console, Rules, routing, drafts and the APIs, with a number of conversations included; past that, each
 // conversation Alexis resolves is charged, and each one handed to the team at a lower rate (the summary and
 // routing still save time). AI usage is measured on every model call (lib/usage.ts) and priced from the Rules
-// screen, for Orchestra's own view of its cost, or shown as the bank's when it pays its AI provider directly.
+// screen, for Orkestra's own view of its cost, or shown as the bank's when it pays its AI provider directly.
 
 export interface Billing {
   month: string;

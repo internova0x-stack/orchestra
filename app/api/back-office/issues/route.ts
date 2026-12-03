@@ -7,7 +7,7 @@ import { tenantRequest } from "@/lib/tenant.ts";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** What needs the Orchestra team's attention, for every client and the platform, most serious first (viewing is logged). */
+/** What needs the Orkestra team's attention, for every client and the platform, most serious first (viewing is logged). */
 async function handleGET(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   const sql = db();

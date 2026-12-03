@@ -837,7 +837,7 @@ const getFees = {
     const { sql } = ctx;
     const kind = input.kind ?? "both";
     const since = new Date(ctx.now.getTime() - 30 * 86_400_000);
-    // The fees come from the bank; whether Orchestra already waived one is Orchestra's own record.
+    // The fees come from the bank; whether Orkestra already waived one is Orkestra's own record.
     const fees = await bank(sql).listFees(user.business_id, { kind: kind === "both" ? undefined : kind, transfer: input.payout, since: since.toISOString() });
     const waivers = fees.length ? await sql<{ fee_id: string; reference: string }[]>`select fee_id, reference from waivers where tenant_id = ${tenantId()} and fee_id in ${sql(fees.map((f) => f.id))}` : [];
     const rows = fees.map((f) => ({ ...f, charged_at: new Date(f.charged_at), waived: waivers.find((w) => w.fee_id === f.id)?.reference ?? null }));

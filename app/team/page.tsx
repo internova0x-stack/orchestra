@@ -154,8 +154,8 @@ export default function TeamPage() {
 }
 
 /**
- * What the Orchestra team did at this institution (back office access log, Dec 1): shown to operations admins only. It
- * includes any customer conversation an Orchestra Owner read, with the reason they wrote.
+ * What the Orkestra team did at this institution (back office access log, Dec 1): shown to operations admins only. It
+ * includes any customer conversation an Orkestra Owner read, with the reason they wrote.
  */
 function OrchestraAccess() {
   const [entries, setEntries] = useState<{ id: number; who: string; action: string; detail: string | null; at: string }[] | null>(null);
@@ -165,8 +165,8 @@ function OrchestraAccess() {
   if (!entries) return null;
   return (
     <>
-      <h3 className="dev-h">Orchestra team access</h3>
-      <p className="label">What the Orchestra team did for your institution in its back office, including any customer conversation one of its Owners or Admins read, and the reason they gave.</p>
+      <h3 className="dev-h">Orkestra team access</h3>
+      <p className="label">What the Orkestra team did for your institution in its back office, including any customer conversation one of its Owners or Admins read, and the reason they gave.</p>
       {entries.length === 0 ? <p className="label">Nothing yet.</p> : (
         <div className="team-wrap">
           <table className="bo-table">

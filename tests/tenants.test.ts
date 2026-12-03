@@ -1,4 +1,4 @@
-// Clients on one platform, step 1 (Dec 1): the clients table, a client tag on every record Orchestra keeps, the request context.
+// Clients on one platform, step 1 (Dec 1): the clients table, a client tag on every record Orkestra keeps, the request context.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import postgres from "postgres";
@@ -8,7 +8,7 @@ import { DEMO_TENANT, tenantId, withTenant } from "../lib/tenant.ts";
 
 const url = process.env.TEST_DATABASE_URL;
 const sql = url ? postgres(url, { prepare: false, onnotice: () => {} }) : null;
-// Setup writes rows for two clients with `sql` (outside the wall); Orchestra's own code runs behind it (`app`, lib/wall.ts).
+// Setup writes rows for two clients with `sql` (outside the wall); Orkestra's own code runs behind it (`app`, lib/wall.ts).
 const app = sql ? walled(sql) : null;
 const skip = !sql && "TEST_DATABASE_URL not set";
 after(async () => { await sql?.end(); });
@@ -21,7 +21,7 @@ test("tenant context: the demo client outside a request; the request's client in
   assert.throws(() => withTenant("Bad Id!", () => 1));
 });
 
-test("every record Orchestra keeps carries a client; today's records belong to the demo client", { skip }, async () => {
+test("every record Orkestra keeps carries a client; today's records belong to the demo client", { skip }, async () => {
   await seed(app!, new Date());
   const [demo] = await sql!`select name, status from tenants where id = 'demo'`;
   assert.deepEqual({ ...demo }, { name: "Demo bank", status: "live" });
@@ -599,7 +599,7 @@ test("each client's own Bank Connector: checked before it's stored, key sealed; 
     assert.ok((await withTenant("northbank", () => cb.disconnectBank(app!, "Nadia North"))).ok);
     assert.equal((await sql!`select count(*)::int as n from bank_connectors`)[0].n, 0);
 
-    // Connected for real (a stand-in bank server): Alexis's tools read North Bank's bank, and Orchestra's own records
+    // Connected for real (a stand-in bank server): Alexis's tools read North Bank's bank, and Orkestra's own records
     // for its payouts no longer need the simulated bank's tables.
     const stop = await northBankServer();
     try {

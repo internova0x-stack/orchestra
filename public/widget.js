@@ -4,7 +4,7 @@
  * Optional: data-customer-token="<token your server signed>" for a signed-in customer; data-country="Canada" (the
  * visitor's country if your site knows it: general answers follow that market until the customer is verified).
  * Page API: window.OrchestraChat.open(), .close(), .identify(token) (after the customer signs in).
- * The chat itself runs in a frame from Orchestra, which browsers show only on the widget's listed websites.
+ * The chat itself runs in a frame from Orkestra, which browsers show only on the widget's listed websites.
  */
 (function () {
   "use strict";

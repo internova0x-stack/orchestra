@@ -10,7 +10,7 @@ export const maxDuration = 60;
 
 /**
  * The email service (Postmark) posts each email forwarded from the bank's support address here. The secret in the
- * address is set by Orchestra when the channel is set up. Answered at once; Alexis's reply is worked out afterwards.
+ * address is set by Orkestra when the channel is set up. Answered at once; Alexis's reply is worked out afterwards.
  */
 async function handlePOST(req: Request, { params }: { params: Promise<{ secret: string }> }) {
   const { secret } = await params;

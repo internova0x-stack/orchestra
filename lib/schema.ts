@@ -252,7 +252,7 @@ create table if not exists ai_usage (
 create index if not exists ai_usage_created on ai_usage (created_at);
 alter table conversations add column if not exists origin text;
 alter table conversations add column if not exists proactive jsonb;
--- Listen mode (Nov 23): a helpdesk ticket or mailbox thread Orchestra listens to (lib/listen.ts).
+-- Listen mode (Nov 23): a helpdesk ticket or mailbox thread Orkestra listens to (lib/listen.ts).
 alter table conversations add column if not exists listen jsonb;
 create index if not exists conversations_listen on conversations ((listen->>'source'), (listen->>'external_id'));
 -- CRM connectors (Nov 23): settings per product (credentials are environment variables) and the sandbox's record of writes.
@@ -280,7 +280,7 @@ alter table crm_connectors add column if not exists secret_last4 text;
 alter table crm_connectors add column if not exists webhook_token text;
 alter table crm_connectors add column if not exists connected_by text;
 alter table crm_connectors add column if not exists connected_at timestamptz;
--- The email channel (Nov 23): the bank's support address forwarded to Orchestra (Postmark inbound), replies sent from
+-- The email channel (Nov 23): the bank's support address forwarded to Orkestra (Postmark inbound), replies sent from
 -- that address once its domain's DNS records are in place. One row. Practice mode (no Postmark keys) records instead.
 -- Website chat widget (Nov 25, lib/widget.ts): one per institution, kept by Reset demo.
 create table if not exists chat_widget (
@@ -719,7 +719,7 @@ create table if not exists conversation_reviews (
   reviewed_at timestamptz not null default now()
 );
 
--- The Orchestra API (Nov 23, step 2): keys for systems that call Orchestra, webhooks Orchestra sends,
+-- The Orkestra API (Nov 23, step 2): keys for systems that call Orkestra, webhooks Orkestra sends,
 -- and the events banks push in. Configuration (keys, endpoints) survives Reset demo.
 create table if not exists api_keys (
   id text primary key,
@@ -775,7 +775,7 @@ alter table rule_overrides drop constraint if exists rule_overrides_market_check
 -- The markets a rule applies in (Nov 30, RULE_MARKETS in lib/ruleSet.ts); null = every market.
 alter table rules add column if not exists markets text[];
 -- Clients on one platform (Tomi, Dec 1: "option A and option B as an enterprise feature"; docs/MULTI-TENANCY.md).
--- Step 1: the clients and a client tag on every record Orchestra keeps. Everything that exists today belongs to the
+-- Step 1: the clients and a client tag on every record Orkestra keeps. Everything that exists today belongs to the
 -- "demo" client; until later steps scope each query by client, behaviour is unchanged.
 create table if not exists tenants (
   id text primary key check (id ~ '^[a-z0-9][a-z0-9-]{1,39}$'),
@@ -928,7 +928,7 @@ create table if not exists bank_connectors (
   last_error text,
   last_error_at timestamptz
 );
--- Orchestra's own records no longer point at the simulated bank's tables (a real client's payouts, cards and customers
+-- Orkestra's own records no longer point at the simulated bank's tables (a real client's payouts, cards and customers
 -- live in its own systems). Reset demo still clears both together.
 do $$ declare r record; begin
   for r in select c.conrelid::regclass::text as t, c.conname from pg_constraint c
@@ -951,7 +951,7 @@ do $$ declare t text; begin
   end loop;
 end $$;
 -- Back office step 3, onboarding (Dec 1): the one-use first-admin invite (only its hash is kept) and the checklist items
--- the Orchestra team ticks by hand. Created before the wall below so it covers them from the first run.
+-- the Orkestra team ticks by hand. Created before the wall below so it covers them from the first run.
 create table if not exists client_invites (
   id bigserial primary key,
   tenant_id text not null references tenants(id) on delete cascade,
@@ -1025,7 +1025,7 @@ do $$ declare t record; begin
   end loop;
 exception when others then raise notice 'database wall not set up: %', sqlerrm;
 end $$;
--- The back office (Phase 2, docs/BACK-OFFICE.md), step 1: the Orchestra team's own accounts, sessions, sign-in attempts and
+-- The back office (Phase 2, docs/BACK-OFFICE.md), step 1: the Orkestra team's own accounts, sessions, sign-in attempts and
 -- the access log. They belong to no client, and the role the banks' requests run as can't read them at all.
 -- Back office step 2 (Dec 1): pausing a client keeps what it was paused from, when, by whom and why.
 alter table tenants add column if not exists paused_from text;
