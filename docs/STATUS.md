@@ -12,7 +12,7 @@ Where the 2-day demo stands against `docs/BUILD-PLAN.md`. Update this file when 
 | 6 | The Rules screen (S6) | Built |
 | 7 | Verification, fees and the bank-details refusal (tests 10, 12, S2) | Built |
 | 8 | Full test run and polish | Built. Full run with the real model (Nov 30 to Dec 1): after the S1 fix, all 12 conversations and all 6 safety tests pass on both runs (see the end of this file); the Tone and Screen checks weren't part of the run |
-| - | Putting it online (Vercel) | Live at https://orchestra-plum.vercel.app (Nov 23); database connected. Vercel holds `DATABASE_URL`, `DATABASE_PASSWORD` (the password alone, which overrides the one inside the string) and `ANTHROPIC_API_KEY`, each for Production and Preview |
+| - | Putting it online (Vercel) | Live at https://orchestra-plum.vercel.app (Nov 23), and at https://console.orkestra.africa (Dec 3, `ORCHESTRA_PUBLIC_URL`); the landing page (`landing/`, a second Vercel project) at https://www.orkestra.africa; database connected. Vercel holds `DATABASE_URL`, `DATABASE_PASSWORD` (the password alone, which overrides the one inside the string) and `ANTHROPIC_API_KEY`, each for Production and Preview |
 
 ## After step 8 (Nov 23)
 
