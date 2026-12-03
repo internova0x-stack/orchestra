@@ -204,6 +204,7 @@ test("dedicated clients in the back office: figures, issues and checklist from t
     assert.ok((await cl.editClient(sql!, owner, T, { hostingFee: "£500" })).ok);
     const bill = (await bb.billingOverview(sql!, owner)).bills.find((b) => b.id === T)!;
     assert.deepEqual([bill.currency, bill.hostingFee, bill.invoice.total, bill.conversations, bill.noReport], ["£", 500, 1500.4, 9, false]);
+    assert.equal(bill.invoice.conversationCharge, 0.4, "a copy not yet updated: its resolved and handed-off charges read as one");
     const other = (await bb.billingOverview(sql!, owner, "2020-01")).bills.find((b) => b.id === T)!;
     assert.deepEqual([other.noReport, other.invoice.total], [true, 500], "a month with no report: the hosting charge only");
 

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Sql } from "./db.ts";
 import { SCHEMA, TABLES_TO_WIPE } from "./schema.ts";
-import { RETIRED_RULES, RULE_MARKETS, RULE_SET, SEED_OVERRIDES } from "./ruleSet.ts";
+import { BILLING_INCLUDED_NAME, RETIRED_RULES, RULE_MARKETS, RULE_SET, SEED_OVERRIDES } from "./ruleSet.ts";
 import { fromLocal, lastWeekday, local, subtractBusinessDays } from "./time.ts";
 import { acrossClients } from "./tenant.ts";
 import { copyMode, type CopySettings } from "./copy.ts";
@@ -371,6 +371,8 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
             added.push(...ins);
           }
           await tx`delete from rules where id = any(${RETIRED_RULES})`;
+          // Handovers count against the included conversations too (Dec 3): the rule's name says so.
+          await tx`update rules set name = ${BILLING_INCLUDED_NAME} where id = 'billing_included' and name <> ${BILLING_INCLUDED_NAME}`;
           await setRuleMarkets(tx);
           // A new rule's market values come with it; a market value someone removed stays removed.
           for (const a of added) {

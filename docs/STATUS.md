@@ -12,7 +12,7 @@ Where the 2-day demo stands against `docs/BUILD-PLAN.md`. Update this file when 
 | 6 | The Rules screen (S6) | Built |
 | 7 | Verification, fees and the bank-details refusal (tests 10, 12, S2) | Built |
 | 8 | Full test run and polish | Built. Full run with the real model (Nov 30 to Dec 1): after the S1 fix, all 12 conversations and all 6 safety tests pass on both runs (see the end of this file); the Tone and Screen checks weren't part of the run |
-| - | Putting it online (Vercel) | Live at https://orchestra-plum.vercel.app (Nov 23); database connected. Vercel holds `DATABASE_URL`, `DATABASE_PASSWORD` (the password alone, which overrides the one inside the string) and `ANTHROPIC_API_KEY`, each for Production and Preview |
+| - | Putting it online (Vercel) | Live at https://orchestra-plum.vercel.app (Nov 23), and at https://console.orkestra.africa (Dec 3, `ORCHESTRA_PUBLIC_URL`); the landing page (`landing/`, a second Vercel project) at https://www.orkestra.africa; database connected. Vercel holds `DATABASE_URL`, `DATABASE_PASSWORD` (the password alone, which overrides the one inside the string) and `ANTHROPIC_API_KEY`, each for Production and Preview |
 
 ## After step 8 (Nov 23)
 
@@ -238,9 +238,9 @@ replies there and it reaches the customer through Orchestra, as if typed in the 
 over in their name, masked, logged, `message.created`); `hand_back: true` returns it to Alexis; refused while someone
 else handles it in the console.
 
-Plan and usage (`lib/billing.ts`, `/billing`): platform fee plus usage. A monthly fee with resolved conversations
-included, then a price per conversation Alexis resolves and a lower one per handoff (Rules screen, "Billing", sample
-values: $1,500, 500 included, $0.80, $0.20). AI usage is recorded on every model call (`ai_usage`: Alexis, staff
+Plan and usage (`lib/billing.ts`, `/billing`): platform fee plus usage. A monthly fee with conversations
+included, resolved by Alexis or handed to the team counted the same (Dec 3), then one price per conversation beyond
+them (Rules screen, "Billing", sample values: $1,500, 500 included, $0.80). AI usage is recorded on every model call (`ai_usage`: Alexis, staff
 mode, drafts, translations, policy uploads) and priced with sample per-token prices; the page shows the bill, the
 staff cost saved against it, AI usage and cost per conversation, and (folded) Orchestra's margin. "The institution
 pays its AI provider directly" moves the AI cost off Orchestra's side. Three new tests.

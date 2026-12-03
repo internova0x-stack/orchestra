@@ -1,0 +1,6 @@
+{
+  "cleanUrls": true,
+  "redirects": [
+    { "source": "/(.*)", "has": [{ "type": "host", "value": "orkestra.africa" }], "destination": "https://www.orkestra.africa/$1", "permanent": true }
+  ]
+}

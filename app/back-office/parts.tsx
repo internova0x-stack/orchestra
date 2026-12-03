@@ -668,7 +668,7 @@ export function Issues() {
 
 interface Bill {
   id: string; name: string; status: string; currency: string; conversations: number; resolvedByAlexis: number; handedOff: number; listened: number;
-  invoice: { platformFee: number; resolvedCharge: number; handoffCharge: number; listenCharge: number; total: number };
+  invoice: { platformFee: number; conversationCharge: number; listenCharge: number; total: number };
   aiCost: number; aiCalls: number; aiPaidBy: "orchestra" | "client"; margin: number; marginPct: number | null;
   hostingFee: number; reportAt: string | null; noReport?: boolean;
 }
@@ -708,7 +708,7 @@ export function BillingSection() {
               <tr key={b.id}>
                 <td>{b.name}{b.hostingFee ? <span className="label"> · hosting {money(b.currency, b.hostingFee)}</span> : null}{b.noReport ? <span className="label"> · no report for this month</span> : null}</td><td>{b.conversations}</td><td>{b.resolvedByAlexis}</td><td>{b.handedOff}</td>
                 <td>{money(b.currency, b.invoice.platformFee)}</td>
-                <td>{money(b.currency, b.invoice.resolvedCharge + b.invoice.handoffCharge + b.invoice.listenCharge)}</td>
+                <td>{money(b.currency, b.invoice.conversationCharge + b.invoice.listenCharge)}</td>
                 <td><b>{money(b.currency, b.invoice.total)}</b></td>
                 <td>{money(b.currency, b.aiCost)}{b.aiPaidBy === "client" ? <span className="label"> (they pay)</span> : null}</td>
                 <td>{money(b.currency, b.margin)}{b.marginPct !== null ? <span className="label"> ({b.marginPct}%)</span> : null}</td>

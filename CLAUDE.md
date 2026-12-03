@@ -66,6 +66,8 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   proposals that always wait for approval (each with its upload, page and quote; `isBig` flags a number doubled
   or halved, a 0 or a switch flipped; a document giving two values is a conflict, `proposeConflict`, settled by
   `resolveConflict`); Select all is `decideMany` (`POST /api/rules/changes`), which never decides big changes or conflicts.
+- Addresses (Tomi, Dec 3): the console at console.orkestra.africa; the landing page, Terms and Privacy in `landing/` (static HTML, its own
+  Vercel project with Root Directory `landing`) at www.orkestra.africa, the bare domain redirecting to www (`landing/vercel.json`).
 - Whole-site password: `proxy.ts` + `SITE_PASSWORD` (off when unset). Dashboard: `/dashboard`, `lib/dashboard.ts`.
 - Sign-in and roles: `lib/auth.ts` (roles, `PERMISSIONS`, `requirePermission(sql, req, perm)` in every console route,
   sessions in `staff_sessions`, `login_attempts`); `/signin`, `/account`, `/team`; `/api/staff/users` is "who am I".

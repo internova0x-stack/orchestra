@@ -113,7 +113,7 @@ export default function DevelopersPage() {
             when <span className="ref">BANK_API_KEY</span> is set. With the key, for example:
           </p>
           <pre className="dev-code">{`curl -H "Authorization: Bearer $BANK_API_KEY" \\
-  "https://orchestra-plum.vercel.app/api/bank/v1/holders/brightline/transfers?recipient=Lumen"`}</pre>
+  "https://console.orkestra.africa/api/bank/v1/holders/brightline/transfers?recipient=Lumen"`}</pre>
           <p className="label">
             Pointing <span className="ref">BANK_API_URL</span> at <span className="ref">https://&lt;this site&gt;/api/bank/v1</span> runs the whole demo through the
             contract over HTTPS, the same path a real bank would use.
@@ -151,7 +151,7 @@ export default function DevelopersPage() {
             secret. A CRM opens a ticket on <span className="ref">case.created</span> and updates it on <span className="ref">case.updated</span>; a channel
             delivers <span className="ref">message.created</span> to the customer.
           </p>
-          <pre className="dev-code">{`curl -X POST https://orchestra-plum.vercel.app/api/v1/conversations \\
+          <pre className="dev-code">{`curl -X POST https://console.orkestra.africa/api/v1/conversations \\
   -H "Authorization: Bearer $SUPPORT_API_KEY" -H "Content-Type: application/json" \\
   -d '{"channel":"whatsapp","verified_user_id":"ada"}'`}</pre>
         </div>

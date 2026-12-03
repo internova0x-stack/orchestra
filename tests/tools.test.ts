@@ -1875,8 +1875,8 @@ test("billing: platform fee plus usage, from the month's conversations and the p
   const b = await billing(sql!, null, now);
   const { usage, plan, invoice } = b;
   assert.equal(plan.platformFee, 1500);
-  assert.equal(usage.billableResolved, Math.max(0, usage.resolvedByAlexis - plan.included));
-  assert.equal(invoice.total, Math.round((1500 + usage.billableResolved * 0.8 + usage.handedOff * 0.2 + usage.listened * 0.1) * 100) / 100);
+  assert.equal(usage.billable, Math.max(0, usage.resolvedByAlexis + usage.handedOff - plan.included), "handovers count against those included too");
+  assert.equal(invoice.total, Math.round((1500 + usage.billable * 0.8 + usage.listened * 0.1) * 100) / 100);
   assert.ok(b.ai.inputTokens >= 1_000_000 && b.ai.cost >= 4.5, "1M input at $3 and 100k output at $15 is $4.50");
   assert.equal(b.orchestra.aiCost, b.ai.cost, "Orkestra's AI account by default");
   await sql!`update rules set value = 'on' where id = 'billing_bank_pays_ai'`;
@@ -1884,7 +1884,8 @@ test("billing: platform fee plus usage, from the month's conversations and the p
   await sql!`update rules set value = 'off' where id = 'billing_bank_pays_ai'`;
   await sql!`update rules set value = '0' where id = 'billing_included'`;
   const b2 = await billing(sql!, null, now);
-  assert.equal(b2.usage.billableResolved, b2.usage.resolvedByAlexis, "nothing included: every resolved conversation is charged");
+  assert.equal(b2.usage.billable, b2.usage.resolvedByAlexis + b2.usage.handedOff, "nothing included: every resolved or handed-off conversation is charged");
+  assert.equal(b2.invoice.conversationCharge, Math.round(b2.usage.billable * 0.8 * 100) / 100, "one price, whichever way it ended");
   await sql!`update rules set value = '500' where id = 'billing_included'`;
 });
 

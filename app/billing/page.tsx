@@ -64,9 +64,8 @@ export default function BillingPage() {
           <div className="table-wrap">
             <table className="dash-table">
               <tbody>
-                <tr><th scope="row">Platform fee</th><td className="label">Console, Rules, routing, drafted replies, APIs; {b.plan.included.toLocaleString("en-GB")} resolved conversations included</td><td>{fmt(b.invoice.platformFee, c)}</td></tr>
-                <tr><th scope="row">Resolved by Alexis</th><td className="label">{b.usage.resolvedByAlexis} in all, {b.usage.billableResolved} beyond those included, at {fmt(b.plan.perResolved, c)}</td><td>{fmt(b.invoice.resolvedCharge, c)}</td></tr>
-                <tr><th scope="row">Handed to the team</th><td className="label">{b.usage.handedOff} at {fmt(b.plan.perHandoff, c)} (summary and routing)</td><td>{fmt(b.invoice.handoffCharge, c)}</td></tr>
+                <tr><th scope="row">Platform fee</th><td className="label">Console, Rules, routing, drafted replies, APIs; {b.plan.included.toLocaleString("en-GB")} conversations included, resolved or handed to the team</td><td>{fmt(b.invoice.platformFee, c)}</td></tr>
+                <tr><th scope="row">Conversations</th><td className="label">{b.usage.resolvedByAlexis + b.usage.handedOff} in all ({b.usage.resolvedByAlexis} resolved by Alexis, {b.usage.handedOff} handed to the team), {b.usage.billable} beyond those included, at {fmt(b.plan.perConversation, c)}</td><td>{fmt(b.invoice.conversationCharge, c)}</td></tr>
                 <tr><th scope="row">Helpdesk tickets analysed</th><td className="label">{b.usage.listened} in listen mode at {fmt(b.plan.perListened, c)}</td><td>{fmt(b.invoice.listenCharge, c)}</td></tr>
                 <tr><th scope="row">Total</th><td className="label">{b.usage.other ? `${b.usage.other} other conversations (open, or answered with nothing to resolve) aren't charged` : ""}</td><td><b>{fmt(b.invoice.total, c)}</b></td></tr>
               </tbody>

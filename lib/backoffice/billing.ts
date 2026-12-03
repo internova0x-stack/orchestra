@@ -34,6 +34,7 @@ export async function billingOverview(sql: Sql, by: OpsUser, month?: string | nu
     });
   }
   const r2 = (n: number) => Math.round(n * 100) / 100;
+
   const totals = [...new Set(bills.map((b) => b.currency))].map((currency) => {
     const of = bills.filter((b) => b.currency === currency);
     const revenue = r2(of.reduce((n, b) => n + b.invoice.total, 0));
@@ -46,13 +47,24 @@ export async function billingOverview(sql: Sql, by: OpsUser, month?: string | nu
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+/** A copy's reported invoice; a copy not yet updated reports resolved and handed-off charges apart (before Dec 3). */
+type ReportedInvoice = Partial<Billing["invoice"]> & { total: number; resolvedCharge?: number; handoffCharge?: number };
+export function currentInvoice(i: ReportedInvoice): Billing["invoice"] {
+  return {
+    platformFee: i.platformFee ?? 0,
+    conversationCharge: i.conversationCharge ?? r2((i.resolvedCharge ?? 0) + (i.handoffCharge ?? 0)),
+    listenCharge: i.listenCharge ?? 0,
+    total: i.total,
+  };
+}
+
 /** A dedicated client's month: its copy's reported bill (when the report is for that month) plus its hosting charge. */
 async function dedicatedBill(sql: Sql, c: { id: string; name: string; status: string; hosting_fee: number | null }, month: string): Promise<ClientBill> {
   const l = await latestReport(sql, c.id);
-  const b = l.report?.billing as { month?: string; currency?: string; usage?: Billing["usage"]; invoice?: Billing["invoice"]; ai?: { calls: number; cost: number }; plan?: { bankPaysAi: boolean } } | undefined;
+  const b = l.report?.billing as { month?: string; currency?: string; usage?: Billing["usage"]; invoice?: ReportedInvoice; ai?: { calls: number; cost: number }; plan?: { bankPaysAi: boolean } } | undefined;
   const fee = c.hosting_fee ?? 0;
   const has = Boolean(b && b.month === month && b.invoice);
-  const invoice = has ? { ...b!.invoice!, total: r2(b!.invoice!.total + fee) } : { platformFee: 0, resolvedCharge: 0, handoffCharge: 0, listenCharge: 0, total: r2(fee) };
+  const invoice: Billing["invoice"] = has ? { ...currentInvoice(b!.invoice!), total: r2(b!.invoice!.total + fee) } : { platformFee: 0, conversationCharge: 0, listenCharge: 0, total: r2(fee) };
   const aiPaidBy = b?.plan?.bankPaysAi ? "client" as const : "orchestra" as const;
   const aiCost = has ? b!.ai?.cost ?? 0 : 0;
   const margin = r2(invoice.total - (aiPaidBy === "orchestra" ? aiCost : 0));
