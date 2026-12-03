@@ -238,9 +238,9 @@ replies there and it reaches the customer through Orchestra, as if typed in the 
 over in their name, masked, logged, `message.created`); `hand_back: true` returns it to Alexis; refused while someone
 else handles it in the console.
 
-Plan and usage (`lib/billing.ts`, `/billing`): platform fee plus usage. A monthly fee with resolved conversations
-included, then a price per conversation Alexis resolves and a lower one per handoff (Rules screen, "Billing", sample
-values: $1,500, 500 included, $0.80, $0.20). AI usage is recorded on every model call (`ai_usage`: Alexis, staff
+Plan and usage (`lib/billing.ts`, `/billing`): platform fee plus usage. A monthly fee with conversations
+included, resolved by Alexis or handed to the team counted the same (Dec 3), then one price per conversation beyond
+them (Rules screen, "Billing", sample values: $1,500, 500 included, $0.80). AI usage is recorded on every model call (`ai_usage`: Alexis, staff
 mode, drafts, translations, policy uploads) and priced with sample per-token prices; the page shows the bill, the
 staff cost saved against it, AI usage and cost per conversation, and (folded) Orchestra's margin. "The institution
 pays its AI provider directly" moves the AI cost off Orchestra's side. Three new tests.

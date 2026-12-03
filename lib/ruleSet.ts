@@ -22,6 +22,8 @@ const DOCS = {
   product: "https://www.nuvion.co/products/payout",
 };
 
+export const BILLING_INCLUDED_NAME = "Conversations included each month (resolved by Alexis or handed to the team)";
+
 const a = (
   id: string,
   category: string,
@@ -319,9 +321,8 @@ export const RULE_SET: RuleSeed[] = [
   // Billing (Nov 23, Tomi: "platform fee plus usage"; lib/billing.ts). Sample plan values to agree with each
   // institution. AI prices are samples too: set them from the model provider's price list.
   l("billing_platform_fee", "Billing", "Monthly platform fee", "1500", "$"),
-  l("billing_included", "Billing", "Conversations resolved by Alexis included each month", "500", "conversations"),
-  l("billing_price_resolved", "Billing", "Price per conversation resolved by Alexis, beyond those included", "0.80", "$"),
-  l("billing_price_handoff", "Billing", "Price per conversation handed to the team (summary and routing)", "0.20", "$"),
+  l("billing_included", "Billing", BILLING_INCLUDED_NAME, "500", "conversations"),
+  l("billing_price_conversation", "Billing", "Price per conversation beyond those included", "0.80", "$"),
   l("billing_price_listened", "Billing", "Price per helpdesk ticket analysed in listen mode", "0.10", "$"),
   l("billing_bank_pays_ai", "Billing", "The institution pays its AI provider directly (off: Orkestra's AI account)", "off"),
   l("ai_price_input", "Billing", "AI price per million input tokens (sample)", "3", "$"),
@@ -416,7 +417,8 @@ export const RULE_MARKETS: Record<string, Market[]> = {
 };
 
 /** Rules that were replaced (Nov 27: nip_pending became transfer_pending): removed from a database that has them. */
-export const RETIRED_RULES = ["nip_pending"];
+// billing_price_resolved and billing_price_handoff (Dec 3): one price per conversation, billing_price_conversation.
+export const RETIRED_RULES = ["nip_pending", "billing_price_resolved", "billing_price_handoff"];
 
 /** The Guardrails' fixed rules: shown locked on the Rules screen, enforced in code, never editable. */
 export const FIXED_RULES = [
