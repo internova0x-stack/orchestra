@@ -1,6 +1,6 @@
 // What Alexis can see (Tomi, Nov 27: banks won't expose data protected by regulation). One switch per kind of data on
 // the Rules screen ("What Alexis can see"); a switch that's off refuses every tool that reads or acts on that data,
-// before the bank is asked for anything, so nothing of it reaches Orchestra or the AI. The team's own actions
+// before the bank is asked for anything, so nothing of it reaches Orkestra or the AI. The team's own actions
 // (staff actions) aren't limited by these switches.
 
 export interface DataKind { rule: string; label: string; tools: string[] }

@@ -1,20 +1,20 @@
 openapi: 3.1.0
 info:
-  title: Orchestra Bank Connector API
+  title: Orkestra Bank Connector API
   version: "1.0.0"
-  summary: The contract a bank implements so Orchestra's AI support agent can read its records and request actions.
+  summary: The contract a bank implements so Orkestra's AI support agent can read its records and request actions.
   description: |
-    A bank (or its middleware) implements these endpoints once. Orchestra calls them over HTTPS to answer
+    A bank (or its middleware) implements these endpoints once. Orkestra calls them over HTTPS to answer
     customers: it never stores the bank's records, only what each conversation needed, in its audit log.
 
     **Rules of the contract**
-    - Every record belongs to an account holder (a business or a personal account). Orchestra always passes the
+    - Every record belongs to an account holder (a business or a personal account). Orkestra always passes the
       verified customer's holder id and the bank returns only that holder's records.
     - Amounts are decimal strings in the currency's major unit ("4200.00"); currencies are ISO 4217 codes.
     - Times are ISO 8601 with a time zone.
     - A review hold comes back as a flag only (`review_hold: true`, or a restriction of type `review_hold`).
-      The bank never sends Orchestra the reason, so the agent can't reveal it.
-    - Full account numbers may be returned; Orchestra masks them to the last 4 digits before the AI sees them.
+      The bank never sends Orkestra the reason, so the agent can't reveal it.
+    - Full account numbers may be returned; Orkestra masks them to the last 4 digits before the AI sees them.
     - Actions carry an `Idempotency-Key` header. The same key twice must return the first result, never act twice.
     - A record that doesn't exist, or doesn't belong to the holder, is a 404. One exception: looking up a payment by
       id says `elsewhere: true` when the id is another holder's, with nothing else about it, so the agent can hand it
@@ -30,16 +30,16 @@ info:
     company, checkout payments (Pay with Transfer, virtual accounts, cards), their status on the payment network (Faster Payments, SEPA, ACH, Interac, NIBSS and others), merchant notifications
     and refunds. Checkout payments are found by the payment itself, not by a holder: the payer usually holds no account.
 
-    Orchestra keeps its own records of the cases it opens (disputes, reversal requests, deferral requests, fee
+    Orkestra keeps its own records of the cases it opens (disputes, reversal requests, deferral requests, fee
     waivers, recalls, handoffs) and its audit log; the bank only answers for its ledger.
 
     The reference implementation, backed by the prototype's simulated bank, is served at
-    `/api/bank/v1` on the Orchestra prototype. All data there is invented.
+    `/api/bank/v1` on the Orkestra prototype. All data there is invented.
 servers:
   - url: https://bank.example/orchestra/v1
     description: Your implementation (example address)
   - url: /api/bank/v1
-    description: The Orchestra prototype's reference implementation (simulated bank)
+    description: The Orkestra prototype's reference implementation (simulated bank)
 security:
   - bearer: []
 tags:
@@ -86,7 +86,7 @@ paths:
     get:
       tags: [Identity]
       summary: Find the customer by the phone or email on file
-      description: "Listen mode: matches a helpdesk ticket or email to a customer. A match is not identity verification: Orchestra uses it only to look things up for the team, never to act or to tell the sender anything."
+      description: "Listen mode: matches a helpdesk ticket or email to a customer. A match is not identity verification: Orkestra uses it only to look things up for the team, never to act or to tell the sender anything."
       operationId: findUserByContact
       parameters:
         - { name: email, in: query, schema: { type: string } }
@@ -143,7 +143,7 @@ paths:
       summary: Search payments sent to the holder
       description: |
         The holder's credited payments, plus unallocated payments (arrived with a reference that matches no account,
-        `holder_id: null`). Orchestra only shows an unallocated payment to a customer on an exact amount plus the payer
+        `holder_id: null`). Orkestra only shows an unallocated payment to a customer on an exact amount plus the payer
         or the date, and hands it to staff to credit.
       operationId: searchIncomingPayments
       parameters:
@@ -239,10 +239,10 @@ paths:
       tags: [Actions]
       summary: Request a recall of a payout
       description: |
-        Ask the receiving bank to return a payout sent in error. Orchestra only calls this after its own checks: the
+        Ask the receiving bank to return a payout sent in error. Orkestra only calls this after its own checks: the
         customer's identity and role, the payout belongs to them, no review hold, the per-customer limit, the cap,
         and the customer's explicit yes. A recall above the cap is sent only after a supervisor approves it
-        (`approved_by`). The `Idempotency-Key` is Orchestra's reference: the same key twice returns the first result.
+        (`approved_by`). The `Idempotency-Key` is Orkestra's reference: the same key twice returns the first result.
       operationId: requestRecall
       parameters:
         - $ref: "#/components/parameters/holderId"
@@ -266,7 +266,7 @@ paths:
     get:
       tags: [Identity]
       summary: The phone, email and sign-in lock on file
-      description: Orchestra sends one-time codes and reset links only to these, and masks them before the AI sees them.
+      description: Orkestra sends one-time codes and reset links only to these, and masks them before the AI sees them.
       operationId: getContact
       parameters:
         - { name: userId, in: path, required: true, schema: { type: string } }
@@ -305,7 +305,7 @@ paths:
     get:
       tags: [Cards]
       summary: The holder's cards
-      description: Newest first, replaced cards included (Orchestra skips them).
+      description: Newest first, replaced cards included (Orkestra skips them).
       operationId: listCards
       parameters:
         - $ref: "#/components/parameters/holderId"
@@ -373,7 +373,7 @@ paths:
     post:
       tags: [Cards, Actions]
       summary: Unfreeze a card the customer froze
-      description: "A freeze the bank placed is refused (accepted: false, status frozen_by_bank). Sent after Orchestra's checks: the institution's switch, the one-time code if it requires one, no open 'not mine' dispute on the card if it blocks those, and the customer's yes."
+      description: "A freeze the bank placed is refused (accepted: false, status frozen_by_bank). Sent after Orkestra's checks: the institution's switch, the one-time code if it requires one, no open 'not mine' dispute on the card if it blocks those, and the customer's yes."
       operationId: unfreezeCard
       parameters:
         - $ref: "#/components/parameters/holderId"
@@ -397,7 +397,7 @@ paths:
     post:
       tags: [Cards, Actions]
       summary: Change a card's settings
-      description: "Only the settings given change: online, international and contactless payments on or off, and the daily limit. Orchestra checks the institution's rules first (which changes need the one-time code, the highest limit it may set) and the customer's yes. Refused on a card the bank froze."
+      description: "Only the settings given change: online, international and contactless payments on or off, and the daily limit. Orkestra checks the institution's rules first (which changes need the one-time code, the highest limit it may set) and the customer's yes. Refused on a card the bank froze."
       operationId: updateCardSettings
       parameters:
         - $ref: "#/components/parameters/holderId"
@@ -498,7 +498,7 @@ paths:
     get:
       tags: [Payments]
       summary: A payment's timeline, stage by stage
-      description: "Authorisation, capture, settlement and payout, each with its status, time and the party that reported it, in time order. Report what each party said, conflicts included: Orchestra spots them and doesn't guess."
+      description: "Authorisation, capture, settlement and payout, each with its status, time and the party that reported it, in time order. Report what each party said, conflicts included: Orkestra spots them and doesn't guess."
       operationId: getPaymentEvents
       parameters:
         - $ref: "#/components/parameters/holderId"
@@ -599,7 +599,7 @@ paths:
     post:
       tags: [Bills and USSD, Actions]
       summary: Refund a bill payment that failed at the provider
-      description: Only for `failed_at_provider`; anything else is refused. The bank stores Orchestra's `reference` as the refund reference. Sent after Orchestra's checks (stronger identity, the cap, the customer's yes).
+      description: Only for `failed_at_provider`; anything else is refused. The bank stores Orkestra's `reference` as the refund reference. Sent after Orkestra's checks (stronger identity, the cap, the customer's yes).
       operationId: refundBillPayment
       parameters:
         - $ref: "#/components/parameters/holderId"
@@ -644,7 +644,7 @@ paths:
     post:
       tags: [Account, Actions]
       summary: Refund a fee (goodwill waiver)
-      description: Orchestra calls this only after checking the fee is waivable, under the cap and within the customer's yearly waiver, and the customer said yes.
+      description: Orkestra calls this only after checking the fee is waivable, under the cap and within the customer's yearly waiver, and the customer said yes.
       operationId: refundFee
       parameters:
         - $ref: "#/components/parameters/holderId"
@@ -668,7 +668,7 @@ paths:
     get:
       tags: [Checkout payments]
       summary: Checkout payments of an amount on a day
-      description: "For a payment company: payments people made to merchants by Pay with Transfer, a dedicated virtual account or a card, whose expected or received amount equals `amount`, created within a day of `on`. The payer usually holds no account, so these are found by the payment itself. Orchestra matches the payer's evidence (the checkout email, or a card or sending account's last 4) in its own code and shows the payer only the one payment that matched."
+      description: "For a payment company: payments people made to merchants by Pay with Transfer, a dedicated virtual account or a card, whose expected or received amount equals `amount`, created within a day of `on`. The payer usually holds no account, so these are found by the payment itself. Orkestra matches the payer's evidence (the checkout email, or a card or sending account's last 4) in its own code and shows the payer only the one payment that matched."
       operationId: findCheckoutPayments
       parameters:
         - { name: amount, in: query, required: true, schema: { type: number }, example: 45000 }
@@ -763,7 +763,7 @@ paths:
     get:
       tags: [Checkout payments]
       summary: A bank transfer's status on its payment network, by the reference on the payer's receipt
-      description: "The bank or payment company checks the transfer on its own payment network (for example Faster Payments, SEPA, ACH, Fedwire, RTP, FedNow, Interac, Aani, NIBSS or SWIFT) through its own connection or partner bank, and returns the result. Orchestra never connects to a payment network. The reference is whatever that network uses: a UETR, an end-to-end ID, an ACH trace number, an Interac reference number, a NIBSS session ID. Unknown references answer `status: not_found`."
+      description: "The bank or payment company checks the transfer on its own payment network (for example Faster Payments, SEPA, ACH, Fedwire, RTP, FedNow, Interac, Aani, NIBSS or SWIFT) through its own connection or partner bank, and returns the result. Orkestra never connects to a payment network. The reference is whatever that network uses: a UETR, an end-to-end ID, an ACH trace number, an Interac reference number, a NIBSS session ID. Unknown references answer `status: not_found`."
       operationId: getTransferStatus
       parameters:
         - { name: reference, in: path, required: true, schema: { type: string }, example: "E2E-NLH-20261126-4471" }
@@ -779,7 +779,7 @@ components:
     bearer:
       type: http
       scheme: bearer
-      description: An API key Orchestra sends on every call (BANK_API_KEY in Orchestra's settings).
+      description: An API key Orkestra sends on every call (BANK_API_KEY in Orkestra's settings).
   parameters:
     holderId:
       name: holderId
@@ -825,7 +825,7 @@ components:
         id: { type: string, example: "PO-88190" }
         holder_id: { type: string }
         recipient_name: { type: string }
-        recipient_account_last4: { type: string, description: "Only the last 4 digits; never send Orchestra a full account number" }
+        recipient_account_last4: { type: string, description: "Only the last 4 digits; never send Orkestra a full account number" }
         recipient_bank: { type: [string, "null"] }
         recipient_country: { type: [string, "null"] }
         amount: { $ref: "#/components/schemas/Money" }
@@ -908,7 +908,7 @@ components:
         transfer_id: { type: string }
         amount: { $ref: "#/components/schemas/Money" }
         currency: { type: string }
-        reference: { type: string, description: "Orchestra's reference for the request" }
+        reference: { type: string, description: "Orkestra's reference for the request" }
         requested_by: { type: string, description: "The user id of the customer who asked" }
         approved_by: { type: [string, "null"], description: "The supervisor who approved a recall above the cap" }
     RecallResult:
@@ -960,7 +960,7 @@ components:
             arn: { type: [string, "null"] }
             started_at: { type: string, format: date-time }
             completed_at: { type: [string, "null"], format: date-time }
-            started_by: { type: string, description: "The payment company's automatic rule, or Orchestra's reference" }
+            started_by: { type: string, description: "The payment company's automatic rule, or Orkestra's reference" }
         review_hold: { type: boolean }
     InterbankStatus:
       type: object
@@ -976,7 +976,7 @@ components:
       type: object
       required: [reference, requested_by]
       properties:
-        reference: { type: string, description: "Orchestra's reference for the action" }
+        reference: { type: string, description: "Orkestra's reference for the action" }
         requested_by: { type: string }
         reason: { type: [string, "null"] }
     ActionResult:
@@ -1002,11 +1002,11 @@ components:
         status: { type: string, enum: [active, frozen, replaced, expired] }
         currency: { type: string }
         daily_limit: { oneOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }] }
-        delivery_address: { type: [string, "null"], description: "Orchestra shortens it before the AI sees it" }
+        delivery_address: { type: [string, "null"], description: "Orkestra shortens it before the AI sees it" }
         online_payments: { type: boolean }
         international_payments: { type: boolean }
         contactless: { type: boolean }
-        frozen_by: { type: [string, "null"], enum: [customer, bank, null], description: "A freeze the bank placed is never lifted through Orchestra" }
+        frozen_by: { type: [string, "null"], enum: [customer, bank, null], description: "A freeze the bank placed is never lifted through Orkestra" }
         created_at: { type: string, format: date-time }
     CardTransaction:
       type: object

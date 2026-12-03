@@ -1,5 +1,5 @@
-// The API page: how banks and other systems connect to Orchestra, and the keys and webhooks for the
-// Orchestra API. The machine-readable contracts are the OpenAPI files in /public/openapi.
+// The API page: how banks and other systems connect to Orkestra, and the keys and webhooks for the
+// Orkestra API. The machine-readable contracts are the OpenAPI files in /public/openapi.
 import Integrations from "./Integrations";
 
 const ORCHESTRA_ENDPOINTS: [string, string, string][] = [
@@ -28,7 +28,7 @@ const BANK_ENDPOINTS: [string, string, string][] = [
   ["GET", "/holders/{holderId}/balances", "Balances, one per currency"],
   ["GET", "/holders/{holderId}/fees", "Fees charged and currency conversions"],
   ["GET", "/holders/{holderId}/restrictions", "Restrictions; a review hold is a flag with no reason"],
-  ["POST", "/holders/{holderId}/recalls", "Request a recall (with an Idempotency-Key), after Orchestra's checks and the customer's yes"],
+  ["POST", "/holders/{holderId}/recalls", "Request a recall (with an Idempotency-Key), after Orkestra's checks and the customer's yes"],
   ["GET", "/users?email=&phone=", "Find the customer by the phone or email on file (listen mode matches tickets; a match is not verification)"],
   ["GET", "/users/{userId}/contact", "The phone and email on file (codes and reset links go only there) and any sign-in lock"],
   ["POST", "/users/{userId}/unlock", "Unlock online access after failed sign-ins; a lock the bank placed is refused"],
@@ -47,16 +47,16 @@ const BANK_ENDPOINTS: [string, string, string][] = [
   ["GET", "/holders/{holderId}/bill-payments", "Airtime, data and bill payments with the provider's delivery status"],
   ["POST", "/holders/{holderId}/bill-payments/{billPaymentId}/refund", "Refund a bill payment that failed at the provider"],
   ["GET", "/holders/{holderId}/ussd-sessions", "USSD sessions and agent-banking transactions"],
-  ["POST", "/holders/{holderId}/fees/{feeId}/refund", "Refund a fee as a goodwill waiver, after Orchestra's checks"],
+  ["POST", "/holders/{holderId}/fees/{feeId}/refund", "Refund a fee as a goodwill waiver, after Orkestra's checks"],
 ];
 
 const RULES = [
-  "Every record belongs to an account holder; Orchestra passes the verified customer's holder id and the bank returns only theirs (anything else is a 404).",
+  "Every record belongs to an account holder; Orkestra passes the verified customer's holder id and the bank returns only theirs (anything else is a 404).",
   "One exception: a payment looked up by id that is another holder's comes back as elsewhere: true with nothing else, so Alexis hands it to a person.",
   "An action the bank won't take answers accepted: false with a status saying why; Alexis then hands the case to a person.",
   "Amounts are decimal strings in the currency's major unit (\"4200.00\"); currencies are ISO 4217; times are ISO 8601.",
   "A review hold is a flag only. The bank never sends the reason, so Alexis can't reveal it.",
-  "Full account numbers may be returned; Orchestra masks them to the last 4 before the AI sees them.",
+  "Full account numbers may be returned; Orkestra masks them to the last 4 before the AI sees them.",
   "Actions carry an Idempotency-Key: the same key twice returns the first result and never acts twice.",
 ];
 
@@ -69,9 +69,9 @@ export default function DevelopersPage() {
         <summary className="panel-head"><span className="panel-title">Bank Connector API: what a bank implements</span></summary>
         <div className="dev-body">
           <p>
-            Orchestra reads a bank&apos;s records and requests actions through one published contract, the <b>Bank Connector API</b>.
-            A bank, or its middleware, implements it once; nothing else in Orchestra changes. All of Alexis&apos;s checks
-            (identity, ownership of the record, review holds, caps, approvals, confirmation, duplicates) stay inside Orchestra.
+            Orkestra reads a bank&apos;s records and requests actions through one published contract, the <b>Bank Connector API</b>.
+            A bank, or its middleware, implements it once; nothing else in Orkestra changes. All of Alexis&apos;s checks
+            (identity, ownership of the record, review holds, caps, approvals, confirmation, duplicates) stay inside Orkestra.
           </p>
           <div className="dev-row">
             <a className="btn btn-primary" href="/openapi/bank-connector-v1.yaml" download>Download the OpenAPI file</a>
@@ -93,7 +93,7 @@ export default function DevelopersPage() {
           <h3 className="dev-h">Rules of the contract</h3>
           <ul className="dev-list">{RULES.map((r) => <li key={r}>{r}</li>)}</ul>
 
-          <h3 className="dev-h">Switching Orchestra to a bank</h3>
+          <h3 className="dev-h">Switching Orkestra to a bank</h3>
           <ol className="dev-list">
             <li>The bank gives you its base address (for example <span className="ref">https://bank.example/orchestra/v1</span>) and an API key.</li>
             <li>In Vercel, add <span className="ref">BANK_API_URL</span> and <span className="ref">BANK_API_KEY</span> (Settings, Environment Variables), then redeploy.</li>
@@ -103,8 +103,8 @@ export default function DevelopersPage() {
             Version 1 covers every record Alexis reads and every action she takes at the bank: identity and contact details,
             payouts and recalls, incoming payments, verification, balances, fees, restrictions, cards and card transactions,
             payments and their timelines, loans, merchant payouts and holds, bills, USSD and agent sessions, and unlocking
-            online access. The cases Orchestra opens itself (disputes, reversal and deferral requests, waivers, handoffs) stay
-            in Orchestra.
+            online access. The cases Orkestra opens itself (disputes, reversal and deferral requests, waivers, handoffs) stay
+            in Orkestra.
           </p>
 
           <h3 className="dev-h">Try the reference implementation</h3>
@@ -122,10 +122,10 @@ export default function DevelopersPage() {
       </details>
 
       <details className="panel dev-section dev-doc">
-        <summary className="panel-head"><span className="panel-title">Orchestra API: what other systems call, and the webhooks it sends</span></summary>
+        <summary className="panel-head"><span className="panel-title">Orkestra API: what other systems call, and the webhooks it sends</span></summary>
         <div className="dev-body">
           <p>
-            For systems that call Orchestra, and the webhooks Orchestra sends them. A bank&apos;s app, WhatsApp provider or mailbox
+            For systems that call Orkestra, and the webhooks Orkestra sends them. A bank&apos;s app, WhatsApp provider or mailbox
             brings customers&apos; messages to Alexis; the bank reports status changes so Alexis&apos;s proactive updates go out; and a
             CRM or helpdesk receives each handoff, decision and reply as a webhook, and its agents' replies come back through team-replies, so the team can keep working where they already work.
           </p>

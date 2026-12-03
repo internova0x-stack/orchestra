@@ -8,7 +8,7 @@ import { newCopySecret } from "./copies.ts";
 
 // Setting up a dedicated copy (docs/DEDICATED-COPIES.md, step 4): the guide on a dedicated client's page. The back office
 // prepares the copy's settings (a new copy secret, the first-admin invite for a named person, a credentials key), shown
-// once to paste into the copy's Vercel project; two values only the Orchestra team holds are pasted by hand (the copy's own
+// once to paste into the copy's Vercel project; two values only the Orkestra team holds are pasted by hand (the copy's own
 // database string and the Anthropic key) and never pass through here. Then the copy's address is saved and checked: it
 // must answer as a dedicated copy (/api/status) and have reported; then the first-admin invite link is shown to send.
 

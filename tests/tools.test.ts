@@ -1535,7 +1535,7 @@ test("bank connector: the tools give the same answers over HTTP as from the simu
     assert.ok(refund.ok, JSON.stringify(refund));
     assert.ok(calls.some((c) => c === "POST /v1/holders/amara/bill-payments/BP-30101/refund"));
     const [bill] = await sql!<{ status: string; refund_reference: string }[]>`select status, refund_reference from bill_payments where id = 'BP-30101'`;
-    assert.deepEqual(bill, { status: "refunded", refund_reference: refund.reference }, "the bank recorded Orchestra's reference");
+    assert.deepEqual(bill, { status: "refunded", refund_reference: refund.reference }, "the bank recorded Orkestra's reference");
   } finally {
     delete process.env.BANK_API_URL;
     delete process.env.BANK_API_KEY;
@@ -1565,9 +1565,9 @@ test("bank connector: the OpenAPI file and the reference server list the same en
   }
 });
 
-// ---------------------------------------------------------------- the Orchestra API (step 2)
+// ---------------------------------------------------------------- the Orkestra API (step 2)
 
-test("Orchestra API: keys are shown once, stored as a hash, and stop working when revoked", { skip }, async () => {
+test("Orkestra API: keys are shown once, stored as a hash, and stop working when revoked", { skip }, async () => {
   const { createApiKey, checkApiKey, revokeApiKey } = await import("../lib/api/keys.ts");
   await seed(sql!, MONDAY);
   const k = await createApiKey(sql!, "Bank app", "Bayo Martins");
@@ -1581,7 +1581,7 @@ test("Orchestra API: keys are shown once, stored as a hash, and stop working whe
   assert.equal(await checkApiKey(sql!, `Bearer ${k.key}`), null, "revoked");
 });
 
-test("Orchestra API: webhooks are signed and sent for a handoff and the team's decision", { skip }, async () => {
+test("Orkestra API: webhooks are signed and sent for a handoff and the team's decision", { skip }, async () => {
   const { setWebhookFetcher, signature, webhookUrlProblem } = await import("../lib/api/webhooks.ts");
   const { decide } = await import("../lib/staff.ts");
   await seed(sql!, MONDAY);
@@ -1616,7 +1616,7 @@ test("Orchestra API: webhooks are signed and sent for a handoff and the team's d
   }
 });
 
-test("Orchestra API: events change a status once; the Channel API opens a signed-in conversation and queues for the team when Alexis is off", { skip }, async () => {
+test("Orkestra API: events change a status once; the Channel API opens a signed-in conversation and queues for the team when Alexis is off", { skip }, async () => {
   const { receiveEvent } = await import("../lib/api/events.ts");
   const { openConversation, sendToAlexis, conversationMessages } = await import("../lib/api/channel.ts");
   await seed(sql!, MONDAY);
@@ -1642,7 +1642,7 @@ test("Orchestra API: events change a status once; the Channel API opens a signed
   assert.deepEqual(m!.messages.map((x) => [x.from, x.text]), [["customer", "Where is my payment to Lumen Print?"]]);
 });
 
-test("Orchestra API: the OpenAPI file's paths and webhook events match the routes and the events sent", async () => {
+test("Orkestra API: the OpenAPI file's paths and webhook events match the routes and the events sent", async () => {
   const fs = await import("node:fs");
   const { WEBHOOK_EVENTS } = await import("../lib/api/webhooks.ts");
   const yaml = fs.readFileSync(new URL("../public/openapi/orchestra-api-v1.yaml", import.meta.url), "utf8");
@@ -1651,7 +1651,7 @@ test("Orchestra API: the OpenAPI file's paths and webhook events match the route
   const route = (p: string) => new URL(`../app/api/v1${p.replace("{conversationId}", "[id]").replace("{kind}", "[kind]")}/route.ts`, import.meta.url);
   for (const p of listed) assert.ok(fs.existsSync(route(p)), `a route serves ${p}`);
   const events = [...hooks.matchAll(/^  ([a-z_]+\.[a-z_]+):$/gm)].map((m) => m[1]).sort();
-  assert.deepEqual(events, [...WEBHOOK_EVENTS].sort(), "every event Orchestra sends is documented");
+  assert.deepEqual(events, [...WEBHOOK_EVENTS].sort(), "every event Orkestra sends is documented");
 });
 
 // ---------------------------------------------------------------- smart routing and drafted replies (Nov 23)
@@ -1801,7 +1801,7 @@ test("staff actions: an agent's limit, a second supervisor above the higher one,
   await sql!`update rules set value = '10000' where id = 'staff_dual_limit_usd'`;
 });
 
-test("Orchestra API: a reply typed in a CRM reaches the customer and can hand the chat back to Alexis", { skip }, async () => {
+test("Orkestra API: a reply typed in a CRM reaches the customer and can hand the chat back to Alexis", { skip }, async () => {
   const { teamReply } = await import("../lib/api/teamReply.ts");
   const s = await session("ada", new Date());
   const id = s.conv.id;
@@ -1878,7 +1878,7 @@ test("billing: platform fee plus usage, from the month's conversations and the p
   assert.equal(usage.billableResolved, Math.max(0, usage.resolvedByAlexis - plan.included));
   assert.equal(invoice.total, Math.round((1500 + usage.billableResolved * 0.8 + usage.handedOff * 0.2 + usage.listened * 0.1) * 100) / 100);
   assert.ok(b.ai.inputTokens >= 1_000_000 && b.ai.cost >= 4.5, "1M input at $3 and 100k output at $15 is $4.50");
-  assert.equal(b.orchestra.aiCost, b.ai.cost, "Orchestra's AI account by default");
+  assert.equal(b.orchestra.aiCost, b.ai.cost, "Orkestra's AI account by default");
   await sql!`update rules set value = 'on' where id = 'billing_bank_pays_ai'`;
   assert.equal((await billing(sql!, null, now)).orchestra.aiCost, 0, "the institution pays its AI provider");
   await sql!`update rules set value = 'off' where id = 'billing_bank_pays_ai'`;
@@ -1946,7 +1946,7 @@ test("CRM connectors: each of the four reads its ticket, and writes tags, priori
     assert.ok(out.ok && out.analysed && out.written_back, `${kind}: ${JSON.stringify(out)}`);
     const writes = await sql!<{ method: string; path: string; body: Record<string, unknown> }[]>`select method, path, body from crm_sandbox_calls where kind = ${kind} order by id`;
     const all = JSON.stringify(writes);
-    assert.match(all, /Orchestra \(AI\)/, `${kind}: an internal note`);
+    assert.match(all, /Orkestra \(AI\)/, `${kind}: an internal note`);
     assert.match(all, /not identity-verified/, `${kind}: the note says the match isn't a verification`);
     if (kind === "zendesk") {
       const put = writes.find((w) => w.method === "PUT")!;
@@ -2022,7 +2022,7 @@ test("data entry: a handoff opens a CRM ticket with its case notes; later steps 
   if (n1 > 0) {
     const solved = (await sql!`select body from crm_sandbox_calls where kind = 'zendesk' and method = 'POST' order by id desc limit 1`)[0].body.ticket;
     assert.equal(solved.status, "solved");
-    assert.match(solved.comment.body, /Recorded by Orchestra \(AI\)/);
+    assert.match(solved.comment.body, /Recorded by Orkestra \(AI\)/);
   }
   await saveConnector(sql!, "zendesk", { mode: "off", data_entry: false }, "Bayo");
 });

@@ -103,7 +103,7 @@ const CHANNEL_NOTE: Record<Channel, (c: Conversation) => string> = {
   app: () => "- Channel: the bank's app chat.",
   whatsapp: () =>
     "- Channel: WhatsApp. Write as WhatsApp messages: short, plain text, no headings or tables, one idea per message. The identity form, Yes/Cancel and the code form reach the customer as secure links they tap; never ask for those details in the chat itself.",
-  helpdesk: () => "- Channel: a helpdesk ticket Orchestra is listening to. You don't reply on it; the team does.",
+  helpdesk: () => "- Channel: a helpdesk ticket Orkestra is listening to. You don't reply on it; the team does.",
   email: (c) =>
     `- Channel: email${c.email_subject ? `, subject "${c.email_subject}"` : ""}. Reply as an email: a short greeting (their first name once verified), short paragraphs, everything they need in one reply, and sign off "Alexis, AI support assistant". The identity form, Yes/Cancel and the code form reach them as secure links in the email; never ask for those details in a reply email.`,
 };
@@ -123,7 +123,7 @@ export function describeError(err: unknown): { short: string; transient: boolean
 
 /**
  * Whether Alexis is switched on, and the outage notice while outage mode is on (Rules screen, Operations). An institution
- * the Orchestra team has paused (back office) is like Alexis switched off: every message waits for the bank's team.
+ * the Orkestra team has paused (back office) is like Alexis switched off: every message waits for the bank's team.
  */
 export async function operations(sql: Sql): Promise<{ alexisOn: boolean; outage: string | null; paused: boolean }> {
   const rules = await Rules.load(sql);
@@ -262,7 +262,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
     else {
       if (conv.awaiting_team !== "switched_off") {
         await sql`update conversations set awaiting_team = 'switched_off' where tenant_id = ${tenantId()} and id = ${conv.id}`;
-        await audit({ sql, conv, user, toolUseId: `queue-${Date.now()}` }, { kind: "handoff", tool: "alexis_enabled", summary: ops.paused ? "this institution is paused by Orchestra · message queued for the team" : "Alexis is switched off · message queued for the team" });
+        await audit({ sql, conv, user, toolUseId: `queue-${Date.now()}` }, { kind: "handoff", tool: "alexis_enabled", summary: ops.paused ? "this institution is paused by Orkestra · message queued for the team" : "Alexis is switched off · message queued for the team" });
       }
       emit({ type: "team_queue", message: "Our AI assistant is switched off right now. A member of the team will reply here as soon as they can." });
     }

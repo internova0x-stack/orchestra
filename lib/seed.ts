@@ -220,7 +220,7 @@ async function seedInto(tx: any, now: Date) {
   {
     // Reset demo resets the demo client only (docs/MULTI-TENANCY.md, step 6). With no other client on the platform it
     // empties the tables and restarts the numbering, as it always has; with others, it deletes the demo client's rows
-    // from Orchestra's tables, empties the simulated bank's (the demo client's alone) and keeps every number counting,
+    // from Orkestra's tables, empties the simulated bank's (the demo client's alone) and keeps every number counting,
     // so no reference is handed out twice.
     const [{ others }] = await tx`select exists (select 1 from tenants where id <> 'demo') as others`;
     if (!others) {

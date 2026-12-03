@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 // "Use your own chat" (Tomi, Nov 25): a bank that already has a chat sends each customer message to Alexis through the
 // Channel API and shows her reply in its own design. This page plays both sides: on the left, a plain stand-in for the
-// bank's chat; on the right, every request its server would send to Orchestra and the answer it would get back.
+// bank's chat; on the right, every request its server would send to Orkestra and the answer it would get back.
 // The calls run through /api/admin/channel-test (the same functions as /api/v1, for the signed-in person, never a key).
 
 interface Need { type: "identity" | "confirm" | "code"; action?: string; consequence?: string; sent_to?: string }
@@ -98,7 +98,7 @@ export default function TryYourChat() {
   return (
     <div className="ych">
       <p className="label ych-intro">
-        Play a customer in the stand-in chat on the left. On the right is each request your server would send to Orchestra and
+        Play a customer in the stand-in chat on the left. On the right is each request your server would send to Orkestra and
         the answer it gets back, to show in your own chat. These are real conversations: they appear in Messages, where you can
         take one over and watch the team&apos;s reply arrive here. <a href="/developers">Back to the API page</a>
       </p>
@@ -138,7 +138,7 @@ export default function TryYourChat() {
         <section className="panel ych-calls" aria-label="What your server sends and gets">
           <div className="panel-head"><span className="panel-title">What your server sends and gets</span><span className="label">newest first</span></div>
           <div className="ych-list">
-            {calls.length === 0 && <div className="empty">Each call appears here with the request, Orchestra&apos;s answer and the same call as curl.</div>}
+            {calls.length === 0 && <div className="empty">Each call appears here with the request, Orkestra&apos;s answer and the same call as curl.</div>}
             {calls.map((c) => (
               <div key={c.id} className="ych-call">
                 <div className="ych-line"><span className="ref">{c.method}</span> <span className="ych-path">{c.path}</span> <span className={`chip ${c.status < 300 ? "chip-ok" : "chip-stop"}`}>{c.status}</span></div>

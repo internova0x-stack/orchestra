@@ -1,4 +1,4 @@
-// The back office (docs/BACK-OFFICE.md), step 1 (Dec 1): the Orchestra team's own sign-in, roles and access log.
+// The back office (docs/BACK-OFFICE.md), step 1 (Dec 1): the Orkestra team's own sign-in, roles and access log.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import postgres from "postgres";
@@ -140,7 +140,7 @@ test("back office clients: add with the standard rule set, open (logged), edit, 
     await withTenant("north-bank-plc", () => runTurn(sql!, { conversationId: conv, typingUserId: null, message: "Hello?" }, (e) => events.push(e)));
     assert.ok(events.some((e) => e.type === "team_queue"), JSON.stringify(events));
     const [q] = await raw!`select summary from audit_log where tenant_id = 'north-bank-plc' and tool = 'alexis_enabled'`;
-    assert.match(q.summary, /paused by Orchestra/);
+    assert.match(q.summary, /paused by Orkestra/);
     // Resume: back to the status it had.
     assert.deepEqual(await cl.resumeClient(sql!, owner, "north-bank-plc"), { ok: true, status: "live" });
     assert.equal((await withTenant("north-bank-plc", () => operations(sql!))).alexisOn, true);

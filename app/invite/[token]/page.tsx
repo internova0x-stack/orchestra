@@ -31,9 +31,9 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       <div className="banner" role="note">Prototype - simulated data</div>
       <div className="login-stage">
         <form className="login-card panel" onSubmit={submit}>
-          <div className="wordmark"><LogoMark />Orchestra</div>
+          <div className="wordmark"><LogoMark />Orkestra</div>
           {invite === "gone" ? (
-            <p className="label">This invite link has been used, has expired or was replaced. Ask the Orchestra team for a new one.</p>
+            <p className="label">This invite link has been used, has expired or was replaced. Ask the Orkestra team for a new one.</p>
           ) : (
             <>
               <p className="label">Welcome, {invite.name}. You&apos;re invited to set up the support console for {invite.client}, as its first operations admin. You then add the rest of your team.</p>

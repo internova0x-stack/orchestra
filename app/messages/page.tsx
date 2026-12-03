@@ -275,7 +275,7 @@ export default function InboxPage() {
                   {k.urgency && <UrgencyChip urgency={k.urgency} />}
                   <ChannelChip channel={k.channel} />
                   {k.startedBy === "alexis" && <span className="chip chip-info" title="Alexis messaged the customer about a failed payment">Started by Alexis</span>}
-                  {k.listen && <span className="chip chip-info" title="A ticket in the bank's own helpdesk that Orchestra is listening to">{SOURCE_NAME[k.listen.source] ?? "Helpdesk"} · {k.listen.externalId}</span>}
+                  {k.listen && <span className="chip chip-info" title="A ticket in the bank's own helpdesk that Orkestra is listening to">{SOURCE_NAME[k.listen.source] ?? "Helpdesk"} · {k.listen.externalId}</span>}
                   <span className="label" style={{ marginLeft: "auto" }}>{ago(k.lastActivity)}</span>
                 </span>
                 <span className="case-business">{k.business ?? "Customer not identified"}{k.customer ? ` · ${k.customer}` : ""}</span>
@@ -415,13 +415,13 @@ function Filter({ label, value, onChange, options }: { label: string; value: str
   );
 }
 
-/** Listen mode: what Orchestra made of a ticket in the bank's own helpdesk. The team works it there. */
+/** Listen mode: what Orkestra made of a ticket in the bank's own helpdesk. The team works it there. */
 function ListenPanel({ l }: { l: ListenDetail }) {
   const a = l.analysis;
   const [copied, setCopied] = useState(false);
   return (
     <div className="listen-panel">
-      <div className="label">Listening to {SOURCE_NAME[l.source] ?? "the helpdesk"} ticket <span className="ref">{l.externalId}</span>. The team works it in the helpdesk; Orchestra never replies or acts on a listened ticket.</div>
+      <div className="label">Listening to {SOURCE_NAME[l.source] ?? "the helpdesk"} ticket <span className="ref">{l.externalId}</span>. The team works it in the helpdesk; Orkestra never replies or acts on a listened ticket.</div>
       {!a ? <div className="label">Waiting for the customer&apos;s message to analyse.</div> : (
         <>
           <dl className="summary listen-summary">
@@ -444,7 +444,7 @@ function ListenPanel({ l }: { l: ListenDetail }) {
   );
 }
 
-/** Testing: play the bank's helpdesk sending Orchestra a ticket. */
+/** Testing: play the bank's helpdesk sending Orkestra a ticket. */
 function SampleTicket({ onSent }: { onSent: () => void }) {
   const [samples, setSamples] = useState<{ index: number; label: string }[]>([]);
   const [busy, setBusy] = useState(false);

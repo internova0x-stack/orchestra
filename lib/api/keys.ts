@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Sql } from "../db.ts";
 import { tenantId, useTenant, acrossClients } from "../tenant.ts";
 
-// API keys for systems that call the Orchestra API. Only a hash is stored; the key is shown once.
+// API keys for systems that call the Orkestra API. Only a hash is stored; the key is shown once.
 // Format: orc_<8-char id>_<secret>. The id finds the row; the hash is compared in constant time.
 
 const hash = (key: string) => createHash("sha256").update(key).digest("hex");

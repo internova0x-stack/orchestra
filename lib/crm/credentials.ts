@@ -3,7 +3,7 @@ import type { CrmConnector, CrmKind } from "./contract.ts";
 import { freshdesk, hubspot, salesforce, zendesk, type Fetch } from "./connectors.ts";
 
 // A bank connects its own helpdesk on the API page (Tomi, Nov 23: "the bank doesn't have access to Vercel"): the
-// admin types the details the product gives out, Orchestra checks them with the product, then keeps them encrypted
+// admin types the details the product gives out, Orkestra checks them with the product, then keeps them encrypted
 // (AES-256-GCM) in crm_connectors. They are never sent back to the browser: only the account and the last 4 characters.
 // The key comes from CREDENTIALS_KEY when set, otherwise it is derived from the database address.
 

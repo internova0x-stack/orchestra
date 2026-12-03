@@ -235,7 +235,7 @@ export function hubspot(cfg: { accessToken: string }, fetcher: Fetch = fetch): C
     async reply(id, text, author) {
       // Replies to the customer go through HubSpot's conversations inbox, which this connector doesn't send to;
       // the reply is recorded on the ticket as a note for the agent to send.
-      await note(id, `Reply to send (from ${author}, via Orchestra):\n${text}`);
+      await note(id, `Reply to send (from ${author}, via Orkestra):\n${text}`);
       return { public: false };
     },
     async addNote(id, text, opts) {

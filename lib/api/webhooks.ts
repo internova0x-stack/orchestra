@@ -2,10 +2,10 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import type { Sql } from "../db.ts";
 import { tenantId, withTenant } from "../tenant.ts";
 
-// Webhooks (the Orchestra API, Nov 23): Orchestra tells a bank's other systems (a CRM, a helpdesk, a
+// Webhooks (the Orkestra API, Nov 23): Orkestra tells a bank's other systems (a CRM, a helpdesk, a
 // channel provider) what happened. Each delivery is signed: the header Orchestra-Signature is
 // "t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>" with the endpoint's secret>", so the receiver can
-// check it came from Orchestra and isn't replayed. A failed delivery is kept and can be retried.
+// check it came from Orkestra and isn't replayed. A failed delivery is kept and can be retried.
 
 export const WEBHOOK_EVENTS = [
   "case.created",          // Alexis handed a conversation to the team (the handoff summary, urgency, response target)

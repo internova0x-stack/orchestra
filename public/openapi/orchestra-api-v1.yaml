@@ -1,25 +1,25 @@
 openapi: 3.1.0
 info:
-  title: Orchestra API
+  title: Orkestra API
   version: "1.0.0"
-  summary: For systems that call Orchestra (channels, the bank's events) and receive its webhooks (CRMs, helpdesks).
+  summary: For systems that call Orkestra (channels, the bank's events) and receive its webhooks (CRMs, helpdesks).
   description: |
     **Channel API**: a bank's app, a WhatsApp provider or a mailbox brings its customers' messages to Alexis, the AI
     support agent, and gets the replies back. Every check, the audit log, the team's take-over and hand-back work
-    exactly as in Orchestra's own chat. A step that needs a form (the identity check, a Yes/Cancel, a one-time code)
+    exactly as in Orkestra's own chat. A step that needs a form (the identity check, a Yes/Cancel, a one-time code)
     comes back under `needs`; show it your own way (a secure link, buttons) and send the answer to the same endpoint.
 
     **Events API**: the bank reports a status change (a recall approved, a reversal completed, a dispute resolved,
     verification approved) and Alexis's proactive updates to the customer follow. Each event carries your own id:
     the same id twice is applied once.
 
-    **Listen mode**: your helpdesk sends its tickets to `/interactions`; Orchestra categorises, routes, looks up and
+    **Listen mode**: your helpdesk sends its tickets to `/interactions`; Orkestra categorises, routes, looks up and
     drafts for your team, without taking over the conversation.
 
     **Team replies**: an agent working in your CRM or helpdesk answers the customer there; send the reply to
-    `/conversations/{id}/team-replies` and it reaches the customer through Orchestra on their channel.
+    `/conversations/{id}/team-replies` and it reaches the customer through Orkestra on their channel.
 
-    **Webhooks**: Orchestra posts what happened to your systems (a CRM or helpdesk opens a ticket for each handoff,
+    **Webhooks**: Orkestra posts what happened to your systems (a CRM or helpdesk opens a ticket for each handoff,
     updates it when the team decides, receives every reply for delivery). Add endpoints and choose events on the
     console's API page. Each delivery has the header `Orchestra-Signature: t=<unix seconds>,v1=<hex>` where `v1` is
     HMAC-SHA256 of `"<t>.<raw body>"` with the endpoint's signing secret: check it, and reject old `t` values.
@@ -29,7 +29,7 @@ info:
     `Authorization: Bearer orc_…`. Keys are shown once and stored only as a hash.
 servers:
   - url: /api/v1
-    description: This Orchestra
+    description: This Orkestra
 security:
   - apiKey: []
 
@@ -129,7 +129,7 @@ paths:
       tags: [Channel]
       summary: Reply to the customer from your CRM or helpdesk
       description: |
-        A member of the team answers in your CRM and the reply reaches the customer through Orchestra, on their
+        A member of the team answers in your CRM and the reply reaches the customer through Orkestra, on their
         channel, as if it were typed in the console: the conversation is taken over in that person's name (Alexis
         pauses), the reply is checked for secrets, logged and sent as a `message.created` webhook. Send
         `hand_back: true` (with or without text) to return the conversation to Alexis. If someone else on the team is
@@ -166,14 +166,14 @@ paths:
   /interactions:
     post:
       tags: [Listen]
-      summary: Send a helpdesk ticket or message for Orchestra to listen to
+      summary: Send a helpdesk ticket or message for Orkestra to listen to
       description: |
         Listen mode: your helpdesk, CRM or support mailbox sends each ticket or message as it happens (a trigger or
         webhook on ticket created and on each customer reply). Send the whole thread or only the new messages: each
-        message is stored once (by its `id`). Orchestra matches the customer by the phone or email on file (a match,
+        message is stored once (by its `id`). Orkestra matches the customer by the phone or email on file (a match,
         never a verification), categorises the ticket, sets its urgency, spots fraud signals, routes it to a team,
         looks up the references in the bank's records for the team, and drafts a reply for the agent. The result is in
-        the response and is posted as the `interaction.analyzed` webhook. Orchestra never acts on the account or
+        the response and is posted as the `interaction.analyzed` webhook. Orkestra never acts on the account or
         replies to the sender from a listened ticket.
       operationId: ingestInteraction
       requestBody:
@@ -317,7 +317,7 @@ components:
     apiKey:
       type: http
       scheme: bearer
-      description: An Orchestra API key (orc_…) from the console's API page.
+      description: An Orkestra API key (orc_…) from the console's API page.
   parameters:
     conversationId:
       name: conversationId

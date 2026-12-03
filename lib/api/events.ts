@@ -3,10 +3,10 @@ import { runUpdates } from "../updates.ts";
 import { FAILURE_TYPES, notifyFailure, type FailureType } from "../proactive.ts";
 import { DEMO_TENANT, tenantId } from "../tenant.ts";
 
-// The Events API (the Orchestra API, Nov 23): the bank tells Orchestra a status changed, so Alexis's
+// The Events API (the Orkestra API, Nov 23): the bank tells Orkestra a status changed, so Alexis's
 // proactive updates go out without anyone asking. Each event has the sender's own id: the same id twice
 // is applied once. In this prototype the event updates the simulated bank's record (it is the bank);
-// with a real bank Orchestra records the new status for its updates the same way.
+// with a real bank Orkestra records the new status for its updates the same way.
 
 export const EVENT_TYPES = {
   "recall.updated": { statuses: ["approved", "declined"], table: "recalls" },

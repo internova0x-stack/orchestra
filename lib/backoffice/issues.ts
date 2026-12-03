@@ -7,7 +7,7 @@ import { logAccess, type OpsUser } from "./auth.ts";
 import { copyBehind, hoursSince, latestReport, platformVersion, STALE_HOURS } from "./copies.ts";
 import { isCopy } from "../copy.ts";
 
-// Issues (docs/BACK-OFFICE.md, step 5): what needs the Orchestra team's attention, per client, read from what the app
+// Issues (docs/BACK-OFFICE.md, step 5): what needs the Orkestra team's attention, per client, read from what the app
 // already records: AI service errors and conversations left waiting by them, the Bank Connector's last check, webhook
 // deliveries that failed, Alexis switched off or outage mode, overdue cases; and for the whole platform, the database
 // wall being off. Each client's are worked out inside that client (the wall applies); never a conversation's content.
@@ -62,7 +62,7 @@ export async function issuesFor(sql: Sql, c: Pick<ClientRow, "id" | "name" | "st
     else if (!f.bank_set && c.id !== DEMO_TENANT && c.status === "live") add("bank", "stop", "Live without a Bank Connector: Alexis can't look anything up");
     if (f.hooks_failed) add("webhooks", "warn", `${f.hooks_failed} webhook deliver${f.hooks_failed === 1 ? "y" : "ies"} failed for good in the last 7 days`, f.hook_err_at);
     else if (f.hooks_retrying) add("webhooks", "warn", `${f.hooks_retrying} webhook deliver${f.hooks_retrying === 1 ? "y is" : "ies are"} failing and being retried`, f.hook_err_at);
-    if (ops.paused) add("paused", "info", "Paused by Orchestra: Alexis isn't answering");
+    if (ops.paused) add("paused", "info", "Paused by Orkestra: Alexis isn't answering");
     else if (!ops.alexisOn) add("alexis_off", c.status === "live" ? "warn" : "info", "Alexis is switched off by their team: every message waits for them");
     if (ops.outage) add("outage", "warn", `Outage mode is on: "${ops.outage.slice(0, 100)}"`);
     if (f.overdue) add("overdue", f.overdue >= 5 ? "stop" : "warn", `${f.overdue} open case${f.overdue === 1 ? " is" : "s are"} overdue`, f.oldest_overdue);

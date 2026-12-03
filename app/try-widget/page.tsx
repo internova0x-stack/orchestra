@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 // A sample bank website with the website chat on it (lib/widget.ts), to try the widget before pasting its line on a
-// real site. Orchestra's own address is always allowed to show the chat. "Signed in as" asks the server to sign a
+// real site. Orkestra's own address is always allowed to show the chat. "Signed in as" asks the server to sign a
 // token for a sample customer (never with a secret typed here), as the bank's own server would.
 
 interface W { set: boolean; key?: string; title?: string; live?: boolean; secretLast4?: string | null }

@@ -10,7 +10,7 @@ import { CRM_KINDS, CRM_NAME, offered, type CrmKind, type NewTicket } from "./co
 import { connector, connectorSettings, noteHealth } from "./service.ts";
 import { tenantId } from "../tenant.ts";
 
-// Data entry (Tomi, Nov 23: "then 3"). For the CRM connectors with "Data entry" on, Orchestra keeps the bank's CRM
+// Data entry (Tomi, Nov 23: "then 3"). For the CRM connectors with "Data entry" on, Orkestra keeps the bank's CRM
 // up to date about the conversations it handles itself, so nobody re-types them:
 // - a handoff opens a ticket in the team's group, with the handoff summary as its case notes;
 // - each later step (a supervisor's decision, someone picking it up or moving it, the case going overdue, the team
@@ -58,7 +58,7 @@ function plainNotes(lines: { who: string; text: string }[], activity: string[]):
 }
 
 const render = (n: CaseNotes, extra: string[] = []) => [
-  "Recorded by Orchestra (AI).",
+  "Recorded by Orkestra (AI).",
   `Asked: ${n.asked}`, `Found: ${n.found}`, `Done: ${n.done}`, `Outcome: ${n.outcome}`,
   ...(n.references.length ? [`References: ${n.references.join(", ")}`] : []),
   ...extra,
@@ -145,16 +145,16 @@ export async function dataEntryOnEvent(sql: Sql, event: string, data: Record<str
       const ref = String(data.reference ?? "");
       await upsert(sql, data.conversation_id, async () => ({
         ticket: {
-          subject: `${ref}: ${s.why ?? "Handoff from Orchestra"}`.slice(0, 150),
+          subject: `${ref}: ${s.why ?? "Handoff from Orkestra"}`.slice(0, 150),
           requester: await requester(sql, data.conversation_id as string),
-          note: ["Handed to the team by Orchestra (AI).", `Case: ${ref} · urgency ${String(data.urgency ?? "")}${data.respond_by ? ` · respond by ${String(data.respond_by)}` : ""}`,
+          note: ["Handed to the team by Orkestra (AI).", `Case: ${ref} · urgency ${String(data.urgency ?? "")}${data.respond_by ? ` · respond by ${String(data.respond_by)}` : ""}`,
             `Asked: ${s.request ?? ""}`, `Checked: ${s.checked ?? ""}`, `Done: ${s.did ?? ""}`, `Why handed off: ${s.why ?? ""}`, `Needed: ${s.needed ?? ""}`, `Customer told: ${s.told ?? ""}`].join("\n"),
           tags: ["orchestra", "orc_handoff", ...(data.category ? [`orc_${String(data.category).toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`] : [])],
           priority: (["urgent", "high"].includes(String(data.urgency)) ? data.urgency : "normal") as NewTicket["priority"],
           groupId: typeof data.team === "string" ? data.team : null,
           status: "open",
         },
-        note: `Orchestra (AI): ${ref} handed to the team. ${s.why ?? ""}. Needed: ${s.needed ?? ""}`,
+        note: `Orkestra (AI): ${ref} handed to the team. ${s.why ?? ""}. Needed: ${s.needed ?? ""}`,
       }), { reason: `handoff ${ref}` });
     }
     if (event === "case.updated" && typeof data.reference === "string") {
@@ -167,7 +167,7 @@ export async function dataEntryOnEvent(sql: Sql, event: string, data: Record<str
         : data.team && data.moved_by ? `moved to ${String(data.team)} by ${String(data.moved_by)}`
         : `${String(data.status ?? "updated")}${data.by ? ` by ${String(data.by)}` : ""}${data.note ? `: ${String(data.note)}` : ""}`;
       const closes = data.status === "resolved" || data.status === "declined";
-      await upsert(sql, e.conversation_id, async () => ({ ticket: null, note: `Orchestra: ${data.reference} ${what}.` }), { solve: closes, reason: `${data.reference} ${closes ? "closed" : "update"}` });
+      await upsert(sql, e.conversation_id, async () => ({ ticket: null, note: `Orkestra: ${data.reference} ${what}.` }), { solve: closes, reason: `${data.reference} ${closes ? "closed" : "update"}` });
     }
   } catch (err) {
     console.error("data entry failed", event, err);

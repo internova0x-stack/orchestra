@@ -12,7 +12,7 @@ import { logAccess, type OpsUser } from "./auth.ts";
 const REASON_MIN = 10;
 const cleanReason = (r: unknown) => (typeof r === "string" ? r.trim().replace(/\s+/g, " ").slice(0, 300) : "");
 
-/** For an institution's console: what the Orchestra team did at this institution, newest first. */
+/** For an institution's console: what the Orkestra team did at this institution, newest first. */
 export async function orchestraAccessHere(sql: Sql, limit = 100) {
   const t = tenantId();
   return acrossClients(async () => sql<{ id: number; who: string; action: string; detail: string | null; at: Date }[]>`

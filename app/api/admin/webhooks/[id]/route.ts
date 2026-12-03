@@ -24,7 +24,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ id: stri
     await logAdmin(sql, s.name, `webhook endpoint ${body.action === "turn_on" ? "turned on" : "turned off"}`);
     return Response.json({ ok: true });
   }
-  const payload = { id: `evt_${randomUUID()}`, type: "test", created: new Date().toISOString(), data: { message: "A test event from Orchestra. No action needed." } };
+  const payload = { id: `evt_${randomUUID()}`, type: "test", created: new Date().toISOString(), data: { message: "A test event from Orkestra. No action needed." } };
   const [d] = await sql<{ id: number }[]>`insert into webhook_deliveries (tenant_id, endpoint_id, event_id, event, payload) values (${tenantId()}, ${id}, ${payload.id}, 'test', ${sql.json(payload as never)}) returning id`;
   await deliver(sql, d.id);
   const [r] = await sql<{ status: string; last_status: number | null; last_error: string | null }[]>`select status, last_status, last_error from webhook_deliveries where tenant_id = ${tenantId()} and id = ${d.id}`;

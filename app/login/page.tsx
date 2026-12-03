@@ -29,7 +29,7 @@ function LoginForm() {
 
   return (
     <form className="login-card panel" onSubmit={submit}>
-      <div className="wordmark"><LogoMark />Orchestra</div>
+      <div className="wordmark"><LogoMark />Orkestra</div>
       <p className="label">This prototype is private. Enter the password you were given.</p>
       <label className="sr-only" htmlFor="site-password">Password</label>
       <input id="site-password" className="filter-input" type="password" autoComplete="current-password" autoFocus

@@ -132,7 +132,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
         <aside className="sidebar" aria-label="Console">
           <div className="workspace">
             <LogoMark className="workspace-mark" />
-            <span className="workspace-name">Orchestra</span>
+            <span className="workspace-name">Orkestra</span>
             <button className="sidebar-toggle" onClick={toggleSidebar} aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"} aria-expanded={!collapsed} title={collapsed ? "Expand" : "Collapse"}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{collapsed ? <path d="m13 10 2 2-2 2" /> : <path d="m15 10-2 2 2 2" />}</svg>
             </button>
@@ -194,7 +194,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
           </header>
           {(!service.alexisOn || service.outage) && (
             <div className="service-bar" role="status">
-              {service.paused ? <span><b>Orchestra has paused this institution.</b> Alexis isn&apos;t answering: every customer message waits for the team in Messages. Contact the Orchestra team to resume.</span>
+              {service.paused ? <span><b>Orkestra has paused this institution.</b> Alexis isn&apos;t answering: every customer message waits for the team in Messages. Contact the Orkestra team to resume.</span>
                 : !service.alexisOn && <span><b>Alexis is switched off.</b> Every customer message waits for the team in Messages.</span>}
               {service.outage && <span><b>Outage mode is on.</b> Customers see: “{service.outage}”</span>}
               {!service.paused && <Link href="/rules?category=Operations">Change in Rules › Operations</Link>}

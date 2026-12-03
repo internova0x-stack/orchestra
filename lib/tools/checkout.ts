@@ -180,7 +180,7 @@ export const checkTransferStatus = {
   tier: 1 as Tier,
   identity: "payer" as const,
   description:
-    "The status of the payer's bank transfer on its payment network (Faster Payments, SEPA, ACH, Fedwire, RTP, FedNow, Interac, Aani, NIBSS, SWIFT…), by the reference on their bank's receipt or app, for the payment they were matched to (a bank transfer at checkout or a virtual account top-up). The reference is whatever their bank shows: a payment reference, end-to-end ID, trace number, Interac reference number, UETR or NIBSS session ID. The bank or payment company runs the check on its own network; Orchestra never calls a payment network. Use it when nothing has arrived for their checkout.",
+    "The status of the payer's bank transfer on its payment network (Faster Payments, SEPA, ACH, Fedwire, RTP, FedNow, Interac, Aani, NIBSS, SWIFT…), by the reference on their bank's receipt or app, for the payment they were matched to (a bank transfer at checkout or a virtual account top-up). The reference is whatever their bank shows: a payment reference, end-to-end ID, trace number, Interac reference number, UETR or NIBSS session ID. The bank or payment company runs the check on its own network; Orkestra never calls a payment network. Use it when nothing has arrived for their checkout.",
   schema: z.object({ reference: z.string().trim().min(6).max(64).regex(/^[A-Za-z0-9._\/-]+$/).describe("The transfer's reference from their bank's receipt or app, as shown") }),
   async run(input: { reference: string }, ctx: ToolCtx, rules: Rules): Promise<ToolResult> {
     const T = "check_transfer_status";

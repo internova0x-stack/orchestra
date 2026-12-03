@@ -9,7 +9,7 @@ const fmt = (n: number, unit: string) => `${unit}${n.toLocaleString("en-GB", { m
 const tokens = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
-/** Plan and usage: what the institution pays Orchestra this month, and the AI usage behind it. */
+/** Plan and usage: what the institution pays Orkestra this month, and the AI usage behind it. */
 export default function BillingPage() {
   const [b, setB] = useState<Billing | null>(null);
   const [month, setMonth] = useState<string>("");
@@ -82,7 +82,7 @@ export default function BillingPage() {
                 <tr><th scope="row">Model calls</th><td>{b.ai.calls.toLocaleString("en-GB")}</td></tr>
                 <tr><th scope="row">Input tokens</th><td>{tokens(b.ai.inputTokens)}{b.ai.cacheReadTokens ? ` (+${tokens(b.ai.cacheReadTokens)} from the cache)` : ""}</td></tr>
                 <tr><th scope="row">Output tokens</th><td>{tokens(b.ai.outputTokens)}</td></tr>
-                <tr><th scope="row">AI cost</th><td>{fmt(b.ai.cost, c)}{b.plan.bankPaysAi ? " · billed to you by your AI provider, not by Orchestra" : ""}</td></tr>
+                <tr><th scope="row">AI cost</th><td>{fmt(b.ai.cost, c)}{b.plan.bankPaysAi ? " · billed to you by your AI provider, not by Orkestra" : ""}</td></tr>
                 <tr><th scope="row">Per conversation</th><td>{b.ai.perConversation == null ? "–" : fmt(b.ai.perConversation, c)}</td></tr>
               </tbody>
             </table>
@@ -92,12 +92,12 @@ export default function BillingPage() {
       </div>
 
       <details className="panel orchestra-view" open={inside} onToggle={(e) => setInside((e.target as HTMLDetailsElement).open)}>
-        <summary className="panel-head"><span className="panel-title">Orchestra&apos;s view (for the seller, not the institution)</span></summary>
+        <summary className="panel-head"><span className="panel-title">Orkestra&apos;s view (for the seller, not the institution)</span></summary>
         <div className="table-wrap">
           <table className="dash-table">
             <tbody>
               <tr><th scope="row">Revenue this month</th><td>{fmt(b.orchestra.revenue, c)}</td></tr>
-              <tr><th scope="row">AI cost to Orchestra</th><td>{fmt(b.orchestra.aiCost, c)}{b.plan.bankPaysAi ? " (the institution pays its AI provider)" : ""}</td></tr>
+              <tr><th scope="row">AI cost to Orkestra</th><td>{fmt(b.orchestra.aiCost, c)}{b.plan.bankPaysAi ? " (the institution pays its AI provider)" : ""}</td></tr>
               <tr><th scope="row">Gross margin</th><td><b>{fmt(b.orchestra.margin, c)}</b>{b.orchestra.marginPct == null ? "" : ` · ${b.orchestra.marginPct}%`}</td></tr>
             </tbody>
           </table>

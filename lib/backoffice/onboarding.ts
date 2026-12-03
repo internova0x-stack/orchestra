@@ -7,10 +7,10 @@ import { latestReport } from "./copies.ts";
 import { isCopy } from "../copy.ts";
 
 // Onboarding a client (docs/BACK-OFFICE.md, step 3): a checklist worked out from what the institution has done, and the
-// first-admin invite. The invite is a one-use link, valid for 72 hours, that the Orchestra team copies and sends (Tomi,
+// first-admin invite. The invite is a one-use link, valid for 72 hours, that the Orkestra team copies and sends (Tomi,
 // Dec 1); whoever opens it chooses a password and becomes the institution's first operations admin, signed in to its
 // console. Only the link's hash is stored; a new invite cancels the earlier unused one. "Rules reviewed" is the one item
-// the Orchestra team ticks by hand (or the institution changed a rule itself). Go live needs every item done.
+// the Orkestra team ticks by hand (or the institution changed a rule itself). Go live needs every item done.
 
 const INVITE_HOURS = 72;
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -132,7 +132,7 @@ export async function inviteFor(sql: Sql, token: string) {
 /** Accept the invite: the institution's first operations admin chooses a password and is signed in to its console. */
 export async function acceptInvite(sql: Sql, token: string, password: unknown, ua: string | null) {
   const i = await inviteFor(sql, token);
-  if (!i) return { ok: false as const, error: "This invite link has been used, has expired or was replaced. Ask the Orchestra team for a new one." };
+  if (!i) return { ok: false as const, error: "This invite link has been used, has expired or was replaced. Ask the Orkestra team for a new one." };
   const bad = passwordProblem(password);
   if (bad) return { ok: false as const, error: bad };
   const hash = await hashPassword(password as string);
@@ -144,10 +144,10 @@ export async function acceptInvite(sql: Sql, token: string, password: unknown, u
     await tx`insert into staff_users (tenant_id, id, name, email, role, password_hash, must_change)
       values (${i.tenant_id}, ${`u-${randomBytes(4).toString("hex")}`}, ${i.name}, ${i.email}, 'operations_admin', ${hash}, false)`;
     await tx`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${i.tenant_id}, 'rule_edit', 'console_account',
-      ${`console set up · first operations admin ${i.name} (invited by the Orchestra team)`}, ${i.name})`;
+      ${`console set up · first operations admin ${i.name} (invited by the Orkestra team)`}, ${i.name})`;
     return true;
   }));
-  if (!made) return { ok: false as const, error: "This invite can't be used any more. Ask the Orchestra team for a new one." };
+  if (!made) return { ok: false as const, error: "This invite can't be used any more. Ask the Orkestra team for a new one." };
   await logAccess(sql, { id: null, name: i.name }, "first admin accepted the invite", { tenant: i.tenant_id, detail: i.email });
   const s = await signIn(sql, i.email, password, ua);
   return s.ok ? { ok: true as const, token: s.token } : { ok: true as const, token: null };

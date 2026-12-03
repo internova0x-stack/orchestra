@@ -7,7 +7,7 @@ import { tenantRequest } from "@/lib/tenant.ts";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** A reply from a member of the team working in a CRM or helpdesk, delivered to the customer through Orchestra. */
+/** A reply from a member of the team working in a CRM or helpdesk, delivered to the customer through Orkestra. */
 async function handlePOST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });

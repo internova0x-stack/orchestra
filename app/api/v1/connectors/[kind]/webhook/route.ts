@@ -11,8 +11,8 @@ export const maxDuration = 60;
 
 /**
  * A CRM connector's webhook: Zendesk or HubSpot calls it when a ticket is created or the
- * customer replies. Orchestra reads the ticket through the connector, analyses it (listen mode) and writes the result
- * back into the ticket. Authenticated with an Orchestra API key (header, or ?key= for tools that can't set one).
+ * customer replies. Orkestra reads the ticket through the connector, analyses it (listen mode) and writes the result
+ * back into the ticket. Authenticated with an Orkestra API key (header, or ?key= for tools that can't set one).
  */
 async function handlePOST(req: Request, { params }: { params: Promise<{ kind: string }> }) {
   const { kind } = await params;

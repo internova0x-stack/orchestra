@@ -323,7 +323,7 @@ export const RULE_SET: RuleSeed[] = [
   l("billing_price_resolved", "Billing", "Price per conversation resolved by Alexis, beyond those included", "0.80", "$"),
   l("billing_price_handoff", "Billing", "Price per conversation handed to the team (summary and routing)", "0.20", "$"),
   l("billing_price_listened", "Billing", "Price per helpdesk ticket analysed in listen mode", "0.10", "$"),
-  l("billing_bank_pays_ai", "Billing", "The institution pays its AI provider directly (off: Orchestra's AI account)", "off"),
+  l("billing_bank_pays_ai", "Billing", "The institution pays its AI provider directly (off: Orkestra's AI account)", "off"),
   l("ai_price_input", "Billing", "AI price per million input tokens (sample)", "3", "$"),
   l("ai_price_output", "Billing", "AI price per million output tokens (sample)", "15", "$"),
   l("ai_price_cache_read", "Billing", "AI price per million cached input tokens read (sample)", "0.30", "$"),
@@ -343,7 +343,7 @@ export const RULE_SET: RuleSeed[] = [
   l("see_merchant_payouts", "What Alexis can see", "Merchant settlements and holds", "on"),
   l("see_bills", "What Alexis can see", "Bill and airtime payments, USSD sessions", "on"),
   l("see_checkout", "What Alexis can see", "Checkout payments (people who paid a merchant)", "on"),
-  // Data protection (Nov 27): how long Orchestra keeps conversations and the activity log; photos of documents.
+  // Data protection (Nov 27): how long Orkestra keeps conversations and the activity log; photos of documents.
   l("retention_conversation_days", "Data protection", "Delete conversations after this long without activity (open cases are kept)", "365", "days"),
   l("retention_audit_days", "Data protection", "Delete activity log entries older than", "2555", "days"),
   l("block_id_photos", "Data protection", "Remove photos of ID documents and payment cards sent in chat, before Alexis or the team sees them", "on"),

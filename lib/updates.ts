@@ -27,7 +27,7 @@ export async function watch(
 
 /** The subject's status now, straight from its own table. */
 export async function currentStatus(sql: Sql, kind: WatchKind, reference: string): Promise<string | null> {
-  // Verification is the bank's record (the reference is the holder id); the rest are Orchestra's cases.
+  // Verification is the bank's record (the reference is the holder id); the rest are Orkestra's cases.
   if (kind === "verification") return (await bank(sql).getVerification(reference))?.status ?? null;
   const q = {
     reversal: sql`select status from reversals where tenant_id = ${tenantId()} and reference = ${reference}`,

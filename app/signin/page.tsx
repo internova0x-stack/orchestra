@@ -43,7 +43,7 @@ function SignIn() {
   if (setup === null) return null;
   return (
     <form className="login-card panel" onSubmit={submit}>
-      <div className="wordmark"><LogoMark />Orchestra</div>
+      <div className="wordmark"><LogoMark />Orkestra</div>
       {setup ? (
         <p className="label">Set up the support console: create the first account. It&apos;s an operations admin, who then adds the rest of the team.</p>
       ) : (
