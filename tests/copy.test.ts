@@ -108,7 +108,7 @@ test("copy reports: built in the copy, signed with its secret, stored by the bac
     const sent: { url: string; headers: Record<string, string>; body: string }[] = [];
     const fetcher = (async (url: string, init: { headers: Record<string, string>; body: string }) => {
       sent.push({ url, headers: init.headers, body: init.body });
-      const r = await cp.receiveReport(sql!, init.headers["Orchestra-Copy"], init.headers["Orchestra-Signature"], init.body);
+      const r = await cp.receiveReport(sql!, init.headers["Copy-Id"], init.headers["Webhook-Signature"], init.body);
       return new Response(JSON.stringify(r), { status: r.ok ? 200 : r.status });
     }) as unknown as typeof fetch;
     assert.deepEqual(await rep.sendReport(sql!, fetcher), { ok: true });

@@ -2,7 +2,7 @@
 
 An end-to-end check of the Orchestra API (`/api/v1`) and its webhooks, run against the built app with the real model.
 Result: **50 of 50 checks pass**, and every webhook delivery (all eight event types plus the console's test event)
-carried a valid, fresh `Orchestra-Signature`.
+carried a valid, fresh `Webhook-Signature`.
 
 How it was run:
 - The app (`next build`, `next start`) on a local Postgres, after Reset demo.
@@ -27,7 +27,7 @@ words, as the chat app sends them (`lib/agent.ts`, test in `tests/tools.test.ts`
 | Webhooks | refuses an endpoint on private network | Pass | Use a public address, not an IP on a private network. |
 | Webhooks | adding an endpoint needs a console sign-in | Pass | HTTP 401 |
 | Webhooks | Send a test event: delivered | Pass | {"status":"delivered","last_status":200,"last_error":null} |
-| Webhooks | test event arrives with a valid, fresh signature | Pass | ua Orchestra-Webhooks/1 |
+| Webhooks | test event arrives with a valid, fresh signature | Pass | ua Webhook-Delivery/1 |
 | Auth | no key → 401 | Pass |  |
 | Auth | wrong key → 401 | Pass |  |
 | Channel | open a conversation for a signed-in customer → 201 with greeting | Pass | Hi, I'm Alexis, the AI support assistant. I'm happy to help, |

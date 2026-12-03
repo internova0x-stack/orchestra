@@ -694,13 +694,13 @@ function BankPanel({ b, canManage, busy, act }: { b: Bank; canManage: boolean; b
         <>
           <h4 className="int-lbl">{b.demo ? "Connect a real bank" : "Connect your bank"}</h4>
           <ol className="dev-list">
-            <li>Your bank&apos;s technical team implements the Bank Connector API (download the OpenAPI file below) and gives you its base address (for example <span className="ref">https://bank.example/orchestra/v1</span>) and an API key.</li>
+            <li>Your bank&apos;s technical team implements the Bank Connector API (download the OpenAPI file below) and gives you its base address (for example <span className="ref">https://bank.example/support-connector/v1</span>) and an API key.</li>
             <li>Paste both here. Orkestra checks them with one harmless lookup before saving; the key is stored encrypted and never shown again.</li>
           </ol>
           {canManage ? (
             <div className="int-form">
               <label><span className="label">Base address</span>
-                <span className="int-input"><input type="url" placeholder="https://bank.example/orchestra/v1" value={url} onChange={(e) => setUrl(e.target.value)} /></span></label>
+                <span className="int-input"><input type="url" placeholder="https://bank.example/support-connector/v1" value={url} onChange={(e) => setUrl(e.target.value)} /></span></label>
               <label><span className="label">API key</span>
                 <span className="int-input"><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></span></label>
               <button className="btn btn-primary" disabled={busy || !url || !key} onClick={async () => { const j = await act({ action: "connect", url, key }, (r) => `✓ Connected to ${String(r.host)}.`); if (j) { setUrl(""); setKey(""); } }}>Check and connect</button>
@@ -728,7 +728,7 @@ function HookPanel({ e, deliveries }: { e: Endpoint; deliveries: Delivery[] }) {
           <li key={d.id} className={d.status === "delivered" ? "" : "bad"}><span><span className="ref">{d.event}</span> · {d.status === "delivered" ? "delivered" : `${d.status}${d.last_error ? `: ${d.last_error}` : ""}`} · {d.attempts} attempt{d.attempts === 1 ? "" : "s"}</span><span className="int-sub">{ago(d.created_at)}</span></li>
         ))}</ul>
       )}
-      <p className="label">Each delivery is signed: <span className="ref">Orchestra-Signature: t=…,v1=…</span>, an HMAC-SHA256 of &quot;t.body&quot; with the endpoint&apos;s secret.</p>
+      <p className="label">Each delivery is signed: <span className="ref">Webhook-Signature: t=…,v1=…</span>, an HMAC-SHA256 of &quot;t.body&quot; with the endpoint&apos;s secret.</p>
     </div>
   );
 }
@@ -753,7 +753,7 @@ function AddWebhook({ events, busy, onAdd }: { events: string[]; busy: boolean; 
     <form onSubmit={(e) => { e.preventDefault(); onAdd(url, chosen); setUrl(""); }}>
       <PanelHead letter="W" tile={5} name="New webhook endpoint" sub="Where Orkestra posts what happened: a CRM, a helpdesk, a channel" />
       <label className="int-lbl" htmlFor="hook-url">Address</label>
-      <input id="hook-url" className="filter-input" placeholder="https://your-crm.example/orchestra" value={url} onChange={(e) => setUrl(e.target.value)} />
+      <input id="hook-url" className="filter-input" placeholder="https://your-crm.example/webhooks" value={url} onChange={(e) => setUrl(e.target.value)} />
       <fieldset className="dev-events">
         <legend className="int-lbl">Events</legend>
         {events.map((ev) => (
@@ -787,11 +787,11 @@ const body = Buffer.from(JSON.stringify({
   sub: customer.id,                              // their id in your bank's records
   exp: Math.floor(Date.now() / 1000) + 600,      // good for 10 minutes (at most 1 hour)
 })).toString("base64url");
-const token = body + "." + createHmac("sha256", process.env.ORCHESTRA_WIDGET_SECRET)
+const token = body + "." + createHmac("sha256", process.env.SUPPORT_WIDGET_SECRET)
   .update(body).digest("base64url");
 
 // In the page: data-customer-token="<token>" on the script tag,
-// or OrchestraChat.identify(token) right after the customer signs in.`;
+// or SupportChat.identify(token) right after the customer signs in.`;
 
   return (
     <div>
@@ -840,7 +840,7 @@ function OwnChatPanel({ hasKey }: { hasKey: boolean }) {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const code = `// Your server, when a customer opens your chat
 const ORCHESTRA = "${origin}/api/v1";
-const headers = { Authorization: "Bearer " + process.env.ORCHESTRA_API_KEY, "Content-Type": "application/json" };
+const headers = { Authorization: "Bearer " + process.env.SUPPORT_API_KEY, "Content-Type": "application/json" };
 const open = await fetch(ORCHESTRA + "/conversations", { method: "POST", headers,
   body: JSON.stringify({ channel: "app", verified_user_id: customer.id }) }).then((r) => r.json());
 // show open.greeting; keep open.conversation_id with your chat
@@ -859,7 +859,7 @@ const turn = await fetch(ORCHESTRA + "/conversations/" + conversationId + "/mess
         <li><b>Send each message</b> and show what comes back: the reply, and anything in <span className="ref">needs</span> (Yes/Cancel buttons, a code box, or the identity form).</li>
         <li><b>Team replies</b>: add a webhook (Webhooks tab) for <span className="ref">message.created</span> and <span className="ref">conversation.taken_over</span>, or check <span className="ref">GET /conversations/{"{id}"}</span>.</li>
       </ol>
-      <div className="int-actions"><a className="btn btn-primary" href="/try-your-chat" target="_blank" rel="noopener">Test it as a customer</a><a className="btn" href="/openapi/orchestra-api-v1.yaml" download>Download the API reference</a></div>
+      <div className="int-actions"><a className="btn btn-primary" href="/try-your-chat" target="_blank" rel="noopener">Test it as a customer</a><a className="btn" href="/openapi/api-v1.yaml" download>Download the API reference</a></div>
       <p className="label">The test page shows each request your server would send and the answer it gets back, with the same call as curl.</p>
       <details className="int-details"><summary>Code for your developer (JavaScript)</summary><pre className="dev-code">{code}</pre><CopyButton text={code} /></details>
       <p className="label">Using a helpdesk&apos;s chat (Intercom, Zendesk and similar)? That needs the helpdesk connectors, which aren&apos;t offered yet.</p>

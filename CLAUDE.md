@@ -196,7 +196,10 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   own case records (disputes, reversals, deferrals, waivers, recalls, escalations) stay local; each client's own connector (API page → Bank Connector, `bank_connectors`, key sealed; `lib/bank/clientBank.ts`), and for the demo client only `BANK_API_URL` + `BANK_API_KEY`, else the simulated bank; a client without one is refused; `/api/bank/v1` is the reference
   implementation; `public/openapi/bank-connector-v1.yaml` is the contract (a test keeps it in step with the server).
   API page: `/developers`.
-- Orchestra API (`lib/api/`, `/api/v1`, `public/openapi/orchestra-api-v1.yaml`): Channel API (`channel.ts`), Events API
+- API names carry no brand (Tomi, Dec 3: before the first client integrates), so a rename never breaks a bank's integration: webhook
+  and copy-report header `Webhook-Signature`, `Copy-Id`; API keys `ak_…` (old `orc_…` keys still accepted); widget global `SupportChat`;
+  email headers `X-Conversation-Id`, `X-Case-Reference`; CRM tags `ai-agent`, `ai_*`. Keep new API names brand-free.
+- Orchestra API (`lib/api/`, `/api/v1`, `public/openapi/api-v1.yaml`): Channel API (`channel.ts`), Events API
   (`events.ts`), signed webhooks (`webhooks.ts`: `emitEvent` never throws or blocks; add a new event to
   `WEBHOOK_EVENTS` and the OpenAPI file, a test checks both), API keys (`keys.ts`, hashed). Operations admins and IT admins
   (permission `api_manage`) manage keys and endpoints on the API page (`/api/admin/*`). `/api/v1` and `/api/bank/v1` sit outside the site password.

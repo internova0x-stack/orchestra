@@ -3,7 +3,7 @@ import type { Sql } from "../db.ts";
 import { tenantId, withTenant } from "../tenant.ts";
 
 // Webhooks (the Orkestra API, Nov 23): Orkestra tells a bank's other systems (a CRM, a helpdesk, a
-// channel provider) what happened. Each delivery is signed: the header Orchestra-Signature is
+// channel provider) what happened. Each delivery is signed: the header Webhook-Signature is
 // "t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>" with the endpoint's secret>", so the receiver can
 // check it came from Orkestra and isn't replayed. A failed delivery is kept and can be retried.
 
@@ -55,7 +55,7 @@ export async function deliver(sql: Sql, deliveryId: number): Promise<void> {
   try {
     const res = await fetcher(d.url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "User-Agent": "Orchestra-Webhooks/1", "Orchestra-Signature": signature((d as { secret: string }).secret, body) },
+      headers: { "Content-Type": "application/json", "User-Agent": "Webhook-Delivery/1", "Webhook-Signature": signature((d as { secret: string }).secret, body) },
       body,
       signal: ctrl.signal,
       redirect: "manual",

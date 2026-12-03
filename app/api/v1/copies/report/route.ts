@@ -14,7 +14,7 @@ async function handlePOST(req: Request) {
   const sql = db();
   await ensureSeeded(sql);
   const body = await req.text();
-  const out = await receiveReport(sql, req.headers.get("orchestra-copy"), req.headers.get("orchestra-signature"), body);
+  const out = await receiveReport(sql, req.headers.get("copy-id"), req.headers.get("webhook-signature"), body);
   return out.ok ? Response.json({ ok: true, instructions: out.instructions }) : Response.json({ ok: false, error: out.error }, { status: out.status });
 }
 

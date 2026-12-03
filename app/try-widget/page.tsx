@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 
 interface W { set: boolean; key?: string; title?: string; live?: boolean; secretLast4?: string | null }
 interface U { id: string; name: string; business: string; role: string }
-declare global { interface Window { OrchestraChat?: { open: () => void; close: () => void; identify: (t: string) => void } } }
+declare global { interface Window { SupportChat?: { open: () => void; close: () => void; identify: (t: string) => void } } }
 
 export default function TryWidget() {
   const [w, setW] = useState<W | null>(null);
@@ -41,8 +41,8 @@ export default function TryWidget() {
     const r = await fetch("/api/admin/widget", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "demo_token", customer: id }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.token) { setNote(j.error ?? "That didn't work."); setWho("guest"); return; }
-    window.OrchestraChat?.identify(j.token);
-    window.OrchestraChat?.open();
+    window.SupportChat?.identify(j.token);
+    window.SupportChat?.open();
     setNote(`Signed in: the chat starts a new conversation as ${users.find((u) => u.id === id)?.name ?? id}, already verified.`);
   }
 

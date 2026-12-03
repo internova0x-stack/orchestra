@@ -184,7 +184,7 @@ export function writeBackFor(a: NonNullable<ListenState["analysis"]>, groups: Re
     "Customer matched by contact details only: not identity-verified.",
   ].join("\n");
   return {
-    tags: ["orchestra", `orc_${slug(a.category)}`, `orc_${a.urgency}`, ...(a.fraud_signal ? ["orc_fraud_signal"] : [])],
+    tags: ["ai-agent", `ai_${slug(a.category)}`, `ai_${a.urgency}`, ...(a.fraud_signal ? ["ai_fraud_signal"] : [])],
     priority: a.urgency as WriteBack["priority"],
     groupId: groups[a.team] ?? null,
     note,

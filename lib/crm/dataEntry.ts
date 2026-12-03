@@ -149,7 +149,7 @@ export async function dataEntryOnEvent(sql: Sql, event: string, data: Record<str
           requester: await requester(sql, data.conversation_id as string),
           note: ["Handed to the team by Orkestra (AI).", `Case: ${ref} · urgency ${String(data.urgency ?? "")}${data.respond_by ? ` · respond by ${String(data.respond_by)}` : ""}`,
             `Asked: ${s.request ?? ""}`, `Checked: ${s.checked ?? ""}`, `Done: ${s.did ?? ""}`, `Why handed off: ${s.why ?? ""}`, `Needed: ${s.needed ?? ""}`, `Customer told: ${s.told ?? ""}`].join("\n"),
-          tags: ["orchestra", "orc_handoff", ...(data.category ? [`orc_${String(data.category).toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`] : [])],
+          tags: ["ai-agent", "ai_handoff", ...(data.category ? [`ai_${String(data.category).toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`] : [])],
           priority: (["urgent", "high"].includes(String(data.urgency)) ? data.urgency : "normal") as NewTicket["priority"],
           groupId: typeof data.team === "string" ? data.team : null,
           status: "open",
@@ -198,7 +198,7 @@ export async function recordResolved(sql: Sql, opts: { notes?: NoteWriter; limit
         notes = plainNotes(m.lines, m.activity);
       }
       return {
-        ticket: { subject: notes.subject.slice(0, 150), requester: await requester(sql, r.id), note: render(notes, [`Category: ${r.category} · channel: ${r.channel} · resolved without a person`]), tags: ["orchestra", "orc_resolved_by_ai"], priority: "normal", groupId: null, status: "solved" },
+        ticket: { subject: notes.subject.slice(0, 150), requester: await requester(sql, r.id), note: render(notes, [`Category: ${r.category} · channel: ${r.channel} · resolved without a person`]), tags: ["ai-agent", "ai_resolved"], priority: "normal", groupId: null, status: "solved" },
         note: render(notes),
       };
     }, { reason: "resolved by Alexis" });

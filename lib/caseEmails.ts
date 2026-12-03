@@ -79,7 +79,7 @@ export async function notifyCase(sql: Sql, reference: string, kind: CaseEmailKin
     else if (!practice) {
       const from = process.env.ORCHESTRA_NOTIFY_FROM!.trim();
       for (const addr of to) {
-        await postmark(fetcher).send({ from, to: addr, subject, text: body, headers: { "X-Orchestra-Case": reference } })
+        await postmark(fetcher).send({ from, to: addr, subject, text: body, headers: { "X-Case-Reference": reference } })
           .catch((err: Error) => { error = `${error ? `${error}; ` : ""}${addr}: ${err.message.slice(0, 150)}`; });
       }
     }

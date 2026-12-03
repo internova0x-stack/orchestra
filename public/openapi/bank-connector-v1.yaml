@@ -36,7 +36,7 @@ info:
     The reference implementation, backed by the prototype's simulated bank, is served at
     `/api/bank/v1` on the Orkestra prototype. All data there is invented.
 servers:
-  - url: https://bank.example/orchestra/v1
+  - url: https://bank.example/support-connector/v1
     description: Your implementation (example address)
   - url: /api/bank/v1
     description: The Orkestra prototype's reference implementation (simulated bank)

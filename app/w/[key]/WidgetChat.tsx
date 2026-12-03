@@ -51,7 +51,7 @@ export default function WidgetChat({ widgetKey, title, colour, origins }: Props)
 
   const save = (s: Saved | null) => { try { if (s) localStorage.setItem(store, JSON.stringify(s)); else localStorage.removeItem(store); } catch {} };
   const saved = (): Saved | null => { try { return JSON.parse(localStorage.getItem(store) ?? "null"); } catch { return null; } };
-  const toPage = (data: object) => { if (window.parent !== window) window.parent.postMessage({ source: "orchestra-chat", ...data }, "*"); };
+  const toPage = (data: object) => { if (window.parent !== window) window.parent.postMessage({ source: "support-chat", ...data }, "*"); };
 
   /** A new conversation, or the one from the bank's last page if it's recent and the customer is the same. */
   const start = useCallback(async (token: string | null, language: string, fresh = false, country: string | null = null) => {
@@ -95,7 +95,7 @@ export default function WidgetChat({ widgetKey, title, colour, origins }: Props)
     const onMessage = (e: MessageEvent) => {
       if (!allowed(e.origin) || e.source !== window.parent) return;
       const d = e.data as { source?: string; type?: string; token?: unknown; language?: unknown; country?: unknown };
-      if (d?.source !== "orchestra-page") return;
+      if (d?.source !== "support-page") return;
       const token = typeof d.token === "string" && d.token ? d.token : null;
       const language = typeof d.language === "string" && GREETINGS[d.language] ? d.language : "en";
       const country = typeof d.country === "string" && d.country ? d.country.slice(0, 60) : null;

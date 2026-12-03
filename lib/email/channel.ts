@@ -199,7 +199,7 @@ export async function handleInbound(sql: Sql, e: InboundEmail, opts: { fetcher?:
   }
   // Never answer an automatic email, a bounce or Orkestra's own: that's how mail loops start.
   const auto = (header(e, "Auto-Submitted") ?? "no").toLowerCase() !== "no" || /^(mailer-daemon|postmaster|no-?reply)@/.test(from)
-    || header(e, "X-Orchestra-Conversation") !== null || from === c.address || /^(bulk|junk|list)$/i.test(header(e, "Precedence") ?? "");
+    || header(e, "X-Conversation-Id") !== null || from === c.address || /^(bulk|junk|list)$/i.test(header(e, "Precedence") ?? "");
   if (!c.live) {
     if (!auto) await sql`update email_channel set test_received_at = now(), test_from = ${from}, test_subject = ${subject}, updated_at = now() where tenant_id = ${tenantId()}`;
     return { ok: true, kind: auto ? "skipped" : "test", reason: auto ? "automatic email" : undefined };
@@ -281,7 +281,7 @@ export async function sendEmail(sql: Sql, conversationId: string, text: string, 
     subject: `Re: ${(conv.email_subject ?? "your message").replace(/^\s*((re|fw|fwd)\s*:\s*)+/i, "")}`,
     text,
     headers: {
-      "Message-ID": mine, "X-Orchestra-Conversation": conversationId,
+      "Message-ID": mine, "X-Conversation-Id": conversationId,
       ...(thread.length ? { "In-Reply-To": thread[thread.length - 1], References: thread.slice(-10).join(" ") } : {}),
     },
   };
