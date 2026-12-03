@@ -251,7 +251,8 @@ Tomi owns the project, is non-technical and doesn't write or edit code.
 - Schema changes go in new migration files; sample data is a seed script, so the simulated bank can be
   rebuilt from the repo at any time.
 - All customers, businesses and people are invented. Nothing touches a real bank, real money or real
-  customer data. The UI carries a visible "Prototype" label. Never state Nuvion's real fees or policies
+  customer data. The Demo bank's console carries a "Demo bank · sample data" note (`demo` from `/api/staff/users`); real clients, the sign-in
+  pages, the back office and the customer's secure form carry none (Tomi, Dec 3: clients must not see "Prototype"). Never state Nuvion's real fees or policies
   unless Nuvion supplied them; sample values are marked as such.
 - The agent's instructions and the knowledge base must follow DEMO-SPEC's "Rules every turn follows":
   AI disclosure, never ask for or repeat secrets, look up before stating, confirm tier 2/3 actions, no

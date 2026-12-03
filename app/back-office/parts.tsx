@@ -65,7 +65,6 @@ function Outside({ needsSetup, consoleAdmin, changePassword, onDone }: { needsSe
   }
   return (
     <div className="login-page">
-      <div className="banner" role="note">Prototype - simulated data</div>
       <div className="login-stage">
         <form className="login-card panel" onSubmit={submit}>
           <div className="wordmark"><LogoMark />Orkestra <span>back office</span></div>
@@ -122,7 +121,6 @@ function Shell({ me, onSignOut, children }: { me: Me; onSignOut: () => void; chi
   }, [path, me, pages]);
   return (
     <div className="bo-page">
-      <div className="banner" role="note">Prototype - simulated data</div>
       <header className="bo-head">
         <div className="wordmark"><LogoMark />Orkestra <span>back office</span></div>
         <div className="bo-who">

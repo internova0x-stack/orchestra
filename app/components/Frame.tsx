@@ -48,6 +48,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   useEffect(() => { try { setCollapsed(localStorage.getItem("orchestra-sidebar") === "collapsed"); } catch {} }, []);
   const toggleSidebar = () => setCollapsed((c) => { try { localStorage.setItem("orchestra-sidebar", c ? "open" : "collapsed"); } catch {} return !c; });
   const [perms, setPerms] = useState<string[]>([]);
+  const [demo, setDemo] = useState(false);
   const outside = path.startsWith("/customer") || path.startsWith("/back-office") || path.startsWith("/invite/") || path.startsWith("/e/") || path.startsWith("/w/") || path === "/try-widget" || path === "/login" || path === "/signin";
 
   // Who is signed in, and what their role allows. Not signed in: to the sign-in page.
@@ -58,6 +59,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
       const j = await r.json();
       setMe(j.me ?? null);
       setPerms(j.permissions ?? []);
+      setDemo(Boolean(j.demo));
       if (j.me?.must_change && path !== "/account") window.location.assign("/account?first=1");
       // The console's address starts each person on their first screen: the Dashboard (Tomi, Nov 23), or the first
       // one their role has. An old conversation link (/?c=…) goes to Messages.
@@ -126,7 +128,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
 
   return (
     <div className={`app${collapsed ? " sidebar-collapsed" : ""}`}>
-      <div className="banner" role="note">Prototype - simulated data</div>
+      {demo && <div className="banner" role="note">Demo bank · sample data</div>}
       <div className="shell">
         {/* Sidebar (design system: ds-sidebar) */}
         <aside className="sidebar" aria-label="Console">

@@ -28,7 +28,6 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   if (invite === null) return null;
   return (
     <div className="login-page">
-      <div className="banner" role="note">Prototype - simulated data</div>
       <div className="login-stage">
         <form className="login-card panel" onSubmit={submit}>
           <div className="wordmark"><LogoMark />Orkestra</div>

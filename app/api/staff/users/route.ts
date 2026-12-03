@@ -1,7 +1,8 @@
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { currentStaff, PERMISSIONS, ROLE_NAME, canFor, type Permission } from "@/lib/auth.ts";
-import { tenantRequest } from "@/lib/tenant.ts";
+import { DEMO_TENANT, tenantRequest } from "@/lib/tenant.ts";
+import { copyMode } from "@/lib/copy.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,9 @@ async function handleGET(req: Request) {
   const me = await currentStaff(sql, req);
   if (!me) return Response.json({ staff: [], me: null }, { status: 401 });
   const permissions = (Object.keys(PERMISSIONS) as Permission[]).filter((p) => canFor(me, p));
-  return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions }, { headers: { "Cache-Control": "no-store" } });
+  // The Demo bank runs on the simulated bank: the console says so; a real client sees no such note (Tomi, Dec 3).
+  const demo = !copyMode() && (me.tenant ?? DEMO_TENANT) === DEMO_TENANT;
+  return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions, demo }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const GET = tenantRequest(handleGET);

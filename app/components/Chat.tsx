@@ -289,7 +289,7 @@ export default function Chat() {
 
   return (
     <div className="customer-page">
-      <div className="banner" role="note">Prototype - simulated data · the customer's side</div>
+      <div className="banner" role="note">Demo · sample data · the customer's side</div>
       <div className="customer-stage">
         <aside className="tester panel" aria-label="Tester controls">
           <div className="panel-head"><span className="panel-title">Playing the customer</span></div>
