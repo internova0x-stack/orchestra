@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { LogoMark } from "../components/Logo";
+import { AuthShell } from "../components/AuthShell";
 
 // Signing in to the bank's support console (lib/auth.ts). The first time, with no accounts yet, it creates the first
 // operations admin instead.
@@ -73,18 +73,8 @@ function SignIn() {
 
 export default function SignInPage() {
   return (
-    <div className="auth-page">
-      <div className="auth-backdrop" aria-hidden="true" />
-      <main className="auth-main">
-        <div className="auth-brand"><LogoMark className="auth-mark" />Orkestra</div>
-        <Suspense fallback={null}><SignIn /></Suspense>
-        <p className="auth-aside">New to the team? Ask your operations admin to add you.</p>
-      </main>
-      <footer className="auth-foot">
-        <span>© Orkestra</span>
-        <a href="https://www.orkestra.africa/privacy">Privacy</a>
-        <a href="https://www.orkestra.africa/terms">Terms</a>
-      </footer>
-    </div>
+    <AuthShell aside="New to the team? Ask your operations admin to add you.">
+      <Suspense fallback={null}><SignIn /></Suspense>
+    </AuthShell>
   );
 }

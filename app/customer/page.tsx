@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Chat from "../components/Chat";
 import { isCopy } from "@/lib/copy.ts";
-import { LogoMark } from "../components/Logo";
+import { AuthMessage, AuthShell } from "../components/AuthShell";
 
 export const metadata: Metadata = {
   title: "Customer app · Orkestra prototype",
@@ -14,10 +14,9 @@ export const dynamic = "force-dynamic";
 export default function CustomerPage() {
   if (isCopy()) {
     return (
-      <div className="login-page"><div className="login-stage"><div className="login-card panel">
-        <div className="wordmark"><LogoMark />Orkestra</div>
-        <p className="label">The customer test app isn&apos;t part of a dedicated copy. Customers reach Alexis through your website chat, support email or your own app (the console&apos;s API page).</p>
-      </div></div></div>
+      <AuthShell>
+        <AuthMessage title="Not part of a dedicated copy">The customer test app isn&apos;t included. Customers reach Alexis through your website chat, support email or your own app (the console&apos;s API page).</AuthMessage>
+      </AuthShell>
     );
   }
   return <Chat />;

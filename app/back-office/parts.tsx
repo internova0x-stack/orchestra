@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogoMark } from "../components/Logo";
+import { AuthMessage, AuthShell } from "../components/AuthShell";
 
 // The back office (docs/BACK-OFFICE.md): the Orkestra team's own place, separate from the banks' support console. Its
 // sign-in and frame (BackOfficeShell, from app/back-office/layout.tsx) and the sections its pages show (Dec 1, Tomi: one page
@@ -34,10 +35,9 @@ export function BackOfficeShell({ children }: { children: React.ReactNode }) {
   if (!state) return null;
   if (state.copy) {
     return (
-      <div className="login-page"><div className="login-stage"><div className="login-card panel">
-        <div className="wordmark"><LogoMark />Orkestra <span>back office</span></div>
-        <p className="label">This is a dedicated copy for one institution. The back office lives only on the shared Orkestra platform.</p>
-      </div></div></div>
+      <AuthShell product="Back office">
+        <AuthMessage title="Not on a dedicated copy">This is a dedicated copy for one institution. The back office lives only on the shared Orkestra platform.</AuthMessage>
+      </AuthShell>
     );
   }
   if (!state.me) return <Outside needsSetup={state.needsSetup} consoleAdmin={state.consoleAdmin} onDone={load} />;
@@ -63,49 +63,60 @@ function Outside({ needsSetup, consoleAdmin, changePassword, onDone }: { needsSe
     if (!out.ok) { setError(out.j.error ?? "That didn't work. Try again."); return; }
     onDone();
   }
+  const notSetUp = needsSetup && !consoleAdmin;
+  const title = changePassword ? "Choose a new password" : notSetUp ? "The back office isn’t set up yet" : needsSetup ? "Set up the back office" : "Sign in to the back office";
   return (
-    <div className="login-page">
-      <div className="login-stage">
-        <form className="login-card panel" onSubmit={submit}>
-          <div className="wordmark"><LogoMark />Orkestra <span>back office</span></div>
-          {changePassword ? (
-            <p className="label">Choose your own password to replace the temporary one.</p>
-          ) : needsSetup && !consoleAdmin ? (
-            <>
-              <p className="label">The back office isn&apos;t set up yet. Its first Owner is created by an operations admin of the Demo bank.</p>
-              <ol className="dev-list">
-                <li>Sign in to the support console as an operations admin of the Demo bank.</li>
-                <li>Come back to this page in the same browser.</li>
-              </ol>
-              <a className="btn btn-primary" href="/signin?next=/back-office">Sign in to the console</a>
-            </>
-          ) : needsSetup ? (
-            <p className="label">Set up the back office: create its first Owner (you are signed in to the console as {consoleAdmin}). This is a separate account, only for the Orkestra team.</p>
-          ) : (
-            <p className="label">Sign in to the back office. It is for the Orkestra team only, with its own accounts.</p>
-          )}
-          {needsSetup && consoleAdmin && (
-            <input className="filter-input" autoComplete="name" placeholder="Your name" aria-label="Your name" value={name} onChange={(e) => setName(e.target.value)} />
-          )}
-          {!changePassword && (!needsSetup || consoleAdmin) && (
-            <input className="filter-input" type="email" autoComplete="username" placeholder="Email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          )}
-          {(changePassword || !needsSetup || consoleAdmin) && (
-            <input className="filter-input" type="password" autoComplete={needsSetup ? "new-password" : "current-password"} aria-label={changePassword ? "Temporary password" : "Password"}
-              placeholder={changePassword ? "Temporary password" : needsSetup ? "Choose a password (10+ characters, with a number)" : "Password"} value={password} onChange={(e) => setPassword(e.target.value)} />
-          )}
-          {changePassword && (
-            <input className="filter-input" type="password" autoComplete="new-password" aria-label="New password" placeholder="New password (10+ characters, with a number)" value={next} onChange={(e) => setNext(e.target.value)} />
-          )}
-          {error && <div className="case-error" role="alert">{error}</div>}
-          {(changePassword || !needsSetup || consoleAdmin) && (
-            <button className="btn btn-primary" type="submit" disabled={busy || !password || (changePassword ? !next : !email || (needsSetup && !name))}>
-              {busy ? "Checking…" : changePassword ? "Save my password" : needsSetup ? "Create the first Owner and sign in" : "Sign in"}
-            </button>
-          )}
-        </form>
-      </div>
-    </div>
+    <AuthShell product="Back office" aside={changePassword || notSetUp ? undefined : "For the Orkestra team only, with its own accounts."}>
+      <form className="auth-card" onSubmit={submit} noValidate>
+        <h1 className="auth-title">{title}</h1>
+        {changePassword ? (
+          <p className="auth-lead">Replace the temporary password with one of your own.</p>
+        ) : notSetUp ? (
+          <>
+            <p className="auth-lead">Its first Owner is created by an operations admin of the Demo bank.</p>
+            <ol className="auth-steps">
+              <li>Sign in to the support console as an operations admin of the Demo bank.</li>
+              <li>Come back to this page in the same browser.</li>
+            </ol>
+            <a className="auth-submit auth-submit-link" href="/signin?next=/back-office">Sign in to the console</a>
+          </>
+        ) : needsSetup ? (
+          <p className="auth-lead">Create its first Owner. You&apos;re signed in to the console as {consoleAdmin}; this is a separate account, only for the Orkestra team.</p>
+        ) : null}
+        {needsSetup && consoleAdmin && (
+          <div className="auth-field">
+            <label htmlFor="bo-name">Your name</label>
+            <input id="bo-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+        )}
+        {!changePassword && !notSetUp && (
+          <div className="auth-field">
+            <label htmlFor="bo-email">Email</label>
+            <input id="bo-email" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+        )}
+        {!notSetUp && (
+          <div className="auth-field">
+            <label htmlFor="bo-password">{changePassword ? "Temporary password" : needsSetup ? "Choose a password" : "Password"}</label>
+            <input id="bo-password" type="password" autoComplete={needsSetup ? "new-password" : "current-password"} autoFocus={changePassword} value={password} onChange={(e) => setPassword(e.target.value)} />
+            {needsSetup && <span className="auth-hint">At least 10 characters, with a number.</span>}
+          </div>
+        )}
+        {changePassword && (
+          <div className="auth-field">
+            <label htmlFor="bo-next">New password</label>
+            <input id="bo-next" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+            <span className="auth-hint">At least 10 characters, with a number.</span>
+          </div>
+        )}
+        {error && <div className="auth-error" role="alert">{error}</div>}
+        {!notSetUp && (
+          <button className="auth-submit" type="submit" disabled={busy || !password || (changePassword ? !next : !email || (needsSetup && !name))}>
+            {busy ? "Checking…" : changePassword ? "Save my password" : needsSetup ? "Create the first Owner and sign in" : "Sign in"}
+          </button>
+        )}
+      </form>
+    </AuthShell>
   );
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import { LogoMark } from "../../components/Logo";
+import { AuthMessage, AuthShell } from "../../components/AuthShell";
 
 // The first-admin invite (back office, step 3): the institution's first operations admin chooses a password and is
 // signed in to its support console. The link is one-use and valid for 72 hours.
@@ -27,24 +27,26 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   }
   if (invite === null) return null;
   return (
-    <div className="login-page">
-      <div className="login-stage">
-        <form className="login-card panel" onSubmit={submit}>
-          <div className="wordmark"><LogoMark />Orkestra</div>
-          {invite === "gone" ? (
-            <p className="label">This invite link has been used, has expired or was replaced. Ask the Orkestra team for a new one.</p>
-          ) : (
-            <>
-              <p className="label">Welcome, {invite.name}. You&apos;re invited to set up the support console for {invite.client}, as its first operations admin. You then add the rest of your team.</p>
-              <input className="filter-input" type="email" value={invite.email} readOnly aria-label="Your work email" autoComplete="username" />
-              <input className="filter-input" type="password" autoComplete="new-password" autoFocus placeholder="Choose a password (10+ characters, with a number)"
-                aria-label="Choose a password" value={password} onChange={(e) => setPassword(e.target.value)} />
-              {error && <div className="case-error" role="alert">{error}</div>}
-              <button className="btn btn-primary" type="submit" disabled={busy || !password}>{busy ? "Setting up…" : "Create my account and sign in"}</button>
-            </>
-          )}
+    <AuthShell>
+      {invite === "gone" ? (
+        <AuthMessage title="This invite link no longer works">It has been used, has expired or was replaced. Ask the Orkestra team for a new one.</AuthMessage>
+      ) : (
+        <form className="auth-card" onSubmit={submit} noValidate>
+          <h1 className="auth-title">Set up your console</h1>
+          <p className="auth-lead">Welcome, {invite.name}. You&apos;re setting up the support console for {invite.client} as its first operations admin. You then add the rest of your team.</p>
+          <div className="auth-field">
+            <label htmlFor="invite-email">Work email</label>
+            <input id="invite-email" type="email" value={invite.email} readOnly autoComplete="username" />
+          </div>
+          <div className="auth-field">
+            <label htmlFor="invite-password">Choose a password</label>
+            <input id="invite-password" type="password" autoComplete="new-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+            <span className="auth-hint">At least 10 characters, with a number.</span>
+          </div>
+          {error && <div className="auth-error" role="alert">{error}</div>}
+          <button className="auth-submit" type="submit" disabled={busy || !password}>{busy ? "Setting up…" : "Create my account and sign in"}</button>
         </form>
-      </div>
-    </div>
+      )}
+    </AuthShell>
   );
 }

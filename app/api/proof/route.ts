@@ -1,7 +1,7 @@
 import { db } from "@/lib/db.ts";
 import { proofPdf } from "@/lib/proofPdf.ts";
 import type { ProofDoc } from "@/lib/tools.ts";
-import { tenantId, tenantRequest } from "@/lib/tenant.ts";
+import { isDemoClient, tenantId, tenantRequest } from "@/lib/tenant.ts";
 import { isCopy, notInCopy } from "@/lib/copy.ts";
 
 export const runtime = "nodejs";
@@ -20,7 +20,7 @@ async function handleGET(req: Request) {
     join conversations c on c.id = ${conversation} and c.tenant_id = ${tenantId()}
     where c.verified_user_id is not null and p.tenant_id = c.tenant_id and p.reference = ${ref} and p.business_id = c.holder_id`;
   if (!rows[0]) return new Response("Not found", { status: 404 });
-  const bytes = await proofPdf(rows[0].details);
+  const bytes = await proofPdf(rows[0].details, { demo: isDemoClient() });
   return new Response(Buffer.from(bytes), {
     headers: {
       "Content-Type": "application/pdf",

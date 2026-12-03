@@ -19,6 +19,11 @@ export const DEMO_TENANT = "demo";
 export function homeTenant(): string {
   return copyMode()?.id ?? DEMO_TENANT;
 }
+/** True only for the Demo bank on the shared platform: the one client whose screens and documents say "sample data". */
+export function isDemoClient(): boolean {
+  return !copyMode() && tenantId() === DEMO_TENANT;
+}
+
 const ID = /^[a-z0-9][a-z0-9-]{1,39}$/;
 
 interface Scope { tenant: string; source: string | null; fixed: boolean }
