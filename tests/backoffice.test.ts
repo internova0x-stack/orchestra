@@ -42,10 +42,27 @@ test("back office: the first Owner only via a Demo bank operations admin; its ow
     assert.equal(((await bo.opsSignIn(sql!, "zainab@yourbank.example", "console-pass-1", null)) as { ok: boolean }).ok, false);
     const s = await bo.opsSignIn(sql!, owner.email, owner.password, "test");
     assert.ok(s.ok);
-    const opsCookie = `${bo.OPS_COOKIE}=${(s as { token: string }).token}`;
+    let opsCookie = `${bo.OPS_COOKIE}=${(s as { token: string }).token}`;
     assert.equal(await auth.currentStaff(sql!, req(`${auth.SESSION_COOKIE}=${(s as { token: string }).token}`)), null);
     const me = await bo.requireOps(sql!, req(opsCookie), "team_manage");
     assert.ok(!(me instanceof Response) && me.role === "owner");
+
+    // An Owner who forgot their password (Dec 3): only a Demo bank operations admin signed in to the console resets it.
+    for (let i = 0; i < 5; i++) await bo.opsSignIn(sql!, owner.email, "wrong-password-1", null);
+    assert.match(((await bo.opsSignIn(sql!, owner.email, owner.password, null)) as { error: string }).error, /Too many attempts/);
+    assert.deepEqual(await bo.ownersForRecovery(sql!, req()), []);
+    assert.deepEqual(await bo.ownersForRecovery(sql!, req(`${auth.SESSION_COOKIE}=${(ife as { token: string }).token}`)), []);
+    const owners = await bo.ownersForRecovery(sql!, req(consoleCookie));
+    assert.deepEqual(owners.map((o) => o.email), [owner.email]);
+    assert.match((await bo.resetOwnerFromConsole(sql!, req(), { owner: owners[0].id, password: "new-owner-pass-2" })).error!, /operations admin/);
+    assert.match((await bo.resetOwnerFromConsole(sql!, req(consoleCookie), { owner: owners[0].id, password: "short" })).error!, /.+/);
+    assert.deepEqual(await bo.resetOwnerFromConsole(sql!, req(consoleCookie), { owner: owners[0].id, password: "new-owner-pass-2" }), { ok: true, email: owner.email });
+    assert.equal(await bo.currentOps(sql!, req(opsCookie)), null, "the Owner's other sessions end");
+    assert.equal(((await bo.opsSignIn(sql!, owner.email, owner.password, null)) as { ok: boolean }).ok, false);
+    const again = await bo.opsSignIn(sql!, owner.email, "new-owner-pass-2", null);
+    assert.ok(again.ok, "the lock is lifted and the new password works");
+    owner.password = "new-owner-pass-2";
+    opsCookie = `${bo.OPS_COOKIE}=${(again as { token: string }).token}`;
 
     // The Owner adds a Support member; Support can't manage the team or read the access log.
     const added = await bo.addOps(sql!, me as Exclude<typeof me, Response>, { name: "Sade Support", email: "sade@orchestra.example", role: "support" });

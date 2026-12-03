@@ -891,3 +891,12 @@ names the recall it prepared (REC-…), so case notes can cite it.
 Alexis's turns on `low` effort: the 18 tests pass on both runs, but cost per conversation didn't move ($0.0236–0.0260 against
 $0.0243–0.0245 on medium). Kept on `medium`. The plan's three steps are done; the measured result is about 29% cheaper per
 conversation (step 1) plus Haiku for listen-mode sorting and translation (step 2). Details in `docs/model-costs/README.md`.
+
+## Back office: an Owner who forgot their password (Dec 3, Tomi: "Add a reset")
+
+The back-office sign-in has "Forgot your password?". It works with the same safeguard as creating the first Owner: only
+someone signed in to the console as an operations admin of the Demo bank, in the same browser, sees the Owners and sets a
+new password for one (`resetOwnerFromConsole` in lib/backoffice/auth.ts). The Owner's other sessions end, the 15-minute
+lock is lifted, the person is signed in as that Owner and the access log records who did it. Anyone else is shown the two
+steps (sign in to the console, come back). Checked: the back-office test (177 pass) and in a browser (the link and the
+steps screen).
