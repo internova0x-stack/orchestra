@@ -24,6 +24,8 @@ and watches Alexis change behaviour.
 - `docs/BUILD-PLAN.md`: the eight build steps in order, each with the tests that say it's done.
 - `docs/STATUS.md`: which steps are built, what has been checked and how, what is still to check.
 - `docs/BACKLOG.md`: everything after the demo, in phase order.
+- `docs/VERTICALS.md`: other industries (telecoms, e-commerce, ride-hailing, food delivery) as packs on the shared core;
+  a plan only (Tomi, Dec 1), nothing built until Tomi takes its decisions.
 - `docs/source/`: the source documents, numbered as in the PRD's document set. The Guardrails policy
   wins over the Playbook; DEMO-SPEC wins over all of them.
 
