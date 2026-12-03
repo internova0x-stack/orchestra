@@ -255,11 +255,16 @@ test("proof: switched off on the Rules screen means no confirmation", { skip }, 
 
 test("proof PDF: one page, watermarked, masked, no institution name", { skip }, async () => {
   const { proofPdf } = await import("../lib/proofPdf.ts");
-  const bytes = await proofPdf({ reference: "PP-4101", payout: "PO-88021", amount: "₦1,200,000.00", currency: "NGN", date: "18 November 2026", recipient: "Fenwick Design", account: "•••• 3170", route: "Faster Payments", issued: "23 November 2026, 11:00" });
+  const bytes = await proofPdf({ reference: "PP-4101", payout: "PO-88021", amount: "₦1,200,000.00", currency: "NGN", date: "18 November 2026", recipient: "Fenwick Design", account: "•••• 3170", route: "Faster Payments", issued: "23 November 2026, 11:00" }, { demo: true });
   const text = Buffer.from(bytes).toString("latin1");
   assert.ok(text.startsWith("%PDF"));
   assert.ok(bytes.length > 1000);
   assert.doesNotMatch(text, /nuvion/i);
+  // Only the Demo bank's confirmation says "Prototype" (Dec 3: clients never see it).
+  const { PDFDocument } = await import("pdf-lib");
+  const client = await proofPdf({ reference: "PP-4101", payout: "PO-88021", amount: "₦1,200,000.00", currency: "NGN", date: "18 November 2026", recipient: "Fenwick Design", account: "•••• 3170", route: "Faster Payments", issued: "23 November 2026, 11:00" }, { demo: false });
+  assert.ok(client.length < bytes.length);
+  assert.equal((await PDFDocument.load(client, { updateMetadata: false })).getProducer(), "Orkestra");
 });
 
 // ---------------------------------------------------------------- step 3: incoming payments
