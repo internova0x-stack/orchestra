@@ -95,7 +95,7 @@ export default function DevelopersPage() {
 
           <h3 className="dev-h">Switching Orkestra to a bank</h3>
           <ol className="dev-list">
-            <li>The bank gives you its base address (for example <span className="ref">https://bank.example/orchestra/v1</span>) and an API key.</li>
+            <li>The bank gives you its base address (for example <span className="ref">https://bank.example/support-connector/v1</span>) and an API key.</li>
             <li>In Vercel, add <span className="ref">BANK_API_URL</span> and <span className="ref">BANK_API_KEY</span> (Settings, Environment Variables), then redeploy.</li>
             <li>Alexis now reads that bank. Remove the two settings to go back to the simulated bank.</li>
           </ol>
@@ -130,7 +130,7 @@ export default function DevelopersPage() {
             CRM or helpdesk receives each handoff, decision and reply as a webhook, and its agents' replies come back through team-replies, so the team can keep working where they already work.
           </p>
           <div className="dev-row">
-            <a className="btn btn-primary" href="/openapi/orchestra-api-v1.yaml" download>Download the OpenAPI file</a>
+            <a className="btn btn-primary" href="/openapi/api-v1.yaml" download>Download the OpenAPI file</a>
             <span className="label">OpenAPI 3.1 · version 1 · endpoints and webhook events</span>
           </div>
           <h3 className="dev-h">Endpoints (under /api/v1, with an API key)</h3>
@@ -147,12 +147,12 @@ export default function DevelopersPage() {
           <h3 className="dev-h">Webhook events</h3>
           <ul className="dev-list">{WEBHOOK_DOCS.map(([e, d]) => <li key={e}><span className="ref">{e}</span>: {d}</li>)}</ul>
           <p className="label">
-            Each delivery carries <span className="ref">Orchestra-Signature: t=…,v1=…</span>, an HMAC-SHA256 of &quot;t.body&quot; with the endpoint&apos;s
+            Each delivery carries <span className="ref">Webhook-Signature: t=…,v1=…</span>, an HMAC-SHA256 of &quot;t.body&quot; with the endpoint&apos;s
             secret. A CRM opens a ticket on <span className="ref">case.created</span> and updates it on <span className="ref">case.updated</span>; a channel
             delivers <span className="ref">message.created</span> to the customer.
           </p>
           <pre className="dev-code">{`curl -X POST https://orchestra-plum.vercel.app/api/v1/conversations \\
-  -H "Authorization: Bearer $ORCHESTRA_API_KEY" -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer $SUPPORT_API_KEY" -H "Content-Type: application/json" \\
   -d '{"channel":"whatsapp","verified_user_id":"ada"}'`}</pre>
         </div>
       </details>

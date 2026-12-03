@@ -1571,7 +1571,7 @@ test("Orkestra API: keys are shown once, stored as a hash, and stop working when
   const { createApiKey, checkApiKey, revokeApiKey } = await import("../lib/api/keys.ts");
   await seed(sql!, MONDAY);
   const k = await createApiKey(sql!, "Bank app", "Bayo Martins");
-  assert.match(k.key, /^orc_[A-Za-z0-9]{8}_/);
+  assert.match(k.key, /^ak_[A-Za-z0-9]{8}_/);
   const [row] = await sql!`select hash, prefix from api_keys where id = ${k.id}`;
   assert.ok(!JSON.stringify(row).includes(k.key.split("_")[2]), "the key itself isn't stored");
   assert.deepEqual(await checkApiKey(sql!, `Bearer ${k.key}`), { id: k.id, name: "Bank app" });
@@ -1602,7 +1602,7 @@ test("Orkestra API: webhooks are signed and sent for a handoff and the team's de
     const first = JSON.parse(got[0].body);
     assert.equal(first.type, "case.created");
     assert.equal(first.data.reference, esc.reference);
-    const sig = got[0].headers["Orchestra-Signature"];
+    const sig = got[0].headers["Webhook-Signature"];
     const t = Number(sig.match(/t=(\d+)/)![1]);
     assert.equal(sig, signature(secret, got[0].body, t), "the receiver can check the signature");
     assert.equal((await decide(sql!, esc.reference!, "resolve", "Chased and arrived", (await staffUser(sql!, "ife"))!)).ok, true);
@@ -1645,7 +1645,7 @@ test("Orkestra API: events change a status once; the Channel API opens a signed-
 test("Orkestra API: the OpenAPI file's paths and webhook events match the routes and the events sent", async () => {
   const fs = await import("node:fs");
   const { WEBHOOK_EVENTS } = await import("../lib/api/webhooks.ts");
-  const yaml = fs.readFileSync(new URL("../public/openapi/orchestra-api-v1.yaml", import.meta.url), "utf8");
+  const yaml = fs.readFileSync(new URL("../public/openapi/api-v1.yaml", import.meta.url), "utf8");
   const [paths, hooks] = yaml.split(/^webhooks:$/m);
   const listed = [...paths.matchAll(/^  (\/[^:]+):$/gm)].map((m) => m[1]);
   const route = (p: string) => new URL(`../app/api/v1${p.replace("{conversationId}", "[id]").replace("{kind}", "[kind]")}/route.ts`, import.meta.url);
@@ -1952,7 +1952,7 @@ test("CRM connectors: each of the four reads its ticket, and writes tags, priori
       const put = writes.find((w) => w.method === "PUT")!;
       assert.equal(put.path, "/api/v2/tickets/1001.json");
       const t = put.body.ticket as { additional_tags: string[]; priority: string; group_id: number; comment: { public: boolean } };
-      assert.ok(t.additional_tags.includes("orc_payouts"));
+      assert.ok(t.additional_tags.includes("ai_payouts"));
       assert.deepEqual([t.priority, t.group_id, t.comment.public], ["high", 360001, false]);
     }
     if (kind === "freshdesk") {

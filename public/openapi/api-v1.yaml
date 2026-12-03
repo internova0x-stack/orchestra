@@ -21,12 +21,12 @@ info:
 
     **Webhooks**: Orkestra posts what happened to your systems (a CRM or helpdesk opens a ticket for each handoff,
     updates it when the team decides, receives every reply for delivery). Add endpoints and choose events on the
-    console's API page. Each delivery has the header `Orchestra-Signature: t=<unix seconds>,v1=<hex>` where `v1` is
+    console's API page. Each delivery has the header `Webhook-Signature: t=<unix seconds>,v1=<hex>` where `v1` is
     HMAC-SHA256 of `"<t>.<raw body>"` with the endpoint's signing secret: check it, and reject old `t` values.
     Reply 2xx within 8 seconds; a failed delivery is retried (up to 5 attempts) and can be retried from the console.
 
     **Authentication**: an API key from the console's API page (supervisors create and revoke them), sent as
-    `Authorization: Bearer orc_…`. Keys are shown once and stored only as a hash.
+    `Authorization: Bearer ak_…`. Keys are shown once and stored only as a hash.
 servers:
   - url: /api/v1
     description: This Orkestra
@@ -317,7 +317,7 @@ components:
     apiKey:
       type: http
       scheme: bearer
-      description: An Orkestra API key (orc_…) from the console's API page.
+      description: An Orkestra API key (ak_…) from the console's API page.
   parameters:
     conversationId:
       name: conversationId

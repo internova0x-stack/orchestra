@@ -42,7 +42,7 @@ export async function sendReport(sql: Sql, fetcher: Fetch = fetch): Promise<{ ok
     const body = JSON.stringify(await buildReport(sql));
     const res = await fetcher(`${to.url}/api/v1/copies/report`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Orchestra-Copy": copyMode()!.id, "Orchestra-Signature": signature(to.secret, body) },
+      headers: { "Content-Type": "application/json", "Copy-Id": copyMode()!.id, "Webhook-Signature": signature(to.secret, body) },
       body, signal: AbortSignal.timeout(15_000),
     });
     if (res.ok) {

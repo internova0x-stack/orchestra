@@ -30,7 +30,7 @@ agreed by Tomi on Dec 1 ("Yes, start step 1"), with the decisions at the end.
    (`lib/backoffice/copies.ts`, `ops_copies`, sealed; a new one replaces the old at once), shown once with the settings to
    paste into the copy (`ORCHESTRA_BACK_OFFICE_URL`, `ORCHESTRA_COPY_SECRET`). The copy (`lib/copyReport.ts`) builds its
    figures (activity, issues, usage and billing, version: the same functions the back office uses) and sends them to
-   `POST /api/v1/copies/report` (headers `Orchestra-Copy`, `Orchestra-Signature: t=…,v1=…` as webhooks), at most once an
+   `POST /api/v1/copies/report` (headers `Copy-Id`, `Webhook-Signature: t=…,v1=…` as webhooks), at most once an
    hour as it is used (`maybeReport` from `ensureSeeded`, after the response), and whenever a timer calls
    `GET /api/copy/report` with `Authorization: Bearer <CRON_SECRET>` (a Vercel cron job can, on a plan that allows hourly
    ones; not in vercel.json, which the shared platform shares). Unsigned, wrongly signed, older than 5 minutes, unknown

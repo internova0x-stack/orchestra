@@ -93,7 +93,7 @@ export default function TryYourChat() {
     return () => clearInterval(t);
   }, [conv, busy, api]);
 
-  const curl = (c: Call) => `curl -X ${c.method} ${origin}${c.path} \\\n  -H "Authorization: Bearer $ORCHESTRA_API_KEY"${c.request ? ` \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(c.request)}'` : ""}`;
+  const curl = (c: Call) => `curl -X ${c.method} ${origin}${c.path} \\\n  -H "Authorization: Bearer $SUPPORT_API_KEY"${c.request ? ` \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(c.request)}'` : ""}`;
 
   return (
     <div className="ych">

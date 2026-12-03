@@ -5,8 +5,8 @@ import { acrossClients } from "../tenant.ts";
 import { logAccess, type OpsUser } from "./auth.ts";
 
 // Dedicated copies reporting to the back office (docs/DEDICATED-COPIES.md, step 2). A dedicated client gets a copy secret
-// in the back office (shown once, kept sealed); its copy signs each report with it (Orchestra-Signature: t=…,v1=…, HMAC
-// of "t.body", as webhooks are signed) and sends it to POST /api/v1/copies/report with Orchestra-Copy: its client id.
+// in the back office (shown once, kept sealed); its copy signs each report with it (Webhook-Signature: t=…,v1=…, HMAC
+// of "t.body", as webhooks are signed) and sends it to POST /api/v1/copies/report with Copy-Id: its client id.
 // A report that is unsigned, wrongly signed, older than 5 minutes, from an unknown copy or from a client that isn't
 // dedicated is refused (and noted on the copy when the copy is known). Reports hold figures only.
 

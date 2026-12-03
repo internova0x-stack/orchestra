@@ -1,14 +1,14 @@
 /*
  * Website chat widget loader (lib/widget.ts). A bank pastes:
- *   <script src="https://<orchestra>/widget.js" data-key="wk_..." async></script>
+ *   <script src="https://<your-orkestra-address>/widget.js" data-key="wk_..." async></script>
  * Optional: data-customer-token="<token your server signed>" for a signed-in customer; data-country="Canada" (the
  * visitor's country if your site knows it: general answers follow that market until the customer is verified).
- * Page API: window.OrchestraChat.open(), .close(), .identify(token) (after the customer signs in).
+ * Page API: window.SupportChat.open(), .close(), .identify(token) (after the customer signs in).
  * The chat itself runs in a frame from Orkestra, which browsers show only on the widget's listed websites.
  */
 (function () {
   "use strict";
-  if (window.OrchestraChat && window.OrchestraChat.loaded) return;
+  if (window.SupportChat && window.SupportChat.loaded) return;
   var script = document.currentScript || document.querySelector('script[src*="widget.js"][data-key]');
   if (!script) return;
   var key = script.getAttribute("data-key") || "";
@@ -29,7 +29,7 @@
 
   function build(cfg) {
     var host = document.createElement("div");
-    host.setAttribute("data-orchestra-chat", "");
+    host.setAttribute("data-support-chat", "");
     document.body.appendChild(host);
     var root = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
     var colour = /^#[0-9a-f]{6}$/i.test(cfg.colour) ? cfg.colour : "#4F3BF3";
@@ -89,18 +89,18 @@
   }
 
   function post(msg) {
-    if (frame && frame.contentWindow) frame.contentWindow.postMessage(Object.assign({ source: "orchestra-page" }, msg), base);
+    if (frame && frame.contentWindow) frame.contentWindow.postMessage(Object.assign({ source: "support-page" }, msg), base);
   }
 
   window.addEventListener("message", function (e) {
     if (e.origin !== base || !frame || e.source !== frame.contentWindow) return;
     var d = e.data || {};
-    if (d.source !== "orchestra-chat") return;
+    if (d.source !== "support-chat") return;
     if (d.type === "ready") { ready = true; post({ type: "init", token: token, language: language, country: country }); }
     if (d.type === "close") close();
   });
 
-  window.OrchestraChat = {
+  window.SupportChat = {
     loaded: true,
     open: show,
     close: close,

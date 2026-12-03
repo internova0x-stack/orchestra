@@ -1,4 +1,4 @@
-// Stand-in for a bank's webhook receiver: checks Orchestra-Signature on every delivery and logs it.
+// Stand-in for a bank's webhook receiver: checks Webhook-Signature on every delivery and logs it.
 import https from "node:https";
 import { readFileSync, appendFileSync, existsSync } from "node:fs";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -9,7 +9,7 @@ https.createServer({ key: readFileSync(`${dir}/key.pem`), cert: readFileSync(`${
   req.on("end", () => {
     const secrets = existsSync(`${dir}/secrets.json`) ? JSON.parse(readFileSync(`${dir}/secrets.json`, "utf8")) : {};
     const secret = secrets[req.url] ?? null;
-    const sig = req.headers["orchestra-signature"] ?? "";
+    const sig = req.headers["webhook-signature"] ?? "";
     const m = /^t=(\d+),v1=([0-9a-f]+)$/.exec(sig);
     let verified = false, fresh = false;
     if (m && secret) {
