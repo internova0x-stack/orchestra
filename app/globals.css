@@ -1013,3 +1013,39 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .bo-guide > li > .dev-row { display: flex; }
 .bo-guide > li > .temp-pw { display: flex; }
 .bo-guide > li > .bo-issues { display: grid; }
+
+/* ---------- Sign-in (Dec 3, Tomi: benchmarked against Stripe's): a brand band behind, the mark above a roomy card,
+   labels above the fields, the reset hint behind "Forgot your password?", quiet links below. ---------- */
+.auth-page { position: relative; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--surface-page); overflow: hidden; isolation: isolate; }
+.auth-backdrop { position: absolute; inset: 0 0 auto 0; height: 46vh; min-height: 320px; z-index: -1;
+  background: linear-gradient(120deg, var(--brand-600) 0%, var(--brand-500) 45%, var(--brand-300) 100%);
+  transform: skewY(-8deg); transform-origin: top left; opacity: 0.9; }
+.auth-backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, var(--surface-page) 100%); }
+.auth-main { flex: 1; width: 100%; max-width: 480px; margin: 0 auto; padding: clamp(40px, 9vh, 96px) var(--space-4) var(--space-8); display: flex; flex-direction: column; gap: var(--space-6); }
+.auth-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--on-brand); font: 700 24px/1 var(--font-heading); letter-spacing: -0.02em; }
+.auth-mark { display: block; width: 30px; height: 30px; background-color: currentColor; -webkit-mask: var(--logo-mask) center / contain no-repeat; mask: var(--logo-mask) center / contain no-repeat; }
+.auth-card { background: var(--surface-0); border: 1px solid var(--border-subtle); border-radius: var(--radius-xl); padding: clamp(28px, 6vw, 48px);
+  display: grid; gap: var(--space-5); box-shadow: var(--shadow-popover); }
+.auth-title { margin: 0; font: 600 24px/1.25 var(--font-heading); letter-spacing: -0.02em; color: var(--text-1); }
+.auth-lead { margin: -8px 0 0; color: var(--text-2); font-size: var(--size-sm); line-height: 1.5; }
+.auth-field { display: grid; gap: var(--space-2); }
+.auth-field label { font-size: var(--size-sm); font-weight: 600; color: var(--text-1); }
+.auth-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.auth-field input { height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface-50);
+  color: var(--text-1); font: 400 var(--size-md)/1 var(--font-sans); transition: border-color .15s, box-shadow .15s; }
+.auth-field input:hover { border-color: var(--border-strong); }
+.auth-field input:focus { outline: none; border-color: var(--brand-500); box-shadow: 0 0 0 3px var(--brand-100); }
+.auth-hint { color: var(--text-2); font-size: var(--size-xs); }
+.auth-link { background: none; border: 0; padding: 0; cursor: pointer; color: var(--brand-text); font: 600 var(--size-sm)/1.2 var(--font-sans); }
+.auth-link:hover { text-decoration: underline; }
+.auth-link:focus-visible, .auth-submit:focus-visible, .auth-foot a:focus-visible { outline: 2px solid var(--brand-500); outline-offset: 2px; border-radius: var(--radius-sm); }
+.auth-note { margin: 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--brand-050); color: var(--text-1); font-size: var(--size-sm); line-height: 1.5; }
+.auth-error { padding: var(--space-3); border-radius: var(--radius-md); background: var(--stop-bg); border: 1px solid var(--stop-line); color: var(--stop); font-size: var(--size-sm); }
+.auth-submit { height: 44px; border: 0; border-radius: var(--radius-md); background: var(--brand-600); color: var(--on-brand); font: 600 var(--size-md)/1 var(--font-sans);
+  cursor: pointer; transition: background .15s; }
+.auth-submit:hover:not(:disabled) { background: var(--brand-500); }
+.auth-submit:disabled { opacity: .55; cursor: default; }
+.auth-aside { margin: 0; text-align: center; color: var(--text-2); font-size: var(--size-sm); }
+.auth-foot { display: flex; justify-content: center; gap: var(--space-5); padding: var(--space-6) var(--space-4); color: var(--text-2); font-size: var(--size-xs); }
+.auth-foot a { color: var(--text-2); text-decoration: none; }
+.auth-foot a:hover { color: var(--text-1); }
