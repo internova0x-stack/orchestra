@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LogoMark } from "../components/Logo";
 
 // The back office (docs/BACK-OFFICE.md): the Orchestra team's own place, separate from the banks' support console. Its
 // sign-in and frame (BackOfficeShell, from app/back-office/layout.tsx) and the sections its pages show (Dec 1, Tomi: one page
@@ -34,7 +35,7 @@ export function BackOfficeShell({ children }: { children: React.ReactNode }) {
   if (state.copy) {
     return (
       <div className="login-page"><div className="login-stage"><div className="login-card panel">
-        <div className="wordmark">Orchestra <span>back office</span></div>
+        <div className="wordmark"><LogoMark />Orchestra <span>back office</span></div>
         <p className="label">This is a dedicated copy for one institution. The back office lives only on the shared Orchestra platform.</p>
       </div></div></div>
     );
@@ -67,7 +68,7 @@ function Outside({ needsSetup, consoleAdmin, changePassword, onDone }: { needsSe
       <div className="banner" role="note">Prototype - simulated data</div>
       <div className="login-stage">
         <form className="login-card panel" onSubmit={submit}>
-          <div className="wordmark">Orchestra <span>back office</span></div>
+          <div className="wordmark"><LogoMark />Orchestra <span>back office</span></div>
           {changePassword ? (
             <p className="label">Choose your own password to replace the temporary one.</p>
           ) : needsSetup && !consoleAdmin ? (
@@ -123,7 +124,7 @@ function Shell({ me, onSignOut, children }: { me: Me; onSignOut: () => void; chi
     <div className="bo-page">
       <div className="banner" role="note">Prototype - simulated data</div>
       <header className="bo-head">
-        <div className="wordmark">Orchestra <span>back office</span></div>
+        <div className="wordmark"><LogoMark />Orchestra <span>back office</span></div>
         <div className="bo-who">
           <span>{me.name}</span><span className="tag">{me.roleName}</span>
           <button className="btn" onClick={async () => { await post("/api/back-office/auth", { action: "signout" }); onSignOut(); }}>Sign out</button>

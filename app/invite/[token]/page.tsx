@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
+import { LogoMark } from "../../components/Logo";
 
 // The first-admin invite (back office, step 3): the institution's first operations admin chooses a password and is
 // signed in to its support console. The link is one-use and valid for 72 hours.
@@ -30,7 +31,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       <div className="banner" role="note">Prototype - simulated data</div>
       <div className="login-stage">
         <form className="login-card panel" onSubmit={submit}>
-          <div className="wordmark">Orchestra <span>AI</span></div>
+          <div className="wordmark"><LogoMark />Orchestra</div>
           {invite === "gone" ? (
             <p className="label">This invite link has been used, has expired or was replaced. Ask the Orchestra team for a new one.</p>
           ) : (

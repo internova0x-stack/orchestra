@@ -33,6 +33,7 @@ const PAGE_PERM: Record<string, string> = { ...Object.fromEntries(TABS.map((t) =
 interface Me { id: string; name: string; email: string | null; role: string; roleName: string; must_change: boolean }
 
 import { announceReset } from "./events";
+import { LogoMark } from "./Logo";
 
 /** The console's frame on every screen: prototype banner, top bar with tabs, theme switch and Reset demo. */
 export default function Frame({ children }: { children: React.ReactNode }) {
@@ -130,8 +131,8 @@ export default function Frame({ children }: { children: React.ReactNode }) {
         {/* Sidebar (design system: ds-sidebar) */}
         <aside className="sidebar" aria-label="Console">
           <div className="workspace">
-            <span className="workspace-mark" aria-hidden="true">O</span>
-            <span className="workspace-name">Orchestra <span>AI</span></span>
+            <LogoMark className="workspace-mark" />
+            <span className="workspace-name">Orchestra</span>
             <button className="sidebar-toggle" onClick={toggleSidebar} aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"} aria-expanded={!collapsed} title={collapsed ? "Expand" : "Collapse"}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{collapsed ? <path d="m13 10 2 2-2 2" /> : <path d="m15 10-2 2 2 2" />}</svg>
             </button>
