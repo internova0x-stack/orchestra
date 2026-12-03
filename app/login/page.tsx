@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { safeNext } from "@/lib/sitePassword";
-import { LogoMark } from "../components/Logo";
+import { AuthShell } from "../components/AuthShell";
 
 function LoginForm() {
   const params = useSearchParams();
@@ -28,24 +28,23 @@ function LoginForm() {
   }
 
   return (
-    <form className="login-card panel" onSubmit={submit}>
-      <div className="wordmark"><LogoMark />Orkestra</div>
-      <p className="label">This prototype is private. Enter the password you were given.</p>
-      <label className="sr-only" htmlFor="site-password">Password</label>
-      <input id="site-password" className="filter-input" type="password" autoComplete="current-password" autoFocus
-        value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" />
-      {error && <div className="case-error" role="alert">{error}</div>}
-      <button className="btn btn-primary" type="submit" disabled={busy || !password}>{busy ? "Checking…" : "Continue"}</button>
+    <form className="auth-card" onSubmit={submit} noValidate>
+      <h1 className="auth-title">This site is private</h1>
+      <p className="auth-lead">Enter the password you were given to continue.</p>
+      <div className="auth-field">
+        <label htmlFor="site-password">Password</label>
+        <input id="site-password" type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+      </div>
+      {error && <div className="auth-error" role="alert">{error}</div>}
+      <button className="auth-submit" type="submit" disabled={busy || !password}>{busy ? "Checking…" : "Continue"}</button>
     </form>
   );
 }
 
 export default function LoginPage() {
   return (
-    <div className="login-page">
-      <div className="login-stage">
-        <Suspense fallback={null}><LoginForm /></Suspense>
-      </div>
-    </div>
+    <AuthShell>
+      <Suspense fallback={null}><LoginForm /></Suspense>
+    </AuthShell>
   );
 }
