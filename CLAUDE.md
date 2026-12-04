@@ -121,6 +121,9 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   emailed link; limits and blocked free-email domains in `app_meta` 'signup_settings'); a signed-up client has `tenants.checks =
   'pending'` and `use_case`: its API keys, widget, support email and connector webhooks are refused and Go live is blocked until
   **Approve company checks** in the back office (`approveChecks`). `docs/TEST-CHECKLIST.md` lists what to try in the browser.
+- Company checks (Dec 4, `docs/EXPANSION.md` Part B step 2): console `/company` (`lib/companyChecks.ts`, permission `company_checks`):
+  details, directors and owners, documents by market and use case (`company_document_types` from `lib/companyDocuments.ts`,
+  samples), encrypted with `sealBytes`; draft → submitted (locked); back office opens them (`company_checks_view`, logged).
 - Clients on one platform (Tomi, Dec 1: shared platform, dedicated copies as an enterprise feature; plan and steps in
   `docs/MULTI-TENANCY.md`): steps 1 to 6 built (Phase 1 complete; step 6: Reset demo resets only the demo client, references unique per client): `tenants` ("demo" = Demo bank), `tenant_id` (default 'demo') on the 31
   tables Orchestra keeps, `lib/tenant.ts` (`withTenant`, `tenantId`; every route handler is

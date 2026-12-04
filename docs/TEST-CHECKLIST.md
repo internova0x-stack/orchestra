@@ -197,6 +197,21 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 - [ ] **Approve company checks** on its page: the banner goes, its channels and keys work, and it can go live once its
       onboarding checklist is done. The approval is in the access log.
 
+## 16b. Company checks (console → Company checks)
+
+- [ ] Signed in as the new company's admin (section 16), open **Company checks** in the sidebar (only operations admins
+      see it).
+- [ ] The documents listed match the market and use case (Kenya payments: incorporation, CR12, KRA PIN, Central Bank
+      licence; South Africa online commerce: no licence).
+- [ ] Fill in the details and add directors and owners; **Save details**; reload: they are kept.
+- [ ] Upload a PDF or photo for each document; a Word file or a file over 4 MB is refused in plain words; open one (it
+      opens in a new tab) and remove one.
+- [ ] "Still needed" lists what's missing (including owners' shares over 100%); **Send for review** works only when
+      nothing is missing, then everything is locked.
+- [ ] Back office → the client's page → **Open its company details and documents**: the details and documents show;
+      opening a document works; both are in the access log (and on the client's Team page).
+- [ ] A second client's admin never sees the first client's documents.
+
 ## 17. Landing page and legal pages
 
 - [ ] www.orkestra.africa opens; Contact Sales and Get started work; orkestra.africa redirects to www.
@@ -211,8 +226,8 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 
 ## Not yet built (don't test)
 
-- Company details and documents (Part B step 2) and the full review queue (Part B step 3); today approval is the one
-  button in section 16.
+- The review queue in the back office (Part B step 3: approve, reject, ask for more); today approval is the one button
+  in section 16.
 - What Alexis can do by country (Part A step 3) and the use-case packs (Part C): Alexis still knows banking and
   payments only, whatever use case a company chose.
 - Sample data for a signed-up company to explore; the one-click helpdesk connectors; single sign-on; two-factor sign-in.

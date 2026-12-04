@@ -25,13 +25,8 @@ export const CONFIRM_HOURS = 24;
 /** How long a waiting sign-up stays in the back office's list. */
 const KEEP_DAYS = 7;
 
-export const USE_CASES = [
-  { id: "payments_banking", name: "Payments and banking" },
-  { id: "telco", name: "Telcos and ISPs" },
-  { id: "insurance", name: "Insurance" },
-  { id: "commerce", name: "Online commerce" },
-  { id: "gaming", name: "Gaming and prediction markets" },
-] as const;
+import { USE_CASES } from "./companyDocuments.ts";
+export { USE_CASES };
 export const useCaseName = (id: string | null | undefined) => USE_CASES.find((u) => u.id === id)?.name ?? null;
 
 export interface SignupSettings { blockedDomains: string[]; perAddressPerHour: number; perHour: number }

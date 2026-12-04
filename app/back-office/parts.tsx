@@ -653,6 +653,7 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
       {!editing && c.hosting === "dedicated" && <CopyLink c={c} copy={copy} canManage={canManage} onDone={onReload} />}
       {!editing && act0 && <ClientFigures a={act0} />}
       {!editing && <Onboarding c={c} canManage={canManage} onLive={onReload} />}
+      {!editing && canRead && c.hosting !== "dedicated" && <CompanyChecks c={c} />}
       {!editing && canRead && c.hosting !== "dedicated" && <ReadConversation c={c} />}
       <p className="label">{c.hosting === "dedicated" ? "Its customer conversations stay in its own copy and are never shown here." : `Customer conversations aren't shown here${canRead ? " unless you give a reason below" : ""}.`} Opening this page is in the access log.</p>
       {canManage && !editing && (
@@ -668,6 +669,57 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
         )
       )}
     </section>
+  );
+}
+
+interface CompanyInfo {
+  status: "draft" | "submitted"; submittedAt: string | null; submittedBy: string | null; updatedAt: string | null; updatedBy: string | null;
+  details: { registeredName: string; registrationNumber: string; registeredAddress: string; regulator: string; licenceNumber: string; people: { name: string; role: string; share: number | null }[] };
+  required: { id: string; name: string; files: { id: number; filename: string; size: number; uploaded_by: string; uploaded_at: string }[] }[]; missing: string[];
+}
+const PERSON_ROLE: Record<string, string> = { director: "Director", owner: "Owner", director_owner: "Director and owner" };
+
+/** A client's company details and documents (Part B step 2; Owners and Admins). Opening them, and each document, is in the
+ * access log, which the client's operations admins see. The decision (approve, reject, ask for more) is Part B step 3. */
+function CompanyChecks({ c }: { c: Client }) {
+  const [info, setInfo] = useState<CompanyInfo | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { setInfo(null); setErr(null); }, [c.id]);
+  const base = `/api/back-office/clients/${encodeURIComponent(c.id)}/company`;
+  async function open() {
+    const r = await fetch(base, { cache: "no-store" }).catch(() => null);
+    if (!r || !r.ok) { setErr("Couldn't open them."); return; }
+    setInfo(await r.json());
+  }
+  return (
+    <div className="bo-onb">
+      <h4 className="int-lbl">Company checks{c.checks ? ` · ${c.checks === "pending" ? "waiting for approval" : c.checks}` : ""}</h4>
+      {!info ? (
+        <div className="dev-row"><button className="btn" onClick={open}>Open its company details and documents</button><span className="label">Opening them is in the access log, which their admins see.</span></div>
+      ) : (
+        <>
+          <p className="label">{info.status === "submitted" ? `Sent for review ${when(info.submittedAt)} by ${info.submittedBy}.` : `A draft${info.updatedAt ? `, last saved ${when(info.updatedAt)} by ${info.updatedBy}` : ", nothing saved yet"}.`}{info.missing.length ? ` Still missing: ${info.missing.join("; ")}.` : " Nothing missing."}</p>
+          <dl className="summary">
+            <div><dt>Registered name</dt><dd>{info.details.registeredName || "—"}</dd></div>
+            <div><dt>Registration number</dt><dd>{info.details.registrationNumber || "—"}</dd></div>
+            <div><dt>Registered address</dt><dd>{info.details.registeredAddress || "—"}</dd></div>
+            <div><dt>Regulator and licence</dt><dd>{[info.details.regulator, info.details.licenceNumber].filter(Boolean).join(" · ") || "—"}</dd></div>
+            <div><dt>Directors and owners</dt><dd>{info.details.people.length ? info.details.people.map((p) => `${p.name} (${PERSON_ROLE[p.role] ?? p.role}${p.share !== null ? `, ${p.share}%` : ""})`).join("; ") : "—"}</dd></div>
+          </dl>
+          <ul className="bo-checklist">
+            {info.required.map((r) => (
+              <li key={r.id} className={r.files.length ? "done" : ""}>
+                <span className="bo-tick" aria-hidden="true">{r.files.length ? "✓" : ""}</span>
+                <span><b>{r.name}</b>{r.files.length ? r.files.map((f) => (
+                  <span key={f.id} className="label bo-how"><a href={`${base}/documents/${f.id}`} target="_blank" rel="noopener">{f.filename}</a> · uploaded by {f.uploaded_by}, {when(f.uploaded_at)}</span>
+                )) : <span className="label bo-how">Not uploaded</span>}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {err && <div className="case-error" role="alert">{err}</div>}
+    </div>
   );
 }
 

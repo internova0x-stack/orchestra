@@ -6,6 +6,7 @@ import { fromLocal, lastWeekday, local, subtractBusinessDays } from "./time.ts";
 import { acrossClients } from "./tenant.ts";
 import { MARKETS } from "./rules.ts";
 import { PRICE_LIST_SEED } from "./pricing.ts";
+import { DOCUMENT_LIST_SEED } from "./companyDocuments.ts";
 import { copyMode, type CopySettings } from "./copy.ts";
 
 // The simulated bank. Every date is an offset from `now`, so "inside its window" and "late" stay
@@ -228,6 +229,10 @@ async function seedPriceList(tx: any) {
     await tx`insert into price_list (currency, plan, platform_fee, included, per_conversation, setup_fee, usd_rate)
       values (${r.currency}, ${r.plan}, ${r.platform_fee}, ${r.included}, ${r.per_conversation}, ${r.setup_fee}, ${r.usd_rate}) on conflict do nothing`;
   }
+  // The company checks' document lists (lib/companyDocuments.ts): their first values; a list changed later is kept.
+  for (const d of DOCUMENT_LIST_SEED) {
+    await tx`insert into company_document_types (market, use_case, id, name, sort) values (${d.market}, ${d.use_case}, ${d.id}, ${d.name}, ${d.sort}) on conflict do nothing`;
+  }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -344,7 +349,7 @@ const ready = globalThis as unknown as { __orchestraReady?: Promise<void> };
  * Postgres advisory lock stops two first visitors from seeding at the same time.
  */
 /** A fingerprint of the schema: the database records the one it has, so unchanged schemas aren't re-run. */
-export const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).update(JSON.stringify(RULE_SET.map((r) => r.id))).update(JSON.stringify(SEED_OVERRIDES)).update(JSON.stringify(PRICE_LIST_SEED)).digest("hex").slice(0, 16);
+export const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).update(JSON.stringify(RULE_SET.map((r) => r.id))).update(JSON.stringify(SEED_OVERRIDES)).update(JSON.stringify(PRICE_LIST_SEED)).update(JSON.stringify(DOCUMENT_LIST_SEED)).digest("hex").slice(0, 16);
 
 /**
  * Make sure the tables exist and the sample bank is loaded, once per server process. Serverless hosts
