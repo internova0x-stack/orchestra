@@ -111,6 +111,9 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   Rules by market (Nov 30): `RULE_MARKETS` in `lib/ruleSet.ts` (Nigeria's own rules and naira caps; `limits_standard`
   elsewhere) → `rules.markets` (set on every upgrade); the Rules screen with a market chosen leaves out other markets' rules
   and empty categories (`hidden` count); Alexis's tools still read every rule.
+- Home country and price (Dec 4, `docs/EXPANSION.md` Part A step 2): `tenants.country` (one of the client's markets) sets the
+  billing currency (`lib/pricing.ts`: NG naira, KE shillings, ZA rand, else dollars); `price_list` (Starter, Growth, Scale per
+  currency, sample values) sets a listed plan's Billing rules through `proposeChange`; AI cost converted at the list's rate.
 - Clients on one platform (Tomi, Dec 1: shared platform, dedicated copies as an enterprise feature; plan and steps in
   `docs/MULTI-TENANCY.md`): steps 1 to 6 built (Phase 1 complete; step 6: Reset demo resets only the demo client, references unique per client): `tenants` ("demo" = Demo bank), `tenant_id` (default 'demo') on the 31
   tables Orchestra keeps, `lib/tenant.ts` (`withTenant`, `tenantId`; every route handler is

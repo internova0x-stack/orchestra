@@ -1134,6 +1134,21 @@ do $$ begin
   end if;
 exception when others then raise notice 'back office tables not closed to orchestra_tenant: %', sqlerrm;
 end $$;
+-- A client's home country and Orkestra's price list (Dec 4, docs/EXPANSION.md Part A step 2; lib/pricing.ts). The home
+-- country sets the bill's currency; the price list (the pricing slides, sample rates) belongs to Orkestra, filled from
+-- PRICE_LIST_SEED on upgrade and kept afterwards.
+alter table tenants add column if not exists country text;
+create table if not exists price_list (
+  currency text not null,
+  plan text not null,
+  platform_fee numeric not null,
+  included integer not null,
+  per_conversation numeric not null,
+  setup_fee numeric not null,
+  usd_rate numeric not null,
+  updated_at timestamptz not null default now(),
+  primary key (currency, plan)
+);
 
 `;
 

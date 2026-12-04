@@ -5,6 +5,7 @@ import { BILLING_INCLUDED_NAME, RETIRED_RULES, RULE_MARKETS, RULE_SET, SEED_OVER
 import { fromLocal, lastWeekday, local, subtractBusinessDays } from "./time.ts";
 import { acrossClients } from "./tenant.ts";
 import { MARKETS } from "./rules.ts";
+import { PRICE_LIST_SEED } from "./pricing.ts";
 import { copyMode, type CopySettings } from "./copy.ts";
 
 // The simulated bank. Every date is an offset from `now`, so "inside its window" and "late" stay
@@ -215,8 +216,18 @@ async function seedAcross(sql: Sql, now = new Date()) {
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(4207)`;
     await tx.unsafe(SCHEMA);
+    await seedPriceList(tx);
     await seedInto(tx, now);
   });
+}
+
+/** Orkestra's price list (lib/pricing.ts): its first values; a price changed later is kept. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function seedPriceList(tx: any) {
+  for (const r of PRICE_LIST_SEED) {
+    await tx`insert into price_list (currency, plan, platform_fee, included, per_conversation, setup_fee, usd_rate)
+      values (${r.currency}, ${r.plan}, ${r.platform_fee}, ${r.included}, ${r.per_conversation}, ${r.setup_fee}, ${r.usd_rate}) on conflict do nothing`;
+  }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -333,7 +344,7 @@ const ready = globalThis as unknown as { __orchestraReady?: Promise<void> };
  * Postgres advisory lock stops two first visitors from seeding at the same time.
  */
 /** A fingerprint of the schema: the database records the one it has, so unchanged schemas aren't re-run. */
-export const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).update(JSON.stringify(RULE_SET.map((r) => r.id))).update(JSON.stringify(SEED_OVERRIDES)).digest("hex").slice(0, 16);
+export const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).update(JSON.stringify(RULE_SET.map((r) => r.id))).update(JSON.stringify(SEED_OVERRIDES)).update(JSON.stringify(PRICE_LIST_SEED)).digest("hex").slice(0, 16);
 
 /**
  * Make sure the tables exist and the sample bank is loaded, once per server process. Serverless hosts
@@ -393,6 +404,7 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
               select r.tenant_id, r.id, ${o.market}, ${o.value}, 'Seed' from rules r where r.id = ${o.rule} on conflict do nothing`;
           }
         }
+        await seedPriceList(tx);
         await tx`insert into app_meta (key, value) values ('markets_seeded', ${MARKETS.map((m) => m.id).join(",")})
           on conflict (key) do update set value = excluded.value`;
         await tx`insert into app_meta (key, value) values ('schema_version', ${SCHEMA_VERSION})
