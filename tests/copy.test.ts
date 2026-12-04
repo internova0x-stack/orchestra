@@ -240,12 +240,15 @@ test("copy setup guide: settings prepared once (no database string or AI key), a
   const T = "north-bank";
   try {
     assert.ok((await cl.addClient(sql!, owner, { name: "North Bank", kind: "bank", markets: ["UK", "EU"], hosting: "dedicated" })).ok);
+    // Its data region comes first (Dec 4): the copy is told where its database is.
+    assert.match(((await cs.prepareCopy(sql!, owner, T, { adminName: "Nadia North", adminEmail: "nadia@north.example" }, "https://orc.example")) as { error?: string }).error!, /Record where its data is stored/);
+    assert.ok((await cl.editClient(sql!, owner, T, { dataRegion: "uk-london" })).ok);
     assert.match(((await cs.prepareCopy(sql!, owner, "demo", { adminName: "X", adminEmail: "x@d.example" }, "https://orc.example")) as { error?: string }).error!, /Only a dedicated client/);
     assert.match(((await cs.prepareCopy(sql!, owner, T, { adminName: "", adminEmail: "nope" }, "https://orc.example")) as { error?: string }).error!, /first admin/);
     const p = await cs.prepareCopy(sql!, owner, T, { adminName: "Nadia North", adminEmail: "Nadia@North.example" }, "https://orc.example");
     assert.ok(p.ok);
     const env = Object.fromEntries(p.settings!.map((s) => [s.name, s.value]));
-    assert.deepEqual([env.ORCHESTRA_COPY, env.ORCHESTRA_COPY_ID, env.ORCHESTRA_COPY_MARKETS, env.ORCHESTRA_COPY_ADMIN_EMAIL, env.ORCHESTRA_BACK_OFFICE_URL], ["1", T, "UK,EU", "nadia@north.example", "https://orc.example"]);
+    assert.deepEqual([env.ORCHESTRA_COPY, env.ORCHESTRA_COPY_ID, env.ORCHESTRA_COPY_MARKETS, env.ORCHESTRA_COPY_REGION, env.ORCHESTRA_COPY_ADMIN_EMAIL, env.ORCHESTRA_BACK_OFFICE_URL], ["1", T, "UK,EU", "uk-london", "nadia@north.example", "https://orc.example"]);
     assert.ok(!("DATABASE_URL" in env) && !("ANTHROPIC_API_KEY" in env), "those two are pasted by hand, never prepared here");
     assert.ok(env.ORCHESTRA_COPY_INVITE.length >= 20 && env.ORCHESTRA_COPY_SECRET.startsWith("ocs_") && env.CREDENTIALS_KEY.length === 64);
     // The copy secret it prepared is the one the back office checks reports with.
@@ -326,6 +329,67 @@ test("copy versions: the platform's version and since when; a copy still behind 
     if (had === undefined) delete process.env.VERCEL_GIT_COMMIT_SHA; else process.env.VERCEL_GIT_COMMIT_SHA = had;
     await raw!`delete from app_meta where key = 'platform_version'`;
     for (const t of ["audit_log", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
+    await raw!`delete from ops_access_log where tenant_id = ${T}`;
+    await raw!`delete from tenants where id = ${T}`;
+    await seed(raw!, new Date());
+  }
+});
+
+// Expansion plan, Part A step 4 (Dec 4): where each client's data is stored.
+test("data regions: the shared platform's region, a dedicated client's own, what its copy reports, and the console's Account page", { skip }, async () => {
+  const cl = await import("../lib/backoffice/clients.ts");
+  const is = await import("../lib/backoffice/issues.ts");
+  const dr = await import("../lib/dataRegion.ts");
+  const { signature } = await import("../lib/api/webhooks.ts");
+  const cp = await import("../lib/backoffice/copies.ts");
+  await seed(raw!, new Date());
+  const owner = { id: "o", name: "Tomi Owner", email: "t@o.example", role: "owner" as const, must_change: false };
+  const T = "north-bank";
+  try {
+    // The shared platform: not recorded until the Orkestra team records it; an unknown region is refused.
+    await raw!`delete from app_meta where key = 'platform_data_region'`;
+    assert.deepEqual(await dr.clientRegion(sql!, "demo"), { region: null, name: null, hosting: "shared" });
+    assert.ok((await is.allIssues(sql!, owner)).some((i) => i.kind === "data_region"));
+    assert.equal((await dr.savePlatformRegion(sql!, "mars-1")).ok, false);
+    assert.ok((await dr.savePlatformRegion(sql!, "eu-frankfurt")).ok);
+    assert.deepEqual(await dr.clientRegion(sql!, "demo"), { region: "eu-frankfurt", name: "European Union (Frankfurt)", hosting: "shared" });
+    assert.ok(!(await is.allIssues(sql!, owner)).some((i) => i.kind === "data_region"));
+
+    // A dedicated client keeps its own region (in its home country here); a shared client can't have one of its own.
+    assert.match(((await cl.addClient(sql!, owner, { name: "North Bank", kind: "bank", markets: ["KE"], hosting: "dedicated", dataRegion: "atlantis" })) as { error?: string }).error!, /listed data regions/);
+    assert.ok((await cl.addClient(sql!, owner, { name: "North Bank", kind: "bank", markets: ["KE"], hosting: "dedicated", dataRegion: "ke-nairobi" })).ok);
+    assert.deepEqual(await dr.clientRegion(sql!, T), { region: "ke-nairobi", name: "Kenya (Nairobi)", hosting: "dedicated" });
+    assert.match(((await cl.editClient(sql!, owner, "demo", { dataRegion: "ke-nairobi" })) as { error?: string }).error!, /shared platform's region/);
+    const [log] = await raw!`select detail from ops_access_log where tenant_id = ${T} and action = 'added a client' order by id desc limit 1`;
+    assert.match(log.detail, /data in ke-nairobi/);
+
+    // Its copy reports its region: the same, no issue; a different one (or none), an issue to check.
+    const made = await cp.newCopySecret(sql!, owner, T);
+    const send = async (dataRegion: string | null) => {
+      const body = JSON.stringify({ version: "x", client: { id: T, name: "North Bank", dataRegion }, activity: {}, issues: [], billing: {} });
+      assert.ok((await cp.receiveReport(sql!, T, signature(made.secret!, body), body)).ok);
+      const c = (await cl.listClients(sql!)).find((x) => x.id === T)!;
+      return { c, issue: (await is.issuesFor(sql!, c)).find((i) => i.kind === "copy_region") };
+    };
+    let r = await send("ke-nairobi");
+    assert.deepEqual([r.c.data_region, r.c.reported_region, r.issue], ["ke-nairobi", "ke-nairobi", undefined]);
+    r = await send("eu-ireland");
+    assert.match(r.issue!.text, /reports its data is in European Union \(Ireland\), but Kenya \(Nairobi\) is recorded/);
+    r = await send(null);
+    assert.match(r.issue!.text, /ORCHESTRA_COPY_REGION/);
+
+    // Inside a copy, its own setting says where it is.
+    const before = { ...process.env };
+    Object.assign(process.env, { ...ENV, ORCHESTRA_COPY_REGION: "uk-london" });
+    try {
+      assert.deepEqual(await dr.clientRegion(sql!, "north-bank"), { region: "uk-london", name: "United Kingdom (London)", hosting: "dedicated" });
+    } finally {
+      for (const k of [...Object.keys(ENV), "ORCHESTRA_COPY_REGION"]) if (before[k] === undefined) delete process.env[k]; else process.env[k] = before[k];
+    }
+  } finally {
+    await raw!`delete from app_meta where key = 'platform_data_region'`;
+    await raw!`delete from ops_copies where client_id = ${T}`;
+    for (const t of ["audit_log", "rule_changes", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
     await raw!`delete from ops_access_log where tenant_id = ${T}`;
     await raw!`delete from tenants where id = ${T}`;
     await seed(raw!, new Date());

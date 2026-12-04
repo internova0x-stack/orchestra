@@ -6,6 +6,7 @@ import { MARKETS } from "@/lib/rules.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
 import { platformVersion } from "@/lib/backoffice/copies.ts";
 import { PLAN_SUGGESTIONS } from "@/lib/pricing.ts";
+import { DATA_REGIONS, platformRegion } from "@/lib/dataRegion.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ async function handleGET(req: Request) {
     clients: await listClients(sql), platformVersion: (await platformVersion(sql)).sha,
     kinds: KINDS.map((k) => ({ id: k, name: KIND_NAME[k] })), statuses: STATUS_NAME,
     markets: MARKETS.map((m) => ({ id: m.id, name: m.name })), plans: PLAN_SUGGESTIONS,
+    regions: DATA_REGIONS, platformRegion: await platformRegion(sql),
   }, { headers: { "Cache-Control": "no-store" } });
 }
 

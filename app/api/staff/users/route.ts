@@ -3,6 +3,7 @@ import { ensureSeeded } from "@/lib/seed.ts";
 import { currentStaff, PERMISSIONS, ROLE_NAME, canFor, type Permission } from "@/lib/auth.ts";
 import { DEMO_TENANT, tenantRequest } from "@/lib/tenant.ts";
 import { copyMode } from "@/lib/copy.ts";
+import { clientRegion } from "@/lib/dataRegion.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +21,9 @@ async function handleGET(req: Request) {
   const permissions = (Object.keys(PERMISSIONS) as Permission[]).filter((p) => canFor(me, p));
   // The Demo bank runs on the simulated bank: the console says so; a real client sees no such note (Tomi, Dec 3).
   const demo = !copyMode() && (me.tenant ?? DEMO_TENANT) === DEMO_TENANT;
-  return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions, demo }, { headers: { "Cache-Control": "no-store" } });
+  // Where the organisation's conversations and activity log are kept (Dec 4, lib/dataRegion.ts): shown on the Account page.
+  const region = await clientRegion(sql, me.tenant ?? DEMO_TENANT);
+  return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions, demo, dataRegion: { name: region.name, hosting: region.hosting } }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const GET = tenantRequest(handleGET);
