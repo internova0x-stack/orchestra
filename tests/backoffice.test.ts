@@ -392,7 +392,7 @@ test("issues: each client's from its own records (AI errors, Bank Connector, web
 
     // Everyone's together: North Bank's never appear as the demo bank's; the most serious come first; viewing is logged.
     const all = await is.allIssues(sql!, owner);
-    assert.ok(all.every((i) => i.client === T || i.client === "demo" || i.client === null));
+    assert.ok(all.every((i) => i.client === T || i.client === "demo" || i.client === "demo-telco" || i.client === null));
     assert.ok(!all.some((i) => i.client === "demo" && i.text.includes("refused the API key")));
     assert.ok(!all.some((i) => i.kind === "wall_off"), "the wall is on here");
     const order = all.map((i) => i.severity);
@@ -450,7 +450,9 @@ test("usage and billing: each client's month as its own Plan and usage shows it,
     assert.equal(ownDemo.currencyCode, "USD");
     // Totals per currency, never added across currencies.
     assert.deepEqual(o.totals.map((t) => t.currency).sort(), ["$", "KSh "].sort());
-    assert.equal(o.totals.find((t) => t.currency === "KSh ")!.revenue, north.invoice.total);
+    // The Demo telco (a sample client in Kenya, Part C step 4) bills in shillings too.
+    const ksh = o.bills.filter((b) => b.currency === "KSh ").reduce((n, b) => n + b.invoice.total, 0);
+    assert.equal(o.totals.find((t) => t.currency === "KSh ")!.revenue, Math.round(ksh * 100) / 100);
     assert.equal((await raw!`select action from ops_access_log order by id desc limit 1`)[0].action, "viewed usage and billing for every client");
 
     // A new home country re-prices a listed plan in its currency; an unlisted plan keeps its agreed amounts.

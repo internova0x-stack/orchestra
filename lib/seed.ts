@@ -8,6 +8,11 @@ import { MARKETS } from "./rules.ts";
 import { PRICE_LIST_SEED } from "./pricing.ts";
 import { DOCUMENT_LIST_SEED, USE_CASES } from "./companyDocuments.ts";
 import { ruleInUseCase, useCasesOfRule } from "./packs/index.ts";
+import { seedTelco } from "./telco/seed.ts";
+
+/** The Demo telco's client id (setUpDemoTelco, Part C step 4); the version string makes an upgrade set it up. */
+export const DEMO_TELCO = "demo-telco";
+const DEMO_TELCO_VERSION = "demo-telco-1";
 import { copyMode, type CopySettings } from "./copy.ts";
 
 // The simulated bank. Every date is an offset from `now`, so "inside its window" and "late" stay
@@ -220,6 +225,7 @@ async function seedAcross(sql: Sql, now = new Date()) {
     await tx.unsafe(SCHEMA);
     await seedPriceList(tx);
     await seedInto(tx, now);
+    await setUpDemoTelco(tx, now, true);
   });
 }
 
@@ -243,7 +249,7 @@ async function seedInto(tx: any, now: Date) {
     // empties the tables and restarts the numbering, as it always has; with others, it deletes the demo client's rows
     // from Orkestra's tables, empties the simulated bank's (the demo client's alone) and keeps every number counting,
     // so no reference is handed out twice.
-    const [{ others }] = await tx`select exists (select 1 from tenants where id <> 'demo') as others`;
+    const [{ others }] = await tx`select exists (select 1 from tenants where id <> 'demo' and not sample) as others`;
     if (!others) {
       await tx.unsafe(`truncate ${TABLES_TO_WIPE.join(", ")} restart identity cascade`);
       await tx.unsafe(`alter sequence escalation_seq restart with 1042; alter sequence complaint_seq restart with 211; alter sequence proof_seq restart with 4101; alter sequence recall_seq restart with 5001; alter sequence dispute_seq restart with 7001; alter sequence replacement_seq restart with 3301; alter sequence reversal_seq restart with 8101; alter sequence waiver_seq restart with 9201; alter sequence deferral_seq restart with 4401; alter sequence claim_seq restart with 6601; alter sequence bill_refund_seq restart with 2201;`);
@@ -351,7 +357,7 @@ const ready = globalThis as unknown as { __orchestraReady?: Promise<void> };
  * Postgres advisory lock stops two first visitors from seeding at the same time.
  */
 /** A fingerprint of the schema: the database records the one it has, so unchanged schemas aren't re-run. */
-export const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).update(JSON.stringify(RULE_SET.map((r) => r.id))).update(JSON.stringify(SEED_OVERRIDES)).update(JSON.stringify(PRICE_LIST_SEED)).update(JSON.stringify(DOCUMENT_LIST_SEED)).digest("hex").slice(0, 16);
+export const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).update(JSON.stringify(RULE_SET.map((r) => r.id))).update(JSON.stringify(SEED_OVERRIDES)).update(JSON.stringify(PRICE_LIST_SEED)).update(JSON.stringify(DOCUMENT_LIST_SEED)).update(DEMO_TELCO_VERSION).digest("hex").slice(0, 16);
 
 /**
  * Make sure the tables exist and the sample bank is loaded, once per server process. Serverless hosts
@@ -415,6 +421,8 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
           }
         }
         await seedPriceList(tx);
+        // The Demo telco (Part C step 4) beside the Demo bank: set up once, kept as it is on later upgrades.
+        if (!copy) await setUpDemoTelco(tx, new Date(), false);
         await tx`insert into app_meta (key, value) values ('markets_seeded', ${MARKETS.map((m) => m.id).join(",")})
           on conflict (key) do update set value = excluded.value`;
         await tx`insert into app_meta (key, value) values ('schema_version', ${SCHEMA_VERSION})
@@ -728,6 +736,36 @@ export const ensureSeeded: typeof ensureSeededAcross = (...a) => acrossClients(a
   // Overdue cases (and their emails to the team) are found at most every 5 minutes, after the response (lib/caseEmails.ts).
   void import("./caseEmails.ts").then((m) => m.maybeSweepOverdue(a[0])).catch(() => {});
 });
+
+/**
+ * The Demo telco (docs/EXPANSION.md Part C step 4): a sample client beside the Demo bank, so a prospect sees Alexis working
+ * for a mobile network and home internet provider. Its records are the simulated telco's (lib/telco/seed.ts, tenants.sample),
+ * its rules the engine's plus the telco pack's, and it has a sample team like the Demo bank's. Reset demo (reset = true)
+ * empties its conversations, cases and actions and reloads its records; an upgrade only adds what is missing.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function setUpDemoTelco(tx: any, now: Date, reset: boolean) {
+  await tx`insert into tenants (id, name, kind, use_case, sample, hosting, status, markets, country, created_by)
+    values (${DEMO_TELCO}, 'Demo telco', 'other', 'telco', true, 'shared', 'live', ${["KE"]}, 'KE', 'Demo setup')
+    on conflict (id) do nothing`;
+  if (reset) {
+    const clientTables = new Set((await tx`select table_name from information_schema.columns
+      where table_schema = 'public' and column_name = 'tenant_id'`).map((r: { table_name: string }) => r.table_name));
+    for (const t of [...TABLES_TO_WIPE, "telco_actions"]) if (clientTables.has(t)) await tx`delete from ${tx(t)} where tenant_id = ${DEMO_TELCO}`;
+  }
+  await seedRulesInto(tx, DEMO_TELCO);
+  const [{ n }] = await tx`select count(*)::int as n from telco_accounts where tenant_id = ${DEMO_TELCO}`;
+  if (reset || n === 0) await seedTelco(tx, DEMO_TELCO, now);
+  // The sample team (invented people), one per role; they sign in once an admin gives them a password (Team page).
+  await tx`insert into staff_users (id, name, role, email, demo, teams, tenant_id) values
+    ('tel-amina', 'Amina Odhiambo', 'support_agent', 'amina@yourtelco.example', true, '{"Customer support","Prepaid team"}', ${DEMO_TELCO}),
+    ('tel-kevin', 'Kevin Mutua', 'supervisor', 'kevin@yourtelco.example', true, '{"Prepaid team","Technical support team"}', ${DEMO_TELCO}),
+    ('tel-faith', 'Faith Chebet', 'operations_admin', 'faith@yourtelco.example', true, '{}', ${DEMO_TELCO}),
+    ('tel-joseph', 'Joseph Kiprono', 'compliance', 'joseph@yourtelco.example', true, '{}', ${DEMO_TELCO}),
+    ('tel-mercy', 'Mercy Wambui', 'management', 'mercy@yourtelco.example', true, '{}', ${DEMO_TELCO}),
+    ('tel-peter', 'Peter Ndegwa', 'it_admin', 'peter@yourtelco.example', true, '{}', ${DEMO_TELCO})
+    on conflict (id) do nothing`;
+}
 
 /**
  * A new client's rules (back office, step 2): the standard rule set with its sample values and per-market values, as the

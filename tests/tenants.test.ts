@@ -30,8 +30,11 @@ test("every record Orkestra keeps carries a client; today's records belong to th
   for (const t of ["rules", "conversations", "audit_log", "escalations", "staff_users", "api_keys", "chat_widget", "email_channel", "ai_usage"]) {
     assert.ok(tagged.some((x) => x.table_name === t), `${t} has a client`);
   }
-  const [{ n }] = await sql!`select count(*)::int as n from rules where tenant_id <> 'demo'`;
+  // Besides the Demo bank, only the sample clients (the Demo telco, Part C step 4) have records after a reset.
+  const [{ n }] = await sql!`select count(*)::int as n from rules where tenant_id <> 'demo' and tenant_id not in (select id from tenants where sample)`;
   assert.equal(n, 0);
+  const [telco] = await sql!`select name, use_case, sample, status from tenants where id = 'demo-telco'`;
+  assert.deepEqual({ ...telco }, { name: "Demo telco", use_case: "telco", sample: true, status: "live" });
 });
 
 // Step 2 (Dec 1): the client is worked out on every way in, from the record that identifies the caller.

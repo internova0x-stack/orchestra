@@ -1066,3 +1066,18 @@ steps screen).
   telco); `tests/packs.test.ts` now uses insurance for "no pack yet"; full suite 187 of 187; checked in the browser
   (a telco client's Rules, Routing and API pages).
 - Not yet: talking to Alexis as a telco subscriber in the demo (step 4); the next pack (Tomi to choose).
+
+## Expansion, Part C step 4: the Demo telco (Dec 4; docs/EXPANSION.md)
+- A second sample client beside the Demo bank: **Demo telco** (`demo-telco`, live, Kenya, Telcos and ISPs pack, its records
+  the simulated telco's). `setUpDemoTelco` (lib/seed.ts) creates it on the next upgrade (rules, records, a sample team of
+  six invented people at yourtelco.example) and Reset demo resets it with the Demo bank (its conversations, cases, actions
+  and records). Back office: no "live without a connector" issue for a sample client.
+- Customer app: a "Demo telco · subscribers" group (Wanjiru, Brian, Grace, David) with their identity answers and telco
+  openers. Picking one makes the app name the client on `/api/chat`, `/api/conversation/{id}` and `/api/status`
+  (`useSampleClient`, lib/sample.ts: only a client marked sample can be named; anything else stays the Demo bank).
+- Its console: reached through a first-admin invite from the back office (like any client); it says "Demo telco · sample
+  data" (`sampleNote` from `/api/staff/users`).
+- Checked in `tests/telco.test.ts` ("demo telco": set up and reset with the demo; its rules are the telco ones only; a
+  conversation for a subscriber is the Demo telco's; a real client can't be named); `tests/tenants.test.ts` and
+  `tests/backoffice.test.ts` allow for it; full suite 188 of 188; checked in the browser (customer app picker, back office,
+  invite into its console, the note). Not checked here: a live conversation with Alexis (no AI key in this environment).
