@@ -11,12 +11,13 @@ function Account() {
   const first = params.get("first") === "1";
   const [me, setMe] = useState<{ name: string; email: string | null; roleName: string; must_change: boolean } | null>(null);
   const [region, setRegion] = useState<{ name: string | null; hosting: string } | null>(null);
+  const [org, setOrg] = useState<{ name: string; useCase: string } | null>(null);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  useEffect(() => { fetch("/api/staff/users", { cache: "no-store" }).then((r) => r.json()).then((j) => { setMe(j.me ?? null); setRegion(j.dataRegion ?? null); }).catch(() => {}); }, []);
+  useEffect(() => { fetch("/api/staff/users", { cache: "no-store" }).then((r) => r.json()).then((j) => { setMe(j.me ?? null); setRegion(j.dataRegion ?? null); setOrg(j.organisation ?? null); }).catch(() => {}); }, []);
 
   async function change(e: React.FormEvent) {
     e.preventDefault();
@@ -39,6 +40,7 @@ function Account() {
         <div><dt>Name</dt><dd>{me.name}</dd></div>
         <div><dt>Email</dt><dd>{me.email}</dd></div>
         <div><dt>Role</dt><dd>{me.roleName}</dd></div>
+        {org && <div><dt>Organisation</dt><dd>{org.name}<span className="label"> · {org.useCase}</span></dd></div>}
         {region && <div><dt>Your data is stored in</dt><dd>{region.name ?? "Not recorded yet: ask Orkestra"}<span className="label"> · {region.hosting === "dedicated" ? "your own dedicated copy" : "Orkestra's shared platform"}. Your customers' conversations and the activity log are kept there.</span></dd></div>}
       </dl>
       <h3 className="dev-h">Change your password</h3>

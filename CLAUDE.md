@@ -127,6 +127,9 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   Review (Part B step 3): back office `/back-office/checks`, `lib/backoffice/companyReview.ts` `decideChecks` (approve only when
   nothing is missing; ask for more or reject with a note; logged, client's admins emailed), fill in on a client's behalf and
   `markSeen` (`company_checks_decide`); the form is shared, `app/components/CompanyForm.tsx`.
+- Use cases (Dec 4, `docs/EXPANSION.md` Part C step 1): `tenants.use_case` required (`USE_CASES` in `lib/companyDocuments.ts`);
+  bank/fintech/payment company are kinds within payments and banking, any other use case is kind 'other' (`cleanUseCase`,
+  `lib/backoffice/clients.ts`); shown in the back office and on the console's Account page. No packs yet (steps 2 and 3).
 - Clients on one platform (Tomi, Dec 1: shared platform, dedicated copies as an enterprise feature; plan and steps in
   `docs/MULTI-TENANCY.md`): steps 1 to 6 built (Phase 1 complete; step 6: Reset demo resets only the demo client, references unique per client): `tenants` ("demo" = Demo bank), `tenant_id` (default 'demo') on the 31
   tables Orchestra keeps, `lib/tenant.ts` (`withTenant`, `tenantId`; every route handler is

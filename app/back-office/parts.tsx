@@ -312,6 +312,23 @@ interface Client {
 interface Opt { id: string; name: string }
 
 const USE_CASE_NAME: Record<string, string> = { payments_banking: "Payments and banking", telco: "Telcos and ISPs", insurance: "Insurance", commerce: "Online commerce", gaming: "Gaming and prediction markets" };
+/** What a client does: its use case, and for payments and banking its kind (Part C step 1). */
+const whatItDoes = (c: { use_case: string | null; kind: string }, kindName: (k: string) => string) =>
+  `${USE_CASE_NAME[c.use_case ?? "payments_banking"] ?? c.use_case}${(c.use_case ?? "payments_banking") === "payments_banking" && c.kind !== "other" ? ` · ${kindName(c.kind)}` : ""}`;
+
+/** The use case, then the kind of institution only for payments and banking (any other use case is kind "other"). */
+function UseCasePick({ useCase, setUseCase, kind, setKind, kinds }: { useCase: string; setUseCase: (v: string) => void; kind: string; setKind: (v: string) => void; kinds: Opt[] }) {
+  return (
+    <>
+      <label><span className="label">Use case</span>
+        <select className="team-select" value={useCase} onChange={(e) => { setUseCase(e.target.value); if (e.target.value === "payments_banking" && kind === "other") setKind("bank"); }}>
+          {Object.entries(USE_CASE_NAME).map(([id, n]) => <option key={id} value={id}>{n}</option>)}
+        </select></label>
+      {useCase === "payments_banking" && <label><span className="label">Kind</span>
+        <select className="team-select" value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.filter((k) => k.id !== "other").map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>}
+    </>
+  );
+}
 
 const STATUS_TAG: Record<string, string> = { live: "tag-live", paused: "tag-declined", onboarding: "tag-pending", listening: "" };
 const BANK: Record<Client["bank"], string> = { own: "Connected", demo: "Simulated bank (demo)", none: "Not connected" };
@@ -375,12 +392,12 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
       {open && <ClientPanel c={open} act0={openAct} issues={openIssues} copy={openCopy} canRead={canRead} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} plans={plans} regions={regions} platformRegion={platformRegion} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
       <div className="bo-wrap">
         <table className="bo-table">
-          <thead><tr><th scope="col">Client</th><th scope="col">Kind</th><th scope="col">Markets</th><th scope="col">Billed in</th><th scope="col">Status</th><th scope="col">Bank Connector</th><th scope="col">Team</th><th scope="col">Last activity</th></tr></thead>
+          <thead><tr><th scope="col">Client</th><th scope="col">Use case</th><th scope="col">Markets</th><th scope="col">Billed in</th><th scope="col">Status</th><th scope="col">Bank Connector</th><th scope="col">Team</th><th scope="col">Last activity</th></tr></thead>
           <tbody>
             {clients.map((c) => (
               <tr key={c.id} className={open?.id === c.id ? "bo-selected" : ""}>
                 <td><button className="bo-link" onClick={() => openClient(c.id)}>{c.name}</button> <span className="label">{c.hosting === "dedicated" ? "dedicated" : ""}{c.checks === "pending" ? " · checks waiting" : ""}</span></td>
-                <td>{kindName(c.kind)}</td>
+                <td>{whatItDoes(c, kindName)}</td>
                 <td>{c.markets.join(", ") || "—"}</td>
                 <td>{c.currency}{c.plan ? <span className="label"> · {c.plan}</span> : null}</td>
                 <td><span className={`tag ${STATUS_TAG[c.status] ?? ""}`}>{statuses[c.status] ?? c.status}</span></td>
@@ -546,6 +563,7 @@ function HomeAndPlan({ markets, picked, country, setCountry, plan, setPlan, plan
 function AddClient({ kinds, markets, plans, regions, onCancel, onAdded }: { kinds: Opt[]; markets: Opt[]; plans: string[]; regions: Opt[]; onCancel: () => void; onAdded: (id: string, name: string) => void }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState("bank");
+  const [useCase, setUseCase] = useState("payments_banking");
   const [picked, setPicked] = useState<string[]>([]);
   const [country, setCountry] = useState("");
   const [plan, setPlan] = useState("");
@@ -558,7 +576,7 @@ function AddClient({ kinds, markets, plans, regions, onCancel, onAdded }: { kind
       e.preventDefault();
       setBusy(true);
       setErr(null);
-      const out = await post("/api/back-office/clients", { name, kind, markets: picked, country: picked.includes(country) ? country : picked[0], plan, hosting, ...(hosting === "dedicated" ? { dataRegion: region } : {}) });
+      const out = await post("/api/back-office/clients", { name, kind, useCase, markets: picked, country: picked.includes(country) ? country : picked[0], plan, hosting, ...(hosting === "dedicated" ? { dataRegion: region } : {}) });
       setBusy(false);
       if (!out.ok) { setErr(out.j.error ?? "That didn't go through."); return; }
       onAdded(String(out.j.id), name);
@@ -566,8 +584,7 @@ function AddClient({ kinds, markets, plans, regions, onCancel, onAdded }: { kind
       <h4 className="int-lbl">Add a client</h4>
       <p className="label">It starts in onboarding with the standard rule set. Its first admin is invited in the next step.</p>
       <label><span className="label">Name</span><input className="filter-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="For example North Bank plc" /></label>
-      <label><span className="label">Kind</span>
-        <select className="team-select" value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
+      <UseCasePick useCase={useCase} setUseCase={setUseCase} kind={kind} setKind={setKind} kinds={kinds} />
       <span className="label">Markets</span>
       <MarketPicks markets={markets} value={picked} onChange={setPicked} />
       <HomeAndPlan markets={markets} picked={picked} country={country} setCountry={setCountry} plan={plan} setPlan={setPlan} plans={plans} />
@@ -592,13 +609,14 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(c.name);
   const [kind, setKind] = useState(c.kind);
+  const [useCase, setUseCase] = useState(c.use_case ?? "payments_banking");
   const [picked, setPicked] = useState<string[]>(c.markets);
   const [plan, setPlan] = useState(c.plan ?? "");
   const [country, setCountry] = useState(c.country ?? "");
   const [fee, setFee] = useState(c.hosting_fee != null ? String(c.hosting_fee) : "");
   const [region, setRegion] = useState(c.data_region ?? "");
   const [reason, setReason] = useState("");
-  useEffect(() => { setName(c.name); setKind(c.kind); setPicked(c.markets); setPlan(c.plan ?? ""); setCountry(c.country ?? ""); setRegion(c.data_region ?? ""); setEditing(false); setReason(""); }, [c]);
+  useEffect(() => { setName(c.name); setKind(c.kind); setUseCase(c.use_case ?? "payments_banking"); setPicked(c.markets); setPlan(c.plan ?? ""); setCountry(c.country ?? ""); setRegion(c.data_region ?? ""); setEditing(false); setReason(""); }, [c]);
   return (
     <section className="panel bo-panel" aria-label={c.name}>
       <div className="bo-row">
@@ -611,10 +629,9 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
       {!editing ? (
         <dl className="summary">
           <div><dt>Short name</dt><dd className="ref">{c.id}</dd></div>
-          <div><dt>Kind</dt><dd>{kindName(c.kind)}</dd></div>
+          <div><dt>Use case</dt><dd>{whatItDoes(c, kindName)}</dd></div>
           <div><dt>Markets</dt><dd>{c.markets.join(", ") || "—"}</dd></div>
           <div><dt>Home country</dt><dd>{markets.find((m) => m.id === c.country)?.name ?? "—"} · billed in {c.currency}</dd></div>
-          {c.use_case && <div><dt>Use case</dt><dd>{USE_CASE_NAME[c.use_case] ?? c.use_case}</dd></div>}
           {c.checks && <div><dt>Company checks</dt><dd>{c.checks === "approved" ? `Approved${c.checks_by ? ` by ${c.checks_by}` : ""} ${when(c.checks_at)}` : c.checks === "pending" ? "Waiting for approval (it signed itself up): its website chat, support email and API keys don't work and it can't go live until then" : "Rejected"}</dd></div>}
           <div><dt>Plan</dt><dd>{c.plan ?? "—"}</dd></div>
           <div><dt>Hosting</dt><dd>{c.hosting === "dedicated" ? "Dedicated copy (enterprise)" : "Shared platform"}</dd></div>
@@ -632,15 +649,14 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
       ) : (
         <div className="int-form">
           <label><span className="label">Name</span><input className="filter-input" value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <label><span className="label">Kind</span>
-            <select className="team-select" value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
+          <UseCasePick useCase={useCase} setUseCase={setUseCase} kind={kind} setKind={setKind} kinds={kinds} />
           <span className="label">Markets</span>
           <MarketPicks markets={markets} value={picked} onChange={setPicked} />
           <HomeAndPlan markets={markets} picked={picked} country={country} setCountry={setCountry} plan={plan} setPlan={setPlan} plans={plans} />
           {c.hosting === "dedicated" && <RegionSelect regions={regions} value={region} onChange={setRegion} />}
           {c.hosting === "dedicated" && <label><span className="label">Monthly hosting charge (in its billing currency)</span><input className="filter-input" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="For example 500" /></label>}
           <div className="dev-row">
-            <button className="btn btn-primary" onClick={() => act({ action: "edit", name, kind, markets: picked, country: picked.includes(country) ? country : picked[0], plan, ...(c.hosting === "dedicated" ? { hostingFee: fee, dataRegion: region } : {}) }, "Saved.")}>Save</button>
+            <button className="btn btn-primary" onClick={() => act({ action: "edit", name, kind, useCase, markets: picked, country: picked.includes(country) ? country : picked[0], plan, ...(c.hosting === "dedicated" ? { hostingFee: fee, dataRegion: region } : {}) }, "Saved.")}>Save</button>
             <button className="btn" onClick={() => setEditing(false)}>Cancel</button>
           </div>
         </div>
@@ -856,7 +872,7 @@ function Onboarding({ c, canManage, onLive }: { c: Client; canManage: boolean; o
 }
 
 interface Act {
-  id: string; name: string; status: string; conversations: number; thisMonth: number; lastMonth: number; resolvedByAlexis: number; handedOff: number;
+  id: string; name: string; status: string; useCase?: string | null; conversations: number; thisMonth: number; lastMonth: number; resolvedByAlexis: number; handedOff: number;
   resolutionRate: number | null; casesOpen: number; casesOverdue: number; minutesSaved: number; costSaved: number; costUnit: string;
   days: { day: string; conversations: number; minutesSaved: number }[]; lastActivity: string | null;
 }
@@ -900,7 +916,7 @@ export function Activity() {
           <tbody>
             {o.clients.map((c) => (
               <tr key={c.id}>
-                <td>{c.name}</td><td>{c.thisMonth}</td><td>{pct(c.resolutionRate)} ({c.resolvedByAlexis})</td><td>{c.handedOff}</td>
+                <td>{c.name}{c.useCase ? <span className="label"> · {USE_CASE_NAME[c.useCase] ?? c.useCase}</span> : null}</td><td>{c.thisMonth}</td><td>{pct(c.resolutionRate)} ({c.resolvedByAlexis})</td><td>{c.handedOff}</td>
                 <td>{c.casesOpen}</td><td>{c.casesOverdue ? <span className="tag tag-declined">{c.casesOverdue}</span> : 0}</td><td>{hours(c.minutesSaved)}</td>
               </tr>
             ))}

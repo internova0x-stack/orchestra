@@ -1005,3 +1005,15 @@ steps screen).
   banner says when a company was rejected.
 - Checked in `tests/companyChecks.test.ts` (and `tests/signup.test.ts` now approves through the review); full suite 182 of 182.
   Checked in the browser: ask for more, the client sees the note and sends again, approve, the access log.
+
+## Expansion, Part C step 1: every client has a use case (Dec 4; docs/EXPANSION.md)
+- `tenants.use_case` is required (database default and check: payments and banking, telcos and ISPs, insurance, online
+  commerce, gaming and prediction markets); clients from before it are payments and banking.
+- Bank, fintech and payment company are kinds within payments and banking; any other use case has kind "other"
+  (`cleanUseCase` in `lib/backoffice/clients.ts`). Set at sign-up, and in the back office when adding or editing a client
+  (Use case, then Kind for payments and banking), logged in the access log.
+- Shown in the back office's Clients list and client page ("Payments and banking · Bank"), the Overview's table and the
+  Company checks queue, and on the client's console Account page (Organisation).
+- Nothing else changes yet: every client still gets the banking tools and rules until the packs (Part C steps 2 and 3). A
+  dedicated copy's own record is payments and banking until then.
+- Checked in `tests/backoffice.test.ts`; full suite 182 of 182; checked in the browser (add a telco client; Account page).

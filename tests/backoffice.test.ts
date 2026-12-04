@@ -163,6 +163,24 @@ test("back office clients: add with the standard rule set, open (logged), edit, 
     assert.ok((await cl.editClient(sql!, owner, "north-bank-plc", { plan: "Standard", markets: ["UK"] })).ok);
     assert.deepEqual((await cl.listClients(sql!)).find((c) => c.id === "north-bank-plc")!.markets, ["UK"]);
 
+    // Every client has a use case (Part C step 1): left out, payments and banking; another use case is kind "other"; payments
+    // and banking needs a bank, fintech or payment company; an unknown one is refused.
+    assert.equal(north.use_case, "payments_banking");
+    assert.ok((await cl.listClients(sql!)).every((c) => c.use_case), "every client has one");
+    assert.match(((await cl.addClient(sql!, owner, { name: "Coast Mobile", kind: "bank", useCase: "airlines", markets: ["KE"] })) as { error?: string }).error!, /use case/);
+    assert.match(((await cl.addClient(sql!, owner, { name: "Coast Mobile", kind: "other", useCase: "payments_banking", markets: ["KE"] })) as { error?: string }).error!, /bank, fintech or payment company/);
+    assert.ok((await cl.addClient(sql!, owner, { name: "Coast Mobile", kind: "bank", useCase: "telco", markets: ["KE"] })).ok);
+    let coast = (await cl.listClients(sql!)).find((c) => c.id === "coast-mobile")!;
+    assert.deepEqual([coast.use_case, coast.kind], ["telco", "other"]);
+    assert.ok((await cl.editClient(sql!, owner, "coast-mobile", { useCase: "insurance" })).ok);
+    assert.match(((await cl.editClient(sql!, owner, "coast-mobile", { useCase: "payments_banking" })) as { error?: string }).error!, /bank, fintech or payment company/);
+    assert.ok((await cl.editClient(sql!, owner, "coast-mobile", { useCase: "payments_banking", kind: "fintech" })).ok);
+    coast = (await cl.listClients(sql!)).find((c) => c.id === "coast-mobile")!;
+    assert.deepEqual([coast.use_case, coast.kind], ["payments_banking", "fintech"]);
+    const [changed] = await raw!`select detail from ops_access_log where tenant_id = 'coast-mobile' and action = 'changed a client' order by id desc limit 1`;
+    assert.match(changed.detail, /use case → Payments and banking · kind → fintech/);
+    await assert.rejects(raw!`update tenants set use_case = null where id = 'coast-mobile'`, "the database keeps one on every client");
+
     // Pause: a reason is needed; its Alexis stops answering and the customer's message waits for its team.
     assert.match((await cl.pauseClient(sql!, owner, "north-bank-plc", "")).error!, /Say why/);
     await raw!`update tenants set status = 'live' where id = 'north-bank-plc'`;
@@ -184,9 +202,9 @@ test("back office clients: add with the standard rule set, open (logged), edit, 
     // Support reads; only Owners and Onboarding change clients.
     assert.ok(bo.opsCan("support", "clients_view") && !bo.opsCan("support", "clients_manage") && bo.opsCan("admin", "clients_manage") && !bo.opsCan("finance", "clients_view"));
   } finally {
-    for (const t of ["audit_log", "conversations", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = 'north-bank-plc'`;
-    await raw!`delete from ops_access_log where tenant_id = 'north-bank-plc'`;
-    await raw!`delete from tenants where id = 'north-bank-plc'`;
+    for (const t of ["audit_log", "conversations", "rule_changes", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id in ('north-bank-plc', 'coast-mobile')`;
+    await raw!`delete from ops_access_log where tenant_id in ('north-bank-plc', 'coast-mobile')`;
+    await raw!`delete from tenants where id in ('north-bank-plc', 'coast-mobile')`;
     await seed(raw!, new Date());
   }
 });
