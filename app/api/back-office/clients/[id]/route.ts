@@ -32,7 +32,7 @@ async function handlePATCH(req: Request, { params }: { params: Promise<{ id: str
   await ensureSeeded(sql);
   const me = await requireOps(sql, req, "clients_manage");
   if (me instanceof Response) return me;
-  const body = (await req.json().catch(() => ({}))) as { action?: string; reason?: unknown; name?: unknown; kind?: unknown; markets?: unknown; plan?: unknown; hostingFee?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; reason?: unknown; name?: unknown; kind?: unknown; markets?: unknown; country?: unknown; plan?: unknown; hostingFee?: unknown };
   const out = body.action === "pause" ? await pauseClient(sql, me, id, body.reason)
     : body.action === "resume" ? await resumeClient(sql, me, id)
     : body.action === "edit" ? await editClient(sql, me, id, body)

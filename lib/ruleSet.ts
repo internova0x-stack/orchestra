@@ -329,6 +329,7 @@ export const RULE_SET: RuleSeed[] = [
   l("billing_platform_fee", "Billing", "Monthly platform fee", "1500", "$"),
   l("billing_included", "Billing", BILLING_INCLUDED_NAME, "500", "conversations"),
   l("billing_price_conversation", "Billing", "Price per conversation beyond those included", "0.80", "$"),
+  l("billing_setup_fee", "Billing", "One-time setup and launch fee (charged once, not monthly)", "1000", "$"),
   l("billing_price_listened", "Billing", "Price per helpdesk ticket analysed in listen mode", "0.10", "$"),
   l("billing_bank_pays_ai", "Billing", "The institution pays its AI provider directly (off: Orkestra's AI account)", "off"),
   l("ai_price_input", "Billing", "AI price per million input tokens (sample)", "3", "$"),

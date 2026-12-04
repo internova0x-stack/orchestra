@@ -5,6 +5,7 @@ import { addClient, listClients, KINDS, KIND_NAME, STATUS_NAME } from "@/lib/bac
 import { MARKETS } from "@/lib/rules.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
 import { platformVersion } from "@/lib/backoffice/copies.ts";
+import { PLAN_SUGGESTIONS } from "@/lib/pricing.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ async function handleGET(req: Request) {
   return Response.json({
     clients: await listClients(sql), platformVersion: (await platformVersion(sql)).sha,
     kinds: KINDS.map((k) => ({ id: k, name: KIND_NAME[k] })), statuses: STATUS_NAME,
-    markets: MARKETS.map((m) => ({ id: m.id, name: m.name })),
+    markets: MARKETS.map((m) => ({ id: m.id, name: m.name })), plans: PLAN_SUGGESTIONS,
   }, { headers: { "Cache-Control": "no-store" } });
 }
 

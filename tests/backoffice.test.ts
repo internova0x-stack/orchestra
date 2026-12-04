@@ -401,9 +401,17 @@ test("usage and billing: each client's month as its own Plan and usage shows it,
   const T = "north-bank";
   const msgs = raw!.json([{ role: "user", content: "hi" }, { role: "assistant", content: [{ type: "text", text: "Hello." }] }] as never);
   try {
-    assert.ok((await cl.addClient(sql!, { ...finance, role: "owner" }, { name: "North Bank", kind: "bank", markets: ["UK"] })).ok);
-    // North Bank bills in pounds with its own plan; it has 3 conversations and some AI usage; the demo bank 1.
-    await raw!`update rules set value = '900', unit = '£' where tenant_id = ${T} and id = 'billing_platform_fee'`;
+    // Its home country sets the bill's currency (Dec 4): North Bank is in Kenya, on Growth, so it bills in shillings from the
+    // price list; it has 3 conversations and some AI usage; the demo bank (no home country) 1, in dollars.
+    assert.match(((await cl.addClient(sql!, { ...finance, role: "owner" }, { name: "North Bank", kind: "bank", markets: ["KE"], country: "NG" })) as { error?: string }).error!, /one of the client's markets/);
+    assert.ok((await cl.addClient(sql!, { ...finance, role: "owner" }, { name: "North Bank", kind: "bank", markets: ["KE", "UK"], plan: "growth" })).ok);
+    const rule = async (id: string) => (await raw!`select value, unit from rules where tenant_id = ${T} and id = ${id}`)[0];
+    assert.deepEqual(await rule("billing_platform_fee"), { value: "32500", unit: "KSh " });
+    assert.deepEqual([(await rule("billing_included")).value, (await rule("billing_price_conversation")).value, (await rule("billing_setup_fee")).value], ["1500", "25", "130000"]);
+    const hist = await raw!`select source, changed_by from rule_changes where tenant_id = ${T} and rule_id = 'billing_platform_fee'`;
+    assert.deepEqual(hist.map((h) => h.source), ["Orkestra price list: Growth, KES"], "in the rule's history, so it can be restored");
+    assert.equal((await raw!`select plan, country from tenants where id = ${T}`)[0].plan, "Growth");
+    await raw!`update rules set value = '900' where tenant_id = ${T} and id = 'billing_platform_fee'`;
     for (let i = 0; i < 3; i++) await raw!`insert into conversations (tenant_id, id, messages, last_activity, created_at) values (${T}, ${randomUUID()}, ${msgs}, now() - interval '1 hour', now() - interval '1 hour')`;
     await raw!`insert into conversations (id, messages, last_activity, created_at) values (${randomUUID()}, ${msgs}, now() - interval '1 hour', now() - interval '1 hour')`;
     await raw!`insert into ai_usage (tenant_id, purpose, model, input_tokens, output_tokens) values (${T}, 'turn', 'm', 100000, 20000)`;
@@ -415,16 +423,31 @@ test("usage and billing: each client's month as its own Plan and usage shows it,
     assert.deepEqual(north.invoice, ownNorth.invoice);
     assert.deepEqual(demo.invoice, ownDemo.invoice);
     assert.equal(north.aiCost, ownNorth.ai.cost);
-    assert.deepEqual([north.currency, north.conversations, demo.conversations], ["£", 3, 1]);
+    assert.deepEqual([north.currency, ownNorth.currencyCode, north.conversations, demo.conversations], ["KSh ", "KES", 3, 1]);
     assert.equal(north.invoice.platformFee, 900);
+    // AI is priced in dollars and turned into shillings at the price list's sample rate (129).
+    assert.ok(ownNorth.ai.costUsd > 0);
+    assert.equal(ownNorth.ai.cost, Math.round(ownNorth.ai.costUsd * 129 * 100) / 100);
+    assert.equal(ownDemo.currencyCode, "USD");
     // Totals per currency, never added across currencies.
-    assert.deepEqual(o.totals.map((t) => t.currency).sort(), ["$", "£"].sort());
-    assert.equal(o.totals.find((t) => t.currency === "£")!.revenue, north.invoice.total);
+    assert.deepEqual(o.totals.map((t) => t.currency).sort(), ["$", "KSh "].sort());
+    assert.equal(o.totals.find((t) => t.currency === "KSh ")!.revenue, north.invoice.total);
     assert.equal((await raw!`select action from ops_access_log order by id desc limit 1`)[0].action, "viewed usage and billing for every client");
+
+    // A new home country re-prices a listed plan in its currency; an unlisted plan keeps its agreed amounts.
+    const owner = { ...finance, role: "owner" as const };
+    assert.ok((await cl.editClient(sql!, owner, T, { markets: ["KE", "ZA"], country: "ZA" })).ok);
+    assert.deepEqual(await rule("billing_platform_fee"), { value: "4500", unit: "R" });
+    assert.equal((await withTenant(T, () => billing(sql!))).currencyCode, "ZAR");
+    assert.ok((await cl.editClient(sql!, owner, T, { plan: "Enterprise" })).ok);
+    await raw!`update rules set value = '15000' where tenant_id = ${T} and id = 'billing_platform_fee'`;
+    assert.ok((await cl.editClient(sql!, owner, T, { markets: ["KE"], country: "KE" })).ok);
+    assert.deepEqual(await rule("billing_platform_fee"), { value: "15000", unit: "KSh " });
+    assert.match((await raw!`select detail from ops_access_log where tenant_id = ${T} and action = 'changed a client' order by id desc limit 1`)[0].detail, /home country → KE, billed in KES/);
     // Finance reads billing and nothing else about clients; Support doesn't read billing.
     assert.ok(bo.opsCan("finance", "billing_view") && !bo.opsCan("finance", "clients_view") && !bo.opsCan("support", "billing_view"));
   } finally {
-    for (const t of ["ai_usage", "conversations", "audit_log", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
+    for (const t of ["ai_usage", "conversations", "audit_log", "rule_changes", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
     await raw!`delete from ops_access_log where tenant_id = ${T}`;
     await raw!`delete from tenants where id = ${T}`;
     await seed(raw!, new Date());

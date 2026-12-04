@@ -929,3 +929,19 @@ steps screen).
   Reset demo. Checked in `tests/tools.test.ts` (markets, payers in every market, the upgrade).
 - Not in this step: identity numbers (the identity check doesn't ask for any ID number in any market), a client's
   home country, currency and price (step 2), what Alexis can do by country (step 3, with the use-case packs).
+
+## Expansion, Part A step 2: a client's home country, currency and price (Dec 4; docs/EXPANSION.md)
+- Each client has a home country (`tenants.country`, one of its markets, chosen in the back office when adding or
+  editing a client). It is billed in that country's currency: Nigeria in naira, Kenya in shillings, South Africa in
+  rand, everyone else in US dollars (`lib/pricing.ts`, `billingCurrencyOf`).
+- Orkestra's price list (`price_list`, seeded from the pricing slides of Dec 3: Starter, Growth and Scale in USD, NGN,
+  KES and ZAR, plus a set-up fee; sample values) is shown on the back office's Usage and billing page. Choosing a listed
+  plan for a client sets its Billing rules (platform fee, conversations included, price per extra conversation, the new
+  `billing_setup_fee`) through the rule history, source "Orkestra price list: Growth, KES"; the client's Rules screen
+  shows them in its currency and Restore works. Enterprise (or any unlisted plan) keeps its agreed values; only the
+  currency shown changes.
+- The bill (Billing page and back office) is in the client's currency; AI cost is priced in dollars and turned into
+  the bill's currency at the list's sample rate. The back office's totals stay per currency, never mixed.
+- Checked in `tests/backoffice.test.ts` (Kenyan client on Growth billed in shillings, moved to South Africa in rand,
+  Enterprise kept, totals per currency); the full suite passes (178).
+- To confirm before a real client: the exchange rates and the local prices (samples from the slides).

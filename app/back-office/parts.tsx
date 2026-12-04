@@ -300,6 +300,7 @@ export function AccessLogSection() {
 
 interface Client {
   id: string; name: string; kind: string; hosting: string; status: string; plan: string | null; markets: string[];
+  country: string | null; currency: string;
   created_at: string; created_by: string | null; paused_at: string | null; paused_by: string | null; pause_reason: string | null;
   team: number; bank: "own" | "demo" | "none"; last_activity: string | null;
   hosting_fee: number | null; report_at: string | null;
@@ -315,6 +316,7 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
   const [markets, setMarkets] = useState<Opt[]>([]);
   const [statuses, setStatuses] = useState<Record<string, string>>({});
   const [platformV, setPlatformV] = useState("");
+  const [plans, setPlans] = useState<string[]>([]);
   const [open, setOpen] = useState<Client | null>(null);
   const [openAct, setOpenAct] = useState<Act | null>(null);
   const [openIssues, setOpenIssues] = useState<IssueRow[]>([]);
@@ -329,6 +331,7 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
     setMarkets(j.markets ?? []);
     setStatuses(j.statuses ?? {});
     setPlatformV(j.platformVersion ?? "");
+    setPlans(j.plans ?? []);
   }, []);
   useEffect(() => { load(); }, [load]);
   async function openClient(id: string) {
@@ -356,18 +359,19 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
       </div>
       {err && <div className="case-error" role="alert">{err}</div>}
       {msg && <div className="label" role="status">{msg}</div>}
-      {adding && <AddClient kinds={kinds} markets={markets} onCancel={() => setAdding(false)}
+      {adding && <AddClient kinds={kinds} markets={markets} plans={plans} onCancel={() => setAdding(false)}
         onAdded={async (id, name) => { setAdding(false); setMsg(`${name} added, with the standard rule set. Next: its onboarding.`); await load(); await openClient(id); onChange(); }} />}
-      {open && <ClientPanel c={open} act0={openAct} issues={openIssues} copy={openCopy} canRead={canRead} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
+      {open && <ClientPanel c={open} act0={openAct} issues={openIssues} copy={openCopy} canRead={canRead} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} plans={plans} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
       <div className="bo-wrap">
         <table className="bo-table">
-          <thead><tr><th scope="col">Client</th><th scope="col">Kind</th><th scope="col">Markets</th><th scope="col">Status</th><th scope="col">Bank Connector</th><th scope="col">Team</th><th scope="col">Last activity</th></tr></thead>
+          <thead><tr><th scope="col">Client</th><th scope="col">Kind</th><th scope="col">Markets</th><th scope="col">Billed in</th><th scope="col">Status</th><th scope="col">Bank Connector</th><th scope="col">Team</th><th scope="col">Last activity</th></tr></thead>
           <tbody>
             {clients.map((c) => (
               <tr key={c.id} className={open?.id === c.id ? "bo-selected" : ""}>
                 <td><button className="bo-link" onClick={() => openClient(c.id)}>{c.name}</button> <span className="label">{c.hosting === "dedicated" ? "dedicated" : ""}</span></td>
                 <td>{kindName(c.kind)}</td>
                 <td>{c.markets.join(", ") || "—"}</td>
+                <td>{c.currency}{c.plan ? <span className="label"> · {c.plan}</span> : null}</td>
                 <td><span className={`tag ${STATUS_TAG[c.status] ?? ""}`}>{statuses[c.status] ?? c.status}</span></td>
                 <td>{BANK[c.bank]}</td>
                 <td>{c.team}</td>
@@ -393,10 +397,30 @@ function MarketPicks({ markets, value, onChange }: { markets: Opt[]; value: stri
   );
 }
 
-function AddClient({ kinds, markets, onCancel, onAdded }: { kinds: Opt[]; markets: Opt[]; onCancel: () => void; onAdded: (id: string, name: string) => void }) {
+/** The home country (one of the picked markets; it sets the bill's currency) and the plan (a listed one takes its prices). */
+function HomeAndPlan({ markets, picked, country, setCountry, plan, setPlan, plans }: {
+  markets: Opt[]; picked: string[]; country: string; setCountry: (v: string) => void; plan: string; setPlan: (v: string) => void; plans: string[];
+}) {
+  const options = markets.filter((m) => picked.includes(m.id));
+  const value = picked.includes(country) ? country : picked[0] ?? "";
+  return (
+    <>
+      <label><span className="label">Home country (sets the bill&apos;s currency: Nigeria naira, Kenya shillings, South Africa rand, others US dollars)</span>
+        <select className="team-select" value={value} onChange={(e) => setCountry(e.target.value)} disabled={!options.length}>
+          {options.length ? options.map((m) => <option key={m.id} value={m.id}>{m.name}</option>) : <option value="">Choose its markets first</option>}
+        </select></label>
+      <label><span className="label">Plan (Starter, Growth or Scale takes its prices from the price list; any other is agreed on its Rules screen)</span>
+        <input className="filter-input" list="bo-plans" value={plan} onChange={(e) => setPlan(e.target.value)} placeholder="For example Growth" />
+        <datalist id="bo-plans">{plans.map((p) => <option key={p} value={p} />)}</datalist></label>
+    </>
+  );
+}
+
+function AddClient({ kinds, markets, plans, onCancel, onAdded }: { kinds: Opt[]; markets: Opt[]; plans: string[]; onCancel: () => void; onAdded: (id: string, name: string) => void }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState("bank");
   const [picked, setPicked] = useState<string[]>([]);
+  const [country, setCountry] = useState("");
   const [plan, setPlan] = useState("");
   const [hosting, setHosting] = useState("shared");
   const [err, setErr] = useState<string | null>(null);
@@ -406,7 +430,7 @@ function AddClient({ kinds, markets, onCancel, onAdded }: { kinds: Opt[]; market
       e.preventDefault();
       setBusy(true);
       setErr(null);
-      const out = await post("/api/back-office/clients", { name, kind, markets: picked, plan, hosting });
+      const out = await post("/api/back-office/clients", { name, kind, markets: picked, country: picked.includes(country) ? country : picked[0], plan, hosting });
       setBusy(false);
       if (!out.ok) { setErr(out.j.error ?? "That didn't go through."); return; }
       onAdded(String(out.j.id), name);
@@ -418,7 +442,7 @@ function AddClient({ kinds, markets, onCancel, onAdded }: { kinds: Opt[]; market
         <select className="team-select" value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
       <span className="label">Markets</span>
       <MarketPicks markets={markets} value={picked} onChange={setPicked} />
-      <label><span className="label">Plan (optional)</span><input className="filter-input" value={plan} onChange={(e) => setPlan(e.target.value)} placeholder="For example Pilot" /></label>
+      <HomeAndPlan markets={markets} picked={picked} country={country} setCountry={setCountry} plan={plan} setPlan={setPlan} plans={plans} />
       <label><span className="label">Hosting</span>
         <select className="team-select" value={hosting} onChange={(e) => setHosting(e.target.value)}>
           <option value="shared">Shared platform</option><option value="dedicated">Dedicated copy (enterprise)</option>
@@ -432,8 +456,8 @@ function AddClient({ kinds, markets, onCancel, onAdded }: { kinds: Opt[]; market
   );
 }
 
-function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, statuses, kinds, markets, onClose, act, onReload }: {
-  c: Client; act0: Act | null; issues: IssueRow[]; copy: CopyInfo | null; canRead: boolean; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[];
+function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, statuses, kinds, markets, plans, onClose, act, onReload }: {
+  c: Client; act0: Act | null; issues: IssueRow[]; copy: CopyInfo | null; canRead: boolean; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[]; plans: string[];
   onClose: () => void; act: (body: object, done: string) => Promise<void>; onReload: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -441,9 +465,10 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
   const [kind, setKind] = useState(c.kind);
   const [picked, setPicked] = useState<string[]>(c.markets);
   const [plan, setPlan] = useState(c.plan ?? "");
+  const [country, setCountry] = useState(c.country ?? "");
   const [fee, setFee] = useState(c.hosting_fee != null ? String(c.hosting_fee) : "");
   const [reason, setReason] = useState("");
-  useEffect(() => { setName(c.name); setKind(c.kind); setPicked(c.markets); setPlan(c.plan ?? ""); setEditing(false); setReason(""); }, [c]);
+  useEffect(() => { setName(c.name); setKind(c.kind); setPicked(c.markets); setPlan(c.plan ?? ""); setCountry(c.country ?? ""); setEditing(false); setReason(""); }, [c]);
   return (
     <section className="panel bo-panel" aria-label={c.name}>
       <div className="bo-row">
@@ -458,6 +483,7 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
           <div><dt>Short name</dt><dd className="ref">{c.id}</dd></div>
           <div><dt>Kind</dt><dd>{kindName(c.kind)}</dd></div>
           <div><dt>Markets</dt><dd>{c.markets.join(", ") || "—"}</dd></div>
+          <div><dt>Home country</dt><dd>{markets.find((m) => m.id === c.country)?.name ?? "—"} · billed in {c.currency}</dd></div>
           <div><dt>Plan</dt><dd>{c.plan ?? "—"}</dd></div>
           <div><dt>Hosting</dt><dd>{c.hosting === "dedicated" ? "Dedicated copy (enterprise)" : "Shared platform"}</dd></div>
           {c.hosting === "dedicated" && <div><dt>Hosting charge</dt><dd>{c.hosting_fee != null ? `${c.hosting_fee.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} a month` : "Not set"}</dd></div>}
@@ -475,10 +501,10 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
             <select className="team-select" value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
           <span className="label">Markets</span>
           <MarketPicks markets={markets} value={picked} onChange={setPicked} />
-          <label><span className="label">Plan</span><input className="filter-input" value={plan} onChange={(e) => setPlan(e.target.value)} /></label>
+          <HomeAndPlan markets={markets} picked={picked} country={country} setCountry={setCountry} plan={plan} setPlan={setPlan} plans={plans} />
           {c.hosting === "dedicated" && <label><span className="label">Monthly hosting charge (in its billing currency)</span><input className="filter-input" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="For example 500" /></label>}
           <div className="dev-row">
-            <button className="btn btn-primary" onClick={() => act({ action: "edit", name, kind, markets: picked, plan, ...(c.hosting === "dedicated" ? { hostingFee: fee } : {}) }, "Saved.")}>Save</button>
+            <button className="btn btn-primary" onClick={() => act({ action: "edit", name, kind, markets: picked, country: picked.includes(country) ? country : picked[0], plan, ...(c.hosting === "dedicated" ? { hostingFee: fee } : {}) }, "Saved.")}>Save</button>
             <button className="btn" onClick={() => setEditing(false)}>Cancel</button>
           </div>
         </div>
@@ -710,7 +736,8 @@ interface Bill {
   aiCost: number; aiCalls: number; aiPaidBy: "orchestra" | "client"; margin: number; marginPct: number | null;
   hostingFee: number; reportAt: string | null; noReport?: boolean;
 }
-interface BillingView { month: string; months: string[]; bills: Bill[]; totals: { currency: string; clients: number; conversations: number; revenue: number; aiCost: number; margin: number }[] }
+interface PriceRow { currency: string; symbol: string; plan: string; platform_fee: number; included: number; per_conversation: number; setup_fee: number; usd_rate: number }
+interface BillingView { prices?: PriceRow[]; month: string; months: string[]; bills: Bill[]; totals: { currency: string; clients: number; conversations: number; revenue: number; aiCost: number; margin: number }[] }
 const money = (cur: string, n: number) => `${cur}${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
@@ -756,6 +783,27 @@ export function BillingSection() {
         </table>
       </div>
       <p className="label">Each client&apos;s month as its own Plan and usage page shows it: its plan from its Rules screen (sample values until agreed), its conversations and its measured AI usage. A dedicated client&apos;s comes from its copy&apos;s latest report, with its monthly hosting charge added to the bill. Viewing this is in the access log.</p>
+      {v.prices && v.prices.length > 0 && (
+        <>
+          <h3 className="bo-title">Price list</h3>
+          <div className="bo-wrap">
+            <table className="bo-table">
+              <thead><tr><th scope="col">Currency</th><th scope="col">Plan</th><th scope="col">Monthly fee</th><th scope="col">Conversations included</th><th scope="col">Then each</th><th scope="col">Setup and launch (once)</th><th scope="col">Sample rate to $1</th></tr></thead>
+              <tbody>
+                {v.prices.map((p) => (
+                  <tr key={`${p.currency}-${p.plan}`}>
+                    <td>{p.currency}</td><td>{p.plan}</td>
+                    <td>{money(p.symbol, p.platform_fee)}</td><td>{p.included.toLocaleString("en-GB")}</td>
+                    <td>{money(p.symbol, p.per_conversation)}</td><td>{money(p.symbol, p.setup_fee)}</td>
+                    <td>{p.currency === "USD" ? "—" : p.usd_rate.toLocaleString("en-GB")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="label">From the pricing slides. A client&apos;s home country sets its currency: Nigeria naira, Kenya shillings, South Africa rand, every other market US dollars. Choosing Starter, Growth or Scale for a client sets its Billing rules from this list; Enterprise and any other plan are agreed with the client and set on its Rules screen. AI is priced in US dollars and turned into each bill&apos;s currency at the sample rate, so check the rates before relying on the margins.</p>
+        </>
+      )}
     </>
   );
 }
