@@ -341,6 +341,7 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
   const [platformV, setPlatformV] = useState("");
   const [plans, setPlans] = useState<string[]>([]);
   const [regions, setRegions] = useState<Opt[]>([]);
+  const [packs, setPacks] = useState<string[]>([]);
   const [platformRegion, setPlatformRegion] = useState("");
   const [open, setOpen] = useState<Client | null>(null);
   const [openAct, setOpenAct] = useState<Act | null>(null);
@@ -358,6 +359,7 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
     setPlatformV(j.platformVersion ?? "");
     setPlans(j.plans ?? []);
     setRegions(j.regions ?? []);
+    setPacks(j.packs ?? []);
     setPlatformRegion(j.platformRegion ?? "");
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -389,7 +391,7 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
       {msg && <div className="label" role="status">{msg}</div>}
       {adding && <AddClient kinds={kinds} markets={markets} plans={plans} regions={regions} onCancel={() => setAdding(false)}
         onAdded={async (id, name) => { setAdding(false); setMsg(`${name} added, with the standard rule set. Next: its onboarding.`); await load(); await openClient(id); onChange(); }} />}
-      {open && <ClientPanel c={open} act0={openAct} issues={openIssues} copy={openCopy} canRead={canRead} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} plans={plans} regions={regions} platformRegion={platformRegion} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
+      {open && <ClientPanel c={open} act0={openAct} issues={openIssues} copy={openCopy} canRead={canRead} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} plans={plans} regions={regions} platformRegion={platformRegion} packs={packs} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
       <div className="bo-wrap">
         <table className="bo-table">
           <thead><tr><th scope="col">Client</th><th scope="col">Use case</th><th scope="col">Markets</th><th scope="col">Billed in</th><th scope="col">Status</th><th scope="col">Bank Connector</th><th scope="col">Team</th><th scope="col">Last activity</th></tr></thead>
@@ -602,8 +604,8 @@ function AddClient({ kinds, markets, plans, regions, onCancel, onAdded }: { kind
   );
 }
 
-function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, statuses, kinds, markets, plans, regions, platformRegion, onClose, act, onReload }: {
-  c: Client; act0: Act | null; issues: IssueRow[]; copy: CopyInfo | null; canRead: boolean; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[]; plans: string[]; regions: Opt[]; platformRegion: string;
+function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, statuses, kinds, markets, plans, regions, platformRegion, packs, onClose, act, onReload }: {
+  c: Client; act0: Act | null; issues: IssueRow[]; copy: CopyInfo | null; canRead: boolean; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[]; plans: string[]; regions: Opt[]; platformRegion: string; packs: string[];
   onClose: () => void; act: (body: object, done: string) => Promise<void>; onReload: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -630,6 +632,9 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
         <dl className="summary">
           <div><dt>Short name</dt><dd className="ref">{c.id}</dd></div>
           <div><dt>Use case</dt><dd>{whatItDoes(c, kindName)}</dd></div>
+          <div><dt>Alexis</dt><dd>{packs.includes(c.use_case ?? "payments_banking")
+            ? `${USE_CASE_NAME[c.use_case ?? "payments_banking"]} pack`
+            : "No pack for this use case yet: Alexis doesn't answer, every message waits for its team, and it can't go live"}</dd></div>
           <div><dt>Markets</dt><dd>{c.markets.join(", ") || "—"}</dd></div>
           <div><dt>Home country</dt><dd>{markets.find((m) => m.id === c.country)?.name ?? "—"} · billed in {c.currency}</dd></div>
           {c.checks && <div><dt>Company checks</dt><dd>{c.checks === "approved" ? `Approved${c.checks_by ? ` by ${c.checks_by}` : ""} ${when(c.checks_at)}` : c.checks === "pending" ? "Waiting for approval (it signed itself up): its website chat, support email and API keys don't work and it can't go live until then" : "Rejected"}</dd></div>}

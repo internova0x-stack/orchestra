@@ -55,6 +55,8 @@ import {
   type ToolResult,
 } from "./toolkit.ts";
 import { tenantId } from "./tenant.ts";
+import { BANKING_PACK } from "./packs/banking.ts";
+import { clientPack, toolsFor, type Pack } from "./packs/index.ts";
 
 export { AWAITING_CODE, AWAITING_IDENTITY, audit, type PayoutCard, type ProofDoc, type StreamEvent, type Tier, type ToolCtx, type ToolResult };
 
@@ -879,19 +881,11 @@ const TOOLS: ToolDef<any>[] = [verifyIdentity, searchKnowledgeBase, escalateToHu
   getBillPaymentStatus, refundBillPayment, getUssdSession,
   checkPaymentEvidence, getCheckoutPayment, checkTransferStatus, resendMerchantNotification, refundCheckoutPayment, setCustomerCountry];
 
-/** Staff mode (use case 19): lookups and drafts only, never actions on the account. */
-export const STAFF_TOOLS = new Set([
-  "search_knowledge_base", "get_transfer_status", "find_incoming_payment", "get_kyc_status", "get_account_restrictions",
-  "get_balance", "get_fees", "get_card", "list_transactions", "find_payments", "get_reversal_status", "get_account_limits",
-  "get_payment_by_id", "get_payment_timeline", "get_loan", "payoff_quote", "get_payout_status", "list_holds",
-  "get_bill_payment_status", "get_ussd_session", "find_case",
-  "summarise_case", "draft_reply", "draft_case_notes",
-]);
-const STAFF_ONLY = new Set(["summarise_case", "draft_reply", "draft_case_notes"]);
-
-/** Tool definitions for the model: the customer set, or the staff set. Order is fixed so the prompt cache holds. */
-export function toolDefinitions(mode: "customer" | "staff" = "customer"): Anthropic.Beta.BetaToolUnion[] {
-  return TOOLS.filter((t) => (mode === "staff" ? STAFF_TOOLS.has(t.name) : !STAFF_ONLY.has(t.name))).map((t) => ({
+/** Tool definitions for the model: the engine's and the client's pack's (lib/packs/), for the customer or for the team (staff
+ * mode: lookups and drafts only, never actions on the account). Order is fixed so the prompt cache holds. */
+export function toolDefinitions(mode: "customer" | "staff" = "customer", pack: Pack | null = BANKING_PACK): Anthropic.Beta.BetaToolUnion[] {
+  const allowed = toolsFor(pack, mode);
+  return TOOLS.filter((t) => allowed.has(t.name)).map((t) => ({
     name: t.name,
     description: t.description,
     input_schema: z.toJSONSchema(t.schema) as Anthropic.Beta.BetaTool.InputSchema,
@@ -899,9 +893,13 @@ export function toolDefinitions(mode: "customer" | "staff" = "customer"): Anthro
   }));
 }
 
+/** Every tool's name (a test checks each is the engine's or exactly one pack's). */
+export const TOOL_NAMES = TOOLS.map((t) => t.name);
+
 /** Run one tool call: validate the input, run the identity check, then the tool's own checks. */
 export async function runTool(name: string, rawInput: unknown, ctx: ToolCtx, mode: "customer" | "staff" = "customer"): Promise<ToolResult | typeof AWAITING_IDENTITY | typeof AWAITING_CODE> {
-  const allowed = mode === "staff" ? STAFF_TOOLS.has(name) : !STAFF_ONLY.has(name);
+  // Only the engine's tools and the client's pack's: a use case without a pack has the engine's alone.
+  const allowed = toolsFor(await clientPack(ctx.sql), mode).has(name);
   const tool = allowed ? TOOLS.find((t) => t.name === name) : undefined;
   if (!tool) {
     await audit(ctx, { kind: "error", tool: name, summary: `${name} · no such tool` });

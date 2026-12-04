@@ -6,7 +6,8 @@ import { fromLocal, lastWeekday, local, subtractBusinessDays } from "./time.ts";
 import { acrossClients } from "./tenant.ts";
 import { MARKETS } from "./rules.ts";
 import { PRICE_LIST_SEED } from "./pricing.ts";
-import { DOCUMENT_LIST_SEED } from "./companyDocuments.ts";
+import { DOCUMENT_LIST_SEED, USE_CASES } from "./companyDocuments.ts";
+import { ruleInUseCase, useCasesOfRule } from "./packs/index.ts";
 import { copyMode, type CopySettings } from "./copy.ts";
 
 // The simulated bank. Every date is an offset from `now`, so "inside its window" and "late" stay
@@ -381,12 +382,15 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
         await tx`insert into app_meta (key, value) values ('copy_setup', ${copyFingerprint()}) on conflict (key) do update set value = excluded.value`;
         if (n === 0 && !copy) await seedInto(tx, new Date());
         else if (n > 0) {
-          // Rules added in a new version reach a database seeded before them, for every client; edited values are kept.
+          // Rules added in a new version reach a database seeded before them, for every client whose use case they belong
+          // to (the engine's for all, a pack's for its use case: lib/packs/); edited values are kept.
           let sort = 0;
           const added: { tenant_id: string; id: string }[] = [];
           for (const r of RULE_SET) {
+            const useCases = useCasesOfRule(r, USE_CASES);
             const ins = await tx<{ tenant_id: string; id: string }[]>`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort)
               select t.id, ${r.id}, ${r.category}, ${r.name}, ${r.kind}, ${r.origin}, ${r.value}, ${r.unit ?? null}, ${r.source_url ?? null}, ${sort++} from tenants t
+              where t.use_case = any(${useCases})
               on conflict (tenant_id, id) do nothing returning tenant_id, id`;
             added.push(...ins);
           }
@@ -737,13 +741,17 @@ async function seedRulesInto(tx: Sql, tenant: string) {
   {
     const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from rules where tenant_id = ${tenant}`;
     if (n > 0) return;
+    // The engine's rules and its use case's pack's (lib/packs/): a use case without a pack starts with the engine's only.
+    const [t] = await tx<{ use_case: string }[]>`select use_case from tenants where id = ${tenant}`;
+    const mine = RULE_SET.filter((r) => ruleInUseCase(r, t?.use_case ?? "payments_banking"));
+    const ids = new Set(mine.map((r) => r.id));
     let sort = 0;
-    for (const r of RULE_SET) {
+    for (const r of mine) {
       await tx`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort, updated_by)
         values (${tenant}, ${r.id}, ${r.category}, ${r.name}, ${r.kind}, ${r.origin}, ${r.value}, ${r.unit ?? null}, ${r.source_url ?? null}, ${sort++}, 'Standard rule set')`;
     }
-    for (const [id, markets] of Object.entries(RULE_MARKETS)) await tx`update rules set markets = ${markets} where tenant_id = ${tenant} and id = ${id}`;
-    for (const o of SEED_OVERRIDES) {
+    for (const [id, markets] of Object.entries(RULE_MARKETS)) if (ids.has(id)) await tx`update rules set markets = ${markets} where tenant_id = ${tenant} and id = ${id}`;
+    for (const o of SEED_OVERRIDES.filter((x) => ids.has(x.rule))) {
       await tx`insert into rule_overrides (tenant_id, rule_id, market, value, updated_by) values (${tenant}, ${o.rule}, ${o.market}, ${o.value}, 'Standard rule set') on conflict do nothing`;
     }
   }

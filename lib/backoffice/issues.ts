@@ -68,10 +68,11 @@ export async function issuesFor(sql: Sql, c: Pick<ClientRow, "id" | "name" | "st
     if (f.errors) add("ai_errors", f.errors >= 5 ? "stop" : "warn", `${f.errors} error${f.errors === 1 ? "" : "s"} in the last ${WINDOW_HOURS} hours (latest: ${(f.last_error ?? "").slice(0, 120)})`, f.last_error_at);
     if (f.waiting_ai) add("ai_waiting", "stop", `${f.waiting_ai} conversation${f.waiting_ai === 1 ? " is" : "s are"} waiting for their team because the AI service was unavailable`);
     if (f.bank_err) add("bank", "stop", `Bank Connector failing its check: ${f.bank_err}`, f.bank_err_at);
-    else if (!f.bank_set && c.id !== DEMO_TENANT && c.status === "live") add("bank", "stop", "Live without a Bank Connector: Alexis can't look anything up");
+    else if (!f.bank_set && !ops.noPack && c.id !== DEMO_TENANT && c.status === "live") add("bank", "stop", "Live without a Bank Connector: Alexis can't look anything up");
     if (f.hooks_failed) add("webhooks", "warn", `${f.hooks_failed} webhook deliver${f.hooks_failed === 1 ? "y" : "ies"} failed for good in the last 7 days`, f.hook_err_at);
     else if (f.hooks_retrying) add("webhooks", "warn", `${f.hooks_retrying} webhook deliver${f.hooks_retrying === 1 ? "y is" : "ies are"} failing and being retried`, f.hook_err_at);
     if (ops.paused) add("paused", "info", "Paused by Orkestra: Alexis isn't answering");
+    else if (ops.noPack) add("no_pack", "info", "No Alexis pack yet for its use case: Alexis doesn't answer, every message waits for its team, and it can't go live");
     else if (!ops.alexisOn) add("alexis_off", c.status === "live" ? "warn" : "info", "Alexis is switched off by their team: every message waits for them");
     if (ops.outage) add("outage", "warn", `Outage mode is on: "${ops.outage.slice(0, 100)}"`);
     if (f.overdue) add("overdue", f.overdue >= 5 ? "stop" : "warn", `${f.overdue} open case${f.overdue === 1 ? " is" : "s are"} overdue`, f.oldest_overdue);

@@ -1017,3 +1017,23 @@ steps screen).
 - Nothing else changes yet: every client still gets the banking tools and rules until the packs (Part C steps 2 and 3). A
   dedicated copy's own record is payments and banking until then.
 - Checked in `tests/backoffice.test.ts`; full suite 182 of 182; checked in the browser (add a telco client; Account page).
+
+## Expansion, Part C step 2: the engine and the banking pack (Dec 4; docs/EXPANSION.md)
+- `lib/packs/`: the engine every use case shares (`index.ts`: its tools, `search_knowledge_base`, `escalate_to_human`,
+  `find_case`, `watch_case`, `set_customer_country`, and for the team `summarise_case` and the drafts; its rule categories,
+  Operations, Billing, Data protection, Response targets, Listen mode, and the general routing, response-time and case-email
+  rules; the general case categories) and the payments and banking pack (`banking.ts`: the banking tools, its staff
+  lookups, Alexis's instructions `core-instructions.md` + `extended-scope.md`, every other rule, its case categories,
+  areas, words and Routing-page examples, its "What Alexis can see" switches, the Bank Connector). The pieces stay where
+  they were; the pack says which are its own. `PACKS` has one pack so far.
+- Alexis gets the engine plus her client's pack (`clientPack`): the tools offered to the model, the tools `runTool` allows
+  (a tool outside them is refused), the staff assistant's tools and her instructions. A new client gets the engine's rules
+  plus its pack's (`seedRulesInto` by `use_case`; the upgrade adds a new rule only to the clients whose use case has it).
+- No pack yet for a use case (Tomi, Dec 4: "stay off"): Alexis doesn't answer that client's customers; every message waits
+  for its team ("Alexis isn't available for this use case yet · message queued for the team"), no model call. It gets the
+  engine's rules only, Go live is refused, the back office's client page says "No pack for this use case yet" and Issues
+  shows `no_pack` (not "switched off by their team"; no "live without a Bank Connector"). Clients added before keep the
+  rules they had.
+- Nothing changes for banking clients. Checked in `tests/packs.test.ts` (every tool is the engine's or one pack's; banking
+  keeps every tool; a telco client: engine rules only, Alexis off, a banking tool refused, Go live refused); full suite
+  184 of 184; checked in the browser (a telco client's and a banking client's page in the back office).

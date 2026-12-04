@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Sql } from "../db.ts";
+import { clientPack } from "../packs/index.ts";
 import { hashPassword, passwordProblem, signIn } from "../auth.ts";
 import { DEMO_TENANT, acrossClients, useTenant } from "../tenant.ts";
 import { logAccess, type OpsUser } from "./auth.ts";
@@ -157,6 +158,7 @@ export async function acceptInvite(sql: Sql, token: string, password: unknown, u
 export async function goLive(sql: Sql, by: OpsUser, tenant: string) {
   const [t] = await acrossClients(async () => sql<{ checks: string | null }[]>`select checks from tenants where id = ${tenant}`);
   if (t?.checks === "pending" || t?.checks === "rejected") return { ok: false as const, error: "Its company checks must be approved first (it signed up itself)." };
+  if (!(await clientPack(sql, tenant))) return { ok: false as const, error: "Alexis has no pack for its use case yet, so it can't go live until that pack is built." };
   const c = await checklist(sql, tenant);
   const missing = c.items.filter((i) => !i.done).map((i) => i.name);
   if (missing.length) return { ok: false as const, error: `Not ready yet: ${missing.join("; ")}.` };

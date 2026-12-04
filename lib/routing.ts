@@ -4,6 +4,7 @@ import { Rules } from "./rules.ts";
 import { emitEvent } from "./api/webhooks.ts";
 import type { StaffUser } from "./staff.ts";
 import { tenantId } from "./tenant.ts";
+import { ALL_PACKS, ENGINE_CATEGORY_EXAMPLES } from "./packs/index.ts";
 
 // Smart routing (Tomi, Nov 23: "build" drafted replies and smart routing). Every handoff goes to a team,
 // chosen from the case's category by the institution's own routing rules ("Team for: Cards" and so on, on
@@ -158,26 +159,7 @@ export async function flagOverdue(sql: Sql, now = new Date()): Promise<string[]>
 // (proposeChange): a supervisor's or admin's goes live, anyone else's waits for approval.
 
 /** A plain example of what falls into each category, for the Routing page. */
-export const CATEGORY_EXAMPLES: Record<string, string> = {
-  "Account access": "locked out, a password reset",
-  "Airtime and bills": "airtime or a bill paid but not delivered",
-  Balances: "a balance that looks wrong",
-  Cards: "a lost, frozen or replacement card",
-  "Checkout payments": "paid a merchant, nothing arrived",
-  Complaint: "a formal complaint",
-  "Failed payments and reversals": "a failed payment still debited, a reversal",
-  "Fees and limits": "a fee disputed, a limit to change",
-  "Fraud and scams": "a scam in progress, a charge they didn't make",
-  "General question": "how something works",
-  "Incoming payments": "a payment to them that hasn't arrived",
-  Loans: "a payoff quote, a deferral",
-  "Merchant payouts": "a delayed settlement, a held payout",
-  "Payment tracing": "tracing a payment across banks",
-  Payouts: "a late or failed payout, a recall",
-  "Transactions and disputes": "a failed card payment, a double charge",
-  "USSD and agent banking": "a USSD debit, an agent deposit",
-  "Verification (KYC)": "documents rejected, a review taking long",
-};
+export const CATEGORY_EXAMPLES: Record<string, string> = Object.assign({ ...ENGINE_CATEGORY_EXAMPLES }, ...ALL_PACKS().map((p) => p.categoryExamples));
 
 export async function routingView(sql: Sql) {
   const rows = await sql<{ id: string; value: string }[]>`select id, value from rules where tenant_id = ${tenantId()} and id in ${sql(ALL_CATEGORIES.map(routeRuleId))}`;
