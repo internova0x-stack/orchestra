@@ -15,6 +15,8 @@ import { isCopy } from "../copy.ts";
 
 export interface ClientActivity {
   id: string; name: string; status: string;
+  /** What the client does (Part C step 1). */
+  useCase?: string | null;
   conversations: number; thisMonth: number; lastMonth: number; resolvedByAlexis: number; handedOff: number; resolutionRate: number | null;
   casesOpen: number; casesOverdue: number; minutesSaved: number; costSaved: number; costUnit: string;
   days: Dashboard["days"]; lastActivity: Date | null;
@@ -25,13 +27,13 @@ export interface ClientActivity {
 const monthKey = (d: Date) => d.toISOString().slice(0, 7);
 
 /** One client's figures, worked out inside that client. */
-export async function activityFor(sql: Sql, client: { id: string; name: string; status: string; last_activity: Date | null; hosting?: string }, now = new Date()): Promise<ClientActivity> {
+export async function activityFor(sql: Sql, client: { id: string; name: string; status: string; last_activity: Date | null; hosting?: string; use_case?: string | null }, now = new Date()): Promise<ClientActivity> {
   // A dedicated client's records are in its own copy: its figures are the ones its latest report carried.
   if (client.hosting === "dedicated" && !isCopy()) {
     const l = await latestReport(sql, client.id);
     const a = (l.report?.activity ?? null) as Partial<ClientActivity> | null;
     return {
-      id: client.id, name: client.name, status: client.status,
+      id: client.id, name: client.name, status: client.status, useCase: client.use_case ?? null,
       conversations: a?.conversations ?? 0, thisMonth: a?.thisMonth ?? 0, lastMonth: a?.lastMonth ?? 0,
       resolvedByAlexis: a?.resolvedByAlexis ?? 0, handedOff: a?.handedOff ?? 0, resolutionRate: a?.resolutionRate ?? null,
       casesOpen: a?.casesOpen ?? 0, casesOverdue: a?.casesOverdue ?? 0, minutesSaved: a?.minutesSaved ?? 0, costSaved: a?.costSaved ?? 0,
@@ -48,7 +50,7 @@ export async function activityFor(sql: Sql, client: { id: string; name: string; 
     const d = buildDashboard(rows, rules, now);
     const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 15));
     return {
-      id: client.id, name: client.name, status: client.status,
+      id: client.id, name: client.name, status: client.status, useCase: client.use_case ?? null,
       conversations: d.totals.conversations,
       thisMonth: rows.filter((r) => r.started.slice(0, 7) === monthKey(now)).length,
       lastMonth: rows.filter((r) => r.started.slice(0, 7) === monthKey(prev)).length,

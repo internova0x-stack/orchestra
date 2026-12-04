@@ -228,6 +228,13 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
       upload documents on its behalf (shown with their name and "(Orkestra)").
 - [ ] Every decision is in the access log with the person's name and note, and in the client's activity log.
 
+## 16d. Use cases (back office → Clients)
+
+- [ ] The Clients list shows each client's use case (banking ones also say Bank, Fintech or Payment company).
+- [ ] **Add a client**: choose a use case; Kind appears only for Payments and banking. Add a telco: it shows "Telcos and ISPs".
+- [ ] **Edit** a client and change its use case: saved, and the change is in the access log.
+- [ ] The Overview's table names each client's use case; a client's console → Account shows its organisation and use case.
+
 ## 17. Landing page and legal pages
 
 - [ ] www.orkestra.africa opens; Contact Sales and Get started work; orkestra.africa redirects to www.

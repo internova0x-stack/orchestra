@@ -4,6 +4,7 @@ import { currentStaff, PERMISSIONS, ROLE_NAME, canFor, type Permission } from "@
 import { DEMO_TENANT, acrossClients, tenantRequest } from "@/lib/tenant.ts";
 import { copyMode } from "@/lib/copy.ts";
 import { clientRegion } from "@/lib/dataRegion.ts";
+import { USE_CASES } from "@/lib/companyDocuments.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,8 +25,10 @@ async function handleGET(req: Request) {
   // Where the organisation's conversations and activity log are kept (Dec 4, lib/dataRegion.ts): shown on the Account page.
   const region = await clientRegion(sql, me.tenant ?? DEMO_TENANT);
   // A company that signed itself up and isn't approved yet (lib/signup.ts): the console says what doesn't work yet.
-  const [t] = await acrossClients(async () => sql<{ checks: string | null }[]>`select checks from tenants where id = ${me.tenant ?? DEMO_TENANT}`);
-  return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions, demo, dataRegion: { name: region.name, hosting: region.hosting }, checks: t?.checks ?? null }, { headers: { "Cache-Control": "no-store" } });
+  const [t] = await acrossClients(async () => sql<{ checks: string | null; name: string; use_case: string }[]>`select checks, name, use_case from tenants where id = ${me.tenant ?? DEMO_TENANT}`);
+  // What the organisation does (Part C step 1): shown on the Account page.
+  const organisation = t ? { name: t.name, useCase: USE_CASES.find((u) => u.id === t.use_case)?.name ?? t.use_case } : null;
+  return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions, demo, dataRegion: { name: region.name, hosting: region.hosting }, checks: t?.checks ?? null, organisation }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const GET = tenantRequest(handleGET);

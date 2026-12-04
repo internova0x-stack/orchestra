@@ -1188,6 +1188,13 @@ alter table tenants add column if not exists checks_by text;
 alter table tenants add column if not exists checks_at timestamptz;
 alter table tenants drop constraint if exists tenants_kind_check;
 alter table tenants add constraint tenants_kind_check check (kind in ('bank','fintech','payment_company','other'));
+-- Every client has a use case (Dec 4, docs/EXPANSION.md Part C step 1): clients from before it are payments and banking
+-- (bank, fintech and payment company are types within it); a company in another use case has kind 'other'.
+update tenants set use_case = 'payments_banking' where use_case is null;
+alter table tenants alter column use_case set default 'payments_banking';
+alter table tenants alter column use_case set not null;
+alter table tenants drop constraint if exists tenants_use_case_check;
+alter table tenants add constraint tenants_use_case_check check (use_case in ('payments_banking','telco','insurance','commerce','gaming'));
 create table if not exists signups (
   id bigserial primary key,
   token_hash text not null unique,
