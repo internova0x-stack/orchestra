@@ -4,6 +4,7 @@ import { requireOps } from "@/lib/backoffice/auth.ts";
 import { addClient, listClients, KINDS, KIND_NAME, STATUS_NAME } from "@/lib/backoffice/clients.ts";
 import { MARKETS } from "@/lib/rules.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { PACKS } from "@/lib/packs/index.ts";
 import { platformVersion } from "@/lib/backoffice/copies.ts";
 import { PLAN_SUGGESTIONS } from "@/lib/pricing.ts";
 import { DATA_REGIONS, platformRegion } from "@/lib/dataRegion.ts";
@@ -23,6 +24,8 @@ async function handleGET(req: Request) {
     kinds: KINDS.map((k) => ({ id: k, name: KIND_NAME[k] })), statuses: STATUS_NAME,
     markets: MARKETS.map((m) => ({ id: m.id, name: m.name })), plans: PLAN_SUGGESTIONS,
     regions: DATA_REGIONS, platformRegion: await platformRegion(sql),
+    // The use cases Alexis has a pack for (lib/packs/): a client in any other use case has Alexis off for now.
+    packs: Object.keys(PACKS),
   }, { headers: { "Cache-Control": "no-store" } });
 }
 

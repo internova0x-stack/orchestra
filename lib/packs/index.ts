@@ -1,0 +1,81 @@
+import type { Sql } from "../db.ts";
+import { acrossClients, tenantId } from "../tenant.ts";
+import type { DataKind, Pack } from "./types.ts";
+import { BANKING_PACK } from "./banking.ts";
+export type { DataKind, Pack } from "./types.ts";
+
+// The engine and the packs (Dec 4, docs/EXPANSION.md Part C step 2). The engine is what every use case shares: the chat and
+// its turn loop, identity first, confirmation before actions, caps and approvals, the audit log, no tipping off, the console,
+// channels, the API, billing and the back office. A pack is what one use case adds: the connector to the client's systems,
+// Alexis's tools and instructions, its rules, case categories and routing, the "What Alexis can see" switches, sample data
+// and tests. Alexis gets the engine plus her client's pack, nothing else. A use case without a pack yet (Tomi, Dec 4: "stay
+// off"): Alexis doesn't answer; every message waits for the client's own team, and the client can't go live.
+
+/** The engine's own tools: in every use case. */
+export const ENGINE_TOOLS = ["search_knowledge_base", "escalate_to_human", "find_case", "watch_case", "set_customer_country"];
+/** The engine's staff-mode tools: drafts for the team, and the knowledge base and case lookups. */
+export const ENGINE_STAFF_TOOLS = ["search_knowledge_base", "find_case", "summarise_case", "draft_reply", "draft_case_notes"];
+
+/** The engine's rules: every client has these, whatever its use case. */
+export const ENGINE_RULE_CATEGORIES = ["Operations", "Billing", "Data protection", "Response targets", "Listen mode"];
+export const ENGINE_RULE_IDS = [
+  "route_complaint", "route_fraud_and_scams", "route_general_question", "route_auto_assign", "route_overdue_raise",
+  "notify_case_urgent", "notify_case_high", "notify_case_normal", "notify_case_overdue",
+  "time_complaint", "time_fraud_and_scams", "time_general_question", "time_handoff_summary", "time_staff_cost",
+];
+export const isEngineRule = (r: { id: string; category: string }) => ENGINE_RULE_CATEGORIES.includes(r.category) || ENGINE_RULE_IDS.includes(r.id);
+
+/** The engine's case categories: a complaint, fraud, or a general question, in every use case. */
+export const GENERAL = "General question";
+export const ENGINE_CATEGORY_BY_TRIGGER: Record<string, string> = {
+  formal_complaint: "Complaint",
+  scam_in_progress: "Fraud and scams",
+  account_takeover_suspected: "Fraud and scams",
+};
+export const ENGINE_CATEGORY_BY_WORDS: [RegExp, string][] = [
+  [/\b(complain|complaint|unacceptable|disgusted|ombudsman)\b/i, "Complaint"],
+  [/\b(scam|fraud|hacked|stolen|didn'?t (make|authori[sz]e)|not me)\b/i, "Fraud and scams"],
+];
+export const ENGINE_CATEGORY_EXAMPLES: Record<string, string> = {
+  Complaint: "a formal complaint",
+  "Fraud and scams": "a scam in progress, a charge they didn't make",
+  "General question": "how something works",
+};
+
+/** Every pack built so far, by use case. */
+export const PACKS: Record<string, Pack> = { [BANKING_PACK.useCase]: BANKING_PACK };
+
+export const packFor = (useCase: string | null | undefined): Pack | null => PACKS[useCase ?? ""] ?? null;
+
+/** Every pack's pieces together, for what doesn't depend on the client (a tool's category, a data switch). */
+export const ALL_PACKS = (): Pack[] => Object.values(PACKS);
+export const allDataKinds = (): DataKind[] => ALL_PACKS().flatMap((p) => p.dataKinds);
+
+/** The current client's use case (tenants.use_case). */
+export async function clientUseCase(sql: Sql, tenant = tenantId()): Promise<string> {
+  const [t] = await acrossClients(async () => sql<{ use_case: string }[]>`select use_case from tenants where id = ${tenant}`);
+  return t?.use_case ?? "payments_banking";
+}
+
+/** The current client's pack, or null while its use case has none. */
+export async function clientPack(sql: Sql, tenant = tenantId()): Promise<Pack | null> {
+  return packFor(await clientUseCase(sql, tenant));
+}
+
+/** The tools Alexis has for this pack (null: no pack, only the engine's). */
+export function toolsFor(pack: Pack | null, mode: "customer" | "staff"): Set<string> {
+  return mode === "staff" ? new Set([...ENGINE_STAFF_TOOLS, ...(pack?.staffTools ?? [])]) : new Set([...ENGINE_TOOLS, ...(pack?.tools ?? [])]);
+}
+
+/** Whether a rule belongs to a use case: the engine's always; a pack's only for its use case. */
+export function ruleInUseCase(r: { id: string; category: string }, useCase: string): boolean {
+  if (isEngineRule(r)) return true;
+  const pack = packFor(useCase);
+  if (!pack) return false;
+  return pack.rules === "all others" ? !ALL_PACKS().some((p) => p !== pack && Array.isArray(p.rules) && p.rules.includes(r.id)) : pack.rules.includes(r.id);
+}
+
+/** The use cases a rule belongs to (for adding a new rule to existing clients). */
+export function useCasesOfRule(r: { id: string; category: string }, useCases: readonly { id: string }[]): string[] {
+  return useCases.map((u) => u.id).filter((u) => ruleInUseCase(r, u));
+}

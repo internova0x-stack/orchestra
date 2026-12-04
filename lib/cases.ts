@@ -1,6 +1,7 @@
 import type { Sql } from "./db.ts";
 import { SESSION_IDLE_MINUTES } from "./config.ts";
 import { tenantId } from "./tenant.ts";
+import { ALL_PACKS, ENGINE_CATEGORY_BY_TRIGGER, ENGINE_CATEGORY_BY_WORDS, GENERAL } from "./packs/index.ts";
 
 // The Cases screen: every customer conversation, not only the ones handed to a person. Category,
 // status and urgency are worked out from what is already recorded (the audit log, the handoffs and
@@ -10,48 +11,12 @@ export type CaseStatus = "Listening" | "In progress" | "Taken over" | "Waiting f
 export const STATUSES: CaseStatus[] = ["In progress", "Taken over", "Waiting for the team", "Waiting on customer", "Resolved by Alexis", "Handed off", "Needs approval", "Resolved by staff"];
 const OPEN: CaseStatus[] = ["In progress", "Taken over", "Waiting for the team", "Waiting on customer", "Handed off", "Needs approval"];
 
-/** Each tool's area of the business, for the case's category. Tools used in every kind of case are left out. */
-const CATEGORY_BY_TOOL: Record<string, string> = {
-  get_transfer_status: "Payouts", initiate_recall: "Payouts", generate_proof_of_payment: "Payouts",
-  find_incoming_payment: "Incoming payments",
-  get_kyc_status: "Verification (KYC)",
-  get_balance: "Balances",
-  get_fees: "Fees and limits", waive_fee: "Fees and limits", get_account_limits: "Fees and limits",
-  send_one_time_code: "Account access", send_reset_link: "Account access", unlock_account: "Account access",
-  get_card: "Cards", freeze_card: "Cards", unfreeze_card: "Cards", change_card_settings: "Cards", order_replacement: "Cards",
-  list_transactions: "Transactions and disputes", open_dispute: "Transactions and disputes",
-  find_payments: "Failed payments and reversals", get_reversal_status: "Failed payments and reversals", request_reversal: "Failed payments and reversals",
-  get_payment_by_id: "Payment tracing", get_payment_timeline: "Payment tracing",
-  get_loan: "Loans", payoff_quote: "Loans", request_deferral: "Loans",
-  get_payout_status: "Merchant payouts", list_holds: "Merchant payouts",
-  get_bill_payment_status: "Airtime and bills", refund_bill_payment: "Airtime and bills",
-  get_ussd_session: "USSD and agent banking",
-  check_payment_evidence: "Checkout payments", get_checkout_payment: "Checkout payments", check_transfer_status: "Checkout payments",
-  resend_merchant_notification: "Checkout payments", refund_checkout_payment: "Checkout payments",
-};
-
-/** Handoff triggers that say more about the case than the tools do. */
-const CATEGORY_BY_TRIGGER: Record<string, string> = {
-  formal_complaint: "Complaint",
-  scam_in_progress: "Fraud and scams",
-  account_takeover_suspected: "Fraud and scams",
-};
-
-/** When Alexis handed off without looking anything up, the handoff's reason names the area. */
-const AREA_BY_TRIGGER: Record<string, string> = {
-  payout_past_window: "Payouts", recall_over_cap: "Payouts", wrong_recipient: "Payouts",
-  unallocated_payment_matched: "Incoming payments", incoming_not_found_proof_supplied: "Incoming payments",
-  verification_past_window: "Verification (KYC)", stamped_document_requested: "Payouts",
-  fee_or_rate_disputed: "Fees and limits",
-  reversal_past_window: "Failed payments and reversals", reversal_not_arrived: "Failed payments and reversals",
-  dispute_over_cap: "Transactions and disputes", card_problem: "Cards", contact_change_requested: "Account access",
-  loan_hardship: "Loans", merchant_payout_problem: "Merchant payouts",
-  bill_payment_problem: "Airtime and bills", agent_cash_problem: "USSD and agent banking",
-  payer_not_matched: "Checkout payments", merchant_not_delivering: "Checkout payments", transfer_unmatched: "Checkout payments",
-  checkout_refund_over_cap: "Checkout payments", checkout_payment_problem: "Checkout payments",
-};
-
-export const GENERAL = "General question";
+// The categories come from the engine (complaint, fraud, a general question) and from the packs (lib/packs/): a tool's area,
+// a handoff's reason, the customer's own words. Tool and trigger names are unique across packs, so every pack's are read.
+const CATEGORY_BY_TOOL: Record<string, string> = Object.assign({}, ...ALL_PACKS().map((p) => p.categoryByTool));
+const CATEGORY_BY_TRIGGER: Record<string, string> = ENGINE_CATEGORY_BY_TRIGGER;
+const AREA_BY_TRIGGER: Record<string, string> = Object.assign({}, ...ALL_PACKS().map((p) => p.areaByTrigger));
+export { GENERAL };
 
 /** Every category a conversation can have, for the Inbox's filter and the dashboard. */
 export const ALL_CATEGORIES: string[] = [...new Set([...Object.values(CATEGORY_BY_TOOL), ...Object.values(AREA_BY_TRIGGER), ...Object.values(CATEGORY_BY_TRIGGER), GENERAL])].sort();
@@ -60,24 +25,7 @@ export const ALL_CATEGORIES: string[] = [...new Set([...Object.values(CATEGORY_B
  * Before any lookup (the identity check comes first), the customer's own words say what it's about.
  * Checked in order, so "card payment failed" is a failed payment, not a card question.
  */
-const CATEGORY_BY_WORDS: [RegExp, string][] = [
-  [/\b(complain|complaint|unacceptable|disgusted|ombudsman)\b/i, "Complaint"],
-  [/\b(scam|fraud|hacked|stolen|didn'?t (make|authori[sz]e)|not me)\b/i, "Fraud and scams"],
-  [/\b(airtime|data bundle|electricity|token|dstv|gotv|bill payment|meter)\b/i, "Airtime and bills"],
-  [/\b(ussd|\*\d{3}|agent|pos agent)\b/i, "USSD and agent banking"],
-  [/\b(loan|repayment|instal?ment|defer)\b/i, "Loans"],
-  [/\b(settlement|merchant payout|my payouts? from (card )?sales)\b/i, "Merchant payouts"],
-  [/\b(proof of payment|payment confirmation|receipt)\b/i, "Payouts"],
-  [/\b(failed|declined|debited|deducted|taken from my account|reversal|refund)\b/i, "Failed payments and reversals"],
-  [/\b(dispute|charged twice|double charge|don'?t recogni[sz]e|unknown charge)\b/i, "Transactions and disputes"],
-  [/\b(card|pin|atm)\b/i, "Cards"],
-  [/\b(password|log ?in|locked|reset|can'?t sign in|access)\b/i, "Account access"],
-  [/\b(verification|verify my (account|business)|kyc|documents?|open an account)\b/i, "Verification (KYC)"],
-  [/\b(fee|charge|rate|fx|exchange|limit)\b/i, "Fees and limits"],
-  [/\b(balance|how much (money|do i have))\b/i, "Balances"],
-  [/\b(hasn'?t arrived|not received|paid us|incoming|customer (says|paid))\b/i, "Incoming payments"],
-  [/\b(payout|transfer|sent|payment to|wire|swift|recall|wrong (account|supplier|recipient))\b/i, "Payouts"],
-];
+const CATEGORY_BY_WORDS: [RegExp, string][] = [...ENGINE_CATEGORY_BY_WORDS, ...ALL_PACKS().flatMap((p) => p.categoryByWords)];
 
 /**
  * The case's category: a complaint or fraud handoff first, then the first area Alexis looked into, then

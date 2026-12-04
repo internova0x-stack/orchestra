@@ -129,7 +129,12 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   `markSeen` (`company_checks_decide`); the form is shared, `app/components/CompanyForm.tsx`.
 - Use cases (Dec 4, `docs/EXPANSION.md` Part C step 1): `tenants.use_case` required (`USE_CASES` in `lib/companyDocuments.ts`);
   bank/fintech/payment company are kinds within payments and banking, any other use case is kind 'other' (`cleanUseCase`,
-  `lib/backoffice/clients.ts`); shown in the back office and on the console's Account page. No packs yet (steps 2 and 3).
+  `lib/backoffice/clients.ts`); shown in the back office and on the console's Account page.
+- Engine and packs (Dec 4, `docs/EXPANSION.md` Part C step 2): `lib/packs/` (`index.ts` the engine's tools, rules and categories,
+  `PACKS`, `clientPack`, `toolsFor`; `banking.ts` the payments and banking pack, the only one so far). Alexis gets the engine plus
+  her client's pack (tools offered and allowed in `runTool`, staff tools, instructions); rules are seeded by use case. A new tool
+  goes in the engine or exactly one pack (`tests/packs.test.ts`). No pack for a use case (Tomi: "stay off"): `operations().noPack`,
+  Alexis off, every message waits for the team, Go live refused.
 - Clients on one platform (Tomi, Dec 1: shared platform, dedicated copies as an enterprise feature; plan and steps in
   `docs/MULTI-TENANCY.md`): steps 1 to 6 built (Phase 1 complete; step 6: Reset demo resets only the demo client, references unique per client): `tenants` ("demo" = Demo bank), `tenant_id` (default 'demo') on the 31
   tables Orchestra keeps, `lib/tenant.ts` (`withTenant`, `tenantId`; every route handler is

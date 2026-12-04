@@ -19,24 +19,23 @@ import { answerStaffAction, answerStaffCode } from "./staffActions.ts";
 import { emitEvent } from "./api/webhooks.ts";
 import { tenantId } from "./tenant.ts";
 import { plainText } from "./plainText.ts";
+import { clientPack } from "./packs/index.ts";
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
 type ToolResultParam = Anthropic.Beta.BetaToolResultBlockParam;
 
-// Alexis's system prompt: the Behaviour Guide's "Core instructions", word for word, in one file.
-let core: string | null = null;
-function coreInstructions(): string {
-  if (core === null) core = fs.readFileSync(path.join(process.cwd(), "prompts", "core-instructions.md"), "utf8").trim();
-  return core;
-}
-
-// Instructions for the use cases built after the demo. A separate file so the Behaviour Guide's
-// core instructions stay word for word.
-let extended: string | null = null;
-function extendedScope(): string {
-  if (extended === null) extended = fs.readFileSync(path.join(process.cwd(), "prompts", "extended-scope.md"), "utf8").trim();
-  return extended;
+// Alexis's instructions come from her client's pack (lib/packs/): for payments and banking, the Behaviour Guide's "Core
+// instructions" word for word (prompts/core-instructions.md), then the instructions for the use cases built after the demo
+// (prompts/extended-scope.md), kept in a separate file so the core instructions stay word for word.
+const promptCache = new Map<string, string>();
+function promptFile(name: string): string {
+  let text = promptCache.get(name);
+  if (text === undefined) {
+    text = fs.readFileSync(path.join(process.cwd(), "prompts", name), "utf8").trim();
+    promptCache.set(name, text);
+  }
+  return text;
 }
 
 /**
@@ -125,11 +124,14 @@ export function describeError(err: unknown): { short: string; transient: boolean
  * Whether Alexis is switched on, and the outage notice while outage mode is on (Rules screen, Operations). An institution
  * the Orkestra team has paused (back office) is like Alexis switched off: every message waits for the bank's team.
  */
-export async function operations(sql: Sql): Promise<{ alexisOn: boolean; outage: string | null; paused: boolean }> {
+export async function operations(sql: Sql): Promise<{ alexisOn: boolean; outage: string | null; paused: boolean; noPack?: boolean }> {
   const rules = await Rules.load(sql);
   const [t] = await sql<{ status: string }[]>`select status from tenants where id = ${tenantId()}`;
   const paused = t?.status === "paused";
-  return { alexisOn: !paused && (rules.on("alexis_enabled") || !rules.get("alexis_enabled")), outage: rules.on("outage_mode") ? rules.get("outage_notice")?.value ?? null : null, paused };
+  // A use case whose pack isn't built yet (Part C step 2; Tomi, Dec 4: "stay off"): every message waits for the team.
+  const noPack = !(await clientPack(sql));
+  const on = !paused && !noPack && (rules.on("alexis_enabled") || !rules.get("alexis_enabled"));
+  return { alexisOn: on, outage: rules.on("outage_mode") ? rules.get("outage_notice")?.value ?? null : null, paused, ...(noPack ? { noPack } : {}) };
 }
 
 /**
@@ -262,7 +264,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
     else {
       if (conv.awaiting_team !== "switched_off") {
         await sql`update conversations set awaiting_team = 'switched_off' where tenant_id = ${tenantId()} and id = ${conv.id}`;
-        await audit({ sql, conv, user, toolUseId: `queue-${Date.now()}` }, { kind: "handoff", tool: "alexis_enabled", summary: ops.paused ? "this institution is paused by Orkestra · message queued for the team" : "Alexis is switched off · message queued for the team" });
+        await audit({ sql, conv, user, toolUseId: `queue-${Date.now()}` }, { kind: "handoff", tool: "alexis_enabled", summary: ops.paused ? "this institution is paused by Orkestra · message queued for the team" : ops.noPack ? "Alexis isn't available for this use case yet · message queued for the team" : "Alexis is switched off · message queued for the team" });
       }
       emit({ type: "team_queue", message: "Our AI assistant is switched off right now. A member of the team will reply here as soon as they can." });
     }
@@ -464,7 +466,9 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
       last_activity = ${new Date()} where tenant_id = ${tenantId()} and id = ${conv.id}`;
   };
 
-  const tools = toolDefinitions();
+  const pack = await clientPack(sql);
+  const tools = toolDefinitions("customer", pack);
+  const instructions = (pack?.prompts ?? []).map(promptFile);
   let wroteText = false;
 
   try {
@@ -481,8 +485,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
         // automatic caching moves its breakpoint to the latest block as the conversation grows (cost, Dec 1).
         cache_control: { type: "ephemeral" },
         system: [
-          { type: "text", text: coreInstructions() },
-          { type: "text", text: extendedScope(), cache_control: { type: "ephemeral" } },
+          ...instructions.map((text, i) => ({ type: "text" as const, text, ...(i === instructions.length - 1 ? { cache_control: { type: "ephemeral" as const } } : {}) })),
         ],
         tools,
         messages: forModel(messages as never) as unknown as MessageParam[],

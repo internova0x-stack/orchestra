@@ -1,0 +1,26 @@
+// What a use case's pack holds (Dec 4, docs/EXPANSION.md Part C step 2). See lib/packs/index.ts.
+
+export interface DataKind { rule: string; label: string; tools: string[] }
+
+export interface Pack {
+  /** The use case it is for (tenants.use_case). */
+  useCase: string;
+  name: string;
+  /** Alexis's tools for this use case, by name (the engine's own come on top). */
+  tools: string[];
+  /** Of those, the lookups Alexis may run for a member of the team (staff mode). */
+  staffTools: string[];
+  /** Alexis's instructions: files in prompts/, in order. */
+  prompts: string[];
+  /** The pack's rules: the rule ids, or every rule that isn't the engine's. */
+  rules: string[] | "all others";
+  /** Case categories: from a tool used, from a handoff's reason, from the customer's own words; examples for the Routing page. */
+  categoryByTool: Record<string, string>;
+  areaByTrigger: Record<string, string>;
+  categoryByWords: [RegExp, string][];
+  categoryExamples: Record<string, string>;
+  /** "What Alexis can see" switches and the tools behind each. */
+  dataKinds: DataKind[];
+  /** The client's system Alexis reads and acts through. */
+  connector: string;
+}

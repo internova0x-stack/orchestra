@@ -234,6 +234,10 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 - [ ] **Add a client**: choose a use case; Kind appears only for Payments and banking. Add a telco: it shows "Telcos and ISPs".
 - [ ] **Edit** a client and change its use case: saved, and the change is in the access log.
 - [ ] The Overview's table names each client's use case; a client's console → Account shows its organisation and use case.
+- [ ] Open a banking client: **Alexis** says "Payments and banking pack". Open a telco (or any other use case): it says
+      there is no pack yet, and Issues shows "No Alexis pack yet for its use case". Go live is refused for it.
+- [ ] As a customer of that telco (website chat or the Channel API), write a message: no AI answer; it waits for the team
+      in Messages. A banking client's Alexis answers as before.
 
 ## 17. Landing page and legal pages
 
@@ -249,8 +253,6 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 
 ## Not yet built (don't test)
 
-- The review queue in the back office (Part B step 3: approve, reject, ask for more); today approval is the one button
-  in section 16.
-- What Alexis can do by country (Part A step 3) and the use-case packs (Part C): Alexis still knows banking and
-  payments only, whatever use case a company chose.
+- What Alexis can do by country (Part A step 3) and the packs for telcos, insurance, online commerce and gaming (Part C
+  step 3): only payments and banking has a pack; Alexis is off for any other use case.
 - Sample data for a signed-up company to explore; the one-click helpdesk connectors; single sign-on; two-factor sign-in.
