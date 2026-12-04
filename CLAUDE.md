@@ -114,6 +114,9 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
 - Home country and price (Dec 4, `docs/EXPANSION.md` Part A step 2): `tenants.country` (one of the client's markets) sets the
   billing currency (`lib/pricing.ts`: NG naira, KE shillings, ZA rand, else dollars); `price_list` (Starter, Growth, Scale per
   currency, sample values) sets a listed plan's Billing rules through `proposeChange`; AI cost converted at the list's rate.
+- Where data is stored (Dec 4, `docs/EXPANSION.md` Part A step 4): `lib/dataRegion.ts` (`DATA_REGIONS`; the shared platform's region in
+  `app_meta` 'platform_data_region', set on the back office's Clients page; a dedicated client's `tenants.data_region`, passed to its
+  copy as `ORCHESTRA_COPY_REGION` and reported back, issue `copy_region` if they differ); shown on each console's Account page.
 - Clients on one platform (Tomi, Dec 1: shared platform, dedicated copies as an enterprise feature; plan and steps in
   `docs/MULTI-TENANCY.md`): steps 1 to 6 built (Phase 1 complete; step 6: Reset demo resets only the demo client, references unique per client): `tenants` ("demo" = Demo bank), `tenant_id` (default 'demo') on the 31
   tables Orchestra keeps, `lib/tenant.ts` (`withTenant`, `tenantId`; every route handler is

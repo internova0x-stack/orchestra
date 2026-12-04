@@ -3,18 +3,20 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
-// Your own account: who you are, your role, and changing your password (required after a temporary one).
+// Your own account: who you are, your role, where your organisation's data is stored, and changing your password
+// (required after a temporary one).
 
 function Account() {
   const params = useSearchParams();
   const first = params.get("first") === "1";
   const [me, setMe] = useState<{ name: string; email: string | null; roleName: string; must_change: boolean } | null>(null);
+  const [region, setRegion] = useState<{ name: string | null; hosting: string } | null>(null);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  useEffect(() => { fetch("/api/staff/users", { cache: "no-store" }).then((r) => r.json()).then((j) => setMe(j.me ?? null)).catch(() => {}); }, []);
+  useEffect(() => { fetch("/api/staff/users", { cache: "no-store" }).then((r) => r.json()).then((j) => { setMe(j.me ?? null); setRegion(j.dataRegion ?? null); }).catch(() => {}); }, []);
 
   async function change(e: React.FormEvent) {
     e.preventDefault();
@@ -37,6 +39,7 @@ function Account() {
         <div><dt>Name</dt><dd>{me.name}</dd></div>
         <div><dt>Email</dt><dd>{me.email}</dd></div>
         <div><dt>Role</dt><dd>{me.roleName}</dd></div>
+        {region && <div><dt>Your data is stored in</dt><dd>{region.name ?? "Not recorded yet: ask Orkestra"}<span className="label"> · {region.hosting === "dedicated" ? "your own dedicated copy" : "Orkestra's shared platform"}. Your customers' conversations and the activity log are kept there.</span></dd></div>}
       </dl>
       <h3 className="dev-h">Change your password</h3>
       <form className="dev-stack" onSubmit={change} style={{ maxWidth: 420 }}>

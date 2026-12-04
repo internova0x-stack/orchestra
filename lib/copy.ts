@@ -4,6 +4,7 @@
 //   ORCHESTRA_COPY_ID=north-bank     the institution's short name (as in the back office)
 //   ORCHESTRA_COPY_NAME=North Bank   its name
 //   ORCHESTRA_COPY_MARKETS=UK,EU     its markets (optional)
+//   ORCHESTRA_COPY_REGION=ng-lagos   where its database is hosted (lib/dataRegion.ts; reported to the back office)
 //   ORCHESTRA_COPY_INVITE=…          the first-admin invite's secret (from the back office's setup guide; optional once
 //                                    the first admin has signed in), with ORCHESTRA_COPY_ADMIN_NAME and _EMAIL
 //   ORCHESTRA_BACK_OFFICE_URL=…      the shared platform's address, and ORCHESTRA_COPY_SECRET=ocs_… (from the client's page
@@ -14,6 +15,8 @@
 
 export interface CopySettings {
   id: string; name: string; markets: string[];
+  /** Where its database is hosted (a DATA_REGIONS id), or null when the setting is missing. */
+  region: string | null;
   invite: { token: string; name: string; email: string } | null;
 }
 
@@ -37,7 +40,8 @@ export function copyMode(): CopySettings | null {
   const token = (process.env.ORCHESTRA_COPY_INVITE ?? "").trim();
   const email = (process.env.ORCHESTRA_COPY_ADMIN_EMAIL ?? "").trim().toLowerCase();
   const admin = (process.env.ORCHESTRA_COPY_ADMIN_NAME ?? "").trim().slice(0, 80);
-  return { id, name, markets, invite: token.length >= 20 && email && admin ? { token, name: admin, email } : null };
+  const region = (process.env.ORCHESTRA_COPY_REGION ?? "").trim().toLowerCase() || null;
+  return { id, name, markets, region, invite: token.length >= 20 && email && admin ? { token, name: admin, email } : null };
 }
 
 export const isCopy = () => process.env.ORCHESTRA_COPY === "1";

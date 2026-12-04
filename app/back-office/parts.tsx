@@ -301,6 +301,7 @@ export function AccessLogSection() {
 interface Client {
   id: string; name: string; kind: string; hosting: string; status: string; plan: string | null; markets: string[];
   country: string | null; currency: string;
+  data_region: string | null; reported_region: string | null;
   created_at: string; created_by: string | null; paused_at: string | null; paused_by: string | null; pause_reason: string | null;
   team: number; bank: "own" | "demo" | "none"; last_activity: string | null;
   hosting_fee: number | null; report_at: string | null;
@@ -317,6 +318,8 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
   const [statuses, setStatuses] = useState<Record<string, string>>({});
   const [platformV, setPlatformV] = useState("");
   const [plans, setPlans] = useState<string[]>([]);
+  const [regions, setRegions] = useState<Opt[]>([]);
+  const [platformRegion, setPlatformRegion] = useState("");
   const [open, setOpen] = useState<Client | null>(null);
   const [openAct, setOpenAct] = useState<Act | null>(null);
   const [openIssues, setOpenIssues] = useState<IssueRow[]>([]);
@@ -332,6 +335,8 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
     setStatuses(j.statuses ?? {});
     setPlatformV(j.platformVersion ?? "");
     setPlans(j.plans ?? []);
+    setRegions(j.regions ?? []);
+    setPlatformRegion(j.platformRegion ?? "");
   }, []);
   useEffect(() => { load(); }, [load]);
   async function openClient(id: string) {
@@ -357,11 +362,12 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
         <span className="label">Every institution on the platform. Select one to open its page.{platformV ? ` The platform runs version ${platformV}.` : ""}</span>
         {canManage && <button className="btn btn-primary" onClick={() => { setAdding(true); setOpen(null); setErr(null); }}>Add a client</button>}
       </div>
+      <PlatformRegion regions={regions} value={platformRegion} canManage={canManage} onSaved={async (name) => { setErr(null); setMsg(`Recorded: the shared platform's data is stored in ${name}.`); await load(); }} onError={setErr} />
       {err && <div className="case-error" role="alert">{err}</div>}
       {msg && <div className="label" role="status">{msg}</div>}
-      {adding && <AddClient kinds={kinds} markets={markets} plans={plans} onCancel={() => setAdding(false)}
+      {adding && <AddClient kinds={kinds} markets={markets} plans={plans} regions={regions} onCancel={() => setAdding(false)}
         onAdded={async (id, name) => { setAdding(false); setMsg(`${name} added, with the standard rule set. Next: its onboarding.`); await load(); await openClient(id); onChange(); }} />}
-      {open && <ClientPanel c={open} act0={openAct} issues={openIssues} copy={openCopy} canRead={canRead} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} plans={plans} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
+      {open && <ClientPanel c={open} act0={openAct} issues={openIssues} copy={openCopy} canRead={canRead} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} plans={plans} regions={regions} platformRegion={platformRegion} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
       <div className="bo-wrap">
         <table className="bo-table">
           <thead><tr><th scope="col">Client</th><th scope="col">Kind</th><th scope="col">Markets</th><th scope="col">Billed in</th><th scope="col">Status</th><th scope="col">Bank Connector</th><th scope="col">Team</th><th scope="col">Last activity</th></tr></thead>
@@ -382,6 +388,40 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
         </table>
       </div>
     </>
+  );
+}
+
+const regionLabel = (regions: Opt[], id: string | null | undefined) => regions.find((r) => r.id === id)?.name ?? null;
+
+/** Where the shared platform's data is stored (one region for every shared client; lib/dataRegion.ts). */
+function PlatformRegion({ regions, value, canManage, onSaved, onError }: { regions: Opt[]; value: string; canManage: boolean; onSaved: (name: string) => void; onError: (e: string) => void }) {
+  const [pick, setPick] = useState(value);
+  useEffect(() => { setPick(value); }, [value]);
+  const name = regionLabel(regions, value);
+  if (!canManage) return <p className="label">The shared platform&apos;s data is stored in: {name ?? "not recorded yet"}.</p>;
+  return (
+    <div className="dev-row">
+      <label><span className="label">The shared platform&apos;s data is stored in (where its database is hosted; every shared client&apos;s console shows it)</span>
+        <select className="team-select" value={pick} onChange={(e) => setPick(e.target.value)}>
+          {!value && <option value="">Not recorded yet: choose its region</option>}
+          {regions.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </select></label>
+      <button className="btn" disabled={!pick || pick === value} onClick={async () => {
+        const out = await post("/api/back-office/platform", { dataRegion: pick }, "PATCH");
+        if (!out.ok) onError(out.j.error ?? "That didn't go through."); else onSaved(regionLabel(regions, pick) ?? pick);
+      }}>Save</button>
+    </div>
+  );
+}
+
+/** A dedicated client's data region: where its copy's database is hosted. */
+function RegionSelect({ regions, value, onChange }: { regions: Opt[]; value: string; onChange: (v: string) => void }) {
+  return (
+    <label><span className="label">Data region (where its copy&apos;s database is hosted; for in-country storage, a region in its home country)</span>
+      <select className="team-select" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Not decided yet</option>
+        {regions.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+      </select></label>
   );
 }
 
@@ -416,13 +456,14 @@ function HomeAndPlan({ markets, picked, country, setCountry, plan, setPlan, plan
   );
 }
 
-function AddClient({ kinds, markets, plans, onCancel, onAdded }: { kinds: Opt[]; markets: Opt[]; plans: string[]; onCancel: () => void; onAdded: (id: string, name: string) => void }) {
+function AddClient({ kinds, markets, plans, regions, onCancel, onAdded }: { kinds: Opt[]; markets: Opt[]; plans: string[]; regions: Opt[]; onCancel: () => void; onAdded: (id: string, name: string) => void }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState("bank");
   const [picked, setPicked] = useState<string[]>([]);
   const [country, setCountry] = useState("");
   const [plan, setPlan] = useState("");
   const [hosting, setHosting] = useState("shared");
+  const [region, setRegion] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
@@ -430,7 +471,7 @@ function AddClient({ kinds, markets, plans, onCancel, onAdded }: { kinds: Opt[];
       e.preventDefault();
       setBusy(true);
       setErr(null);
-      const out = await post("/api/back-office/clients", { name, kind, markets: picked, country: picked.includes(country) ? country : picked[0], plan, hosting });
+      const out = await post("/api/back-office/clients", { name, kind, markets: picked, country: picked.includes(country) ? country : picked[0], plan, hosting, ...(hosting === "dedicated" ? { dataRegion: region } : {}) });
       setBusy(false);
       if (!out.ok) { setErr(out.j.error ?? "That didn't go through."); return; }
       onAdded(String(out.j.id), name);
@@ -447,6 +488,7 @@ function AddClient({ kinds, markets, plans, onCancel, onAdded }: { kinds: Opt[];
         <select className="team-select" value={hosting} onChange={(e) => setHosting(e.target.value)}>
           <option value="shared">Shared platform</option><option value="dedicated">Dedicated copy (enterprise)</option>
         </select></label>
+      {hosting === "dedicated" && <RegionSelect regions={regions} value={region} onChange={setRegion} />}
       {err && <div className="case-error" role="alert">{err}</div>}
       <div className="dev-row">
         <button className="btn btn-primary" type="submit" disabled={busy || name.trim().length < 2 || !picked.length}>{busy ? "Adding…" : "Add client"}</button>
@@ -456,8 +498,8 @@ function AddClient({ kinds, markets, plans, onCancel, onAdded }: { kinds: Opt[];
   );
 }
 
-function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, statuses, kinds, markets, plans, onClose, act, onReload }: {
-  c: Client; act0: Act | null; issues: IssueRow[]; copy: CopyInfo | null; canRead: boolean; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[]; plans: string[];
+function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, statuses, kinds, markets, plans, regions, platformRegion, onClose, act, onReload }: {
+  c: Client; act0: Act | null; issues: IssueRow[]; copy: CopyInfo | null; canRead: boolean; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[]; plans: string[]; regions: Opt[]; platformRegion: string;
   onClose: () => void; act: (body: object, done: string) => Promise<void>; onReload: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -467,8 +509,9 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
   const [plan, setPlan] = useState(c.plan ?? "");
   const [country, setCountry] = useState(c.country ?? "");
   const [fee, setFee] = useState(c.hosting_fee != null ? String(c.hosting_fee) : "");
+  const [region, setRegion] = useState(c.data_region ?? "");
   const [reason, setReason] = useState("");
-  useEffect(() => { setName(c.name); setKind(c.kind); setPicked(c.markets); setPlan(c.plan ?? ""); setCountry(c.country ?? ""); setEditing(false); setReason(""); }, [c]);
+  useEffect(() => { setName(c.name); setKind(c.kind); setPicked(c.markets); setPlan(c.plan ?? ""); setCountry(c.country ?? ""); setRegion(c.data_region ?? ""); setEditing(false); setReason(""); }, [c]);
   return (
     <section className="panel bo-panel" aria-label={c.name}>
       <div className="bo-row">
@@ -486,6 +529,9 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
           <div><dt>Home country</dt><dd>{markets.find((m) => m.id === c.country)?.name ?? "—"} · billed in {c.currency}</dd></div>
           <div><dt>Plan</dt><dd>{c.plan ?? "—"}</dd></div>
           <div><dt>Hosting</dt><dd>{c.hosting === "dedicated" ? "Dedicated copy (enterprise)" : "Shared platform"}</dd></div>
+          <div><dt>Data stored in</dt><dd>{c.hosting === "dedicated"
+            ? <>{regionLabel(regions, c.data_region) ?? "Not decided yet"}{c.reported_region && c.reported_region !== c.data_region ? <span className="label"> · its copy reports {regionLabel(regions, c.reported_region) ?? c.reported_region}</span> : c.reported_region ? <span className="label"> · confirmed by its copy</span> : null}</>
+            : <>{regionLabel(regions, platformRegion) ?? "The shared platform's region (not recorded yet)"}<span className="label"> · shared platform</span></>}</dd></div>
           {c.hosting === "dedicated" && <div><dt>Hosting charge</dt><dd>{c.hosting_fee != null ? `${c.hosting_fee.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} a month` : "Not set"}</dd></div>}
           {c.hosting === "dedicated" && <div><dt>Figures</dt><dd>{c.report_at ? `From its copy's report, ${when(c.report_at)}` : "Waiting for its copy's first report"}</dd></div>}
           <div><dt>Status</dt><dd>{statuses[c.status] ?? c.status}</dd></div>
@@ -502,9 +548,10 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
           <span className="label">Markets</span>
           <MarketPicks markets={markets} value={picked} onChange={setPicked} />
           <HomeAndPlan markets={markets} picked={picked} country={country} setCountry={setCountry} plan={plan} setPlan={setPlan} plans={plans} />
+          {c.hosting === "dedicated" && <RegionSelect regions={regions} value={region} onChange={setRegion} />}
           {c.hosting === "dedicated" && <label><span className="label">Monthly hosting charge (in its billing currency)</span><input className="filter-input" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="For example 500" /></label>}
           <div className="dev-row">
-            <button className="btn btn-primary" onClick={() => act({ action: "edit", name, kind, markets: picked, country: picked.includes(country) ? country : picked[0], plan, ...(c.hosting === "dedicated" ? { hostingFee: fee } : {}) }, "Saved.")}>Save</button>
+            <button className="btn btn-primary" onClick={() => act({ action: "edit", name, kind, markets: picked, country: picked.includes(country) ? country : picked[0], plan, ...(c.hosting === "dedicated" ? { hostingFee: fee, dataRegion: region } : {}) }, "Saved.")}>Save</button>
             <button className="btn" onClick={() => setEditing(false)}>Cancel</button>
           </div>
         </div>

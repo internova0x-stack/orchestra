@@ -4,6 +4,7 @@ import { seedClientRules } from "../seed.ts";
 import { DEMO_TENANT, acrossClients } from "../tenant.ts";
 import { isCopy } from "../copy.ts";
 import { logAccess, type OpsUser } from "./auth.ts";
+import { cleanRegion } from "../dataRegion.ts";
 import { applyListedPlan, billingCurrencyOf, listedPlan, useCurrencyUnits } from "../pricing.ts";
 
 // The back office's clients (docs/BACK-OFFICE.md, step 2): the institutions on the platform. The list and each client's
@@ -22,6 +23,9 @@ export interface ClientRow {
   id: string; name: string; kind: string; hosting: string; status: string; plan: string | null; markets: string[];
   /** Its home country (a market id, Dec 4): sets the bill's currency (lib/pricing.ts). */
   country: string | null; currency: string;
+  /** Where its data is stored (Dec 4, lib/dataRegion.ts): a dedicated client's own region (null for shared clients, who use
+   * the platform's), and the region its copy last reported. */
+  data_region: string | null; reported_region: string | null;
   created_at: Date; created_by: string | null; paused_at: Date | null; paused_by: string | null; pause_reason: string | null;
   team: number; bank: "own" | "demo" | "none"; last_activity: Date | null;
   /** Dedicated clients (Phase 3): the monthly hosting charge, and when their copy last reported (its figures come from there). */
@@ -29,8 +33,8 @@ export interface ClientRow {
 }
 
 async function rows(sql: Sql, id?: string): Promise<ClientRow[]> {
-  const list = await acrossClients(async () => sql<(ClientRow & { report_client: { team?: number; bank?: string; lastActivity?: string | null } | null })[]>`
-    select t.id, t.name, t.kind, t.hosting, t.status, t.plan, t.markets, t.country, t.created_at, t.created_by, t.paused_at, t.paused_by, t.pause_reason,
+  const list = await acrossClients(async () => sql<(ClientRow & { report_client: { team?: number; bank?: string; lastActivity?: string | null; dataRegion?: string | null } | null })[]>`
+    select t.id, t.name, t.kind, t.hosting, t.status, t.plan, t.markets, t.country, t.data_region, t.created_at, t.created_by, t.paused_at, t.paused_by, t.pause_reason,
       t.hosting_fee::float8 as hosting_fee, o.last_report_at as report_at, o.report->'client' as report_client,
       (select count(*)::int from staff_users u where u.tenant_id = t.id and u.active) as team,
       case when exists (select 1 from bank_connectors b where b.tenant_id = t.id) then 'own' when t.id = ${DEMO_TENANT} then 'demo' else 'none' end as bank,
@@ -39,7 +43,7 @@ async function rows(sql: Sql, id?: string): Promise<ClientRow[]> {
     order by (t.id = ${DEMO_TENANT}), t.name`);
   // A dedicated client's team, Bank Connector and last activity are in its copy: they come from its latest report.
   return list.map(({ report_client: rc, ...row }) => {
-    const c = { ...row, currency: billingCurrencyOf(row.country) };
+    const c = { ...row, currency: billingCurrencyOf(row.country), reported_region: rc?.dataRegion ?? null };
     return c.hosting === "dedicated" && !isCopy()
       ? { ...c, team: rc?.team ?? 0, bank: rc?.bank === "own" ? "own" as const : "none" as const, last_activity: rc?.lastActivity ? new Date(rc.lastActivity) : null }
       : c;
@@ -80,7 +84,7 @@ function cleanCountry(v: unknown, markets: string[]): { ok: true; country: strin
   return { ok: true, country: c };
 }
 
-export async function addClient(sql: Sql, by: OpsUser, input: { name?: unknown; id?: unknown; kind?: unknown; markets?: unknown; country?: unknown; plan?: unknown; hosting?: unknown }) {
+export async function addClient(sql: Sql, by: OpsUser, input: { name?: unknown; id?: unknown; kind?: unknown; markets?: unknown; country?: unknown; plan?: unknown; hosting?: unknown; dataRegion?: unknown }) {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
   if (name.length < 2) return { ok: false as const, error: "Give the institution's name." };
   const id = typeof input.id === "string" && input.id.trim() ? input.id.trim().toLowerCase() : idFrom(name);
@@ -91,19 +95,28 @@ export async function addClient(sql: Sql, by: OpsUser, input: { name?: unknown; 
   const home = cleanCountry(input.country, m.markets);
   if (!home.ok) return home;
   const hosting = input.hosting === "dedicated" ? "dedicated" : "shared";
+  const region = regionInput(input.dataRegion, hosting);
+  if (!region.ok) return region;
   const plan = cleanPlan(input.plan);
   const made = await acrossClients(async () => {
     const [taken] = await sql`select 1 from tenants where id = ${id}`;
     if (taken) return false;
-    await sql`insert into tenants (id, name, kind, hosting, status, plan, markets, country, created_by)
-      values (${id}, ${name}, ${input.kind as string}, ${hosting}, 'onboarding', ${plan}, ${m.markets}, ${home.country}, ${by.name})`;
+    await sql`insert into tenants (id, name, kind, hosting, status, plan, markets, country, data_region, created_by)
+      values (${id}, ${name}, ${input.kind as string}, ${hosting}, 'onboarding', ${plan}, ${m.markets}, ${home.country}, ${region.region}, ${by.name})`;
     return true;
   });
   if (!made) return { ok: false as const, error: `A client with the short name "${id}" already exists. Choose another.` };
   await seedClientRules(sql, id);
   const priced = await pricePlan(sql, by, id, plan, home.country);
-  await logAccess(sql, by, "added a client", { tenant: id, detail: `${name} · ${KIND_NAME[input.kind as (typeof KINDS)[number]]} · ${m.markets.join(", ")} · home ${home.country}, billed in ${billingCurrencyOf(home.country)}${hosting === "dedicated" ? " · dedicated" : ""}${priced}` });
+  await logAccess(sql, by, "added a client", { tenant: id, detail: `${name} · ${KIND_NAME[input.kind as (typeof KINDS)[number]]} · ${m.markets.join(", ")} · home ${home.country}, billed in ${billingCurrencyOf(home.country)}${hosting === "dedicated" ? ` · dedicated${region.region ? `, data in ${region.region}` : ""}` : ""}${priced}` });
   return { ok: true as const, id };
+}
+
+/** A dedicated client's data region (optional until its copy is set up); a shared client uses the platform's, so none. */
+function regionInput(v: unknown, hosting: string): { ok: true; region: string | null } | { ok: false; error: string } {
+  if (hosting !== "dedicated" || v === undefined || v === null || v === "") return { ok: true, region: null };
+  const region = cleanRegion(v);
+  return region ? { ok: true, region } : { ok: false, error: "Choose one of the listed data regions." };
 }
 
 const cleanPlan = (v: unknown) => {
@@ -120,7 +133,7 @@ async function pricePlan(sql: Sql, by: OpsUser, id: string, plan: string | null,
 }
 
 /** Change a client's name, kind, markets, home country or plan. */
-export async function editClient(sql: Sql, by: OpsUser, id: string, input: { name?: unknown; kind?: unknown; markets?: unknown; country?: unknown; plan?: unknown; hostingFee?: unknown }) {
+export async function editClient(sql: Sql, by: OpsUser, id: string, input: { name?: unknown; kind?: unknown; markets?: unknown; country?: unknown; plan?: unknown; hostingFee?: unknown; dataRegion?: unknown }) {
   const [c] = await rows(sql, id);
   if (!c) return { ok: false as const, error: "No such client." };
   const name = input.name === undefined ? c.name : typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
@@ -146,9 +159,18 @@ export async function editClient(sql: Sql, by: OpsUser, id: string, input: { nam
     if (!Number.isFinite(n) || n < 0 || n > 1_000_000) return { ok: false as const, error: "Give the monthly hosting charge as a number, e.g. 500." };
     fee = Math.round(n * 100) / 100;
   }
-  await acrossClients(async () => { await sql`update tenants set name = ${name}, kind = ${kind}, markets = ${markets}, country = ${country}, plan = ${plan}, hosting_fee = ${fee} where id = ${id}`; });
+  let dataRegion = c.data_region;
+  if (input.dataRegion !== undefined) {
+    if (c.hosting !== "dedicated") { if (input.dataRegion) return { ok: false as const, error: "A shared client's data is kept in the shared platform's region." }; }
+    else {
+      const r = regionInput(input.dataRegion, c.hosting);
+      if (!r.ok) return r;
+      dataRegion = r.region;
+    }
+  }
+  await acrossClients(async () => { await sql`update tenants set name = ${name}, kind = ${kind}, markets = ${markets}, country = ${country}, plan = ${plan}, hosting_fee = ${fee}, data_region = ${dataRegion} where id = ${id}`; });
   const priced = plan !== c.plan || country !== c.country ? await pricePlan(sql, by, id, plan, country) : "";
-  const changed = [name !== c.name && `name → ${name}`, kind !== c.kind && `kind → ${kind}`, markets.join() !== c.markets.join() && `markets → ${markets.join(", ")}`, country !== c.country && `home country → ${country}, billed in ${billingCurrencyOf(country)}`, plan !== c.plan && `plan → ${plan ?? "none"}`, fee !== c.hosting_fee && `hosting charge → ${fee ?? "none"}`].filter(Boolean);
+  const changed = [name !== c.name && `name → ${name}`, kind !== c.kind && `kind → ${kind}`, markets.join() !== c.markets.join() && `markets → ${markets.join(", ")}`, country !== c.country && `home country → ${country}, billed in ${billingCurrencyOf(country)}`, plan !== c.plan && `plan → ${plan ?? "none"}`, fee !== c.hosting_fee && `hosting charge → ${fee ?? "none"}`, dataRegion !== c.data_region && `data region → ${dataRegion ?? "not recorded"}`].filter(Boolean);
   if (changed.length) await logAccess(sql, by, "changed a client", { tenant: id, detail: changed.join(" · ") + priced });
   return { ok: true as const };
 }

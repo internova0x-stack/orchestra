@@ -1138,6 +1138,8 @@ end $$;
 -- country sets the bill's currency; the price list (the pricing slides, sample rates) belongs to Orkestra, filled from
 -- PRICE_LIST_SEED on upgrade and kept afterwards.
 alter table tenants add column if not exists country text;
+-- Where a dedicated client's copy keeps its data (Dec 4, lib/dataRegion.ts); shared clients use the platform's region.
+alter table tenants add column if not exists data_region text;
 create table if not exists price_list (
   currency text not null,
   plan text not null,

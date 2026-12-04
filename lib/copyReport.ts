@@ -27,7 +27,7 @@ export async function buildReport(sql: Sql, now = new Date()) {
   return {
     version: (process.env.VERCEL_GIT_COMMIT_SHA ?? "local").slice(0, 12),
     at: now.toISOString(),
-    client: { id: c.id, name: c.name, status: c.status, team: c.team, bank: c.bank, lastActivity: c.last_activity },
+    client: { id: c.id, name: c.name, dataRegion: copy.region, status: c.status, team: c.team, bank: c.bank, lastActivity: c.last_activity },
     activity, issues, checklist: check,
     billing: { month: b.month, currency: b.currency, usage: b.usage, invoice: b.invoice, ai: { calls: b.ai.calls, cost: b.ai.cost }, plan: b.plan },
   };

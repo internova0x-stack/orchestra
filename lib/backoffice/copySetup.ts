@@ -21,9 +21,10 @@ export async function prepareCopy(sql: Sql, by: OpsUser, clientId: string, input
   const adminName = typeof input.adminName === "string" ? input.adminName.trim().slice(0, 80) : "";
   const adminEmail = cleanEmail(input.adminEmail);
   if (!adminName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail)) return { ok: false as const, error: "Give the name and work email of the person who will be the copy's first admin." };
-  const [c] = await acrossClients(async () => sql<{ id: string; name: string; markets: string[]; hosting: string }[]>`select id, name, markets, hosting from tenants where id = ${clientId}`);
+  const [c] = await acrossClients(async () => sql<{ id: string; name: string; markets: string[]; hosting: string; data_region: string | null }[]>`select id, name, markets, hosting, data_region from tenants where id = ${clientId}`);
   if (!c) return { ok: false as const, error: "No such client." };
   if (c.hosting !== "dedicated") return { ok: false as const, error: "Only a dedicated client has a copy." };
+  if (!c.data_region) return { ok: false as const, error: "Record where its data is stored first (Edit → Data region): the copy is told its region." };
   const secret = await newCopySecret(sql, by, clientId);
   if (!secret.ok) return secret;
   const invite = randomBytes(24).toString("base64url");
@@ -37,6 +38,7 @@ export async function prepareCopy(sql: Sql, by: OpsUser, clientId: string, input
     { name: "ORCHESTRA_COPY_ID", value: c.id, note: "Its institution's short name." },
     { name: "ORCHESTRA_COPY_NAME", value: c.name, note: "" },
     { name: "ORCHESTRA_COPY_MARKETS", value: c.markets.join(","), note: "" },
+    { name: "ORCHESTRA_COPY_REGION", value: c.data_region, note: "Where its database is hosted: create the database in this region." },
     { name: "ORCHESTRA_COPY_ADMIN_NAME", value: adminName, note: "Its first operations admin." },
     { name: "ORCHESTRA_COPY_ADMIN_EMAIL", value: adminEmail, note: "" },
     { name: "ORCHESTRA_COPY_INVITE", value: invite, note: "The first admin's one-use invite (the link is shown after the check)." },

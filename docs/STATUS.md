@@ -945,3 +945,17 @@ steps screen).
 - Checked in `tests/backoffice.test.ts` (Kenyan client on Growth billed in shillings, moved to South Africa in rand,
   Enterprise kept, totals per currency); the full suite passes (178).
 - To confirm before a real client: the exchange rates and the local prices (samples from the slides).
+
+## Expansion, Part A step 4: where each client's data is stored (Dec 4; docs/EXPANSION.md)
+- `lib/dataRegion.ts`: a list of hosting regions (EU, UK, US, Canada, UAE, Nigeria, Kenya, South Africa). The shared
+  platform's region is recorded once by an Owner or Admin on the back office's Clients page (`app_meta`
+  'platform_data_region'; an issue reminds the team until it is). A dedicated client has its own region
+  (`tenants.data_region`, chosen when adding or editing it); its copy's setup guide needs it first and passes it to the copy
+  as `ORCHESTRA_COPY_REGION`; the copy reports its region, and the back office shows an issue if the two differ.
+- Each client's page in the back office shows where its data is stored; each console's Account page shows "Your data is
+  stored in …" (shared platform or its own copy). The Privacy page says clients can see this and that dedicated copies can
+  be hosted in-country (Kenya's Data Protection Act 2019, POPIA; to be confirmed by a legal adviser).
+- Checked in `tests/copy.test.ts` (platform region, a dedicated client's region, what its copy reports, inside a copy;
+  the setup guide needs the region). Full suite: 178 of 179 on the first run, the one failure an occasional one in
+  `tests/tenants.test.ts` that passes on rerun.
+- To do in Vercel/Supabase: record the shared platform's actual region (Supabase project settings show it).

@@ -6,6 +6,7 @@ import { listClients, type ClientRow } from "./clients.ts";
 import { logAccess, type OpsUser } from "./auth.ts";
 import { copyBehind, hoursSince, latestReport, platformVersion, STALE_HOURS } from "./copies.ts";
 import { isCopy } from "../copy.ts";
+import { platformRegion, regionName } from "../dataRegion.ts";
 
 // Issues (docs/BACK-OFFICE.md, step 5): what needs the Orkestra team's attention, per client, read from what the app
 // already records: AI service errors and conversations left waiting by them, the Bank Connector's last check, webhook
@@ -28,6 +29,14 @@ export async function issuesFor(sql: Sql, c: Pick<ClientRow, "id" | "name" | "st
     const h = hoursSince(l.at)!;
     const out = h >= STALE_HOURS ? [mine("copy", c.status === "live" ? "stop" : "warn", `Its copy hasn't reported for ${h} hours: its figures may be out of date`, l.at)] : [];
     const pv = await platformVersion(sql);
+    // Where its data is kept: the region its copy reports must be the one recorded for it (lib/dataRegion.ts).
+    const reportedRegion = (l.report?.client as { dataRegion?: string | null } | null | undefined)?.dataRegion ?? null;
+    const [t] = await acrossClients(async () => sql<{ data_region: string | null }[]>`select data_region from tenants where id = ${c.id}`);
+    if (t?.data_region !== reportedRegion) {
+      out.push(mine("copy_region", "warn", reportedRegion
+        ? `Its copy reports its data is in ${regionName(reportedRegion) ?? reportedRegion}, but ${t?.data_region ? `${regionName(t.data_region)} is recorded for it` : "no region is recorded for it"}: check where its database is and correct one of them`
+        : "Its copy doesn't report where its data is stored: add ORCHESTRA_COPY_REGION to its settings in Vercel", l.at));
+    }
     if (copyBehind(l, pv)) out.push(mine("copy_version", "warn", `Its copy runs version ${l.version}; the platform runs ${pv.sha}: its automatic update may have failed (check the copy's deployments in Vercel)`, l.at));
     const reported = Array.isArray(l.report?.issues) ? (l.report!.issues as Issue[]) : [];
     return [...out, ...reported.map((i) => ({ ...i, client: c.id, clientName: c.name, since: i.since ? new Date(i.since) : null }))];
@@ -78,6 +87,9 @@ export async function allIssues(sql: Sql, by: OpsUser): Promise<Issue[]> {
   // Outside the wall, the walled handle is the plain one: the check tries the restricted role itself.
   if (!(await acrossClients(() => wallOn(sql)))) {
     out.push({ client: null, clientName: null, kind: "wall_off", severity: "warn", text: "The database wall is off: this database doesn't let the app use its restricted role. Each query still names its client.", since: null });
+  }
+  if (!(await platformRegion(sql))) {
+    out.push({ client: null, clientName: null, kind: "data_region", severity: "info", text: "Where the shared platform's data is stored isn't recorded yet: choose its region on the Clients page", since: null });
   }
   for (const c of await listClients(sql)) out.push(...(await issuesFor(sql, c)));
   await logAccess(sql, by, "viewed issues for every client");
