@@ -1,0 +1,30 @@
+import type { Sql } from "./db.ts";
+import type { BankUser } from "./bank/contract.ts";
+import { bank } from "./bank/index.ts";
+import { telco } from "./telco/index.ts";
+import { clientPack } from "./packs/index.ts";
+
+// Who the customer is, from the client's own system (Dec 4, docs/EXPANSION.md Part C step 3): the Bank Connector for
+// payments and banking, the Telco Connector for telcos and ISPs. Everything that shows or remembers the customer (the
+// verified session, Messages, the widget's signed-in arrival) reads them through here, in one shape.
+
+export type Customer = BankUser;
+
+/** The customer with this id, as their institution's system has them, or null. */
+export async function customerById(sql: Sql, id: string): Promise<Customer | null> {
+  const pack = await clientPack(sql);
+  if (pack?.useCase === "telco") {
+    const s = await telco(sql).getSubscriber(id);
+    // An account owner may ask for changes; a user of a line on someone else's account gets information only.
+    return s ? { id: s.id, full_name: s.full_name, first_name: s.first_name, role: s.role === "owner" ? "payment_rights" : "view_only",
+      holder_id: s.account_id, holder_name: s.account_name, personal: !s.business, country: s.country } : null;
+  }
+  return bank(sql).getUser(id);
+}
+
+/** The standard identity check against the client's system: the customer id the answers identify, or null. */
+export async function checkCustomer(sql: Sql, a: { full_name: string; date_of_birth: string; registration_number: string }): Promise<string | null> {
+  const pack = await clientPack(sql);
+  if (pack?.useCase === "telco") return (await telco(sql).verifyIdentity({ full_name: a.full_name, date_of_birth: a.date_of_birth, number: a.registration_number })).subscriber_id;
+  return (await bank(sql).verifyIdentity(a)).user_id;
+}

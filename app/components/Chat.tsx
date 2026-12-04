@@ -455,6 +455,7 @@ export default function Chat() {
               {m.identity && (
                 <IdentityForm
                   disabled={m.identity === "sent" || busy}
+                  label={m.identityLabel}
                   onSubmit={(a) => send({ identity: a }, "Identity details submitted")}
                 />
               )}

@@ -332,7 +332,8 @@ async function seedInto(tx: any, now: Date) {
       values ('RS-3001', 'northfield', 'PO-88177', 'review_hold', null, 'Sanctions screening: possible name match on recipient', ${new Date(now.getTime() - 2 * DAY + HOUR)})`;
 
     let sort = 0;
-    for (const r of RULE_SET) {
+    // The Demo bank is a bank: the engine's rules and the payments and banking pack's (lib/packs/).
+    for (const r of RULE_SET.filter((x) => ruleInUseCase(x, "payments_banking"))) {
       await tx`insert into rules (id, category, name, kind, origin, value, unit, source_url, sort, updated_by, updated_at)
         values (${r.id}, ${r.category}, ${r.name}, ${r.kind}, ${r.origin}, ${r.value}, ${r.unit ?? null}, ${r.source_url ?? null}, ${sort++}, 'Seed', ${now})`;
     }

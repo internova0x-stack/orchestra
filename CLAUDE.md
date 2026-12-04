@@ -131,7 +131,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   bank/fintech/payment company are kinds within payments and banking, any other use case is kind 'other' (`cleanUseCase`,
   `lib/backoffice/clients.ts`); shown in the back office and on the console's Account page.
 - Engine and packs (Dec 4, `docs/EXPANSION.md` Part C step 2): `lib/packs/` (`index.ts` the engine's tools, rules and categories,
-  `PACKS`, `clientPack`, `toolsFor`; `banking.ts` the payments and banking pack, the only one so far). Alexis gets the engine plus
+  `PACKS`, `clientPack`, `toolsFor`; `banking.ts` the payments and banking pack; `telco.ts` the telcos and ISPs pack, Part C step 3: Telco Connector in `lib/telco/` and `public/openapi/telco-connector-v1.yaml`, tools `lib/tools/telco.ts`, rules `lib/packs/telcoRules.ts`, `prompts/telco.md`; `tenants.sample` = simulated telco records, `lib/telco/seed.ts`; customer lookups by pack in `lib/customer.ts`; a pack's identity tool is `pack.identityTool`). Alexis gets the engine plus
   her client's pack (tools offered and allowed in `runTool`, staff tools, instructions); rules are seeded by use case. A new tool
   goes in the engine or exactly one pack (`tests/packs.test.ts`). No pack for a use case (Tomi: "stay off"): `operations().noPack`,
   Alexis off, every message waits for the team, Go live refused.

@@ -1,7 +1,7 @@
+import { customerById } from "../customer.ts";
 import { randomUUID } from "node:crypto";
 import type { Sql } from "../db.ts";
 import { runTurn, type TurnInput } from "../agent.ts";
-import { bank } from "../bank/index.ts";
 import { setStatedCountry } from "../market.ts";
 import { transcriptOf } from "../cases.ts";
 import { GREETINGS } from "../greeting.ts";
@@ -21,7 +21,7 @@ export interface ChannelReply {
   /** Alexis's reply, or null when a member of the team is handling the conversation or it's waiting for them. */
   reply: string | null;
   handled_by: string | null;
-  needs: ({ type: "identity" } | { type: "confirm"; action: string; consequence: string } | { type: "code"; sent_to: string })[];
+  needs: ({ type: "identity"; label?: string } | { type: "confirm"; action: string; consequence: string } | { type: "code"; sent_to: string })[];
   cards: unknown[];
   handoff: { reference: string; urgency: string; respond: string } | null;
   proof: unknown | null;
@@ -38,7 +38,7 @@ export async function openConversation(
   let verified: string | null = null;
   let who: Parameters<typeof rememberCustomer>[2] = null;
   if (input.verified_user_id) {
-    const u = await bank(sql).getUser(input.verified_user_id);
+    const u = await customerById(sql, input.verified_user_id);
     if (!u) return { error: "unknown_user" };
     verified = u.id;
     who = u;
@@ -70,7 +70,7 @@ export async function sendToAlexis(
     switch (e.type) {
       case "text": text += e.delta; break;
       case "break": if (text) text += "\n\n"; break;
-      case "identity_form": out.needs.push({ type: "identity" }); break;
+      case "identity_form": out.needs.push({ type: "identity", ...(e.label ? { label: e.label } : {}) }); break;
       case "confirm": out.needs.push({ type: "confirm", action: e.action, consequence: e.consequence }); break;
       case "code_form": out.needs.push({ type: "code", sent_to: e.sentTo }); break;
       case "card": out.cards.push(...e.cards); break;

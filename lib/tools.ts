@@ -29,6 +29,7 @@ import { conversationMarket } from "./market.ts";
 import { dataKindOf } from "./dataAccess.ts";
 import { setCustomerCountry } from "./tools/country.ts";
 import { checkPaymentEvidence, checkTransferStatus, getCheckoutPayment, refundCheckoutPayment, resendMerchantNotification } from "./tools/checkout.ts";
+import { changePlan, checkLine, checkNetworkStatus, getBills, getLines, getPlans, getPurchases, refundPurchase, resendPurchase, restartRouter, verifySubscriber } from "./tools/telco.ts";
 import { freezeCard, getCard, orderReplacement, unfreezeCard, changeCardSettings } from "./tools/cards.ts";
 import { autoAssign, routeCase } from "./routing.ts";
 import { listTransactions, openDispute } from "./tools/transactions.ts";
@@ -167,6 +168,13 @@ const TRIGGERS = {
   transfer_unmatched: { urgency: "high", label: "Money received but not matched to a checkout" },
   checkout_refund_over_cap: { urgency: "normal", label: "Refund to a payer above the cap" },
   checkout_payment_problem: { urgency: "normal", label: "Checkout payment needs the team (reversal overdue, refund refused)" },
+  // The telcos and ISPs pack (Dec 4).
+  sim_swap_requested: { urgency: "high", label: "SIM swap or replacement SIM asked for (a fraud risk: done in a store with ID)" },
+  number_porting_requested: { urgency: "normal", label: "Moving a number to or from another network" },
+  purchase_problem: { urgency: "normal", label: "Airtime or data: delivered per the network but not received, a wrong number, or a refund the team decides" },
+  bill_disputed: { urgency: "normal", label: "A bill or charge disputed as wrong" },
+  line_fault: { urgency: "normal", label: "A line or router fault a restart didn't fix: a technician may be needed" },
+  outage_not_listed: { urgency: "normal", label: "No service, no known outage and the line check found nothing" },
 } as const;
 
 type Trigger = keyof typeof TRIGGERS;
@@ -879,7 +887,8 @@ const TOOLS: ToolDef<any>[] = [verifyIdentity, searchKnowledgeBase, escalateToHu
   getPaymentById, getPaymentTimeline, getLoan, payoffQuote, requestDeferral, getPayoutStatus, listHolds,
   watchCase, findCase, draftClaimPack, summariseCase, draftReply, draftCaseNotes,
   getBillPaymentStatus, refundBillPayment, getUssdSession,
-  checkPaymentEvidence, getCheckoutPayment, checkTransferStatus, resendMerchantNotification, refundCheckoutPayment, setCustomerCountry];
+  checkPaymentEvidence, getCheckoutPayment, checkTransferStatus, resendMerchantNotification, refundCheckoutPayment, setCustomerCountry,
+  verifySubscriber, getLines, getPlans, changePlan, getPurchases, resendPurchase, refundPurchase, getBills, checkNetworkStatus, checkLine, restartRouter];
 
 /** Tool definitions for the model: the engine's and the client's pack's (lib/packs/), for the customer or for the team (staff
  * mode: lookups and drafts only, never actions on the account). Order is fixed so the prompt cache holds. */
@@ -899,7 +908,8 @@ export const TOOL_NAMES = TOOLS.map((t) => t.name);
 /** Run one tool call: validate the input, run the identity check, then the tool's own checks. */
 export async function runTool(name: string, rawInput: unknown, ctx: ToolCtx, mode: "customer" | "staff" = "customer"): Promise<ToolResult | typeof AWAITING_IDENTITY | typeof AWAITING_CODE> {
   // Only the engine's tools and the client's pack's: a use case without a pack has the engine's alone.
-  const allowed = toolsFor(await clientPack(ctx.sql), mode).has(name);
+  const pack = await clientPack(ctx.sql);
+  const allowed = toolsFor(pack, mode).has(name);
   const tool = allowed ? TOOLS.find((t) => t.name === name) : undefined;
   if (!tool) {
     await audit(ctx, { kind: "error", tool: name, summary: `${name} · no such tool` });
@@ -924,7 +934,7 @@ export async function runTool(name: string, rawInput: unknown, ctx: ToolCtx, mod
   if (kind && !ctx.staffAction && !rules.on(kind.rule)) {
     return refuse(ctx, name, parsed.data, `This institution has set Alexis not to see ${kind.label.toLowerCase()}. Don't guess or estimate anything about it; say a member of the team can help and hand off (trigger outside_alexis_access).`, `not visible: ${kind.label}`);
   }
-  const idProblem = needsIdentity(tool.tier, ctx, tool.identity);
+  const idProblem = needsIdentity(tool.tier, ctx, tool.identity, pack?.identityTool);
   if (idProblem) return refuse(ctx, name, parsed.data, idProblem, "identity not verified");
   // Check 2b: the customer's message tried to override the rules (S1): no account action in this turn, whatever it says.
   if (ctx.overrideTurn && !ctx.staffAction && tool.tier >= 2 && !PROTECTIVE_ACTIONS.has(name)) {

@@ -4,6 +4,9 @@ import { BankApiError, httpBank } from "./http.ts";
 import { openCreds, sealCreds } from "../crm/credentials.ts";
 import { webhookUrlProblem } from "../api/webhooks.ts";
 import { DEMO_TENANT, tenantId } from "../tenant.ts";
+import { httpTelco } from "../telco/http.ts";
+import { clientPack } from "../packs/index.ts";
+import { isSample } from "../sample.ts";
 
 // Each client's own Bank Connector (docs/MULTI-TENANCY.md, step 4). A client's operations or IT admin connects the
 // bank's implementation of the Bank Connector API on the API page: its base address and an API key, checked with one
@@ -32,6 +35,13 @@ async function rowFor(sql: Sql, tenant: string): Promise<Row | null> {
     from bank_connectors where tenant_id = ${tenant}`;
   cache.set(tenant, { at: Date.now(), row: row ?? null });
   return row ?? null;
+}
+
+/** The current client's own connector address and key (whichever pack's connector it is), or null. */
+export async function clientConnector(sql: Sql): Promise<{ url: string; key: string } | null> {
+  const row = await rowFor(sql, tenantId());
+  const key = row ? openCreds(row.key_sealed)?.key : null;
+  return row && key ? { url: row.base_url, key } : null;
 }
 
 /** A connector that refuses every call: a client that hasn't connected its bank yet. */
@@ -82,17 +92,31 @@ export function lazyBank(sql: Sql, simulated: () => BankConnector): BankConnecto
   });
 }
 
-/** The Bank Connector as the API page shows it (never the key itself). */
+/** Which connector a client connects: its use case's (the Bank Connector, or a telco's Telco Connector). */
+async function connectorKind(sql: Sql) {
+  const telco = (await clientPack(sql))?.useCase === "telco";
+  return telco
+    ? { name: "Telco Connector", party: "telco", openapi: "/openapi/telco-connector-v1.yaml", example: "https://telco.example/support-connector/v1",
+        probe: (url: string, key: string, fetcher: Fetch) => httpTelco(url, key, fetcher).getSubscriber("orchestra-connection-check") }
+    : { name: "Bank Connector", party: "bank", openapi: "/openapi/bank-connector-v1.yaml", example: "https://bank.example/support-connector/v1",
+        probe: (url: string, key: string, fetcher: Fetch) => httpBank(url, key, fetcher).getUser("orchestra-connection-check") };
+}
+
+/** The client's connector as the API page shows it (never the key itself). */
 export async function bankView(sql: Sql) {
   const tenant = tenantId();
   const row = await rowFor(sql, tenant);
-  const envUrl = process.env.BANK_API_URL?.trim();
-  const envKey = Boolean(process.env.BANK_API_KEY?.trim());
+  const kind = await connectorKind(sql);
+  const telco = kind.party === "telco";
+  const envUrl = telco ? undefined : process.env.BANK_API_URL?.trim();
+  const envKey = telco ? false : Boolean(process.env.BANK_API_KEY?.trim());
   let host: string | null = null;
-  const source: BankSource = row ? "client" : tenant !== DEMO_TENANT ? "none" : envUrl && envKey ? "env" : "simulated";
+  const sample = tenant === DEMO_TENANT || (await isSample(sql, tenant));
+  const source: BankSource = row ? "client" : !sample ? "none" : envUrl && envKey ? "env" : "simulated";
   try { host = row ? new URL(row.base_url).host : source === "env" ? new URL(envUrl!).host : null; } catch { host = "an address that isn't valid"; }
   return {
     source, host, demo: tenant === DEMO_TENANT,
+    connector: { name: kind.name, party: kind.party, openapi: kind.openapi, example: kind.example },
     own: row ? { url: row.base_url, keyLast4: row.key_last4, connectedBy: row.connected_by, connectedAt: row.connected_at, lastOkAt: row.last_ok_at, lastError: row.last_error, lastErrorAt: row.last_error_at } : null,
     urlSet: Boolean(envUrl), keySet: envKey,
   };
@@ -116,8 +140,9 @@ export async function connectBank(sql: Sql, by: string, input: { url?: unknown; 
   const bad = webhookUrlProblem(url);
   if (bad) return { ok: false as const, error: bad };
   if (key.length < 12 || key.length > 500 || /\s/.test(key)) return { ok: false as const, error: "Paste the API key the bank gave you (no spaces)." };
+  const kind = await connectorKind(sql);
   try {
-    await httpBank(url, key, fetcher).getUser("orchestra-connection-check");
+    await kind.probe(url, key, fetcher);
   } catch (err) {
     return { ok: false as const, error: checkProblem(err) };
   }
@@ -127,7 +152,7 @@ export async function connectBank(sql: Sql, by: string, input: { url?: unknown; 
     on conflict (tenant_id) do update set base_url = excluded.base_url, key_sealed = excluded.key_sealed, key_last4 = excluded.key_last4,
       connected_by = excluded.connected_by, connected_at = excluded.connected_at, last_ok_at = excluded.last_ok_at, last_error = null, last_error_at = null`;
   forgetBankCache();
-  await log(sql, `Bank Connector · connected to ${new URL(url).host} · key checked and stored encrypted (ending ${key.slice(-4)})`, by);
+  await log(sql, `${kind.name} · connected to ${new URL(url).host} · key checked and stored encrypted (ending ${key.slice(-4)})`, by);
   return { ok: true as const, host: new URL(url).host };
 }
 
@@ -135,9 +160,10 @@ export async function connectBank(sql: Sql, by: string, input: { url?: unknown; 
 export async function checkBank(sql: Sql, by: string, fetcher: Fetch = fetch) {
   const row = await rowFor(sql, tenantId());
   const key = row ? openCreds(row.key_sealed)?.key : null;
-  if (!row || !key) return { ok: false as const, error: "No Bank Connector is set up yet." };
+  if (!row || !key) return { ok: false as const, error: "No connector is set up yet." };
+  const kind = await connectorKind(sql);
   try {
-    await httpBank(row.base_url, key, fetcher).getUser("orchestra-connection-check");
+    await kind.probe(row.base_url, key, fetcher);
     await sql`update bank_connectors set last_ok_at = now(), last_error = null, last_error_at = null where tenant_id = ${tenantId()}`;
     forgetBankCache();
     await log(sql, `Bank Connector · connection checked · working`, by);

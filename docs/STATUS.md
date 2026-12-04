@@ -1037,3 +1037,32 @@ steps screen).
 - Nothing changes for banking clients. Checked in `tests/packs.test.ts` (every tool is the engine's or one pack's; banking
   keeps every tool; a telco client: engine rules only, Alexis off, a banking tool refused, Go live refused); full suite
   184 of 184; checked in the browser (a telco client's and a banking client's page in the back office).
+
+## Expansion, Part C step 3: the telcos and ISPs pack (Dec 4; docs/EXPANSION.md; Tomi chose telcos first)
+- The Telco Connector: `public/openapi/telco-connector-v1.yaml` (identity, subscriber, lines, purchases with resend and
+  refund, bills, plans and plan change, network status, line check, router restart; numbers only as their last 4),
+  `lib/telco/` (`contract.ts`, `http.ts` for a telco's own server, `serve.ts` the reference server, `simulated.ts`).
+  A client's connector (address + key) is kept in the same place as a bank's (API page → Telco Connector; `connectorKind`
+  names it and picks the check); without one Alexis's telco tools are refused as not connected.
+- Sample clients: `tenants.sample` marks a client whose records are the simulated telco (`lib/telco/seed.ts`, Kenyan
+  sample subscribers, lines, purchases, bills, outages, line checks in the `telco_*` tables). Part C step 4 puts one in the demo.
+- Tools (`lib/tools/telco.ts`): `verify_subscriber` (full name, date of birth, their mobile or broadband account number;
+  the identity form's third field is labelled for it), `get_lines`, `get_plans`, `change_plan`, `get_purchases`,
+  `resend_purchase`, `refund_purchase`, `get_bills`, `check_network_status`, `check_line`, `restart_router`. The checks run
+  in the usual order: switch, "What Alexis can see", identity, the account's own record, review hold, cap and 30-day count
+  (`refuseForReview`: the figure to the activity panel, never to Alexis), duplicate (the first reference), confirmation,
+  then the telco acts; actions are recorded in `telco_actions`. A line user gets information but no changes. SIM swaps and
+  moving a number are never done in chat: new handoff reasons `sim_swap_requested` (high), `number_porting_requested`,
+  `purchase_problem`, `bill_disputed`, `line_fault`, `outage_not_listed`.
+- Rules (`lib/packs/telcoRules.ts`, all sample values): answers for each area, resend wait, refund caps per currency and
+  refunds per account, router restart spacing, the four action switches, four "What Alexis can see" switches, routing and
+  time saved for the five categories (Airtime and data, Bills and plans, Network and outages, SIM and number, Home internet
+  and devices). Alexis's telco instructions: `prompts/telco.md` (same guardrails as the banking ones). The demo client
+  gets only banking rules; an existing telco client gets the telco rules on the next upgrade.
+- Customer lookups go through `lib/customer.ts` (bank or telco by the client's pack). The Rules screen offers only the
+  categories a client has rules in; the API page has a Telco Connector API reference.
+- Checked in `tests/telco.test.ts` (contract matches the OpenAPI file and the reference server; a telco client's rules,
+  Alexis on, identity against the telco's records, banking tools refused; every tool and check against the simulated
+  telco); `tests/packs.test.ts` now uses insurance for "no pack yet"; full suite 187 of 187; checked in the browser
+  (a telco client's Rules, Routing and API pages).
+- Not yet: talking to Alexis as a telco subscriber in the demo (step 4); the next pack (Tomi to choose).

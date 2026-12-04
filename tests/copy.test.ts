@@ -22,6 +22,7 @@ test("copy mode: one institution with the standard rules and its invite; no Demo
   const { ensureSeeded } = await import("../lib/seed.ts");
   const { tenantId, tenantRequest, acrossClients } = await import("../lib/tenant.ts");
   const { RULE_SET } = await import("../lib/ruleSet.ts");
+  const { ruleInUseCase } = await import("../lib/packs/index.ts");
   const auth = await import("../lib/auth.ts");
   const bo = await import("../lib/backoffice/auth.ts");
   const ob = await import("../lib/backoffice/onboarding.ts");
@@ -37,7 +38,7 @@ test("copy mode: one institution with the standard rules and its invite; no Demo
     // The institution, dedicated, with the standard rule set; nothing of the Demo bank's.
     const [t] = await raw!`select id, name, hosting, status, markets from tenants where id = 'north-bank'`;
     assert.deepEqual({ ...t }, { id: "north-bank", name: "North Bank", hosting: "dedicated", status: "onboarding", markets: ["UK", "EU"] });
-    assert.equal((await raw!`select count(*)::int as n from rules where tenant_id = 'north-bank'`)[0].n, RULE_SET.length);
+    assert.equal((await raw!`select count(*)::int as n from rules where tenant_id = 'north-bank'`)[0].n, RULE_SET.filter((r) => ruleInUseCase(r, "payments_banking")).length);
     assert.equal((await raw!`select count(*)::int as n from rules where tenant_id = 'demo'`)[0].n, 0, "no Demo bank rules");
     assert.equal((await raw!`select count(*)::int as n from businesses`)[0].n, 0, "no simulated bank");
     assert.equal((await raw!`select count(*)::int as n from staff_users`)[0].n, 0, "no sample team");

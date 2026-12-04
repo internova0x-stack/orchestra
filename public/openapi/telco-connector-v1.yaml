@@ -1,0 +1,359 @@
+openapi: 3.1.0
+info:
+  title: Orkestra Telco Connector API
+  version: "1.0.0"
+  summary: The contract a mobile network or internet provider implements so Orkestra's AI support agent can read its records and request actions.
+  description: |
+    A telco or internet provider (or its middleware) implements these endpoints once. Orkestra calls them over HTTPS to
+    answer subscribers: it never stores the telco's records, only what each conversation needed, in its audit log.
+
+    **Rules of the contract**
+    - Every record belongs to an account (a subscriber's own, or a business's with several lines). Orkestra always passes
+      the verified subscriber's account id and the telco returns only that account's records.
+    - Phone numbers, SIM numbers and home internet account numbers come back as their last 4 digits only.
+    - Amounts are decimal strings in the currency's major unit ("500.00"); currencies are ISO 4217 codes. Times are ISO 8601
+      with a time zone.
+    - A review hold comes back as a flag only (`review_hold: true`). The telco never sends Orkestra the reason, so the agent
+      can't reveal it.
+    - Actions carry an `Idempotency-Key` header. The same key twice must return the first result, never act twice.
+    - A record that doesn't exist, or doesn't belong to the account, is a 404.
+    - An action the telco won't take answers 200 with `accepted: false` and a `status` saying why.
+
+    **Version 1 covers** the identity check, the subscriber, their lines and plans, airtime and data purchases (send again,
+    refund), bills, the plans on offer and a plan change, network status by area, a line check and a remote router restart.
+    SIM swaps, replacement SIMs and number porting are never done through this contract: the agent hands them to the
+    telco's own team.
+
+    Orkestra keeps its own record of the actions it asked for and its audit log; the telco only answers for its own records.
+servers:
+  - url: https://telco.example/support-connector/v1
+    description: Your implementation (example address)
+security:
+  - bearer: []
+tags:
+  - name: Identity
+  - name: Lines and plans
+  - name: Airtime and data
+  - name: Bills
+  - name: Network
+  - name: Actions
+
+paths:
+  /identity/verify:
+    post:
+      tags: [Identity]
+      summary: Check a subscriber's identity
+      description: |
+        The standard identity check: full name, date of birth, and the subscriber's own mobile number or home internet
+        account number (with or without the country code). Returns the subscriber it identifies, or null. Never say which
+        answer was wrong.
+      operationId: verifyIdentity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubscriberCheck" }
+            example: { full_name: "Wanjiru Kamau", date_of_birth: "1992-04-18", number: "0712345678" }
+      responses:
+        "200":
+          description: The subscriber identified, or null
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subscriber_id]
+                properties:
+                  subscriber_id: { type: [string, "null"] }
+              example: { subscriber_id: "SUB-1" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /subscribers/{subscriberId}:
+    get:
+      tags: [Identity]
+      summary: Get a verified subscriber's profile
+      operationId: getSubscriber
+      parameters:
+        - { name: subscriberId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The subscriber
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscriber" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /accounts/{accountId}/lines:
+    get:
+      tags: [Lines and plans]
+      summary: The account's lines
+      operationId: listLines
+      parameters:
+        - { $ref: "#/components/parameters/AccountId" }
+      responses:
+        "200": { description: The lines, content: { application/json: { schema: { $ref: "#/components/schemas/LineList" } } } }
+
+  /accounts/{accountId}/lines/{lineId}/check:
+    get:
+      tags: [Network]
+      summary: Run the network's check on one line
+      operationId: checkLine
+      parameters:
+        - { $ref: "#/components/parameters/AccountId" }
+        - { $ref: "#/components/parameters/LineId" }
+      responses:
+        "200": { description: The check, content: { application/json: { schema: { $ref: "#/components/schemas/LineCheck" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /accounts/{accountId}/lines/{lineId}/plan:
+    post:
+      tags: [Actions]
+      summary: Move a line to another plan
+      description: The plan must be of the same type (mobile or broadband, prepaid or postpaid). `status` is `changed`, or why not (`plan_not_available`, `already_on_plan`).
+      operationId: changePlan
+      parameters:
+        - { $ref: "#/components/parameters/AccountId" }
+        - { $ref: "#/components/parameters/LineId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/ActionRequest" }
+                - type: object
+                  required: [plan_id]
+                  properties: { plan_id: { type: string } }
+      responses:
+        "200":
+          description: The result
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/ActionResult" }
+                  - type: object
+                    properties: { effective: { type: [string, "null"], format: date-time } }
+
+  /accounts/{accountId}/lines/{lineId}/restart-router:
+    post:
+      tags: [Actions]
+      summary: Restart a home internet router remotely
+      description: Broadband lines only. `status` is `restarting`, or why not (`not_broadband`).
+      operationId: restartRouter
+      parameters:
+        - { $ref: "#/components/parameters/AccountId" }
+        - { $ref: "#/components/parameters/LineId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody: { $ref: "#/components/requestBodies/Action" }
+      responses:
+        "200": { description: The result, content: { application/json: { schema: { $ref: "#/components/schemas/ActionResult" } } } }
+
+  /accounts/{accountId}/purchases:
+    get:
+      tags: [Airtime and data]
+      summary: Search the account's airtime and data purchases
+      operationId: searchPurchases
+      parameters:
+        - { $ref: "#/components/parameters/AccountId" }
+        - { name: id, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { type: string, enum: [airtime, data] } }
+        - { name: amount, in: query, schema: { type: number } }
+      responses:
+        "200": { description: The purchases, newest first, content: { application/json: { schema: { $ref: "#/components/schemas/PurchaseList" } } } }
+
+  /accounts/{accountId}/purchases/{purchaseId}/resend:
+    post:
+      tags: [Actions]
+      summary: Send a pending purchase again
+      description: Delivered once, with no second charge. `status` is `delivered` or `sent`, or why not (`already_delivered`).
+      operationId: resendPurchase
+      parameters:
+        - { $ref: "#/components/parameters/AccountId" }
+        - { name: purchaseId, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody: { $ref: "#/components/requestBodies/Action" }
+      responses:
+        "200": { description: The result, content: { application/json: { schema: { $ref: "#/components/schemas/ActionResult" } } } }
+
+  /accounts/{accountId}/purchases/{purchaseId}/refund:
+    post:
+      tags: [Actions]
+      summary: Refund a failed purchase the way it was paid
+      description: Failed purchases only. `status` is `refunded`, or why not (`pending`, `delivered`).
+      operationId: refundPurchase
+      parameters:
+        - { $ref: "#/components/parameters/AccountId" }
+        - { name: purchaseId, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody: { $ref: "#/components/requestBodies/Action" }
+      responses:
+        "200": { description: The result, content: { application/json: { schema: { $ref: "#/components/schemas/ActionResult" } } } }
+
+  /accounts/{accountId}/bills:
+    get:
+      tags: [Bills]
+      summary: The account's recent bills
+      operationId: listBills
+      parameters:
+        - { $ref: "#/components/parameters/AccountId" }
+        - { name: id, in: query, schema: { type: string } }
+      responses:
+        "200": { description: The bills, newest first, content: { application/json: { schema: { $ref: "#/components/schemas/BillList" } } } }
+
+  /plans:
+    get:
+      tags: [Lines and plans]
+      summary: The plans on offer
+      operationId: listPlans
+      parameters:
+        - { name: kind, in: query, schema: { type: string, enum: [mobile, broadband] } }
+        - { name: payment, in: query, schema: { type: string, enum: [prepaid, postpaid] } }
+      responses:
+        "200": { description: The plans, content: { application/json: { schema: { $ref: "#/components/schemas/PlanList" } } } }
+
+  /network-status:
+    get:
+      tags: [Network]
+      summary: Known outages and repairs
+      description: Current outages, and those fixed in the last day, optionally in one area (a town or neighbourhood).
+      operationId: getNetworkStatus
+      parameters:
+        - { name: area, in: query, schema: { type: string } }
+      responses:
+        "200": { description: The outages, content: { application/json: { schema: { $ref: "#/components/schemas/OutageList" } } } }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  parameters:
+    AccountId: { name: accountId, in: path, required: true, schema: { type: string } }
+    LineId: { name: lineId, in: path, required: true, schema: { type: string } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+  requestBodies:
+    Action:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ActionRequest" }
+  responses:
+    Unauthorized: { description: The API key is missing or wrong }
+    NotFound: { description: No such record on this account }
+  schemas:
+    SubscriberCheck:
+      type: object
+      required: [full_name, date_of_birth, number]
+      properties:
+        full_name: { type: string }
+        date_of_birth: { type: string, format: date }
+        number: { type: string, description: The mobile number or the home internet account number }
+    Subscriber:
+      type: object
+      required: [id, full_name, first_name, role, account_id, account_name, business, country]
+      properties:
+        id: { type: string }
+        full_name: { type: string }
+        first_name: { type: string }
+        role: { type: string, enum: [owner, user], description: "owner holds the account and may change it; user uses a line on it (information only)" }
+        account_id: { type: string }
+        account_name: { type: string }
+        business: { type: boolean }
+        country: { type: string, description: ISO 3166 country code }
+    Line:
+      type: object
+      required: [id, kind, number_last4, payment, status, currency, review_hold]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [mobile, broadband] }
+        number_last4: { type: string }
+        plan_id: { type: [string, "null"] }
+        plan_name: { type: [string, "null"] }
+        payment: { type: string, enum: [prepaid, postpaid] }
+        status: { type: string, enum: [active, suspended, barred] }
+        area: { type: [string, "null"] }
+        balance: { type: [string, "null"], description: Prepaid airtime balance }
+        currency: { type: string }
+        data_left: { type: [string, "null"] }
+        review_hold: { type: boolean }
+    LineList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Line" } } } }
+    LineCheck:
+      type: object
+      required: [line_id, online]
+      properties:
+        line_id: { type: string }
+        online: { type: boolean }
+        last_seen: { type: [string, "null"], format: date-time }
+        quality: { type: [string, "null"] }
+        fault: { type: [string, "null"] }
+    Purchase:
+      type: object
+      required: [id, line_id, number_last4, kind, amount, currency, paid_with, status, at, review_hold]
+      properties:
+        id: { type: string }
+        line_id: { type: string }
+        number_last4: { type: string }
+        kind: { type: string, enum: [airtime, data] }
+        bundle: { type: [string, "null"] }
+        amount: { type: string }
+        currency: { type: string }
+        paid_with: { type: string }
+        status: { type: string, enum: [delivered, pending, failed] }
+        at: { type: string, format: date-time }
+        delivered_at: { type: [string, "null"], format: date-time }
+        resent_reference: { type: [string, "null"] }
+        refund_reference: { type: [string, "null"] }
+        review_hold: { type: boolean }
+    PurchaseList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Purchase" } } } }
+    Bill:
+      type: object
+      required: [id, period, amount, currency, due_date, status, items]
+      properties:
+        id: { type: string }
+        line_id: { type: [string, "null"] }
+        period: { type: string }
+        amount: { type: string }
+        currency: { type: string }
+        due_date: { type: string, format: date }
+        status: { type: string, enum: [paid, unpaid, overdue] }
+        paid_at: { type: [string, "null"], format: date-time }
+        items: { type: array, items: { type: object, required: [label, amount], properties: { label: { type: string }, amount: { type: string } } } }
+    BillList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Bill" } } } }
+    Plan:
+      type: object
+      required: [id, name, kind, payment, price, currency, period, includes]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [mobile, broadband] }
+        payment: { type: string, enum: [prepaid, postpaid] }
+        price: { type: string }
+        currency: { type: string }
+        period: { type: string }
+        includes: { type: string }
+    PlanList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Plan" } } } }
+    Outage:
+      type: object
+      required: [id, area, service, status, started_at, updated_at]
+      properties:
+        id: { type: string }
+        area: { type: string }
+        service: { type: string, enum: [mobile, broadband, both] }
+        status: { type: string, enum: [investigating, fixing, restored] }
+        started_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        estimate: { type: [string, "null"], description: "The telco's own estimate, as it words it: never a promise" }
+    OutageList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Outage" } } } }
+    ActionRequest:
+      type: object
+      required: [reference, requested_by]
+      properties:
+        reference: { type: string, description: Orkestra's own reference for the action }
+        requested_by: { type: string, description: "Alexis, or the name of the team member" }
+        reason: { type: [string, "null"] }
+    ActionResult:
+      type: object
+      required: [accepted, status]
+      properties:
+        accepted: { type: boolean }
+        telco_reference: { type: [string, "null"] }
+        status: { type: string }

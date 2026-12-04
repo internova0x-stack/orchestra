@@ -1,3 +1,4 @@
+import { customerById } from "./customer.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { randomUUID } from "node:crypto";
@@ -213,7 +214,7 @@ async function analyse(sql: Sql, id: string, state: ListenState, rulesAll: Rules
   }
   // Fraud always goes to the fraud team, urgently, whatever the classifier said.
   if (a.fraud_signal) a = { ...a, urgency: "urgent", category: "Fraud and scams" };
-  const user = state.match ? await bank(sql).getUser(state.match.user_id) : null;
+  const user = state.match ? await customerById(sql, state.match.user_id) : null;
   const rules = user ? await Rules.load(sql, marketOf(user.country)) : rulesAll;
   const team = rules.get(routeRuleId(a.category))?.value?.trim() || DEFAULT_TEAM;
   const findings = user && rules.on("listen_lookups") ? await lookups(sql, user, a.references.map((r) => r.toUpperCase())) : [];

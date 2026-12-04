@@ -1,8 +1,8 @@
+import { customerById } from "./customer.ts";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Sql } from "./db.ts";
 import type { StaffUser } from "./staff.ts";
 import { openConversation } from "./api/channel.ts";
-import { bank } from "./bank/index.ts";
 import { Rules } from "./rules.ts";
 import { openCreds, sealCreds } from "./crm/credentials.ts";
 import { tenantId, useTenant, acrossClients } from "./tenant.ts";
@@ -160,7 +160,7 @@ export async function demoToken(sql: Sql, customerId: string) {
   const w = await widget(sql);
   const secret = w && secretOf(w);
   if (!secret) return { ok: false as const, error: "Create the signing secret first (step 4)." };
-  if (!(await bank(sql).getUser(customerId))) return { ok: false as const, error: "Unknown customer." };
+  if (!(await customerById(sql, customerId))) return { ok: false as const, error: "Unknown customer." };
   return { ok: true as const, token: signCustomerToken(secret, customerId, 600) };
 }
 
@@ -188,7 +188,7 @@ export async function startConversation(sql: Sql, w: Widget, input: { token?: un
   if (typeof input.token === "string" && input.token) {
     const secret = secretOf(w);
     customer = secret ? readCustomerToken(secret, input.token) : null;
-    const u = customer ? await bank(sql).getUser(customer) : null;
+    const u = customer ? await customerById(sql, customer) : null;
     // A token Orkestra can't trust is refused outright, never quietly treated as a guest.
     if (!u) return { ok: false, error: "bad_token" };
     signedIn = u.first_name || u.full_name.split(" ")[0];

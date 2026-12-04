@@ -241,7 +241,7 @@ export default function WidgetChat({ widgetKey, title, colour, origins }: Props)
               </div>
             )}
             {m.proof && conversationId && <ProofCard proof={m.proof} conversationId={conversationId} href={`${api}/proof?ref=${m.proof.reference}&conversation=${conversationId}`} />}
-            {m.identity && <IdentityForm disabled={m.identity === "sent" || busy} onSubmit={(a) => send({ identity: a }, "Identity details submitted")} />}
+            {m.identity && <IdentityForm disabled={m.identity === "sent" || busy} label={m.identityLabel} onSubmit={(a) => send({ identity: a }, "Identity details submitted")} />}
             {m.handoff && (
               <div className="handoff">
                 <strong>Passed to the team</strong>
