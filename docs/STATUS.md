@@ -906,3 +906,11 @@ steps screen).
   password may be given out in demos), and only for the Owner with the same email as that console account. Setting up
   the first Owner also refuses sample accounts. Checked in `tests/backoffice.test.ts`: Zainab (sample) refused, another
   Owner neither listed nor reset, their password unchanged; 177 tests pass.
+
+## Console: Forgot your password (Dec 4, Tomi: "Clients should have a traditional password recovery flow")
+- Sign-in page → Forgot your password → work email → a one-use link to `/reset/{token}`, valid for an hour, emailed to that
+  address. The same answer whether or not the email has an account; at most 3 links an hour per email; never for the sample
+  team; choosing the new password ends other sessions, lifts the sign-in lock and signs them in. Emails need
+  `ORCHESTRA_NOTIFY_FROM` and `POSTMARK_SERVER_TOKEN` in Vercel; until then practice mode records the request and sends
+  nothing (an admin's temporary password on the Team page still works). `tests/passwordReset.test.ts`; 178 tests pass.
+- Still to check: a real email arriving, once Postmark is set up.

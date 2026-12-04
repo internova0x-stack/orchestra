@@ -17,7 +17,9 @@ function SignIn() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [forgot, setForgot] = useState(false);
+  // Forgot your password (Dec 4): ask for a reset link by email (lib/passwordReset.ts).
+  const [forgot, setForgot] = useState(params.get("forgot") === "1");
+  const [asked, setAsked] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/signin", { cache: "no-store" }).then((r) => r.json()).then((j) => setSetup(Boolean(j.needsSetup))).catch(() => setSetup(false));
@@ -41,7 +43,46 @@ function SignIn() {
     }
   }
 
+  async function askForLink(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/forgot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+      if (!res.ok) { setError("That didn't work. Try again."); return; }
+      setAsked(true);
+    } catch {
+      setError("Couldn't reach the app's server. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const backToSignIn = <button type="button" className="auth-link" onClick={() => { setForgot(false); setAsked(false); setError(null); }}>Back to sign in</button>;
+
   if (setup === null) return null;
+  if (forgot && !setup) {
+    return asked ? (
+      <div className="auth-card">
+        <h1 className="auth-title">Check your email</h1>
+        <p className="auth-lead">If {email.trim()} has a console account, we&apos;ve sent it a link to choose a new password. The link works once, for an hour.</p>
+        <p className="auth-note">Nothing arrived after a few minutes? Check your spam folder, or ask an operations or IT admin in your team to give you a temporary password.</p>
+        {backToSignIn}
+      </div>
+    ) : (
+      <form className="auth-card" onSubmit={askForLink} noValidate>
+        <h1 className="auth-title">Reset your password</h1>
+        <p className="auth-lead">Enter your work email and we&apos;ll send you a link to choose a new password.</p>
+        <div className="auth-field">
+          <label htmlFor="email">Work email</label>
+          <input id="email" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        {error && <div className="auth-error" role="alert">{error}</div>}
+        <button className="auth-submit" type="submit" disabled={busy || !email.trim()}>{busy ? "Sending…" : "Send the link"}</button>
+        {backToSignIn}
+      </form>
+    );
+  }
   return (
     <form className="auth-card" onSubmit={submit} noValidate>
       <h1 className="auth-title">{setup ? "Set up your console" : "Sign in to your account"}</h1>
@@ -59,11 +100,10 @@ function SignIn() {
       <div className="auth-field">
         <div className="auth-label-row">
           <label htmlFor="password">Password</label>
-          {!setup && <button type="button" className="auth-link" aria-expanded={forgot} aria-controls="forgot-note" onClick={() => setForgot((v) => !v)}>Forgot your password?</button>}
+          {!setup && <button type="button" className="auth-link" onClick={() => { setForgot(true); setError(null); setPassword(""); }}>Forgot your password?</button>}
         </div>
         <input id="password" type="password" autoComplete={setup ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
         {setup && <span className="auth-hint">At least 10 characters, with a number.</span>}
-        {forgot && <p className="auth-note" id="forgot-note">Ask an operations or IT admin in your team to reset it. They&apos;ll give you a temporary password to change when you sign in.</p>}
       </div>
       {error && <div className="auth-error" role="alert">{error}</div>}
       <button className="auth-submit" type="submit" disabled={busy || !email || !password || (setup && !name)}>{busy ? "Signing in…" : setup ? "Create account and sign in" : "Sign in"}</button>

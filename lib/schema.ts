@@ -1007,6 +1007,21 @@ create table if not exists team_inboxes (
   set_at timestamptz not null default now(),
   primary key (tenant_id, team)
 );
+-- Console password reset (Dec 4, Tomi: "Clients should have a traditional password recovery flow"): a one-use link
+-- emailed to the account's own address, valid for an hour; only its hash is kept.
+create table if not exists password_resets (
+  tenant_id text not null default 'demo' references tenants(id) on delete cascade,
+  id bigserial primary key,
+  staff_id text not null,
+  email text not null,
+  token_hash text not null unique,
+  practice boolean not null default false,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  cancelled_at timestamptz
+);
+create index if not exists password_resets_email on password_resets (email, created_at);
 do $$ declare t record; begin
   if not exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then return; end if;
   grant usage on schema public to orchestra_tenant;

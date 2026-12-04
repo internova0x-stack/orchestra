@@ -703,7 +703,7 @@ test("code scan: every query on a client's records names its client, or is one o
     "card_replacements", "reversals", "waivers", "deferral_requests", "claim_drafts", "case_watches", "outbox", "ai_usage",
     "crm_connectors", "crm_records", "crm_sandbox_calls", "chat_widget", "email_channel", "email_practice_sent",
     "conversation_reviews", "api_keys", "webhook_endpoints", "webhook_deliveries", "api_events_received", "staff_users",
-    "staff_sessions", "login_attempts", "audit_log", "bank_connectors", "client_invites", "client_onboarding", "case_emails", "team_inboxes"];
+    "staff_sessions", "login_attempts", "audit_log", "bank_connectors", "client_invites", "client_onboarding", "case_emails", "team_inboxes", "password_resets"];
   // The lookups that find a request's client (or that every client shares), each run inside acrossClients. (Those
   // that read tenant_id to find the client, like the API key and widget key lookups, name it and aren't listed.)
   const ACROSS = [
@@ -716,6 +716,7 @@ test("code scan: every query on a client's records names its client, or is one o
     ["lib/auth.ts", "update staff_users set last_login_at"],
     ["lib/auth.ts", "delete from staff_sessions where token_hash"],
     ["lib/auth.ts", "update staff_sessions set last_seen"],
+    ["lib/passwordReset.ts", "from login_attempts where email"], // a reset lifts the sign-in lock, which is kept by email
   ];
   const files: string[] = [];
   const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.tsx?$/.test(f)) files.push(p); } };

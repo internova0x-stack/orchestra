@@ -49,7 +49,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   const toggleSidebar = () => setCollapsed((c) => { try { localStorage.setItem("orchestra-sidebar", c ? "open" : "collapsed"); } catch {} return !c; });
   const [perms, setPerms] = useState<string[]>([]);
   const [demo, setDemo] = useState(false);
-  const outside = path.startsWith("/customer") || path.startsWith("/back-office") || path.startsWith("/invite/") || path.startsWith("/e/") || path.startsWith("/w/") || path === "/try-widget" || path === "/login" || path === "/signin";
+  const outside = path.startsWith("/customer") || path.startsWith("/back-office") || path.startsWith("/invite/") || path.startsWith("/reset/") || path.startsWith("/e/") || path.startsWith("/w/") || path === "/try-widget" || path === "/login" || path === "/signin";
 
   // Who is signed in, and what their role allows. Not signed in: to the sign-in page.
   useEffect(() => {
