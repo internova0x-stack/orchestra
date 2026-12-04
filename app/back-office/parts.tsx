@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogoMark } from "../components/Logo";
 import { AuthMessage, AuthShell } from "../components/AuthShell";
+import { CompanyForm, type Checks } from "../components/CompanyForm";
 
 // The back office (docs/BACK-OFFICE.md): the Orkestra team's own place, separate from the banks' support console. Its
 // sign-in and frame (BackOfficeShell, from app/back-office/layout.tsx) and the sections its pages show (Dec 1, Tomi: one page
@@ -183,6 +184,7 @@ function Shell({ me, onSignOut, children }: { me: Me; onSignOut: () => void; chi
 const NAV: { href: string; label: string; perm: string }[] = [
   { href: "/back-office", label: "Overview", perm: "clients_view" },
   { href: "/back-office/clients", label: "Clients", perm: "clients_view" },
+  { href: "/back-office/checks", label: "Company checks", perm: "company_checks_view" },
   { href: "/back-office/billing", label: "Usage and billing", perm: "billing_view" },
   { href: "/back-office/team", label: "Team", perm: "team_manage" },
   { href: "/back-office/access-log", label: "Access log", perm: "access_log_view" },
@@ -653,7 +655,7 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
       {!editing && c.hosting === "dedicated" && <CopyLink c={c} copy={copy} canManage={canManage} onDone={onReload} />}
       {!editing && act0 && <ClientFigures a={act0} />}
       {!editing && <Onboarding c={c} canManage={canManage} onLive={onReload} />}
-      {!editing && canRead && c.hosting !== "dedicated" && <CompanyChecks c={c} />}
+      {!editing && canRead && c.hosting !== "dedicated" && <CompanyChecks c={c} onDecided={onReload} />}
       {!editing && canRead && c.hosting !== "dedicated" && <ReadConversation c={c} />}
       <p className="label">{c.hosting === "dedicated" ? "Its customer conversations stay in its own copy and are never shown here." : `Customer conversations aren't shown here${canRead ? " unless you give a reason below" : ""}.`} Opening this page is in the access log.</p>
       {canManage && !editing && (
@@ -661,7 +663,6 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
           <div className="dev-row"><button className="btn btn-primary" onClick={() => act({ action: "resume" }, `${c.name} resumed: its Alexis answers again.`)}>Resume</button></div>
         ) : (
           <div className="dev-row">
-            {c.checks === "pending" && <button className="btn btn-primary" onClick={() => { if (window.confirm(`Approve ${c.name}'s company checks? Its website chat, support email and API keys start working, and it can go live once its onboarding is done.`)) void act({ action: "approve_checks" }, `${c.name}'s company checks approved.`); }}>Approve company checks</button>}
             <button className="btn" onClick={() => setEditing(true)}>Edit</button>
             <input className="filter-input dev-input" placeholder="Why pause it? (its team sees this)" aria-label="Reason for pausing" value={reason} onChange={(e) => setReason(e.target.value)} />
             <button className="btn int-danger" disabled={reason.trim().length < 3} onClick={() => { if (window.confirm(`Pause ${c.name}? Its Alexis stops answering until it is resumed.`)) void act({ action: "pause", reason }, `${c.name} paused.`); }}>Pause</button>
@@ -672,54 +673,95 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
   );
 }
 
-interface CompanyInfo {
-  status: "draft" | "submitted"; submittedAt: string | null; submittedBy: string | null; updatedAt: string | null; updatedBy: string | null;
-  details: { registeredName: string; registrationNumber: string; registeredAddress: string; regulator: string; licenceNumber: string; people: { name: string; role: string; share: number | null }[] };
-  required: { id: string; name: string; files: { id: number; filename: string; size: number; uploaded_by: string; uploaded_at: string }[] }[]; missing: string[];
-}
-const PERSON_ROLE: Record<string, string> = { director: "Director", owner: "Owner", director_owner: "Director and owner" };
-
-/** A client's company details and documents (Part B step 2; Owners and Admins). Opening them, and each document, is in the
- * access log, which the client's operations admins see. The decision (approve, reject, ask for more) is Part B step 3. */
-function CompanyChecks({ c }: { c: Client }) {
-  const [info, setInfo] = useState<CompanyInfo | null>(null);
+/** A client's company checks (Part B steps 2 and 3; Owners and Admins). Opening them, and each document, is in the access
+ * log, which the client's operations admins see. Owners and Admins fill them in on the company's behalf, mark a document as
+ * seen elsewhere, and decide: approve (nothing missing), ask for more or reject (with a note the company's admin sees). */
+function CompanyChecks({ c, onDecided }: { c: { id: string; name: string; checks: string | null }; onDecided: () => void }) {
+  const me = useMe();
+  const [open, setOpen] = useState(false);
+  const [info, setInfo] = useState<Checks | null>(null);
+  const [note, setNote] = useState("");
   const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { setInfo(null); setErr(null); }, [c.id]);
-  const base = `/api/back-office/clients/${encodeURIComponent(c.id)}/company`;
-  async function open() {
-    const r = await fetch(base, { cache: "no-store" }).catch(() => null);
-    if (!r || !r.ok) { setErr("Couldn't open them."); return; }
-    setInfo(await r.json());
+  const [msg, setMsg] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
+  useEffect(() => { setOpen(false); setInfo(null); setErr(null); setMsg(null); setNote(""); }, [c.id]);
+  const api = `/api/back-office/clients/${encodeURIComponent(c.id)}/company`;
+  async function decide(decision: "approved" | "more" | "rejected") {
+    const ask = decision === "approved" ? `Approve ${c.name}'s company checks? Its website chat, support email and API keys start working, and it can go live once its onboarding is done.`
+      : decision === "more" ? `Send this to ${c.name}'s admins and open their checks again?` : `Reject ${c.name}'s company checks? Everything stays switched off and its admins are told why.`;
+    if (!window.confirm(ask)) return;
+    setErr(null);
+    setMsg(null);
+    const out = await post(api, { action: "decide", decision, note });
+    if (!out.ok) { setErr(out.j.error ?? "That didn't go through."); return; }
+    const told = out.j.practice ? " (practice mode: the email to its admins is recorded, not sent)" : out.j.emailed ? ` Its admins were emailed.` : " It has no admin with an email to tell.";
+    setMsg((decision === "approved" ? `${c.name} approved.` : decision === "more" ? `Sent back to ${c.name} for more.` : `${c.name} rejected.`) + told);
+    setNote("");
+    setRound((n) => n + 1);
+    onDecided();
   }
+  const waiting = c.checks === "pending" || c.checks === "rejected";
   return (
     <div className="bo-onb">
-      <h4 className="int-lbl">Company checks{c.checks ? ` · ${c.checks === "pending" ? "waiting for approval" : c.checks}` : ""}</h4>
-      {!info ? (
-        <div className="dev-row"><button className="btn" onClick={open}>Open its company details and documents</button><span className="label">Opening them is in the access log, which their admins see.</span></div>
+      <h4 className="int-lbl">Company checks{c.checks ? ` · ${c.checks === "pending" ? "waiting for approval" : c.checks}` : " · not needed (set up by Orkestra)"}</h4>
+      {!open ? (
+        <div className="dev-row"><button className="btn" onClick={() => setOpen(true)}>Open its company details and documents</button><span className="label">Opening them is in the access log, which their admins see.</span></div>
       ) : (
         <>
-          <p className="label">{info.status === "submitted" ? `Sent for review ${when(info.submittedAt)} by ${info.submittedBy}.` : `A draft${info.updatedAt ? `, last saved ${when(info.updatedAt)} by ${info.updatedBy}` : ", nothing saved yet"}.`}{info.missing.length ? ` Still missing: ${info.missing.join("; ")}.` : " Nothing missing."}</p>
-          <dl className="summary">
-            <div><dt>Registered name</dt><dd>{info.details.registeredName || "—"}</dd></div>
-            <div><dt>Registration number</dt><dd>{info.details.registrationNumber || "—"}</dd></div>
-            <div><dt>Registered address</dt><dd>{info.details.registeredAddress || "—"}</dd></div>
-            <div><dt>Regulator and licence</dt><dd>{[info.details.regulator, info.details.licenceNumber].filter(Boolean).join(" · ") || "—"}</dd></div>
-            <div><dt>Directors and owners</dt><dd>{info.details.people.length ? info.details.people.map((p) => `${p.name} (${PERSON_ROLE[p.role] ?? p.role}${p.share !== null ? `, ${p.share}%` : ""})`).join("; ") : "—"}</dd></div>
-          </dl>
-          <ul className="bo-checklist">
-            {info.required.map((r) => (
-              <li key={r.id} className={r.files.length ? "done" : ""}>
-                <span className="bo-tick" aria-hidden="true">{r.files.length ? "✓" : ""}</span>
-                <span><b>{r.name}</b>{r.files.length ? r.files.map((f) => (
-                  <span key={f.id} className="label bo-how"><a href={`${base}/documents/${f.id}`} target="_blank" rel="noopener">{f.filename}</a> · uploaded by {f.uploaded_by}, {when(f.uploaded_at)}</span>
-                )) : <span className="label bo-how">Not uploaded</span>}</span>
-              </li>
-            ))}
-          </ul>
+          <CompanyForm key={round} api={api} reviewer onLoaded={setInfo} />
+          {info?.decision && <p className="label">Last decision: {info.decision === "approved" ? "approved" : info.decision === "more" ? "asked for more" : "rejected"} by {info.decidedBy}, {when(info.decidedAt)}{info.decisionNote ? ` · ${info.decisionNote}` : ""}</p>}
+          {me.can.company_checks_decide && waiting && (
+            <div className="int-form" style={{ maxWidth: 640 }}>
+              <label><span className="label">Note to the company&apos;s admins (needed to ask for more or to reject; they see it and it&apos;s emailed to them)</span>
+                <textarea className="filter-input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="For example: the CR12 is older than three months; upload a current one." /></label>
+              <div className="dev-row">
+                {c.checks === "pending" && <button className="btn btn-primary" disabled={!info || info.missing.length > 0} title={info?.missing.length ? "Something is still missing" : undefined} onClick={() => decide("approved")}>Approve</button>}
+                <button className="btn" disabled={note.trim().length < 3} onClick={() => decide("more")}>Ask for more</button>
+                {c.checks === "pending" && <button className="btn int-danger" disabled={note.trim().length < 3} onClick={() => decide("rejected")}>Reject</button>}
+              </div>
+            </div>
+          )}
         </>
       )}
       {err && <div className="case-error" role="alert">{err}</div>}
+      {msg && <div className="label" role="status">{msg}</div>}
     </div>
+  );
+}
+
+interface QueueRow { id: string; name: string; country: string | null; useCase: string | null; checks: string; status: "draft" | "submitted"; submittedAt: string | null; updatedAt: string | null; decision: string | null; decidedAt: string | null; missing: string[] }
+
+/** The Company checks queue (Part B step 3): sent for review first, then drafts, then turned down. */
+export function ChecksSection() {
+  const [rows, setRows] = useState<QueueRow[] | null>(null);
+  const [pick, setPick] = useState<QueueRow | null>(null);
+  const load = useCallback(async () => {
+    const j = await fetch("/api/back-office/checks", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+    setRows(j?.queue ?? []);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const where = (r: QueueRow) => r.checks === "rejected" ? `Rejected ${when(r.decidedAt)}`
+    : r.status === "submitted" ? `Sent for review ${when(r.submittedAt)}`
+      : r.decision === "more" ? `Asked for more ${when(r.decidedAt)}` : `Draft${r.updatedAt ? `, last saved ${when(r.updatedAt)}` : ", nothing saved yet"}`;
+  return (
+    <>
+      <h3 className="dev-h">Company checks</h3>
+      <p className="label">Companies that signed themselves up wait here until an Owner or Admin approves them. Until then Alexis doesn&apos;t answer their customers and their website chat, support email and API keys don&apos;t work.</p>
+      {!rows ? <div className="empty">Loading…</div> : !rows.length ? <div className="empty">No company is waiting.</div> : (
+        <table className="bo-table">
+          <thead><tr><th>Company</th><th>Market</th><th>Use case</th><th>Where it is</th><th>Still missing</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id} className={pick?.id === r.id ? "picked" : ""} onClick={() => setPick(r)} style={{ cursor: "pointer" }}>
+                <td><b>{r.name}</b></td><td>{r.country ?? "—"}</td><td>{r.useCase ?? "—"}</td><td>{where(r)}</td>
+                <td>{r.missing.length ? r.missing.length : "Nothing"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {pick && <CompanyChecks c={{ id: pick.id, name: pick.name, checks: pick.checks }} onDecided={load} />}
+    </>
   );
 }
 

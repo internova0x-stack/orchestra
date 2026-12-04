@@ -1,7 +1,7 @@
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { requireOps } from "@/lib/backoffice/auth.ts";
-import { approveChecks, clientPage, editClient, pauseClient, resumeClient } from "@/lib/backoffice/clients.ts";
+import { clientPage, editClient, pauseClient, resumeClient } from "@/lib/backoffice/clients.ts";
 import { activityFor } from "@/lib/backoffice/activity.ts";
 import { issuesFor } from "@/lib/backoffice/issues.ts";
 import { copyBehind, copyStates, platformVersion } from "@/lib/backoffice/copies.ts";
@@ -36,7 +36,6 @@ async function handlePATCH(req: Request, { params }: { params: Promise<{ id: str
   const out = body.action === "pause" ? await pauseClient(sql, me, id, body.reason)
     : body.action === "resume" ? await resumeClient(sql, me, id)
     : body.action === "edit" ? await editClient(sql, me, id, body)
-    : body.action === "approve_checks" ? await approveChecks(sql, me, id)
     : { ok: false as const, error: "Unknown action." };
   return Response.json(out, { status: out.ok ? 200 : 400 });
 }

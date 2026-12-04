@@ -970,7 +970,7 @@ steps screen).
   its first operations admin, who signs in with the password chosen. An email that already has an account gets a reminder
   to sign in instead, with the same answer on screen. Without Postmark, the back office lists waiting sign-ups and an Owner
   or Admin can create the account.
-- Until the Orkestra team approves the company (back office → its page → **Approve company checks**): its API keys, website
+- Until the Orkestra team approves the company (back office → **Company checks**, Part B step 3): its API keys, website
   chat, support email and helpdesk webhooks don't work, Go live is refused, and its console shows a banner saying so. The
   fuller review (details and documents) is Part B steps 2 and 3.
 - New kind `other` for companies outside banking. Checked in `tests/signup.test.ts`; full suite 180 of 180.
@@ -990,3 +990,18 @@ steps screen).
   client's details and documents from its page (permission `company_checks_view`); each opening is in the access log, which
   the client's admins see. Approving, rejecting or asking for more is Part B step 3.
 - Checked in `tests/companyChecks.test.ts`; full suite 181 of 181.
+
+## Expansion, Part B step 3: reviewing company checks (Dec 4; docs/EXPANSION.md)
+- Back office → **Company checks** (`/back-office/checks`, `lib/backoffice/companyReview.ts`): every shared-platform company
+  whose checks wait or were rejected, sent for review first, then drafts, then rejected, with what is still missing. Opening one
+  shows the client's own form (`app/components/CompanyForm.tsx`, also on the client's page), logged as before.
+- Owners and Admins (permission `company_checks_decide`) decide: **Approve** only when nothing is missing; **Ask for more**
+  with a note (the checks open again and the client sees the note); **Reject** with a reason (locked, everything stays off;
+  asking for more later reopens it). The old one-click "Approve company checks" on the client page is gone.
+- They can fill in the details and upload or remove documents on the company's behalf while it is a draft (shown as
+  "Name (Orkestra)"), and **mark a document as seen elsewhere** with where it was seen; it then counts as given.
+- Each decision: in the access log with the person's name and note, in the client's activity log, and emailed to the
+  client's operations admins from `ORCHESTRA_NOTIFY_FROM` through Postmark (practice mode without it: not sent). The console
+  banner says when a company was rejected.
+- Checked in `tests/companyChecks.test.ts` (and `tests/signup.test.ts` now approves through the review); full suite 182 of 182.
+  Checked in the browser: ask for more, the client sees the note and sends again, approve, the access log.

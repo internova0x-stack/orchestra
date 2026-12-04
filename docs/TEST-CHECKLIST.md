@@ -194,8 +194,8 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 - [ ] Its console shows the "being checked by Orkestra" banner; it can set up rules, team and channels.
 - [ ] Before approval: its website chat doesn't open on its website, emails to its support address aren't taken, API
       keys are refused, and **Go live** says the checks must be approved first.
-- [ ] **Approve company checks** on its page: the banner goes, its channels and keys work, and it can go live once its
-      onboarding checklist is done. The approval is in the access log.
+- [ ] Once approved in **Company checks** (section 16c): the banner goes, its channels and keys work, and it can go live
+      once its onboarding checklist is done.
 
 ## 16b. Company checks (console → Company checks)
 
@@ -211,6 +211,22 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 - [ ] Back office → the client's page → **Open its company details and documents**: the details and documents show;
       opening a document works; both are in the access log (and on the client's Team page).
 - [ ] A second client's admin never sees the first client's documents.
+
+## 16c. Reviewing company checks (back office → Company checks)
+
+- [ ] **Company checks** in the back office's sidebar lists the companies waiting: sent for review first, then drafts, then
+      rejected, with what is still missing. Support and Finance accounts don't see it.
+- [ ] Click a company, then **Open its company details and documents**: the same form as the client's.
+- [ ] **Approve** stays greyed out while anything is missing. **Ask for more** and **Reject** need a note.
+- [ ] **Mark as seen elsewhere** on a missing document (say where): it counts as given; **Undo** removes it.
+- [ ] **Ask for more**: the client's Company checks page shows the note in an amber box and opens again; they fix it and send
+      it again. With Postmark set up, its operations admins get an email (else "practice mode").
+- [ ] **Reject**: its console banner says Orkestra couldn't approve it and the reason is on its Company checks page;
+      everything stays off. **Ask for more** opens it again.
+- [ ] **Approve** when nothing is missing: it leaves the queue and its keys and channels work.
+- [ ] For a client added in the back office before its checks are sent, an Owner or Admin can fill in the details and
+      upload documents on its behalf (shown with their name and "(Orkestra)").
+- [ ] Every decision is in the access log with the person's name and note, and in the client's activity log.
 
 ## 17. Landing page and legal pages
 

@@ -181,13 +181,6 @@ export async function editClient(sql: Sql, by: OpsUser, id: string, input: { nam
  * Approve a signed-up company's checks (Owners and Admins): its website chat, support email and API keys start working,
  * and it can go live once its onboarding is done. The full review of its details and documents comes in Part B step 3.
  */
-export async function approveChecks(sql: Sql, by: OpsUser, id: string) {
-  const r = await acrossClients(async () => sql`update tenants set checks = 'approved', checks_by = ${by.name}, checks_at = now() where id = ${id} and checks = 'pending' returning id`);
-  if (!r.length) return { ok: false as const, error: "That client has no company checks waiting." };
-  await logAccess(sql, by, "approved a company's checks", { tenant: id });
-  return { ok: true as const };
-}
-
 /** Pause a client: its Alexis stops answering and every message waits for its own team. A reason is required. */
 export async function pauseClient(sql: Sql, by: OpsUser, id: string, reason: unknown) {
   const why = typeof reason === "string" ? reason.trim().slice(0, 300) : "";

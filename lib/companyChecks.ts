@@ -55,6 +55,10 @@ export function cleanDetails(input: Record<string, unknown>): Details {
   };
 }
 
+export type Decision = "approved" | "rejected" | "more";
+/** A document an Orkestra Owner or Admin saw elsewhere (for example on the registry's own site): it counts as given. */
+export interface Seen { by: string; at: string; note: string }
+
 export interface DocumentRow { id: number; doc_type: string; filename: string; content_type: string; size: number; uploaded_by: string; uploaded_at: Date }
 
 interface CompanyRow { name: string; country: string | null; use_case: string | null; checks: string | null }
@@ -67,24 +71,29 @@ async function company(sql: Sql, client: string): Promise<CompanyRow | null> {
 /** Everything the Company checks page shows (for the client, or the back office). */
 export async function companyChecks(sql: Sql, client = tenantId()) {
   const t = await company(sql, client);
-  const [c] = await sql<{ details: Details; status: string; submitted_at: Date | null; submitted_by: string | null; updated_at: Date | null; updated_by: string | null }[]>`
-    select details, status, submitted_at, submitted_by, updated_at, updated_by from company_checks where tenant_id = ${client}`;
+  const [c] = await sql<{ details: Details; status: string; submitted_at: Date | null; submitted_by: string | null; updated_at: Date | null; updated_by: string | null;
+    decision: Decision | null; decision_note: string | null; decided_by: string | null; decided_at: Date | null; seen: Record<string, Seen> }[]>`
+    select details, status, submitted_at, submitted_by, updated_at, updated_by, decision, decision_note, decided_by, decided_at, seen
+    from company_checks where tenant_id = ${client}`;
   const docs = await sql<DocumentRow[]>`select id, doc_type, filename, content_type, size, uploaded_by, uploaded_at from company_documents
     where tenant_id = ${client} and removed_at is null order by uploaded_at`;
   const required = await requiredDocuments(sql, t?.country ?? null, t?.use_case ?? null);
+  const seen = c?.seen ?? {};
   return {
     company: t?.name ?? client, country: t?.country ?? null, useCase: USE_CASES.find((u) => u.id === t?.use_case)?.name ?? null,
     approval: t?.checks ?? null,
     status: (c?.status ?? "draft") as "draft" | "submitted",
     details: { ...EMPTY, ...(c?.details ?? {}) },
     submittedAt: c?.submitted_at ?? null, submittedBy: c?.submitted_by ?? null, updatedAt: c?.updated_at ?? null, updatedBy: c?.updated_by ?? null,
-    required: required.map((d) => ({ id: d.id, name: d.name, files: docs.filter((x) => x.doc_type === d.id) })),
-    missing: missingFor(c?.details ?? EMPTY, required, docs),
+    /** Orkestra's last decision and its note, which the client sees (Part B step 3). */
+    decision: c?.decision ?? null, decisionNote: c?.decision_note ?? null, decidedBy: c?.decided_by ?? null, decidedAt: c?.decided_at ?? null,
+    required: required.map((d) => ({ id: d.id, name: d.name, files: docs.filter((x) => x.doc_type === d.id), seen: seen[d.id] ?? null })),
+    missing: missingFor(c?.details ?? EMPTY, required, docs, seen),
   };
 }
 
 /** What still stops it being submitted, in plain words. */
-function missingFor(d: Details, required: DocType[], docs: DocumentRow[]): string[] {
+function missingFor(d: Details, required: DocType[], docs: DocumentRow[], seen: Record<string, Seen>): string[] {
   const out: string[] = [];
   if (!d.registeredName) out.push("The registered company name");
   if (!d.registrationNumber) out.push("The registration number");
@@ -95,11 +104,11 @@ function missingFor(d: Details, required: DocType[], docs: DocumentRow[]): strin
   if ((d.people ?? []).some((p) => p.role !== "director" && p.share === null)) out.push("Each owner's share");
   const licensed = required.some((r) => r.id === "licence");
   if (licensed && (!d.regulator || !d.licenceNumber)) out.push("The regulator and licence number");
-  for (const r of required) if (!docs.some((x) => x.doc_type === r.id)) out.push(r.name);
+  for (const r of required) if (!seen[r.id] && !docs.some((x) => x.doc_type === r.id)) out.push(r.name);
   return out;
 }
 
-async function log(sql: Sql, client: string, staff: string, summary: string) {
+export async function logChecks(sql: Sql, client: string, staff: string, summary: string) {
   await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${client}, 'action', 'company_checks', ${summary.slice(0, 500)}, ${staff})`;
 }
 
@@ -117,7 +126,7 @@ export async function saveDetails(sql: Sql, by: string, input: Record<string, un
   const details = cleanDetails(input);
   await sql`insert into company_checks (tenant_id, details, updated_at, updated_by) values (${client}, ${sql.json(details as never)}, now(), ${by})
     on conflict (tenant_id) do update set details = excluded.details, updated_at = now(), updated_by = excluded.updated_by`;
-  await log(sql, client, by, `company details saved by ${by}`);
+  await logChecks(sql, client, by, `company details saved by ${by}`);
   return { ok: true as const };
 }
 
@@ -138,7 +147,7 @@ export async function uploadDocument(sql: Sql, by: string, docType: unknown, fil
   if (n >= 40) return { ok: false as const, error: "That's the most documents a company can upload. Remove one you don't need first." };
   const [row] = await sql<{ id: number }[]>`insert into company_documents (tenant_id, doc_type, filename, content_type, size, sealed, uploaded_by)
     values (${client}, ${item.id}, ${filename}, ${file.type}, ${file.bytes.length}, ${sealBytes(file.bytes)}, ${by}) returning id`;
-  await log(sql, client, by, `document uploaded by ${by} · ${item.name} · ${filename}`);
+  await logChecks(sql, client, by, `document uploaded by ${by} · ${item.name} · ${filename}`);
   return { ok: true as const, id: row.id };
 }
 
@@ -148,7 +157,7 @@ export async function removeDocument(sql: Sql, by: string, id: unknown) {
   if ((await statusOf(sql, client)) === "submitted") return locked;
   const r = await sql<{ filename: string }[]>`update company_documents set removed_at = now(), sealed = '' where tenant_id = ${client} and id = ${Number(id) || 0} and removed_at is null returning filename`;
   if (!r.length) return { ok: false as const, error: "That document isn't there." };
-  await log(sql, client, by, `document removed by ${by} · ${r[0].filename}`);
+  await logChecks(sql, client, by, `document removed by ${by} · ${r[0].filename}`);
   return { ok: true as const };
 }
 
@@ -165,7 +174,7 @@ export async function openDocument(sql: Sql, client: string, id: unknown) {
 export async function viewOwnDocument(sql: Sql, by: string, id: unknown) {
   const client = tenantId();
   const d = await openDocument(sql, client, id);
-  if (d) await log(sql, client, by, `document opened by ${by} · ${d.filename}`);
+  if (d) await logChecks(sql, client, by, `document opened by ${by} · ${d.filename}`);
   return d;
 }
 
@@ -176,6 +185,31 @@ export async function submitChecks(sql: Sql, by: string) {
   if (c.status === "submitted") return { ok: false as const, error: "Already sent for review." };
   if (c.missing.length) return { ok: false as const, error: `Still needed: ${c.missing.join("; ")}.` };
   await sql`update company_checks set status = 'submitted', submitted_at = now(), submitted_by = ${by} where tenant_id = ${client}`;
-  await log(sql, client, by, `company checks sent for review by ${by}`);
+  await logChecks(sql, client, by, `company checks sent for review by ${by}`);
+  return { ok: true as const };
+}
+
+/** An Orkestra Owner or Admin marks a document as seen elsewhere, with where (Part B step 3); it then counts as given.
+ * `by` is the person's name; the client's activity log shows it came from Orkestra. */
+export async function markSeen(sql: Sql, by: string, docType: unknown, note: unknown) {
+  const client = tenantId();
+  const t = await company(sql, client);
+  const item = (await requiredDocuments(sql, t?.country ?? null, t?.use_case ?? null)).find((r) => r.id === docType);
+  if (!item) return { ok: false as const, error: "That document isn't on this company's list." };
+  const where = str(note, 300);
+  if (where.length < 3) return { ok: false as const, error: "Say where it was seen (for example, the registry's website)." };
+  const seen: Seen = { by, at: new Date().toISOString(), note: where };
+  await sql`insert into company_checks (tenant_id, seen) values (${client}, ${sql.json({ [item.id]: seen } as never)})
+    on conflict (tenant_id) do update set seen = company_checks.seen || excluded.seen`;
+  await logChecks(sql, client, "Orkestra", `${item.name} marked as seen elsewhere by Orkestra · ${where}`);
+  return { ok: true as const };
+}
+
+/** Undo "seen elsewhere". */
+export async function unmarkSeen(sql: Sql, docType: unknown) {
+  const client = tenantId();
+  const r = await sql`update company_checks set seen = seen - ${String(docType ?? "")} where tenant_id = ${client} and seen ? ${String(docType ?? "")} returning tenant_id`;
+  if (!r.length) return { ok: false as const, error: "That document isn't marked as seen." };
+  await logChecks(sql, client, "Orkestra", `${String(docType)} no longer marked as seen elsewhere`);
   return { ok: true as const };
 }

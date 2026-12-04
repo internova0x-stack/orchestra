@@ -1,7 +1,7 @@
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { logAccess, requireOps } from "@/lib/backoffice/auth.ts";
-import { openDocument } from "@/lib/companyChecks.ts";
+import { openDocument, removeDocument } from "@/lib/companyChecks.ts";
 import { tenantRequest, withTenant } from "@/lib/tenant.ts";
 
 export const runtime = "nodejs";
@@ -25,4 +25,18 @@ async function handleGET(req: Request, { params }: { params: Promise<{ id: strin
   } });
 }
 
+/** Remove a document uploaded on the client's behalf, or by it (while a draft; Owners and Admins). */
+async function handleDELETE(req: Request, { params }: { params: Promise<{ id: string; docId: string }> }) {
+  if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
+  const { id, docId } = await params;
+  const sql = db();
+  await ensureSeeded(sql);
+  const me = await requireOps(sql, req, "company_checks_decide");
+  if (me instanceof Response) return me;
+  const out = await withTenant(id, () => removeDocument(sql, `${me.name} (Orkestra)`, docId));
+  if (out.ok) await logAccess(sql, me, "removed a company document", { tenant: id, detail: docId });
+  return Response.json(out, { status: out.ok ? 200 : 400 });
+}
+
 export const GET = tenantRequest(handleGET);
+export const DELETE = tenantRequest(handleDELETE);

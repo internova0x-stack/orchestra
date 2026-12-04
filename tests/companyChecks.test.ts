@@ -107,3 +107,108 @@ test("company checks: the list follows country and use case; details and documen
     await seed(raw!, new Date());
   }
 });
+
+test("company checks review: only Owners and Admins decide; approve only when nothing is missing; ask for more reopens; reject keeps everything off; every decision logged and emailed", { skip }, async () => {
+  const cc = await import("../lib/companyChecks.ts");
+  const rv = await import("../lib/backoffice/companyReview.ts");
+  const { opsCan } = await import("../lib/backoffice/auth.ts");
+  const { withTenant } = await import("../lib/tenant.ts");
+  const { checkApiKey, createApiKey } = await import("../lib/api/keys.ts");
+  await seed(raw!, new Date());
+  const A = "kilima-review", B = "protea-review";
+  const owner = { id: "o", name: "Tomi Owner", email: "t@o.example", role: "owner" as const, must_change: false };
+  const sent: { to: string; subject: string; text: string }[] = [];
+  const fetcher = (async (_u: string, init: RequestInit) => { const b = JSON.parse(String(init.body)); sent.push({ to: b.To, subject: b.Subject, text: b.TextBody }); return new Response(JSON.stringify({ MessageID: "m" }), { status: 200 }); }) as typeof fetch;
+  process.env.POSTMARK_SERVER_TOKEN = "test-token";
+  process.env.ORCHESTRA_NOTIFY_FROM = "notify@orkestra.example";
+  await raw!`insert into tenants (id, name, kind, status, markets, country, use_case, checks) values
+    (${A}, 'Kilima Pay', 'fintech', 'onboarding', '{KE}', 'KE', 'payments_banking', 'pending'),
+    (${B}, 'Protea Shop', 'other', 'onboarding', '{ZA}', 'ZA', 'commerce', 'pending')`;
+  await raw!`insert into staff_users (tenant_id, id, name, email, role) values (${A}, 'kilima-admin', 'Achieng Otieno', 'achieng@kilima.example', 'operations_admin'),
+    (${A}, 'kilima-agent', 'Baraka', 'baraka@kilima.example', 'support_agent')`;
+  try {
+    // Who decides: Owners and Admins only.
+    assert.ok(opsCan("owner", "company_checks_decide") && opsCan("admin", "company_checks_decide"));
+    assert.ok(!opsCan("support", "company_checks_decide") && !opsCan("finance", "company_checks_decide"));
+
+    const key = await withTenant(A, () => createApiKey(sql!, "Key", "Achieng"));
+    // The queue: both wait; the one sent for review comes first.
+    await withTenant(A, async () => {
+      await cc.saveDetails(sql!, "Achieng", { registeredName: "Kilima Pay Limited", registrationNumber: "PVT-K1", registeredAddress: "Mombasa Road, Nairobi", regulator: "CBK", licenceNumber: "CBK/1", people: [{ name: "Achieng Otieno", role: "director_owner", share: 100 }] });
+      for (const t of ["incorporation", "cr12", "kra_pin"]) assert.ok((await cc.uploadDocument(sql!, "Achieng", t, { name: `${t}.pdf`, type: "application/pdf", bytes: PDF })).ok);
+    });
+    let q = await rv.checksQueue(sql!);
+    const mine = () => q.filter((r) => r.id === A || r.id === B).map((r) => r.id);
+    assert.deepEqual(q.find((r) => r.id === A)!.missing, ["Licence from the Central Bank of Kenya (CBK)"]);
+
+    // Approve is refused while something is missing; a note is needed to ask for more or reject; unknown decisions refused.
+    assert.match(err(await rv.decideChecks(sql!, owner, A, "approved", "", fetcher)), /Still missing: Licence/);
+    assert.match(err(await rv.decideChecks(sql!, owner, A, "more", " ", fetcher)), /Say what/);
+    assert.match(err(await rv.decideChecks(sql!, owner, A, "rejected", "", fetcher)), /Say why/);
+    assert.match(err(await rv.decideChecks(sql!, owner, A, "maybe", "x", fetcher)), /Unknown/);
+
+    // The licence was checked on the regulator's own register: marked as seen elsewhere, it counts as given.
+    await withTenant(A, async () => assert.match(err(await cc.markSeen(sql!, "Tomi Owner", "licence", "")), /Say where/));
+    await withTenant(A, async () => assert.ok((await cc.markSeen(sql!, "Tomi Owner", "licence", "CBK's public register of payment service providers")).ok));
+    await withTenant(A, async () => { await cc.submitChecks(sql!, "Achieng"); });
+    q = await rv.checksQueue(sql!);
+    assert.deepEqual(mine(), [A, B], "sent for review comes before a draft");
+    assert.deepEqual(q.find((r) => r.id === A)!.missing, []);
+
+    // Ask for more: the note reaches the admin (emailed, on the page), the checks open again, the key still refused.
+    const more = await rv.decideChecks(sql!, owner, A, "more", "The CR12 is older than three months: upload a current one.", fetcher);
+    assert.deepEqual(more, { ok: true, emailed: 1, practice: false });
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, "achieng@kilima.example", "the operations admin only, not the support agent");
+    assert.match(sent[0].text, /older than three months/);
+    await withTenant(A, async () => {
+      const c = await cc.companyChecks(sql!);
+      assert.equal(c.status, "draft");
+      assert.equal(c.approval, "pending");
+      assert.equal(c.decision, "more");
+      assert.match(c.decisionNote!, /CR12/);
+      assert.ok((await cc.uploadDocument(sql!, "Achieng", "cr12", { name: "cr12-new.pdf", type: "application/pdf", bytes: PDF })).ok, "open again for the company");
+      assert.deepEqual(await cc.submitChecks(sql!, "Achieng"), { ok: true });
+    });
+    assert.equal(await checkApiKey(sql!, `Bearer ${key.key}`), null);
+
+    // Approve: the key works, and it can't be decided again.
+    const ok = await rv.decideChecks(sql!, owner, A, "approved", "", fetcher);
+    assert.equal(ok.ok, true);
+    assert.match(sent.at(-1)!.subject, /approved/);
+    assert.ok(await checkApiKey(sql!, `Bearer ${key.key}`));
+    assert.match(err(await rv.decideChecks(sql!, owner, A, "rejected", "Changed my mind", fetcher)), /already approved/);
+    assert.ok(!(await rv.checksQueue(sql!)).some((r) => r.id === A), "an approved company leaves the queue");
+
+    // Reject: locked, stays off, at the end of the queue; asking for more opens it again. Practice mode: recorded, not sent.
+    delete process.env.POSTMARK_SERVER_TOKEN;
+    await raw!`insert into staff_users (tenant_id, id, name, email, role) values (${B}, 'protea-admin', 'Thabo', 'thabo@protea.example', 'operations_admin')`;
+    assert.deepEqual(await rv.decideChecks(sql!, owner, B, "rejected", "We couldn't confirm the company's registration.", fetcher), { ok: true, emailed: 1, practice: true });
+    assert.equal(sent.length, 2, "nothing sent in practice mode");
+    await withTenant(B, async () => {
+      assert.equal((await cc.companyChecks(sql!)).status, "submitted");
+      assert.match(err(await cc.saveDetails(sql!, "Thabo", { registeredName: "x" })), /sent for review/);
+    });
+    assert.equal(q.length > 0 && (await rv.checksQueue(sql!)).find((r) => r.id === B)!.checks, "rejected");
+    assert.match(err(await rv.decideChecks(sql!, owner, B, "approved", "", fetcher)), /turned down/);
+    assert.ok((await rv.decideChecks(sql!, owner, B, "more", "Send the CIPC certificate again, please.", fetcher)).ok);
+    await withTenant(B, async () => assert.equal((await cc.companyChecks(sql!)).status, "draft"));
+
+    // Every decision is in the access log with the person's name, and in the client's own activity log.
+    const access = (await raw!`select who, action, detail from ops_access_log where tenant_id = ${A} order by id`).map((r) => `${r.who}: ${r.action}`);
+    assert.deepEqual(access, ["Tomi Owner: asked a company for more", "Tomi Owner: approved a company's checks"]);
+    const logs = (await raw!`select summary from audit_log where tenant_id = ${A} and tool = 'company_checks' order by id`).map((r) => r.summary as string);
+    assert.ok(logs.some((s) => s.startsWith("Licence from the Central Bank of Kenya (CBK) marked as seen elsewhere")));
+    assert.ok(logs.some((s) => s.startsWith("company checks returned: more needed by Orkestra")) && logs.some((s) => s.startsWith("company checks approved by Orkestra")));
+
+    // A client the Orkestra team set up (no checks) has nothing to decide.
+    assert.match(err(await rv.decideChecks(sql!, owner, "demo", "approved", "", fetcher)), /no company checks waiting/);
+  } finally {
+    delete process.env.POSTMARK_SERVER_TOKEN;
+    delete process.env.ORCHESTRA_NOTIFY_FROM;
+    for (const t of ["company_documents", "company_checks", "audit_log", "api_keys", "staff_users"]) await raw!`delete from ${raw!(t)} where tenant_id in (${A}, ${B})`;
+    await raw!`delete from ops_access_log where tenant_id in (${A}, ${B})`;
+    await raw!`delete from tenants where id in (${A}, ${B})`;
+    await seed(raw!, new Date());
+  }
+});
