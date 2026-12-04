@@ -60,6 +60,21 @@ const RULES = [
   "Actions carry an Idempotency-Key: the same key twice returns the first result and never acts twice.",
 ];
 
+const TELCO_ENDPOINTS: [string, string, string][] = [
+  ["POST", "/identity/verify", "Check a subscriber's identity (full name, date of birth, their mobile number or broadband account number); returns the subscriber it identifies"],
+  ["GET", "/subscribers/{subscriberId}", "A verified subscriber's profile: name, role on the account (owner or user), account, personal or business, country"],
+  ["GET", "/accounts/{accountId}/lines", "The account's lines: mobile or broadband, plan, prepaid or postpaid, status, balance and data left; a review hold is a flag with no reason"],
+  ["GET", "/accounts/{accountId}/purchases", "Airtime and data purchases, by reference, kind or amount"],
+  ["POST", "/accounts/{accountId}/purchases/{purchaseId}/resend", "Send a pending purchase again"],
+  ["POST", "/accounts/{accountId}/purchases/{purchaseId}/refund", "Refund a failed purchase the way it was paid"],
+  ["GET", "/accounts/{accountId}/bills", "Recent bills and what each is made of"],
+  ["GET", "/plans", "The plans on offer, by kind and payment"],
+  ["POST", "/accounts/{accountId}/lines/{lineId}/plan", "Move a line to another plan of the same kind"],
+  ["GET", "/network-status", "Known outages and repairs, by area, with the network team's estimate"],
+  ["GET", "/accounts/{accountId}/lines/{lineId}/check", "The network's check on one line: online, last seen, quality, any fault"],
+  ["POST", "/accounts/{accountId}/lines/{lineId}/restart-router", "Restart a home internet router remotely"],
+];
+
 export default function DevelopersPage() {
   return (
     <div className="dev">
@@ -118,6 +133,33 @@ export default function DevelopersPage() {
             Pointing <span className="ref">BANK_API_URL</span> at <span className="ref">https://&lt;this site&gt;/api/bank/v1</span> runs the whole demo through the
             contract over HTTPS, the same path a real bank would use.
           </p>
+        </div>
+      </details>
+      <details className="panel dev-section dev-doc">
+        <summary className="panel-head"><span className="panel-title">Telco Connector API: what a mobile network or internet provider implements</span></summary>
+        <div className="dev-body">
+          <p>
+            For a client using Alexis for telecoms support, Orkestra reads subscriber records and requests actions through the
+            <b> Telco Connector API</b>. The telco implements it once and connects it on the Telco Connector tile above. The same
+            checks stay inside Orkestra, and numbers come back as their last 4 digits only. SIM swaps and moving a number to
+            another network are never done through it: Alexis hands those to the team.
+          </p>
+          <div className="dev-row">
+            <a className="btn btn-primary" href="/openapi/telco-connector-v1.yaml" download>Download the OpenAPI file</a>
+            <span className="label">OpenAPI 3.1 · version 1</span>
+          </div>
+          <h3 className="dev-h">Endpoints the telco implements</h3>
+          <div className="table-wrap">
+            <table className="dash-table dev-table">
+              <thead><tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">What it returns or does</th></tr></thead>
+              <tbody>
+                {TELCO_ENDPOINTS.map(([m, p, d]) => (
+                  <tr key={p}><td><span className={`tag ${m === "POST" ? "tag-market" : ""}`}>{m}</span></td><td><span className="ref">{p}</span></td><td className="dev-desc">{d}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="label">Actions carry an Idempotency-Key: the same key twice returns the first result and never acts twice.</p>
         </div>
       </details>
 

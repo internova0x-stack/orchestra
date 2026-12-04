@@ -113,6 +113,7 @@ export const BANKING_PACK: Pack = {
     "get_loan", "payoff_quote", "get_payout_status", "list_holds", "get_bill_payment_status", "get_ussd_session"],
   // Alexis's instructions, in order: the Behaviour Guide's core instructions word for word, then the extended scope.
   prompts: ["core-instructions.md", "extended-scope.md"],
+  identityTool: "verify_identity",
   // Every rule in lib/ruleSet.ts that isn't the engine's is this pack's.
   rules: "all others",
   categoryByTool: CATEGORY_BY_TOOL,

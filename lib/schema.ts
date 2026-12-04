@@ -1061,6 +1061,61 @@ create table if not exists password_resets (
   cancelled_at timestamptz
 );
 create index if not exists password_resets_email on password_resets (email, created_at);
+-- The telcos and ISPs pack (Dec 4, docs/EXPANSION.md Part C step 3). A sample business (tenants.sample) uses the simulated
+-- telco below (lib/telco/simulated.ts), one set of records per sample client; a real telco is reached through its own
+-- Telco Connector. telco_actions is Orkestra's own record of what Alexis did (one per record and kind, per client).
+alter table tenants add column if not exists sample boolean not null default false;
+create table if not exists telco_accounts (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, name text not null,
+  business boolean not null default false, country text not null, primary key (tenant_id, id)
+);
+create table if not exists telco_subscribers (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, account_id text not null,
+  full_name text not null, first_name text not null, date_of_birth date not null, number text not null,
+  role text not null check (role in ('owner','user')), primary key (tenant_id, id)
+);
+create table if not exists telco_plans (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, name text not null,
+  kind text not null check (kind in ('mobile','broadband')), payment text not null check (payment in ('prepaid','postpaid')),
+  price numeric(14,2) not null, currency text not null, period text not null, includes text not null, primary key (tenant_id, id)
+);
+create table if not exists telco_lines (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, account_id text not null,
+  kind text not null check (kind in ('mobile','broadband')), number text not null, plan_id text,
+  payment text not null check (payment in ('prepaid','postpaid')), status text not null check (status in ('active','suspended','barred')),
+  area text, balance numeric(14,2), currency text not null, data_left text, review_hold boolean not null default false,
+  primary key (tenant_id, id)
+);
+create table if not exists telco_purchases (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, account_id text not null, line_id text not null,
+  kind text not null check (kind in ('airtime','data')), bundle text, amount numeric(14,2) not null, currency text not null,
+  paid_with text not null, status text not null check (status in ('delivered','pending','failed')), at timestamptz not null,
+  delivered_at timestamptz, resent_reference text, refund_reference text, review_hold boolean not null default false,
+  primary key (tenant_id, id)
+);
+create table if not exists telco_bills (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, account_id text not null, line_id text,
+  period text not null, amount numeric(14,2) not null, currency text not null, due_date date not null,
+  status text not null check (status in ('paid','unpaid','overdue')), paid_at timestamptz, items jsonb not null default '[]',
+  primary key (tenant_id, id)
+);
+create table if not exists telco_outages (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, area text not null,
+  service text not null check (service in ('mobile','broadband','both')), status text not null check (status in ('investigating','fixing','restored')),
+  started_at timestamptz not null, updated_at timestamptz not null, estimate text, primary key (tenant_id, id)
+);
+create table if not exists telco_line_checks (
+  tenant_id text not null references tenants(id) on delete cascade, line_id text not null, online boolean not null,
+  last_seen timestamptz, quality text, fault text, primary key (tenant_id, line_id)
+);
+create table if not exists telco_actions (
+  tenant_id text not null references tenants(id) on delete cascade, reference text not null, kind text not null,
+  record_id text not null, account_id text not null, conversation_id uuid, created_at timestamptz not null default now(),
+  primary key (tenant_id, reference)
+);
+create unique index if not exists telco_actions_once on telco_actions (tenant_id, kind, record_id) where kind in ('resend','refund');
+create index if not exists telco_actions_account on telco_actions (tenant_id, account_id, kind, created_at);
+create sequence if not exists telco_action_seq start 40001;
 do $$ declare t record; begin
   if not exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then return; end if;
   grant usage on schema public to orchestra_tenant;

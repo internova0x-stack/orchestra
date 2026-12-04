@@ -130,6 +130,7 @@ test("back office clients: add with the standard rule set, open (logged), edit, 
   const cl = await import("../lib/backoffice/clients.ts");
   const { operations, runTurn } = await import("../lib/agent.ts");
   const { RULE_SET, SEED_OVERRIDES } = await import("../lib/ruleSet.ts");
+  const { TELCO_RULES } = await import("../lib/packs/telcoRules.ts");
   const { withTenant } = await import("../lib/tenant.ts");
   const { randomUUID } = await import("node:crypto");
   await seed(raw!, new Date());
@@ -145,7 +146,7 @@ test("back office clients: add with the standard rule set, open (logged), edit, 
     // The standard rule set, with its sample values (not the demo bank's edits) and its market values.
     await raw!`update rules set value = '2000' where tenant_id = 'demo' and id = 'recall_cap_usd'`;
     const [{ n }] = await raw!`select count(*)::int as n from rules where tenant_id = 'north-bank-plc'`;
-    assert.equal(n, RULE_SET.length);
+    assert.equal(n, RULE_SET.filter((r) => !TELCO_RULES.some((t) => t.id === r.id)).length, "the banking set: every rule but the telco pack's");
     assert.equal((await raw!`select value from rules where tenant_id = 'north-bank-plc' and id = 'recall_cap_usd'`)[0].value, RULE_SET.find((r) => r.id === "recall_cap_usd")!.value);
     assert.equal((await raw!`select count(*)::int as n from rule_overrides where tenant_id = 'north-bank-plc'`)[0].n, SEED_OVERRIDES.length);
 

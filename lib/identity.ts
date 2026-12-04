@@ -1,5 +1,5 @@
 import type { Sql } from "./db.ts";
-import { bank } from "./bank/index.ts";
+import { checkCustomer } from "./customer.ts";
 
 // The standard identity check (Guardrails): full name plus two account facts, here the date of
 // birth and, for a business, its registration number, or for a personal account the last 4 digits of
@@ -16,6 +16,7 @@ export interface IdentityAnswers {
 
 /** The user id the answers identify, or null. Never says which answer was wrong. */
 export async function checkIdentity(sql: Sql, answers: IdentityAnswers): Promise<string | null> {
-  // The bank checks the answers (Bank Connector API, POST /identity/verify) and returns the user it identifies.
-  return (await bank(sql).verifyIdentity(answers)).user_id;
+  // The client's own system checks the answers (Bank Connector or Telco Connector, POST /identity/verify) and returns the
+  // customer it identifies. For a telco the third answer is the mobile number or the home internet account number.
+  return checkCustomer(sql, answers);
 }

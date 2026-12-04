@@ -1,3 +1,4 @@
+import { customerById } from "../customer.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
@@ -75,7 +76,7 @@ async function requester(sql: Sql, conversationId: string): Promise<NewTicket["r
   const [c] = await sql<{ verified_user_id: string | null; typing_user_id: string | null }[]>`select verified_user_id, typing_user_id from conversations where tenant_id = ${tenantId()} and id = ${conversationId}`;
   const id = c?.verified_user_id;
   if (!id) return { name: null, email: null, phone: null };
-  const u = await bank(sql).getUser(id);
+  const u = await customerById(sql, id);
   const contact = u ? await bank(sql).getContact(id) : null;
   return { name: u?.full_name ?? null, email: contact?.email ?? null, phone: contact?.phone ?? null };
 }

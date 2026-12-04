@@ -234,10 +234,27 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 - [ ] **Add a client**: choose a use case; Kind appears only for Payments and banking. Add a telco: it shows "Telcos and ISPs".
 - [ ] **Edit** a client and change its use case: saved, and the change is in the access log.
 - [ ] The Overview's table names each client's use case; a client's console → Account shows its organisation and use case.
-- [ ] Open a banking client: **Alexis** says "Payments and banking pack". Open a telco (or any other use case): it says
-      there is no pack yet, and Issues shows "No Alexis pack yet for its use case". Go live is refused for it.
-- [ ] As a customer of that telco (website chat or the Channel API), write a message: no AI answer; it waits for the team
-      in Messages. A banking client's Alexis answers as before.
+- [ ] Open a banking client: **Alexis** says "Payments and banking pack"; a telco says "Telcos and ISPs pack". Open an
+      insurer (or online commerce, or gaming): it says there is no pack yet, and Issues shows "No Alexis pack yet for its
+      use case". Go live is refused for it.
+- [ ] As a customer of that insurer (website chat or the Channel API), write a message: no AI answer; it waits for the
+      team in Messages. A banking client's Alexis answers as before.
+
+## 16e. The telco pack (a telco client's console)
+
+Sign in to a telco client's console (its first admin's invite from the back office).
+- [ ] **Rules** shows only a telco's categories: Airtime and data, Bills and plans, Network, Home internet and devices,
+      SIM and number, plus the shared ones (Limits and approvals, Response targets, Operations, Billing...). No Payouts,
+      Cards or Verification. Every telco value is marked Sample.
+- [ ] **Limits and approvals** has the airtime and data refund cap per currency (2000 KSh for Kenya) and 2 refunds per
+      account in 30 days.
+- [ ] **What Alexis can see** has four switches: lines, purchases, bills, line checks.
+- [ ] **Routing** lists Airtime and data, Bills and plans, Network and outages, SIM and number, Home internet and
+      devices, each with an example, and the teams to pick from.
+- [ ] **API** shows a **Telco Connector** tile (not Bank Connector); opening it explains how the telco connects and the
+      Download the OpenAPI file button gives `telco-connector-v1.yaml`. The API reference at the bottom has a Telco
+      Connector API section.
+- [ ] Talking to Alexis as a telco's subscriber comes with the sample telco in the demo (Part C step 4).
 
 ## 17. Landing page and legal pages
 
@@ -253,6 +270,7 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 
 ## Not yet built (don't test)
 
-- What Alexis can do by country (Part A step 3) and the packs for telcos, insurance, online commerce and gaming (Part C
-  step 3): only payments and banking has a pack; Alexis is off for any other use case.
+- What Alexis can do by country (Part A step 3) and the packs for insurance, online commerce and gaming (Part C step 3):
+  payments and banking and telcos have packs; Alexis is off for any other use case.
+- A sample telco in the demo and the customer app's picker (Part C step 4).
 - Sample data for a signed-up company to explore; the one-click helpdesk connectors; single sign-on; two-factor sign-in.

@@ -1,7 +1,7 @@
 import type { Sql } from "./db.ts";
 import { SESSION_IDLE_MINUTES } from "./config.ts";
 import { tenantId } from "./tenant.ts";
-import { ALL_PACKS, ENGINE_CATEGORY_BY_TRIGGER, ENGINE_CATEGORY_BY_WORDS, GENERAL } from "./packs/index.ts";
+import { ALL_PACKS, ENGINE_CATEGORY_BY_TRIGGER, ENGINE_CATEGORY_BY_WORDS, GENERAL, clientPack, type Pack } from "./packs/index.ts";
 
 // The Cases screen: every customer conversation, not only the ones handed to a person. Category,
 // status and urgency are worked out from what is already recorded (the audit log, the handoffs and
@@ -31,11 +31,13 @@ const CATEGORY_BY_WORDS: [RegExp, string][] = [...ENGINE_CATEGORY_BY_WORDS, ...A
  * The case's category: a complaint or fraud handoff first, then the first area Alexis looked into, then
  * the handoff's reason, then what the customer wrote.
  */
-export function categoryOf(tools: string[], triggers: string[], words?: string | null): string {
+export function categoryOf(tools: string[], triggers: string[], words?: string | null, pack?: Pack | null): string {
   for (const t of triggers) if (CATEGORY_BY_TRIGGER[t]) return CATEGORY_BY_TRIGGER[t];
   for (const t of tools) if (CATEGORY_BY_TOOL[t]) return CATEGORY_BY_TOOL[t];
   for (const t of triggers) if (AREA_BY_TRIGGER[t]) return AREA_BY_TRIGGER[t];
-  if (words) for (const [re, c] of CATEGORY_BY_WORDS) if (re.test(words)) return c;
+  // The customer's own words, read against the client's own use case when it is known (a telco's "card" isn't a bank card).
+  const byWords = pack !== undefined ? [...ENGINE_CATEGORY_BY_WORDS, ...(pack?.categoryByWords ?? [])] : CATEGORY_BY_WORDS;
+  if (words) for (const [re, c] of byWords) if (re.test(words)) return c;
   return GENERAL;
 }
 
@@ -119,6 +121,7 @@ interface ConvRow {
 
 /** Every customer conversation, newest activity first. */
 export async function listCases(sql: Sql, now = new Date()): Promise<CaseRow[]> {
+  const pack = await clientPack(sql);
   const convs = await sql<ConvRow[]>`
     select c.id, c.created_at, c.last_activity, c.messages, c.origin, c.proactive, c.listen, c.pending_action, c.pending_identity_tool_id, c.pending_code, c.taken_over_by, c.channel, c.email_subject, c.language, c.awaiting_team,
       rv.rating as review_rating, rv.note as review_note, rv.reviewed_by,
@@ -145,7 +148,7 @@ export async function listCases(sql: Sql, now = new Date()): Promise<CaseRow[]> 
       customer: c.customer ?? c.listen?.customer.name ?? null,
       business: c.business,
       verified: c.verified,
-      category: c.listen?.analysis?.category ?? categoryOf(c.tools ?? [], hs.map((h) => h.trigger), [c.email_subject, ...transcript.filter((m) => m.who === "Customer").map((m) => m.text)].filter(Boolean).join("\n")),
+      category: c.listen?.analysis?.category ?? categoryOf(c.tools ?? [], hs.map((h) => h.trigger), [c.email_subject, ...transcript.filter((m) => m.who === "Customer").map((m) => m.text)].filter(Boolean).join("\n"), pack),
       // A proactive message nobody has replied to yet is waiting on the customer, never resolved (or billed).
       // A ticket Orkestra listens to is the team's in their helpdesk: never resolved by Alexis (or billed as such).
       status: c.origin === "listen" ? "Listening" : c.origin === "alexis" && transcript.length === 0 ? "Waiting on customer" : statusOf({ handoffs: hs, waiting, lastActivity: c.last_activity, takenOverBy: c.taken_over_by, awaitingTeam: c.awaiting_team }, now),

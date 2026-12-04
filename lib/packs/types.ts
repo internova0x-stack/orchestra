@@ -10,6 +10,8 @@ export interface Pack {
   tools: string[];
   /** Of those, the lookups Alexis may run for a member of the team (staff mode). */
   staffTools: string[];
+  /** The tool that runs the standard identity check for this use case (it shows the secure form). */
+  identityTool: string;
   /** Alexis's instructions: files in prompts/, in order. */
   prompts: string[];
   /** The pack's rules: the rule ids, or every rule that isn't the engine's. */

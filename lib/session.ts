@@ -1,7 +1,7 @@
+import { customerById } from "./customer.ts";
 import type { Sql } from "./db.ts";
 import type { Role } from "./auth.ts";
 import { SESSION_IDLE_MINUTES } from "./config.ts";
-import { bank } from "./bank/index.ts";
 import { tenantId } from "./tenant.ts";
 
 export interface Conversation {
@@ -83,7 +83,7 @@ export async function createConversation(sql: Sql, id: string, typingUserId: str
   const rows = await sql<Conversation[]>`
     insert into conversations (tenant_id, id, typing_user_id, channel, email_subject)
     values (${tenantId()}, ${id}, ${typingUserId}, ${channel}, ${channel === "email" ? subject : null}) returning *`;
-  if (typingUserId) await rememberCustomer(sql, id, await bank(sql).getUser(typingUserId).catch(() => null));
+  if (typingUserId) await rememberCustomer(sql, id, await customerById(sql, typingUserId).catch(() => null));
   return rows[0];
 }
 
@@ -102,8 +102,8 @@ export async function verifiedUser(sql: Sql, conv: Conversation, now: Date): Pro
   if (!conv.verified_user_id || !conv.verified_at) return null;
   const idle = now.getTime() - new Date(conv.last_activity).getTime();
   if (idle > SESSION_IDLE_MINUTES * 60_000) return null;
-  // The customer's profile comes from the bank (Bank Connector API, GET /users/{id}).
-  const b = await bank(sql).getUser(conv.verified_user_id);
+  // The customer's profile comes from the client's own system (Bank Connector GET /users/{id}, or Telco Connector).
+  const b = await customerById(sql, conv.verified_user_id);
   if (!b) return null;
   const user: VerifiedUser = {
     id: b.id, full_name: b.full_name, first_name: b.first_name, role: b.role, business_id: b.holder_id,

@@ -1,9 +1,9 @@
+import { customerById } from "./customer.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Sql } from "./db.ts";
 import { recordUsage, type Usage } from "./usage.ts";
 import { MODEL } from "./config.ts";
 import { transcriptOf } from "./cases.ts";
-import { bank } from "./bank/index.ts";
 import { LANGUAGES } from "./session.ts";
 import type { StaffUser } from "./staff.ts";
 import { tenantId } from "./tenant.ts";
@@ -46,7 +46,7 @@ export async function draftReply(
     select reference, status, trigger, summary, resolution, team from escalations where tenant_id = ${tenantId()} and conversation_id = ${conversationId} order by created_at`;
   const decisions = (await sql<{ result: { message?: string } | null }[]>`
     select result from audit_log where tenant_id = ${tenantId()} and conversation_id = ${conversationId} and approver is not null order by id`).map((r) => r.result?.message).filter(Boolean);
-  const user = c.verified_user_id ? await bank(sql).getUser(c.verified_user_id) : null;
+  const user = c.verified_user_id ? await customerById(sql, c.verified_user_id) : null;
   const held = cases.some((k) => k.trigger === "review_hold" || JSON.stringify(k.summary).toLowerCase().includes("review hold"));
   const language = c.language && c.language !== "en" ? LANGUAGES[c.language] ?? null : null;
 

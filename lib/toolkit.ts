@@ -25,7 +25,8 @@ export type StreamEvent =
   | { type: "tool_start"; id: string; name: string }
   | { type: "tool_end"; id: string; name: string; ok: boolean }
   | { type: "card"; cards: PayoutCard[] }
-  | { type: "identity_form" }
+  /** label: the form's third question, when the use case asks for something other than the bank's (lib/packs/). */
+  | { type: "identity_form"; label?: string }
   | { type: "handoff"; reference: string; urgency: string; respond: string }
   | { type: "proof"; proof: ProofDoc }
   | { type: "masked"; text: string }
@@ -150,12 +151,12 @@ export async function refuse(ctx: ToolCtx, tool: string, input: unknown, reason:
 }
 
 /** Check 2: identity level. Tiers 1-3 need a verified session; some tools need the stronger check too. */
-export function needsIdentity(tier: Tier, ctx: ToolCtx, level: "standard" | "stronger" | "payer" = "standard"): string | null {
+export function needsIdentity(tier: Tier, ctx: ToolCtx, level: "standard" | "stronger" | "payer" = "standard", identityTool = "verify_identity"): string | null {
   if (tier === 0) return null;
   // A payer (not an account holder) passes by matching one checkout payment (check_payment_evidence); a verified
   // account holder doesn't need to.
   if (level === "payer") return ctx.conv.payer_payment_id || ctx.user ? null : "The payer hasn't been matched to a payment yet. Run check_payment_evidence first.";
-  if (!ctx.user) return "Identity has not been verified in this conversation. Run verify_identity first.";
+  if (!ctx.user) return `Identity has not been verified in this conversation. Run ${identityTool} first.`;
   if (level === "stronger" && !ctx.user.stronger) {
     return "This needs the stronger identity check. Call send_one_time_code: a code goes to the contact details on file and the customer types it into the form. Never send it anywhere else.";
   }

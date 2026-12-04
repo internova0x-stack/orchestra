@@ -2,6 +2,7 @@ import type { Sql } from "../db.ts";
 import { acrossClients, tenantId } from "../tenant.ts";
 import type { DataKind, Pack } from "./types.ts";
 import { BANKING_PACK } from "./banking.ts";
+import { TELCO_PACK } from "./telco.ts";
 export type { DataKind, Pack } from "./types.ts";
 
 // The engine and the packs (Dec 4, docs/EXPANSION.md Part C step 2). The engine is what every use case shares: the chat and
@@ -19,6 +20,7 @@ export const ENGINE_STAFF_TOOLS = ["search_knowledge_base", "find_case", "summar
 /** The engine's rules: every client has these, whatever its use case. */
 export const ENGINE_RULE_CATEGORIES = ["Operations", "Billing", "Data protection", "Response targets", "Listen mode"];
 export const ENGINE_RULE_IDS = [
+  "identity_attempts",
   "route_complaint", "route_fraud_and_scams", "route_general_question", "route_auto_assign", "route_overdue_raise",
   "notify_case_urgent", "notify_case_high", "notify_case_normal", "notify_case_overdue",
   "time_complaint", "time_fraud_and_scams", "time_general_question", "time_handoff_summary", "time_staff_cost",
@@ -43,7 +45,7 @@ export const ENGINE_CATEGORY_EXAMPLES: Record<string, string> = {
 };
 
 /** Every pack built so far, by use case. */
-export const PACKS: Record<string, Pack> = { [BANKING_PACK.useCase]: BANKING_PACK };
+export const PACKS: Record<string, Pack> = { [BANKING_PACK.useCase]: BANKING_PACK, [TELCO_PACK.useCase]: TELCO_PACK };
 
 export const packFor = (useCase: string | null | undefined): Pack | null => PACKS[useCase ?? ""] ?? null;
 

@@ -572,11 +572,13 @@ export default function RulesPage() {
   const marketName = markets.find((m) => m.id === market)?.name ?? "";
   const list = (rules ?? []).filter((r) => r.category === category);
   const used = [...new Set((rules ?? []).map((r) => r.category))];
-  const CATEGORIES = [...ORDER, ...used.filter((c) => !ORDER.includes(c) && c !== "Platform"), "Platform"];
+  // The usual order first, then the rest; a category the client has no rules in (a telco has no Payouts) isn't offered.
+  const loaded = !!rules && rules.length > 0;
+  const CATEGORIES = [...ORDER.filter((c) => !loaded || used.includes(c)), ...used.filter((c) => !ORDER.includes(c) && c !== "Platform"), "Platform"];
   // A category with nothing for the chosen market (e.g. USSD in the United States) isn't offered; leave it if it was open.
   useEffect(() => {
-    if (rules && rules.length && category && !ORDER.includes(category) && category !== "Platform" && !rules.some((r) => r.category === category)) setCategory(ORDER[0]);
-  }, [rules, category]);
+    if (loaded && category && category !== "Platform" && !rules!.some((r) => r.category === category)) setCategory(CATEGORIES[0]);
+  }, [rules, category]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="rules-page">
