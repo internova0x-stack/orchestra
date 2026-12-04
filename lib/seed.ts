@@ -4,6 +4,7 @@ import { SCHEMA, TABLES_TO_WIPE } from "./schema.ts";
 import { BILLING_INCLUDED_NAME, RETIRED_RULES, RULE_MARKETS, RULE_SET, SEED_OVERRIDES } from "./ruleSet.ts";
 import { fromLocal, lastWeekday, local, subtractBusinessDays } from "./time.ts";
 import { acrossClients } from "./tenant.ts";
+import { MARKETS } from "./rules.ts";
 import { copyMode, type CopySettings } from "./copy.ts";
 
 // The simulated bank. Every date is an offset from `now`, so "inside its window" and "late" stay
@@ -29,6 +30,9 @@ export const BUSINESSES: Business[] = [
   { id: "maple", reg: "BN 784512093", name: "Maple Lane Outfitters Inc", country: "Canada", status: "approved" },
   { id: "nordlicht", reg: "HRB 214876", name: "Nordlicht Home GmbH", country: "Germany", status: "approved" },
   { id: "dunepalm", reg: "DED 1094512", name: "Dune and Palm Trading LLC", country: "United Arab Emirates", status: "approved" },
+  // Kenya and South Africa (Dec 4, docs/EXPANSION.md Part A step 1): a merchant taking payments in each.
+  { id: "acacia", reg: "PVT-7JUZ4QX", name: "Acacia Ridge Supplies Ltd", country: "Kenya", status: "approved" },
+  { id: "protea", reg: "2019/412873/07", name: "Protea Bay Traders (Pty) Ltd", country: "South Africa", status: "approved" },
 ];
 
 export const USERS: User[] = [
@@ -380,7 +384,17 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
               await tx`insert into rule_overrides (tenant_id, rule_id, market, value, updated_by) values (${a.tenant_id}, ${o.rule}, ${o.market}, ${o.value}, 'Seed') on conflict do nothing`;
             }
           }
+          // A market added in a new version (Kenya and South Africa, Dec 4) gets its sample values for the rules that were
+          // already there, once: afterwards a removed value stays removed. A database from before the list began had the six.
+          const [had] = await tx<{ value: string }[]>`select value from app_meta where key = 'markets_seeded'`;
+          const seeded = new Set((had?.value ?? "US,UK,CA,EU,AE,NG").split(","));
+          for (const o of SEED_OVERRIDES.filter((x) => !seeded.has(x.market))) {
+            await tx`insert into rule_overrides (tenant_id, rule_id, market, value, updated_by)
+              select r.tenant_id, r.id, ${o.market}, ${o.value}, 'Seed' from rules r where r.id = ${o.rule} on conflict do nothing`;
+          }
         }
+        await tx`insert into app_meta (key, value) values ('markets_seeded', ${MARKETS.map((m) => m.id).join(",")})
+          on conflict (key) do update set value = excluded.value`;
         await tx`insert into app_meta (key, value) values ('schema_version', ${SCHEMA_VERSION})
           on conflict (key) do update set value = excluded.value`;
       });
@@ -649,6 +663,10 @@ async function seedCheckouts(tx: any, now: Date) {
     { ...base, ...pwt(6), id: "CK-90204", reference: "BTR-3CA55T", merchant_holder_id: "maple", channel: "pay_with_transfer", currency: "CAD", amount_expected: 75.5, amount_received: 70.5, received_at: plus(at(6), 3), status: "received_short", payer_email: "liam.tremblay@mail.example", payer_account_last4: "5521", payer_bank: "Northern Shield Bank", network: "Interac e-Transfer", network_reference: "CA-ETR-7Q4K-22X9" },
     // UAE: an over-payment of AED 100 by an instant transfer (Aani).
     { ...base, ...pwt(4), id: "CK-90205", reference: "BTR-9DP14U", merchant_holder_id: "dunepalm", channel: "pay_with_transfer", currency: "AED", amount_expected: 1200, amount_received: 1300, received_at: plus(at(4), 1), status: "received_over", payer_email: "omar.haddad@mail.example", payer_account_last4: "4086", payer_bank: "Gulf Crescent Bank", network: "Aani", network_reference: "AANI-202611-77310452", notify_status: "delivered", notify_attempts: 1, notify_last_at: plus(at(4), 2) },
+    // Kenya (Dec 4): paid by M-Pesa and received, but the merchant's system never got the "paid" notification: re-send it.
+    { ...base, ...pwt(2), id: "CK-90206", reference: "MPS-6RT29K", merchant_holder_id: "acacia", channel: "pay_with_transfer", currency: "KES", amount_expected: 8500, amount_received: 8500, received_at: plus(at(2), 2), status: "successful", payer_email: "wanjiru.kamau@mail.example", payer_account_last4: "7731", payer_bank: "M-Pesa", network: "M-Pesa", network_reference: "SKL4XQ2B7P", notify_status: "failed", notify_attempts: 3, notify_last_at: plus(at(2), 20) },
+    // South Africa (Dec 4): an ordinary EFT from another bank, still on its way (1 to 2 business days).
+    { ...base, ...pwt(5), id: "CK-90207", reference: "BTR-2ZA81P", merchant_holder_id: "protea", channel: "pay_with_transfer", currency: "ZAR", amount_expected: 1450, status: "awaiting", payer_email: "thabo.nkosi@mail.example" },
   );
   for (const r of rows) await tx`insert into checkout_payments ${tx(r)}`;
   await tx`insert into checkout_refunds (id, payment_id, amount, status, arn, started_at, completed_at, started_by) values
@@ -662,7 +680,9 @@ async function seedCheckouts(tx: any, now: Date) {
     ('FP-KF7Q2M9X41', 'Faster Payments', 'pending', null, ${at(1)}, 'Held for checks at the sending bank', 'CK-90201'),
     ('E2E-NLH-20261126-4471', 'SEPA Instant', 'successful', '8830', ${plus(at(9), 1)}, 'Credited to an account ending 8830, not this checkout''s', 'CK-90203'),
     ('CA-ETR-7Q4K-22X9', 'Interac e-Transfer', 'successful', '5104', ${plus(at(6), 3)}, null, 'CK-90204'),
-    ('AANI-202611-77310452', 'Aani', 'successful', '6120', ${plus(at(4), 1)}, null, 'CK-90205')`;
+    ('AANI-202611-77310452', 'Aani', 'successful', '6120', ${plus(at(4), 1)}, null, 'CK-90205'),
+    ('SKL4XQ2B7P', 'M-Pesa', 'successful', '3308', ${plus(at(2), 2)}, null, 'CK-90206'),
+    ('EFT-ZA-20261204-55190', 'EFT', 'pending', null, ${at(5)}, 'Sent by the payer''s bank; an EFT between different banks takes 1 to 2 business days', 'CK-90207')`;
 }
 
 

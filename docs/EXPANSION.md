@@ -55,8 +55,9 @@ What exists: the back office's Clients section adds a client (name, kind, market
 onboarding checklist worked out from the client's records, and a one-use invite for its first admin
 (`lib/backoffice/clients.ts`, `lib/backoffice/onboarding.ts`). There is no public sign-up and no check of the company.
 
-1. **Self-serve sign-up.** A "Get started" page (from the landing page, on console.orkestra.africa): company name, country,
-   use case, the person's name and work email, and a password. The email is confirmed with a one-use link. The new client
+1. **Self-serve sign-up.** A "Get started" page (from the landing page, on console.orkestra.africa): company name, its
+   market (Tomi, Dec 4: "Clients should select their market when signing up"; chosen from the markets set up, which sets
+   the client's markets and home country), use case, the person's name and work email, and a password. The email is confirmed with a one-use link. The new client
    starts with status `onboarding`: its team can sign in, explore the console with sample data and set up rules and
    channels, but Alexis cannot reply to real customers and no API key can go live until the company is approved. Limits
    against abuse: sign-ups per address and per hour, free email domains refused for the work email (a rule, so the list can

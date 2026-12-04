@@ -27,7 +27,7 @@ info:
     replace) and
     card transactions, card, POS, ATM and web payments with their stage-by-stage timeline, loans, merchant payouts
     and holds, bill and airtime payments (refund), USSD and agent sessions, and unlocking online access; and, for a payment
-    company, checkout payments (Pay with Transfer, virtual accounts, cards), their status on the payment network (Faster Payments, SEPA, ACH, Interac, NIBSS and others), merchant notifications
+    company, checkout payments (Pay with Transfer, virtual accounts, cards), their status on the payment network (Faster Payments, SEPA, ACH, Interac, NIBSS, M-Pesa, PesaLink, PayShap and others), merchant notifications
     and refunds. Checkout payments are found by the payment itself, not by a holder: the payer usually holds no account.
 
     Orkestra keeps its own records of the cases it opens (disputes, reversal requests, deferral requests, fee
@@ -763,7 +763,7 @@ paths:
     get:
       tags: [Checkout payments]
       summary: A bank transfer's status on its payment network, by the reference on the payer's receipt
-      description: "The bank or payment company checks the transfer on its own payment network (for example Faster Payments, SEPA, ACH, Fedwire, RTP, FedNow, Interac, Aani, NIBSS or SWIFT) through its own connection or partner bank, and returns the result. Orkestra never connects to a payment network. The reference is whatever that network uses: a UETR, an end-to-end ID, an ACH trace number, an Interac reference number, a NIBSS session ID. Unknown references answer `status: not_found`."
+      description: "The bank or payment company checks the transfer on its own payment network (for example Faster Payments, SEPA, ACH, Fedwire, RTP, FedNow, Interac, Aani, NIBSS, M-Pesa, PesaLink, PayShap or SWIFT) through its own connection or partner bank, and returns the result. Orkestra never connects to a payment network. The reference is whatever that network uses: a UETR, an end-to-end ID, an ACH trace number, an Interac reference number, a NIBSS session ID. Unknown references answer `status: not_found`."
       operationId: getTransferStatus
       parameters:
         - { name: reference, in: path, required: true, schema: { type: string }, example: "E2E-NLH-20261126-4471" }
@@ -941,8 +941,8 @@ components:
             card_last4: { type: [string, "null"] }
             account_last4: { type: [string, "null"], description: "The sending account's last 4 digits" }
             bank: { type: [string, "null"] }
-        network: { type: [string, "null"], description: "The payment network the transfer came through (Faster Payments, SEPA Instant, ACH, Interac, NIBSS…)" }
-        network_reference: { type: [string, "null"], description: "That network's reference for the transfer (UETR, end-to-end ID, trace number, Interac reference, NIBSS session ID…)" }
+        network: { type: [string, "null"], description: "The payment network the transfer came through (Faster Payments, SEPA Instant, ACH, Interac, NIBSS, M-Pesa, PesaLink, PayShap…)" }
+        network_reference: { type: [string, "null"], description: "That network's reference for the transfer (UETR, end-to-end ID, trace number, Interac reference, NIBSS session ID, M-Pesa confirmation code…)" }
         merchant_country: { type: [string, "null"], description: "The merchant's country: which market's rules apply" }
         virtual_account_last4: { type: [string, "null"] }
         merchant_notification:

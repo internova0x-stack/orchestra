@@ -565,7 +565,7 @@ test("first run: two visitors at once on an empty database seed it exactly once"
     await other.end();
   }
   assert.equal((await sql!`select count(*)::int as n from rules where id = 'late_swift'`)[0].n, 1);
-  assert.equal((await sql!`select count(*)::int as n from businesses where kind = 'business'`)[0].n, 11); // 8 + the Canada, EU and UAE merchants (Nov 27)
+  assert.equal((await sql!`select count(*)::int as n from businesses where kind = 'business'`)[0].n, 13); // 8 + the Canada, EU and UAE merchants (Nov 27) + Kenya and South Africa (Dec 4)
   assert.equal((await sql!`select count(*)::int as n from businesses where kind = 'personal'`)[0].n, 5);
 
   // A later server process with the same schema runs no DDL: it holds no table locks, so a transaction
@@ -584,6 +584,26 @@ test("first run: two visitors at once on an empty database seed it exactly once"
   } finally {
     await holder.end();
   }
+
+  // An upgrade that adds markets (Kenya and South Africa, Dec 4): a database from before them gets their sample values for
+  // rules it already had, once; a value removed afterwards stays removed.
+  const { acrossClients: across } = await import("../lib/tenant.ts");
+  await across(async () => {
+    await sql!`delete from rule_overrides where market in ('KE', 'ZA')`;
+    await sql!`delete from app_meta where key = 'markets_seeded'`;
+    await sql!`update app_meta set value = 'older' where key = 'schema_version'`;
+  });
+  (globalThis as { __orchestraReady?: unknown }).__orchestraReady = undefined;
+  await ensureSeeded(sql!);
+  const kz = await across(async () => sql!`select rule_id, market from rule_overrides where market in ('KE', 'ZA') and tenant_id = 'demo' order by rule_id, market`);
+  assert.deepEqual(kz.map((r) => `${r.rule_id}:${r.market}`), ["kyc_approach:KE", "kyc_approach:ZA", "transfer_pending:KE", "transfer_pending:ZA"]);
+  await across(async () => {
+    await sql!`delete from rule_overrides where market = 'KE' and rule_id = 'kyc_approach'`;
+    await sql!`update app_meta set value = 'older' where key = 'schema_version'`;
+  });
+  (globalThis as { __orchestraReady?: unknown }).__orchestraReady = undefined;
+  await ensureSeeded(sql!);
+  assert.equal((await across(async () => sql!`select count(*)::int as n from rule_overrides where market = 'KE' and rule_id = 'kyc_approach'`))[0].n, 0);
   await seed(sql!, MONDAY);
 });
 
@@ -2376,7 +2396,9 @@ test("checkout payments: a review hold says only 'review hold'; a transfer's sta
 
 
 test("markets: US, UK, Canada, the EU and the UAE; a country maps to its market", () => {
-  assert.deepEqual(MARKETS.map((m) => m.id), ["US", "UK", "CA", "EU", "AE", "NG"]);
+  assert.deepEqual(MARKETS.map((m) => m.id), ["US", "UK", "CA", "EU", "AE", "NG", "KE", "ZA"]);
+  assert.equal(marketOf("Kenya"), "KE");
+  assert.equal(marketOf("south africa"), "ZA");
   assert.equal(marketOf("Germany"), "EU");
   assert.equal(marketOf("dubai"), "AE");
   assert.equal(marketOf("Canada"), "CA");
@@ -2419,6 +2441,23 @@ test("markets: payers in every market, each on its own payment network, with tha
   // A payer's market is the merchant's country on the payment.
   const m = await conversationMarket(sql!, { ...ae.conv, payer_payment_id: "CK-90205" }, null);
   assert.deepEqual([m.market, m.source], ["AE", "payment"]);
+  // Kenya (Dec 4): paid by M-Pesa; the merchant wasn't told, so the notification is sent again.
+  const ke = await session(null, MONDAY);
+  assert.equal((await call(ke, "check_payment_evidence", { amount: 8500, on: await dayOf("CK-90206"), currency: "KES", email: "wanjiru.kamau@mail.example" })).ok, true);
+  const mpesa = await call(ke, "check_transfer_status", { reference: "SKL4XQ2B7P" });
+  assert.equal((mpesa.data as { network: string }).network, "M-Pesa");
+  assert.equal((await call(ke, "resend_merchant_notification", {})).ok, true);
+  assert.deepEqual((await conversationMarket(sql!, ke.conv, null)).market, "KE");
+  // South Africa (Dec 4): an EFT still on its way; South Africa's own wording for a pending transfer.
+  const za = await session(null, MONDAY);
+  assert.equal((await call(za, "check_payment_evidence", { amount: 1450, on: await dayOf("CK-90207"), currency: "ZAR", email: "thabo.nkosi@mail.example" })).ok, true);
+  const eft = await call(za, "check_transfer_status", { reference: "EFT-ZA-20261204-55190" });
+  assert.equal((eft.data as { network: string }).network, "EFT");
+  assert.equal((await conversationMarket(sql!, za.conv, null)).market, "ZA");
+  const { Rules } = await import("../lib/rules.ts");
+  assert.match((await Rules.load(sql!, "ZA")).get("transfer_pending")!.value, /PayShap/);
+  assert.match((await Rules.load(sql!, "KE")).get("transfer_pending")!.value, /M-Pesa/);
+  assert.equal((await Rules.load(sql!, "KE")).num("checkout_refund_cap_kes", 0), 25000);
 });
 
 test("markets: before the identity check the app's or the customer's country steers general answers; the records win after", { skip }, async () => {

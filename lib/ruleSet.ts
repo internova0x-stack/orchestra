@@ -63,6 +63,10 @@ export const RULE_SET: RuleSeed[] = [
   a("settle_sepa", "Payouts", "Normal settlement: Eurozone, EUR, SEPA", "Same day", "sourced", DOCS.payout),
   a("settle_eft", "Payouts", "Normal settlement: Canada, CAD, EFT", "Same or next day", "sourced", DOCS.payout),
   a("settle_aed", "Payouts", "Normal settlement: UAE, AED, Local transfer", "Same or next day", "sourced", DOCS.payout),
+  // Kenya and South Africa (Dec 4): sample values until a client gives its own.
+  a("settle_pesalink", "Payouts", "Normal settlement: Kenya, KES, PesaLink", "Instant", "sample"),
+  a("settle_payshap", "Payouts", "Normal settlement: South Africa, ZAR, PayShap", "Instant", "sample"),
+  a("settle_eft_za", "Payouts", "Normal settlement: South Africa, ZAR, EFT", "1 to 2 business days", "sample"),
   a("settle_mobile_money", "Payouts", "Normal settlement: Kenya, Ghana, Tanzania, Mobile money", "Instant", "sourced", DOCS.payout),
   a("settle_swift", "Payouts", "Normal settlement: anywhere, SWIFT", "1 to 3 business days", "sourced", DOCS.payout),
   a("settle_stablecoin", "Payouts", "Normal settlement: stablecoin transfer", "Near-instant", "sourced", DOCS.payout),
@@ -259,6 +263,8 @@ export const RULE_SET: RuleSeed[] = [
   l("checkout_refund_cap_eur", "Checkout payments", "Refund to a payer without approval (EUR)", "180", "€"),
   l("checkout_refund_cap_cad", "Checkout payments", "Refund to a payer without approval (CAD)", "250", "C$"),
   l("checkout_refund_cap_aed", "Checkout payments", "Refund to a payer without approval (AED)", "750", "AED"),
+  l("checkout_refund_cap_kes", "Checkout payments", "Refund to a payer without approval (KES)", "25000", "KES"),
+  l("checkout_refund_cap_zar", "Checkout payments", "Refund to a payer without approval (ZAR)", "3500", "ZAR"),
   l("action_resend_merchant_notification", "Checkout payments", "Re-sending merchant notifications switched on", "on"),
   l("notification_resends_max", "Checkout payments", "Merchant notification re-sends per payment", "2"),
 
@@ -385,6 +391,11 @@ export const SEED_OVERRIDES: { rule: string; market: Market; value: string }[] =
   { rule: "kyc_approach", market: "CA", value: "There are no numbered tiers. Identity is checked when the account opens, with extra checks for some customers or larger amounts. Higher limits are available on request after a review" },
   { rule: "kyc_approach", market: "EU", value: "There are no numbered tiers. Identity is checked when the account opens, with enhanced checks where the risk is higher. Higher limits are available on request after a review" },
   { rule: "kyc_approach", market: "AE", value: "There are no numbered tiers. Identity is checked with the customer's Emirates ID or passport when the account opens, with extra checks for some customers or larger amounts. Higher limits are available on request after a review" },
+  // Kenya and South Africa (Dec 4): sample values, to be confirmed with a local compliance contact (docs/EXPANSION.md).
+  { rule: "kyc_approach", market: "KE", value: "There are no numbered tiers. Identity is checked with the customer's national ID or passport and KRA PIN when the account opens, with extra checks for some customers or larger amounts. Higher limits are available on request after a review" },
+  { rule: "kyc_approach", market: "ZA", value: "There are no numbered tiers. Identity and address are checked (FICA) with the customer's South African ID or passport when the account opens, with extra checks for some customers or larger amounts. Higher limits are available on request after a review" },
+  { rule: "transfer_pending", market: "KE", value: "M-Pesa and PesaLink payments arrive within seconds; one held for checks at the sender's bank or mobile money provider usually completes or is returned the same day. The payer can ask them with the M-Pesa confirmation code or the PesaLink reference" },
+  { rule: "transfer_pending", market: "ZA", value: "PayShap payments arrive within seconds; ordinary EFT payments between different banks take 1 to 2 business days. The payer can ask their bank with the payment reference" },
   { rule: "transfer_pending", market: "UK", value: "Most Faster Payments arrive within minutes; one held for checks at the sender's bank usually completes or is returned within a day. The payer can ask their bank with the payment reference" },
   { rule: "transfer_pending", market: "EU", value: "SEPA Instant transfers arrive within seconds and standard SEPA transfers by the next business day; the payer can ask their bank with the end-to-end ID" },
   { rule: "transfer_pending", market: "US", value: "ACH transfers usually settle in 1 to 2 business days; RTP and FedNow payments arrive within seconds. The payer can ask their bank with the trace number or payment reference" },
@@ -413,7 +424,7 @@ export const RULE_MARKETS: Record<string, Market[]> = {
     "settle_nip", "replacement_fee_ngn", "card_limit_max_ngn", "recall_cap_ngn", "recall_cap_personal_ngn", "dispute_cap_ngn",
     "reversal_cap_ngn", "checkout_refund_cap_ngn",
   ].map((id) => [id, NG])),
-  limits_standard: ["US", "UK", "CA", "EU", "AE"],
+  limits_standard: ["US", "UK", "CA", "EU", "AE", "KE", "ZA"],
 };
 
 /** Rules that were replaced (Nov 27: nip_pending became transfer_pending): removed from a database that has them. */

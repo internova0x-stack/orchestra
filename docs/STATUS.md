@@ -914,3 +914,18 @@ steps screen).
   `ORCHESTRA_NOTIFY_FROM` and `POSTMARK_SERVER_TOKEN` in Vercel; until then practice mode records the request and sends
   nothing (an admin's temporary password on the Team page still works). `tests/passwordReset.test.ts`; 178 tests pass.
 - Still to check: a real email arriving, once Postmark is set up.
+
+## Expansion, Part A step 1: Kenya and South Africa as markets (Dec 4, Tomi: "start the build"; docs/EXPANSION.md)
+- `KE` and `ZA` in `MARKETS`: the Rules screen's market picker, the back office's client markets, the country Alexis
+  accepts (`set_customer_country`) and policy uploads list them.
+- Their own sample values (marked as samples, to be confirmed with a local compliance contact): how identity is checked
+  (`kyc_approach`) and how long a pending transfer takes (`transfer_pending`: M-Pesa and PesaLink; PayShap and EFT); new
+  rules `settle_pesalink`, `settle_payshap`, `settle_eft_za`, `checkout_refund_cap_kes` (KES 25,000),
+  `checkout_refund_cap_zar` (ZAR 3,500); both markets use the standard limits, not Nigeria's tiers.
+- The simulated bank: a merchant in each (Acacia Ridge Supplies, Kenya; Protea Bay Traders, South Africa) and a payer's
+  payment: CK-90206 paid by M-Pesa, merchant not told (re-send the notification); CK-90207 an EFT still on its way.
+  The Bank Connector contract and OpenAPI file name M-Pesa, PesaLink and PayShap among the networks.
+- An existing database gets the two markets' values once on upgrade; the sample merchants and payments arrive with
+  Reset demo. Checked in `tests/tools.test.ts` (markets, payers in every market, the upgrade).
+- Not in this step: identity numbers (the identity check doesn't ask for any ID number in any market), a client's
+  home country, currency and price (step 2), what Alexis can do by country (step 3, with the use-case packs).

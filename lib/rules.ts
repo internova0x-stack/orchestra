@@ -17,8 +17,9 @@ export interface Rule {
  * messages, so a Rules screen edit applies to Alexis's next message.
  */
 /** The markets a rule can have its own value in. */
-// The main markets (Tomi, Nov 27: "the us, uk, canada, eu, dubai"), plus Nigeria, where the first payment company is.
-export type Market = "US" | "UK" | "CA" | "EU" | "AE" | "NG";
+// The main markets (Tomi, Nov 27: "the us, uk, canada, eu, dubai"), plus Nigeria, where the first payment company is, and
+// Kenya and South Africa (Tomi, Dec 4: "Add Kenya and South Africa"; docs/EXPANSION.md, Part A step 1).
+export type Market = "US" | "UK" | "CA" | "EU" | "AE" | "NG" | "KE" | "ZA";
 export const MARKETS: { id: Market; name: string; country: string; countries?: string[] }[] = [
   { id: "US", name: "United States", country: "United States" },
   { id: "UK", name: "United Kingdom", country: "United Kingdom" },
@@ -31,6 +32,8 @@ export const MARKETS: { id: Market; name: string; country: string; countries?: s
   },
   { id: "AE", name: "United Arab Emirates", country: "United Arab Emirates", countries: ["UAE", "Dubai", "Abu Dhabi"] },
   { id: "NG", name: "Nigeria", country: "Nigeria" },
+  { id: "KE", name: "Kenya", country: "Kenya" },
+  { id: "ZA", name: "South Africa", country: "South Africa", countries: ["RSA"] },
 ];
 /** The market a country belongs to (a market's own name works too, e.g. "European Union" or "Dubai"). */
 export const marketOf = (country: string | null | undefined): Market | null => {
