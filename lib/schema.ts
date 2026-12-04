@@ -1039,6 +1039,13 @@ create table if not exists company_documents (
   removed_at timestamptz
 );
 create index if not exists company_documents_tenant on company_documents (tenant_id, uploaded_at);
+-- The review (Dec 4, docs/EXPANSION.md Part B step 3): Orkestra's last decision and its note (the client sees it), and
+-- documents an Owner or Admin saw elsewhere (doc type → who, when, where), which count as given.
+alter table company_checks add column if not exists decision text check (decision in ('approved','rejected','more'));
+alter table company_checks add column if not exists decision_note text;
+alter table company_checks add column if not exists decided_by text;
+alter table company_checks add column if not exists decided_at timestamptz;
+alter table company_checks add column if not exists seen jsonb not null default '{}';
 -- Console password reset (Dec 4, Tomi: "Clients should have a traditional password recovery flow"): a one-use link
 -- emailed to the account's own address, valid for an hour; only its hash is kept.
 create table if not exists password_resets (

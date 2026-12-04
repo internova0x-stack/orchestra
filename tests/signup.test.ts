@@ -69,10 +69,17 @@ test("sign-up: checked, limited, confirmed by email into a client in onboarding 
     assert.match((await ob.goLive(sql!, owner, client)).error!, /company checks must be approved/);
     const c = (await cl.listClients(sql!)).find((x) => x.id === client)!;
     assert.equal(c.checks, "pending");
-    // Approved in the back office: the key works.
-    assert.deepEqual(await cl.approveChecks(sql!, owner, client), { ok: true });
+    // Approved in the back office (only once nothing is missing): the key works.
+    const rv = await import("../lib/backoffice/companyReview.ts");
+    const cc = await import("../lib/companyChecks.ts");
+    assert.match((await rv.decideChecks(sql!, owner, client, "approved", "")).error!, /Still missing/);
+    await withTenant(client, async () => {
+      await cc.saveDetails(sql!, "Tomi Owner (Orkestra)", { registeredName: "Savanna Pay Limited", registrationNumber: "PVT-1", registeredAddress: "Nairobi", regulator: "CBK", licenceNumber: "L1", people: [{ name: "Wanjiru Kamau", role: "director" }] });
+      for (const d of (await cc.companyChecks(sql!)).required) assert.ok((await cc.markSeen(sql!, "Tomi Owner", d.id, "Seen on the registry's website")).ok);
+    });
+    assert.equal((await rv.decideChecks(sql!, owner, client, "approved", "")).ok, true);
     assert.ok(await checkApiKey(sql!, `Bearer ${key.key}`));
-    assert.equal((await cl.approveChecks(sql!, owner, client)).ok, false, "only once");
+    assert.equal((await rv.decideChecks(sql!, owner, client, "approved", "")).ok, false, "only once");
 
     // Someone signing up again with an email that has an account: the same answer, a reminder to sign in, no account.
     assert.deepEqual(await su.requestSignup(sql!, form({ company: "Other Co" }), "v2", fetcher), { ok: true, practice: false });
@@ -113,7 +120,7 @@ test("sign-up: checked, limited, confirmed by email into a client in onboarding 
     if (client) {
       await raw!`delete from staff_sessions where tenant_id = ${client}`;
       await raw!`delete from staff_users where tenant_id = ${client}`;
-      for (const tb of ["audit_log", "api_keys", "rule_changes", "rule_overrides", "rules"]) await raw!`delete from ${raw!(tb)} where tenant_id = ${client}`;
+      for (const tb of ["audit_log", "api_keys", "company_checks", "rule_changes", "rule_overrides", "rules"]) await raw!`delete from ${raw!(tb)} where tenant_id = ${client}`;
       await raw!`delete from ops_access_log where tenant_id in (${client}, 'protea-pay')`;
       await raw!`delete from tenants where id = ${client}`;
     }
