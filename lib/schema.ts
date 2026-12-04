@@ -1140,6 +1140,42 @@ end $$;
 alter table tenants add column if not exists country text;
 -- Where a dedicated client's copy keeps its data (Dec 4, lib/dataRegion.ts); shared clients use the platform's region.
 alter table tenants add column if not exists data_region text;
+-- Self-serve sign-up (Dec 4, lib/signup.ts): what the company does, and its company checks (null: not needed, as for clients
+-- the Orkestra team adds; 'pending' until the team approves a signed-up company; 'approved'). A company outside banking
+-- has kind 'other' (its use case says what it does).
+alter table tenants add column if not exists use_case text;
+alter table tenants add column if not exists checks text check (checks in ('pending','approved','rejected'));
+alter table tenants add column if not exists checks_by text;
+alter table tenants add column if not exists checks_at timestamptz;
+alter table tenants drop constraint if exists tenants_kind_check;
+alter table tenants add constraint tenants_kind_check check (kind in ('bank','fintech','payment_company','other'));
+create table if not exists signups (
+  id bigserial primary key,
+  token_hash text not null unique,
+  company text not null,
+  market text not null,
+  use_case text not null,
+  name text not null,
+  email text not null,
+  password_hash text,
+  visitor text not null,
+  practice boolean not null default false,
+  existing boolean not null default false,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  confirmed_at timestamptz,
+  cancelled_at timestamptz,
+  -- The client it became (not named tenant_id: a sign-up belongs to no client, so the database wall leaves it alone).
+  client_id text references tenants(id) on delete set null
+);
+create index if not exists signups_recent on signups (created_at);
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
+    revoke all on signups from orchestra_tenant;
+    revoke all on sequence signups_id_seq from orchestra_tenant;
+  end if;
+exception when others then raise notice 'signups not closed to orchestra_tenant: %', sqlerrm;
+end $$;
 create table if not exists price_list (
   currency text not null,
   plan text not null,

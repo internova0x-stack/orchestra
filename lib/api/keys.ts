@@ -26,7 +26,8 @@ async function checkApiKeyAcross(sql: Sql, header: string | null): Promise<{ id:
   const key = header?.replace(/^Bearer\s+/i, "").trim() ?? "";
   const m = key.match(/^(?:ak|orc)_([A-Za-z0-9]{8})_[A-Za-z0-9_-]{20,}$/);
   if (!m) return null;
-  const [row] = await sql<{ id: string; name: string; hash: string; tenant_id: string }[]>`select id, name, hash, tenant_id from api_keys where id = ${m[1]} and revoked_at is null`; // across clients: the key finds its client
+  const [row] = await sql<{ id: string; name: string; hash: string; tenant_id: string }[]>`select id, name, hash, tenant_id from api_keys where id = ${m[1]} and revoked_at is null
+    and not exists (select 1 from tenants t where t.id = api_keys.tenant_id and t.checks in ('pending', 'rejected'))`; // across clients: the key finds its client; a company not yet approved (lib/signup.ts) has no working key
   if (!row) return null;
   const a = Buffer.from(hash(key), "hex"), b = Buffer.from(row.hash, "hex");
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;

@@ -54,6 +54,8 @@ export async function proxy(request: NextRequest) {
   if (pathname.startsWith("/invite/") || pathname.startsWith("/api/invite/")) return NextResponse.next();
   // A console password reset link (lib/passwordReset.ts): opened from an email, perhaps on another device; the link is the key.
   if (pathname.startsWith("/reset/") || pathname.startsWith("/api/auth/reset/")) return NextResponse.next();
+  // Get started (lib/signup.ts): a company signing itself up has no site password; the sign-up has its own limits.
+  if (pathname === "/get-started" || pathname.startsWith("/get-started/") || pathname === "/api/signup" || pathname.startsWith("/api/signup/")) return NextResponse.next();
   const cookie = request.cookies.get(PASS_COOKIE)?.value;
   if (cookie && cookie === (await passToken(password))) return needsSignIn(request) ?? NextResponse.next();
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "password_required" }, { status: 401 });

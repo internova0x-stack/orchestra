@@ -302,11 +302,14 @@ interface Client {
   id: string; name: string; kind: string; hosting: string; status: string; plan: string | null; markets: string[];
   country: string | null; currency: string;
   data_region: string | null; reported_region: string | null;
+  use_case: string | null; checks: string | null; checks_by: string | null; checks_at: string | null;
   created_at: string; created_by: string | null; paused_at: string | null; paused_by: string | null; pause_reason: string | null;
   team: number; bank: "own" | "demo" | "none"; last_activity: string | null;
   hosting_fee: number | null; report_at: string | null;
 }
 interface Opt { id: string; name: string }
+
+const USE_CASE_NAME: Record<string, string> = { payments_banking: "Payments and banking", telco: "Telcos and ISPs", insurance: "Insurance", commerce: "Online commerce", gaming: "Gaming and prediction markets" };
 
 const STATUS_TAG: Record<string, string> = { live: "tag-live", paused: "tag-declined", onboarding: "tag-pending", listening: "" };
 const BANK: Record<Client["bank"], string> = { own: "Connected", demo: "Simulated bank (demo)", none: "Not connected" };
@@ -374,7 +377,7 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
           <tbody>
             {clients.map((c) => (
               <tr key={c.id} className={open?.id === c.id ? "bo-selected" : ""}>
-                <td><button className="bo-link" onClick={() => openClient(c.id)}>{c.name}</button> <span className="label">{c.hosting === "dedicated" ? "dedicated" : ""}</span></td>
+                <td><button className="bo-link" onClick={() => openClient(c.id)}>{c.name}</button> <span className="label">{c.hosting === "dedicated" ? "dedicated" : ""}{c.checks === "pending" ? " · checks waiting" : ""}</span></td>
                 <td>{kindName(c.kind)}</td>
                 <td>{c.markets.join(", ") || "—"}</td>
                 <td>{c.currency}{c.plan ? <span className="label"> · {c.plan}</span> : null}</td>
@@ -387,7 +390,89 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
           </tbody>
         </table>
       </div>
+      <Signups markets={markets} onCreated={async (id) => { await load(); await openClient(id); onChange(); }} />
     </>
+  );
+}
+
+interface Waiting { id: number; company: string; market: string; use_case: string; name: string; email: string; practice: boolean; existing: boolean; created_at: string; expires_at: string }
+interface SignupSettings { blockedDomains: string[]; perAddressPerHour: number; perHour: number }
+
+/** Companies that signed up on Get started and haven't confirmed their email yet (lib/signup.ts), and the sign-up settings. */
+function Signups({ markets, onCreated }: { markets: Opt[]; onCreated: (id: string) => void }) {
+  const [waiting, setWaiting] = useState<Waiting[]>([]);
+  const [settings, setSettings] = useState<SignupSettings | null>(null);
+  const [canManage, setCanManage] = useState(false);
+  const [domains, setDomains] = useState("");
+  const [perAddress, setPerAddress] = useState("");
+  const [perHour, setPerHour] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const j = await fetch("/api/back-office/signups", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+    if (!j?.settings) return;
+    setWaiting(j.waiting ?? []);
+    setSettings(j.settings);
+    setCanManage(Boolean(j.canManage));
+    setDomains(j.settings.blockedDomains.join("\n"));
+    setPerAddress(String(j.settings.perAddressPerHour));
+    setPerHour(String(j.settings.perHour));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  async function act(body: object, done: string) {
+    setErr(null);
+    setMsg(null);
+    const out = await post("/api/back-office/signups", body);
+    if (!out.ok) { setErr(out.j.error ?? "That didn't go through."); return null; }
+    setMsg(done);
+    await load();
+    return out.j;
+  }
+  if (!settings) return null;
+  const market = (id: string) => markets.find((m) => m.id === id)?.name ?? id;
+  return (
+    <div className="bo-onb">
+      <h4 className="int-lbl">Sign-ups waiting for their email to be confirmed</h4>
+      <p className="label">Companies that signed up on the Get started page. Once they open the link in their email, they appear above as a client in onboarding, with their company checks waiting for approval. When the email couldn&apos;t reach them, check who they are, then create the account for them.</p>
+      {err && <div className="case-error" role="alert">{err}</div>}
+      {msg && <div className="label" role="status">{msg}</div>}
+      {waiting.length ? (
+        <div className="bo-wrap">
+          <table className="bo-table">
+            <thead><tr><th scope="col">Company</th><th scope="col">Market</th><th scope="col">Use case</th><th scope="col">Person</th><th scope="col">Signed up</th>{canManage && <th scope="col"><span className="sr-only">Actions</span></th>}</tr></thead>
+            <tbody>
+              {waiting.map((w) => (
+                <tr key={w.id}>
+                  <td>{w.company}</td>
+                  <td>{market(w.market)}</td>
+                  <td>{USE_CASE_NAME[w.use_case] ?? w.use_case}</td>
+                  <td>{w.name}<br /><span className="label">{w.email}{w.existing ? " · already has an account" : ""}{w.practice ? " · email not sent (practice mode)" : ""}</span></td>
+                  <td>{when(w.created_at)}</td>
+                  {canManage && (
+                    <td><div className="dev-row">
+                      {!w.existing && <button className="btn" onClick={async () => { if (window.confirm(`Create ${w.company}'s account for ${w.name} (${w.email})? Only do this once you know who they are.`)) { const j = await act({ action: "create", id: w.id }, `${w.company}'s account is created. ${w.name} can sign in with the password they chose.`); if (j?.client) onCreated(String(j.client)); } }}>Create the account</button>}
+                      <button className="btn" onClick={() => act({ action: "drop", id: w.id }, "Removed.")}>Remove</button>
+                    </div></td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="label">None waiting.</p>}
+      <h4 className="int-lbl">Sign-up settings</h4>
+      {canManage ? (
+        <div className="int-form">
+          <label><span className="label">Free email domains refused for the work email (one per line)</span>
+            <textarea className="filter-input" rows={5} value={domains} onChange={(e) => setDomains(e.target.value)} /></label>
+          <label><span className="label">Sign-ups an hour from one address</span><input className="filter-input" inputMode="numeric" value={perAddress} onChange={(e) => setPerAddress(e.target.value)} /></label>
+          <label><span className="label">Sign-ups an hour in all</span><input className="filter-input" inputMode="numeric" value={perHour} onChange={(e) => setPerHour(e.target.value)} /></label>
+          <div className="dev-row"><button className="btn" onClick={() => act({ action: "settings", blockedDomains: domains, perAddressPerHour: perAddress, perHour }, "Sign-up settings saved.")}>Save settings</button></div>
+        </div>
+      ) : (
+        <p className="label">{settings.blockedDomains.length} free email domains refused · {settings.perAddressPerHour} sign-ups an hour from one address · {settings.perHour} an hour in all.</p>
+      )}
+    </div>
   );
 }
 
@@ -527,6 +612,8 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
           <div><dt>Kind</dt><dd>{kindName(c.kind)}</dd></div>
           <div><dt>Markets</dt><dd>{c.markets.join(", ") || "—"}</dd></div>
           <div><dt>Home country</dt><dd>{markets.find((m) => m.id === c.country)?.name ?? "—"} · billed in {c.currency}</dd></div>
+          {c.use_case && <div><dt>Use case</dt><dd>{USE_CASE_NAME[c.use_case] ?? c.use_case}</dd></div>}
+          {c.checks && <div><dt>Company checks</dt><dd>{c.checks === "approved" ? `Approved${c.checks_by ? ` by ${c.checks_by}` : ""} ${when(c.checks_at)}` : c.checks === "pending" ? "Waiting for approval (it signed itself up): its website chat, support email and API keys don't work and it can't go live until then" : "Rejected"}</dd></div>}
           <div><dt>Plan</dt><dd>{c.plan ?? "—"}</dd></div>
           <div><dt>Hosting</dt><dd>{c.hosting === "dedicated" ? "Dedicated copy (enterprise)" : "Shared platform"}</dd></div>
           <div><dt>Data stored in</dt><dd>{c.hosting === "dedicated"
@@ -573,6 +660,7 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
           <div className="dev-row"><button className="btn btn-primary" onClick={() => act({ action: "resume" }, `${c.name} resumed: its Alexis answers again.`)}>Resume</button></div>
         ) : (
           <div className="dev-row">
+            {c.checks === "pending" && <button className="btn btn-primary" onClick={() => { if (window.confirm(`Approve ${c.name}'s company checks? Its website chat, support email and API keys start working, and it can go live once its onboarding is done.`)) void act({ action: "approve_checks" }, `${c.name}'s company checks approved.`); }}>Approve company checks</button>}
             <button className="btn" onClick={() => setEditing(true)}>Edit</button>
             <input className="filter-input dev-input" placeholder="Why pause it? (its team sees this)" aria-label="Reason for pausing" value={reason} onChange={(e) => setReason(e.target.value)} />
             <button className="btn int-danger" disabled={reason.trim().length < 3} onClick={() => { if (window.confirm(`Pause ${c.name}? Its Alexis stops answering until it is resumed.`)) void act({ action: "pause", reason }, `${c.name} paused.`); }}>Pause</button>

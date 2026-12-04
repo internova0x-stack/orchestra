@@ -13,13 +13,15 @@ function SignIn() {
   const params = useSearchParams();
   const [setup, setSetup] = useState<boolean | null>(null);
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(params.get("email") ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Forgot your password (Dec 4): ask for a reset link by email (lib/passwordReset.ts).
   const [forgot, setForgot] = useState(params.get("forgot") === "1");
   const [asked, setAsked] = useState(false);
+  // Arriving from a confirmed sign-up (lib/signup.ts): the account is ready.
+  const ready = params.get("ready") === "1";
 
   useEffect(() => {
     fetch("/api/auth/signin", { cache: "no-store" }).then((r) => r.json()).then((j) => setSetup(Boolean(j.needsSetup))).catch(() => setSetup(false));
@@ -86,6 +88,7 @@ function SignIn() {
   return (
     <form className="auth-card" onSubmit={submit} noValidate>
       <h1 className="auth-title">{setup ? "Set up your console" : "Sign in to your account"}</h1>
+      {ready && !setup && <p className="auth-note" role="status">Your account is ready. Sign in with the email and password you chose.</p>}
       {setup && <p className="auth-lead">Create the first account. It&apos;s an operations admin, who then adds the rest of the team.</p>}
       {setup && (
         <div className="auth-field">
@@ -113,7 +116,7 @@ function SignIn() {
 
 export default function SignInPage() {
   return (
-    <AuthShell aside="New to the team? Ask your operations admin to add you.">
+    <AuthShell aside={<>New to the team? Ask your operations admin to add you. New company? <a href="/get-started">Get started</a></>}>
       <Suspense fallback={null}><SignIn /></Suspense>
     </AuthShell>
   );

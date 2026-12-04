@@ -3,6 +3,7 @@ import { ensureSeeded } from "@/lib/seed.ts";
 import { needsSetup, signIn } from "@/lib/auth.ts";
 import { sessionCookie } from "@/lib/authCookie.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { isCopy } from "@/lib/copy.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ async function handleGET() {
   if (!process.env.DATABASE_URL) return Response.json({ needsSetup: false, error: "not_configured" }, { status: 503 });
   const sql = db();
   await ensureSeeded(sql);
-  return Response.json({ needsSetup: await needsSetup(sql) }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ needsSetup: await needsSetup(sql), signup: !isCopy() }, { headers: { "Cache-Control": "no-store" } });
 }
 
 async function handlePOST(req: Request) {
