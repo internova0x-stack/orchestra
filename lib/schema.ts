@@ -1007,6 +1007,38 @@ create table if not exists team_inboxes (
   set_at timestamptz not null default now(),
   primary key (tenant_id, team)
 );
+-- Company checks (Dec 4, docs/EXPANSION.md Part B step 2; lib/companyChecks.ts): Orkestra's list of documents by market and
+-- use case (filled from DOCUMENT_LIST_SEED, kept afterwards), and each client's details and documents (encrypted).
+create table if not exists company_document_types (
+  market text not null,
+  use_case text not null,
+  id text not null,
+  name text not null,
+  sort int not null default 0,
+  primary key (market, use_case, id)
+);
+create table if not exists company_checks (
+  tenant_id text primary key references tenants(id),
+  details jsonb not null default '{}',
+  status text not null default 'draft' check (status in ('draft','submitted')),
+  submitted_at timestamptz,
+  submitted_by text,
+  updated_at timestamptz,
+  updated_by text
+);
+create table if not exists company_documents (
+  tenant_id text not null references tenants(id),
+  id bigserial primary key,
+  doc_type text not null,
+  filename text not null,
+  content_type text not null,
+  size int not null,
+  sealed text not null,
+  uploaded_by text not null,
+  uploaded_at timestamptz not null default now(),
+  removed_at timestamptz
+);
+create index if not exists company_documents_tenant on company_documents (tenant_id, uploaded_at);
 -- Console password reset (Dec 4, Tomi: "Clients should have a traditional password recovery flow"): a one-use link
 -- emailed to the account's own address, valid for an hour; only its hash is kept.
 create table if not exists password_resets (
@@ -1187,7 +1219,6 @@ create table if not exists price_list (
   updated_at timestamptz not null default now(),
   primary key (currency, plan)
 );
-
 `;
 
 /** Tables in dependency order, children first, for wiping on Reset demo. */

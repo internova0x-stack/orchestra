@@ -34,6 +34,8 @@ export const OPS_PERMISSIONS = {
   /** Reading a client's customer conversation, with a written reason the client's admins see (Tomi, Dec 1: Owners, then
    * "admins should be able to read conversations"). */
   conversations_open: ["owner", "admin"],
+  /** Opening a client's company details and documents (Dec 4, lib/companyChecks.ts); each document opened is logged. */
+  company_checks_view: ["owner", "admin"],
 } satisfies Record<string, OpsRole[]>;
 export type OpsPermission = keyof typeof OPS_PERMISSIONS;
 export const opsCan = (role: OpsRole, p: OpsPermission) => (OPS_PERMISSIONS[p] as readonly OpsRole[]).includes(role);

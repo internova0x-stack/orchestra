@@ -703,7 +703,7 @@ test("code scan: every query on a client's records names its client, or is one o
     "card_replacements", "reversals", "waivers", "deferral_requests", "claim_drafts", "case_watches", "outbox", "ai_usage",
     "crm_connectors", "crm_records", "crm_sandbox_calls", "chat_widget", "email_channel", "email_practice_sent",
     "conversation_reviews", "api_keys", "webhook_endpoints", "webhook_deliveries", "api_events_received", "staff_users",
-    "staff_sessions", "login_attempts", "audit_log", "bank_connectors", "client_invites", "client_onboarding", "case_emails", "team_inboxes", "password_resets"];
+    "staff_sessions", "login_attempts", "audit_log", "bank_connectors", "client_invites", "client_onboarding", "case_emails", "team_inboxes", "password_resets", "company_checks", "company_documents"];
   // The lookups that find a request's client (or that every client shares), each run inside acrossClients. (Those
   // that read tenant_id to find the client, like the API key and widget key lookups, name it and aren't listed.)
   const ACROSS = [

@@ -975,3 +975,18 @@ steps screen).
   fuller review (details and documents) is Part B steps 2 and 3.
 - New kind `other` for companies outside banking. Checked in `tests/signup.test.ts`; full suite 180 of 180.
 - `docs/TEST-CHECKLIST.md`: a hands-on checklist of everything built so far.
+
+## Expansion, Part B step 2: company details and documents (Dec 4; docs/EXPANSION.md)
+- Console → **Company checks** (`/company`, operations admins only, permission `company_checks`; `lib/companyChecks.ts`): the
+  registered name, number and address, regulator and licence number, directors and owners (role and share), and the
+  documents for the company's market and use case (PDF, JPEG or PNG up to 4 MB, checked from the file itself). Save as a
+  draft at any time; **Send for review** only when nothing is missing (shown in plain words); then it is locked.
+- The document lists are data (`company_document_types`, filled from `DOCUMENT_LIST_SEED` in `lib/companyDocuments.ts` on
+  upgrade and kept afterwards): Nigeria (CAC, TIN, CBN/NAICOM/NCC/NLRC licence), Kenya (BRS, CR12, KRA PIN, CBK/IRA/CA/BCLB),
+  South Africa (CIPC, directors, SARS, SARB or FSCA/Prudential Authority/ICASA/gambling board), and a general list for
+  other markets; online commerce needs no licence. All samples, to be confirmed by a legal adviser (the page says so).
+- Documents are encrypted (AES-256-GCM, the same key as stored credentials) and walled per client in the database. Every
+  upload, view, removal and the submission is in the client's activity log. In the back office, Owners and Admins open a
+  client's details and documents from its page (permission `company_checks_view`); each opening is in the access log, which
+  the client's admins see. Approving, rejecting or asking for more is Part B step 3.
+- Checked in `tests/companyChecks.test.ts`; full suite 181 of 181.

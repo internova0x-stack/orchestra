@@ -15,6 +15,7 @@ const ICONS: Record<string, React.ReactNode> = {
   sliders: <><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" /></>,
   code: <><path d="m16 18 6-6-6-6" /><path d="m8 6-6 6 6 6" /></>,
   team: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+  shield: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></>,
   external: <><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></>,
 };
 const Icon = ({ name }: { name: string }) => <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>;
@@ -28,6 +29,7 @@ const TABS = [
   { href: "/routing", label: "Routing", icon: "route", perm: "rules_view" },
   { href: "/billing", label: "Plan and usage", icon: "receipt", perm: "billing_view" },
   { href: "/team", label: "Team", icon: "team", perm: "team_view" },
+  { href: "/company", label: "Company checks", icon: "shield", perm: "company_checks" },
 ];
 const PAGE_PERM: Record<string, string> = { ...Object.fromEntries(TABS.map((t) => [t.href, t.perm])), "/": "", "/developers": "api_view", "/try-your-chat": "api_view", "/account": "" };
 interface Me { id: string; name: string; email: string | null; role: string; roleName: string; must_change: boolean }
@@ -131,7 +133,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className={`app${collapsed ? " sidebar-collapsed" : ""}`}>
       {demo && <div className="banner" role="note">Demo bank · sample data</div>}
-      {checksPending && <div className="banner" role="note">Your company is being checked by Orkestra. Until it&apos;s approved, Alexis doesn&apos;t answer your customers, and your website chat, support email and API keys don&apos;t work. You can set up your rules, team and channels now.</div>}
+      {checksPending && <div className="banner" role="note"><span>Your company is being checked by Orkestra. Until it&apos;s approved, Alexis doesn&apos;t answer your customers, and your website chat, support email and API keys don&apos;t work. You can set up your rules, team and channels now, and send your company details on the <a href="/company">Company checks</a> page.</span></div>}
       <div className="shell">
         {/* Sidebar (design system: ds-sidebar) */}
         <aside className="sidebar" aria-label="Console">
