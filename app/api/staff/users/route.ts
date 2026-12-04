@@ -1,7 +1,7 @@
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { currentStaff, PERMISSIONS, ROLE_NAME, canFor, type Permission } from "@/lib/auth.ts";
-import { DEMO_TENANT, tenantRequest } from "@/lib/tenant.ts";
+import { DEMO_TENANT, acrossClients, tenantRequest } from "@/lib/tenant.ts";
 import { copyMode } from "@/lib/copy.ts";
 import { clientRegion } from "@/lib/dataRegion.ts";
 
@@ -23,7 +23,9 @@ async function handleGET(req: Request) {
   const demo = !copyMode() && (me.tenant ?? DEMO_TENANT) === DEMO_TENANT;
   // Where the organisation's conversations and activity log are kept (Dec 4, lib/dataRegion.ts): shown on the Account page.
   const region = await clientRegion(sql, me.tenant ?? DEMO_TENANT);
-  return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions, demo, dataRegion: { name: region.name, hosting: region.hosting } }, { headers: { "Cache-Control": "no-store" } });
+  // A company that signed itself up and isn't approved yet (lib/signup.ts): the console says what doesn't work yet.
+  const [t] = await acrossClients(async () => sql<{ checks: string | null }[]>`select checks from tenants where id = ${me.tenant ?? DEMO_TENANT}`);
+  return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions, demo, dataRegion: { name: region.name, hosting: region.hosting }, checks: t?.checks ?? null }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const GET = tenantRequest(handleGET);

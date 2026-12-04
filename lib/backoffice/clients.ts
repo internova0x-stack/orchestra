@@ -13,8 +13,8 @@ import { applyListedPlan, billingCurrencyOf, listedPlan, useCurrencyUnits } from
 // waits for its own team, lib/agent.ts operations) until it is resumed. Opening a client's page and every change are in
 // the access log.
 
-export const KINDS = ["bank", "fintech", "payment_company"] as const;
-export const KIND_NAME: Record<(typeof KINDS)[number], string> = { bank: "Bank", fintech: "Fintech", payment_company: "Payment company" };
+export const KINDS = ["bank", "fintech", "payment_company", "other"] as const;
+export const KIND_NAME: Record<(typeof KINDS)[number], string> = { bank: "Bank", fintech: "Fintech", payment_company: "Payment company", other: "Other (see its use case)" };
 export const STATUSES = ["onboarding", "listening", "live", "paused"] as const;
 export const STATUS_NAME: Record<(typeof STATUSES)[number], string> = { onboarding: "Onboarding", listening: "Listening", live: "Live", paused: "Paused" };
 const MARKET_IDS = MARKETS.map((m) => m.id as string);
@@ -26,6 +26,8 @@ export interface ClientRow {
   /** Where its data is stored (Dec 4, lib/dataRegion.ts): a dedicated client's own region (null for shared clients, who use
    * the platform's), and the region its copy last reported. */
   data_region: string | null; reported_region: string | null;
+  /** What it does (sign-up, Dec 4: lib/signup.ts USE_CASES) and its company checks (null: not needed; pending until approved). */
+  use_case: string | null; checks: string | null; checks_by: string | null; checks_at: Date | null;
   created_at: Date; created_by: string | null; paused_at: Date | null; paused_by: string | null; pause_reason: string | null;
   team: number; bank: "own" | "demo" | "none"; last_activity: Date | null;
   /** Dedicated clients (Phase 3): the monthly hosting charge, and when their copy last reported (its figures come from there). */
@@ -34,7 +36,7 @@ export interface ClientRow {
 
 async function rows(sql: Sql, id?: string): Promise<ClientRow[]> {
   const list = await acrossClients(async () => sql<(ClientRow & { report_client: { team?: number; bank?: string; lastActivity?: string | null; dataRegion?: string | null } | null })[]>`
-    select t.id, t.name, t.kind, t.hosting, t.status, t.plan, t.markets, t.country, t.data_region, t.created_at, t.created_by, t.paused_at, t.paused_by, t.pause_reason,
+    select t.id, t.name, t.kind, t.hosting, t.status, t.plan, t.markets, t.country, t.data_region, t.use_case, t.checks, t.checks_by, t.checks_at, t.created_at, t.created_by, t.paused_at, t.paused_by, t.pause_reason,
       t.hosting_fee::float8 as hosting_fee, o.last_report_at as report_at, o.report->'client' as report_client,
       (select count(*)::int from staff_users u where u.tenant_id = t.id and u.active) as team,
       case when exists (select 1 from bank_connectors b where b.tenant_id = t.id) then 'own' when t.id = ${DEMO_TENANT} then 'demo' else 'none' end as bank,
@@ -172,6 +174,17 @@ export async function editClient(sql: Sql, by: OpsUser, id: string, input: { nam
   const priced = plan !== c.plan || country !== c.country ? await pricePlan(sql, by, id, plan, country) : "";
   const changed = [name !== c.name && `name → ${name}`, kind !== c.kind && `kind → ${kind}`, markets.join() !== c.markets.join() && `markets → ${markets.join(", ")}`, country !== c.country && `home country → ${country}, billed in ${billingCurrencyOf(country)}`, plan !== c.plan && `plan → ${plan ?? "none"}`, fee !== c.hosting_fee && `hosting charge → ${fee ?? "none"}`, dataRegion !== c.data_region && `data region → ${dataRegion ?? "not recorded"}`].filter(Boolean);
   if (changed.length) await logAccess(sql, by, "changed a client", { tenant: id, detail: changed.join(" · ") + priced });
+  return { ok: true as const };
+}
+
+/**
+ * Approve a signed-up company's checks (Owners and Admins): its website chat, support email and API keys start working,
+ * and it can go live once its onboarding is done. The full review of its details and documents comes in Part B step 3.
+ */
+export async function approveChecks(sql: Sql, by: OpsUser, id: string) {
+  const r = await acrossClients(async () => sql`update tenants set checks = 'approved', checks_by = ${by.name}, checks_at = now() where id = ${id} and checks = 'pending' returning id`);
+  if (!r.length) return { ok: false as const, error: "That client has no company checks waiting." };
+  await logAccess(sql, by, "approved a company's checks", { tenant: id });
   return { ok: true as const };
 }
 

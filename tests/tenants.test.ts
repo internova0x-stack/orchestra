@@ -710,6 +710,7 @@ test("code scan: every query on a client's records names its client, or is one o
     ["lib/auth.ts", "from staff_users where password_hash is not null and active"],
     ["lib/auth.ts", "from staff_users where email ="],
     ["lib/backoffice/onboarding.ts", "from staff_users where email ="], // an email is one console account on the whole platform
+    ["lib/signup.ts", "from staff_users where email ="], // sign-up: an email is one console account on the whole platform
     ["lib/auth.ts", "update staff_users set name ="],
     ["lib/auth.ts", "from login_attempts where email"],
     ["lib/auth.ts", "insert into login_attempts"],

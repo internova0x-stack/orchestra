@@ -1,0 +1,89 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { AuthMessage, AuthShell } from "../components/AuthShell";
+
+// Get started (Dec 4, docs/EXPANSION.md Part B step 1; lib/signup.ts): a company signs itself up. It chooses its market
+// (Tomi: "Clients should select their market when signing up") and what it does; its first admin gives their name, work
+// email and a password. Nothing is created until the email is confirmed.
+
+interface Opt { id: string; name: string }
+
+export default function GetStarted() {
+  const [opts, setOpts] = useState<{ markets: Opt[]; useCases: Opt[] } | "none" | null>(null);
+  const [f, setF] = useState({ company: "", market: "", useCase: "", name: "", email: "", password: "" });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  useEffect(() => { fetch("/api/signup", { cache: "no-store" }).then(async (r) => { const j = await r.json(); setOpts(r.ok ? { markets: j.markets ?? [], useCases: j.useCases ?? [] } : "none"); }).catch(() => setOpts("none")); }, []);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const r = await fetch("/api/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    if (!r || !r.ok || j.ok === false) { setError(j.error ?? "That didn't work. Try again."); return; }
+    setSent(true);
+  }
+
+  // A dedicated copy belongs to one institution: no sign-up there.
+  if (opts === "none") return <AuthShell><AuthMessage title="Sign-up isn't available here">Ask your operations admin to add you, or sign in.</AuthMessage></AuthShell>;
+  if (sent) {
+    return (
+      <AuthShell>
+        <div className="auth-card">
+          <h1 className="auth-title">Check your email</h1>
+          <p className="auth-lead">We sent a link to {f.email}. Open it to confirm your email and create your account. It works for 24 hours.</p>
+          <p className="auth-note">Nothing arrived after a few minutes? Check your spam folder, or contact us and we&apos;ll set it up with you.</p>
+        </div>
+      </AuthShell>
+    );
+  }
+  return (
+    <AuthShell aside={<>Already have an account? <a href="/signin">Sign in</a></>}>
+      <form className="auth-card" onSubmit={submit} noValidate>
+        <h1 className="auth-title">Get started with Orkestra</h1>
+        <p className="auth-lead">Set up your company&apos;s support console. You can explore it and set up your rules and team straight away; Alexis answers your customers once we&apos;ve checked your company.</p>
+        <div className="auth-field">
+          <label htmlFor="su-company">Company name</label>
+          <input id="su-company" autoComplete="organization" autoFocus value={f.company} onChange={set("company")} />
+        </div>
+        <div className="auth-field">
+          <label htmlFor="su-market">Your market</label>
+          <select id="su-market" value={f.market} onChange={set("market")}>
+            <option value="">Choose the country you serve</option>
+            {opts?.markets.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+          <span className="auth-hint">Sets your rules, currency and billing. More markets can be added later.</span>
+        </div>
+        <div className="auth-field">
+          <label htmlFor="su-use">What your company does</label>
+          <select id="su-use" value={f.useCase} onChange={set("useCase")}>
+            <option value="">Choose one</option>
+            {opts?.useCases.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </select>
+        </div>
+        <div className="auth-field">
+          <label htmlFor="su-name">Your name</label>
+          <input id="su-name" autoComplete="name" value={f.name} onChange={set("name")} />
+        </div>
+        <div className="auth-field">
+          <label htmlFor="su-email">Work email</label>
+          <input id="su-email" type="email" autoComplete="username" value={f.email} onChange={set("email")} />
+          <span className="auth-hint">At your company&apos;s own domain.</span>
+        </div>
+        <div className="auth-field">
+          <label htmlFor="su-password">Choose a password</label>
+          <input id="su-password" type="password" autoComplete="new-password" value={f.password} onChange={set("password")} />
+          <span className="auth-hint">At least 10 characters, with a number.</span>
+        </div>
+        {error && <div className="auth-error" role="alert">{error}</div>}
+        <button className="auth-submit" type="submit" disabled={busy || Object.values(f).some((v) => !v.trim())}>{busy ? "Sending…" : "Create account"}</button>
+        <p className="auth-note">By creating an account you agree to the <a href="https://www.orkestra.africa/terms">Terms</a> and <a href="https://www.orkestra.africa/privacy">Privacy policy</a>.</p>
+      </form>
+    </AuthShell>
+  );
+}

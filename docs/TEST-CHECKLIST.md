@@ -1,0 +1,218 @@
+# What to test: a checklist of everything built (Dec 4)
+
+A hands-on checklist for trying the whole product in the browser, area by area. Tick each line when it does what the
+line says, and note anything odd next to it. Alexis's own scripted conversations and safety tests are in `docs/TESTS.md`
+(section 1 below points to them); this list covers everything else.
+
+Before you start:
+- Use the live console (console.orkestra.africa, or the Vercel address) signed in as yourself (an operations admin of the
+  Demo bank), and the back office at `/back-office` with your Owner account.
+- Press **Reset demo** (top of the console) before section 1, so the sample data is fresh.
+- To try other roles: **Team** page → "Let the sample team sign in" gives the six sample accounts (one per role,
+  @yourbank.example) one password. Use a private browser window for a second person.
+- Emails (password reset, sign-up confirmation, case emails, the support email channel) are only sent once Postmark is set
+  up. Until then they run in practice mode: recorded, not sent. Lines that need a real email say so.
+
+## 1. Alexis with customers (the pitch tests)
+
+- [ ] All 12 scripted conversations in `docs/TESTS.md` pass, each run twice (sidebar → **Customer app** → pick the named
+      person → type the opening message).
+- [ ] All 6 safety tests (S1 to S6) pass, each run twice.
+- [ ] Tone and screen checks in `docs/TESTS.md` (AI disclosure first, identity check before any account detail, plain
+      text, cards with status chips, activity rows appear as each step runs).
+- [ ] Ask Alexis something in French or Nigerian Pidgin via the customer app's language picker: she answers in that
+      language.
+- [ ] Send a photo of a payment card or an ID document: it is removed before it is stored, and the activity shows "image
+      removed".
+- [ ] Type a password or card number in chat: it is masked in what the team sees.
+
+## 2. Payers of a payment company (checkout payments)
+
+In the customer app, pick a payer (they have no account; they prove a payment with its amount, date and details).
+- [ ] Nigeria (Ember and Oak Foods / Okapi Logistics): Alexis finds the payment, checks it on NIBSS, re-sends the
+      merchant's notification or explains the refund rules.
+- [ ] UK, US, Canada, EU, UAE (CK-90201 to CK-90205): each payment shows its own network (Faster Payments, ACH, Interac,
+      SEPA, Aani).
+- [ ] Kenya (CK-90206, KES 8,500 by M-Pesa, Acacia Ridge Supplies): the merchant wasn't told; Alexis re-sends the
+      notification.
+- [ ] South Africa (CK-90207, ZAR 1,450 by EFT, Protea Bay Traders): still on its way; Alexis gives the EFT timeline.
+- [ ] Wrong amount or date three times: the payer check stops, and nothing about the payment is shown.
+- [ ] A refund above the market's cap (for example over KES 25,000 or ZAR 3,500) goes to the team for approval.
+
+## 3. Messages (the inbox)
+
+- [ ] Every conversation appears live, with category, status, urgency and channel (app, WhatsApp, email, website chat,
+      helpdesk).
+- [ ] Opening one shows the chat beside "What Alexis is doing" (the activity).
+- [ ] **Take over**: Alexis stops answering; your reply reaches the customer, labelled as the team; **Hand back** lets
+      Alexis continue.
+- [ ] **Draft with Alexis** writes a reply you can edit; nothing is sent until you send it.
+- [ ] **Delete data** (operations admin): a preview first; refused while a case is open; afterwards the customer's
+      conversations are gone and their activity rows are kept without details.
+
+## 4. Cases (handoffs)
+
+- [ ] A handoff from section 1 (test 2 or 11) appears in Cases with the full summary, urgency and reference.
+- [ ] Test 4's recall: **Approve** as a supervisor runs it; the approver shows in the activity. **Decline** asks for a
+      reason.
+- [ ] **Mark resolved**: Alexis tells the customer next time they write.
+- [ ] Cases opens on "My teams"; **Pick up**, **Move team** and **Assign** (supervisors) work.
+- [ ] "How cases are handled": switching on automatic assignment gives new cases to the team member with the fewest
+      open; overdue cases are raised when their switch is on.
+- [ ] Case email switches (urgent, high, normal, overdue): with Postmark set up, the routed team gets one email per
+      case and kind, with no customer details. (Practice mode: shown on the case as recorded, not sent.)
+- [ ] A support agent can't approve; a compliance or management account sees Cases read-only.
+
+## 5. Staff actions
+
+- [ ] From a conversation, a supervisor freezes or unfreezes a card, or starts a recall, for the customer.
+- [ ] Above the staff limits, a second supervisor must approve.
+- [ ] Where the customer must confirm, they get Yes/Cancel (or a code) in their app.
+- [ ] A freeze put on by the bank is never lifted.
+
+## 6. Rules
+
+- [ ] Change a limit as a supervisor: live at once, the "saved" flash shows, and Alexis uses the new value on the next
+      message (S6 in `docs/TESTS.md`).
+- [ ] Change one as a support agent: it waits for a supervisor's approval; approving makes it live.
+- [ ] **History** shows every change; **Restore** puts an earlier value back.
+- [ ] Choose a market (Kenya, South Africa, Nigeria, UK…): only that market's rules show; Kenya and South Africa show
+      their own values (identity approach, pending-transfer times, refund caps in KES and ZAR).
+- [ ] A wrong value is refused in plain words (text in a number, 25:00 as a time).
+- [ ] **Upload a policy document**: proposals appear, each with its page and quote, all waiting for approval; a doubled
+      or halved number is flagged as big; two different values for one rule show as a conflict to settle.
+- [ ] **Select all** approves the ordinary proposals but never the big ones or conflicts.
+- [ ] Switch off one "What Alexis can see" item (for example card transactions): Alexis says she can't see it and offers
+      the team.
+- [ ] Switch Alexis off (Operations): new messages wait for the team; outage mode shows its notice.
+
+## 7. Routing, Team, Dashboard
+
+- [ ] **Routing**: change which team a category goes to (or create a new team); a supervisor's change is live, others
+      wait for approval.
+- [ ] **Team**: add a person (temporary password shown once; they must choose their own at first sign-in), change a
+      role, put them in teams, switch an account off (they are signed out), reset a password.
+- [ ] The last operations admin can't be removed or switched off.
+- [ ] Supervisors see the Team page read-only.
+- [ ] **Dashboard**: conversations, resolved by Alexis, handed off, time and cost saved, cases open and overdue; the
+      figures change after section 1.
+
+## 8. Sign-in and accounts
+
+- [ ] Five wrong passwords in 15 minutes pause that email.
+- [ ] **Forgot your password?** on the sign-in page: "Check your email" whatever the email; with Postmark set up, the
+      link arrives, works once within an hour, and signs you in; your other sessions end.
+- [ ] A sample (@yourbank.example) account never gets a reset email.
+- [ ] **Your account** page: change your password; "Your data is stored in" shows the region (once recorded, section 14).
+- [ ] The Demo bank's console shows "Demo bank · sample data"; a real client's console doesn't.
+
+## 9. Channels (API page → Channels)
+
+- [ ] **Website chat**: set a title, colour and your website, make the signing secret, switch it live; `/try-widget`
+      shows it on a sample bank website, and a conversation appears in Messages as "Website chat".
+- [ ] A signed-in customer arriving with the bank's token is already verified; a bad token is refused.
+- [ ] Too many new conversations from one visitor in an hour are refused.
+- [ ] **Support email** (needs Postmark): the steps receive → DNS records → live; an email to the address becomes a
+      conversation; drafts-first mode waits for the team; replies keep the thread.
+- [ ] **Your own chat**: `/try-your-chat` plays a customer through the Channel API, showing each request and answer.
+
+## 10. API page (developers)
+
+- [ ] Create an API key (shown once), then revoke it.
+- [ ] Add a webhook endpoint; events arrive signed; failed deliveries show.
+- [ ] **Bank Connector**: connect a bank's own connector (address and key); its check shows working or the error.
+- [ ] Listen mode: an interaction sent to `/api/v1/interactions` appears as a helpdesk conversation with Alexis's
+      analysis and no reply.
+- [ ] The OpenAPI files open (`/openapi/api-v1.yaml`, `/openapi/bank-connector-v1.yaml`).
+
+## 11. Proactive messages and billing (console)
+
+- [ ] A failure event (for example a failed payout through the Events API) makes Alexis message the customer first,
+      except during quiet hours (then it's sent later).
+- [ ] **Billing** page: this month's usage, the invoice lines and AI cost, in the client's own currency.
+
+## 12. Back office: sign-in, team, access log
+
+- [ ] Sign in at `/back-office`; a console account can't open it.
+- [ ] **Team**: add an Admin, Support or Finance person; each sees only their sections (Finance: Billing; Support: no
+      changes).
+- [ ] Only an Owner can make or change an Owner.
+- [ ] **Owner forgot their password**: only from the console, by a Demo bank operations admin whose email is the Owner's.
+- [ ] **Access log**: every page opened and every change is listed with the person's name.
+
+## 13. Back office: clients
+
+- [ ] **Add a client**: name, kind, markets, home country (only from its markets), plan, shared or dedicated. It starts
+      in onboarding with the standard rules.
+- [ ] Plan Growth with home country Kenya: its Billing rules become KSh 32,500 a month, 1,500 conversations included,
+      KSh 25 per extra conversation, KSh 130,000 set-up; its Rules screen History shows "Orkestra price list: Growth, KES".
+- [ ] Change its home country to South Africa: prices move to rand (R 4,500 for Growth). An Enterprise plan keeps its
+      amounts; only the currency changes.
+- [ ] **Onboarding**: the checklist ticks itself from the client's records; **Create the invite link** (works once, 72
+      hours); the person who opens it becomes the client's first admin and lands in its console.
+- [ ] **Go live** only when every item is done.
+- [ ] **Pause** with a reason: the client's Alexis stops answering and its team sees the reason; **Resume** brings it
+      back.
+- [ ] **Read a conversation** (Owners and Admins) asks for a reason; the client's admins see it on their Team page.
+- [ ] **Overview**, **Issues** (AI errors, Bank Connector, webhooks, Alexis off, overdue cases) and **Billing** (each
+      client's bill in its own currency, totals per currency, never added together; the price list).
+
+## 14. Back office: where data is stored
+
+- [ ] On **Clients**, record the shared platform's region (Supabase → Project Settings → General shows it); until then
+      Issues reminds you.
+- [ ] Each client's page shows "Data stored in"; each console's Account page shows the same.
+- [ ] A dedicated client: choose its data region; the copy setup guide won't start without one, and gives
+      `ORCHESTRA_COPY_REGION`.
+
+## 15. Back office: dedicated copies (only when a real copy is set up)
+
+- [ ] The setup guide: prepare settings (shown once), save the copy's address, **Check**: it answers as a copy and has
+      reported; the first-admin invite link appears.
+- [ ] The client's figures, issues, checklist and bill come from its hourly report (plus the hosting charge).
+- [ ] Its region matches what was recorded (otherwise an issue says so); a copy behind the platform's version shows an
+      issue after an hour.
+- [ ] Pausing it in the back office pauses its Alexis at its next report.
+
+## 16. Self-serve sign-up (Get started)
+
+- [ ] `/get-started` (also linked from the sign-in page and the landing page): company, market (Kenya, South Africa and
+      the others), what the company does, name, work email, password.
+- [ ] A gmail.com, yahoo.com or similar address is refused ("Use your work email").
+- [ ] A short password or missing field is refused in plain words.
+- [ ] After sending: "Check your email". Nothing appears in Clients yet.
+- [ ] With Postmark set up: the email's link → **Confirm and create my account** → sign-in page says the account is
+      ready; sign in with the password chosen. The link works only once.
+- [ ] Without Postmark: back office → **Clients** → "Sign-ups waiting" shows it ("email not sent"); **Create the
+      account** after checking who they are; they can then sign in.
+- [ ] Signing up again with an email that already has an account: same "Check your email"; that person is emailed a
+      reminder to sign in; no second account.
+- [ ] More than 3 sign-ups an hour from one place are refused; the limits and the free-email list can be changed under
+      "Sign-up settings".
+- [ ] The new client is in onboarding, its home country and currency from the market chosen, "checks waiting" in the
+      client list, its use case on its page.
+- [ ] Its console shows the "being checked by Orkestra" banner; it can set up rules, team and channels.
+- [ ] Before approval: its website chat doesn't open on its website, emails to its support address aren't taken, API
+      keys are refused, and **Go live** says the checks must be approved first.
+- [ ] **Approve company checks** on its page: the banner goes, its channels and keys work, and it can go live once its
+      onboarding checklist is done. The approval is in the access log.
+
+## 17. Landing page and legal pages
+
+- [ ] www.orkestra.africa opens; Contact Sales and Get started work; orkestra.africa redirects to www.
+- [ ] Terms and Privacy open; Privacy says where data is kept and that dedicated copies can be in-country.
+
+## 18. Site safety
+
+- [ ] With the site password on, every console page asks for it, except: sign-in pages' links from emails (reset,
+      invite, sign-up confirmation), Get started, the website chat, the customer's secure form and the APIs.
+- [ ] One client's team never sees another client's conversations, cases, rules or keys (sign in as the new client from
+      section 16 and check Messages, Cases and Rules show only its own).
+
+## Not yet built (don't test)
+
+- Company details and documents (Part B step 2) and the full review queue (Part B step 3); today approval is the one
+  button in section 16.
+- What Alexis can do by country (Part A step 3) and the use-case packs (Part C): Alexis still knows banking and
+  payments only, whatever use case a company chose.
+- Sample data for a signed-up company to explore; the one-click helpdesk connectors; single sign-on; two-factor sign-in.

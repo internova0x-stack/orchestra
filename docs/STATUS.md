@@ -959,3 +959,19 @@ steps screen).
   the setup guide needs the region). Full suite: 178 of 179 on the first run, the one failure an occasional one in
   `tests/tenants.test.ts` that passes on rerun.
 - To do in Vercel/Supabase: record the shared platform's actual region (Supabase project settings show it).
+
+## Expansion, Part B step 1: self-serve sign-up (Dec 4; docs/EXPANSION.md)
+- `/get-started` (`lib/signup.ts`, outside the site password; linked from the sign-in page and the landing page): company
+  name, market (sets its markets and home country), what the company does (`tenants.use_case`, the five use cases), the
+  person's name, work email and password. Free email domains are refused; sign-ups are limited per address and per hour
+  (back office → Clients → Sign-up settings, kept in `app_meta` 'signup_settings').
+- Nothing is created until the email is confirmed: a one-use link valid 24 hours, opened with a button (so mail scanners
+  create nothing). Then the company is a client in onboarding with the standard rules, `checks = 'pending'`, and the person
+  its first operations admin, who signs in with the password chosen. An email that already has an account gets a reminder
+  to sign in instead, with the same answer on screen. Without Postmark, the back office lists waiting sign-ups and an Owner
+  or Admin can create the account.
+- Until the Orkestra team approves the company (back office → its page → **Approve company checks**): its API keys, website
+  chat, support email and helpdesk webhooks don't work, Go live is refused, and its console shows a banner saying so. The
+  fuller review (details and documents) is Part B steps 2 and 3.
+- New kind `other` for companies outside banking. Checked in `tests/signup.test.ts`; full suite 180 of 180.
+- `docs/TEST-CHECKLIST.md`: a hands-on checklist of everything built so far.

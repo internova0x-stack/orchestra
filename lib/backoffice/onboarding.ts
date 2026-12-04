@@ -155,6 +155,8 @@ export async function acceptInvite(sql: Sql, token: string, password: unknown, u
 
 /** Go live: every checklist item done, then the client's status becomes live. */
 export async function goLive(sql: Sql, by: OpsUser, tenant: string) {
+  const [t] = await acrossClients(async () => sql<{ checks: string | null }[]>`select checks from tenants where id = ${tenant}`);
+  if (t?.checks === "pending" || t?.checks === "rejected") return { ok: false as const, error: "Its company checks must be approved first (it signed up itself)." };
   const c = await checklist(sql, tenant);
   const missing = c.items.filter((i) => !i.done).map((i) => i.name);
   if (missing.length) return { ok: false as const, error: `Not ready yet: ${missing.join("; ")}.` };
