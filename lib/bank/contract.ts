@@ -318,9 +318,9 @@ export interface CheckoutPayment {
    */
   status: "successful" | "received_late" | "received_short" | "received_over" | "awaiting" | "failed_debited" | "duplicate" | "unmatched";
   payer: { email: string | null; card_last4: string | null; account_last4: string | null; bank: string | null };
-  /** The payment network the transfer came through (Faster Payments, SEPA Instant, ACH, Interac, NIBSS…), when one arrived. */
+  /** The payment network the transfer came through (Faster Payments, SEPA Instant, ACH, Interac, NIBSS, M-Pesa, PesaLink, PayShap…), when one arrived. */
   network: string | null;
-  /** That network's reference for the transfer (UETR, end-to-end ID, trace number, Interac reference, NIBSS session ID…). */
+  /** That network's reference for the transfer (UETR, end-to-end ID, trace number, Interac reference, NIBSS session ID, M-Pesa confirmation code…). */
   network_reference: string | null;
   /** The merchant's country: which market's rules apply to this payer. */
   merchant_country: string | null;
@@ -349,7 +349,7 @@ export interface CheckoutRefund {
  */
 export interface InterbankStatus {
   reference: string;
-  /** Faster Payments, SEPA Instant, ACH, Fedwire, RTP, FedNow, Interac, Aani, NIBSS, SWIFT… (null when not found). */
+  /** Faster Payments, SEPA Instant, ACH, Fedwire, RTP, FedNow, Interac, Aani, NIBSS, M-Pesa, PesaLink, PayShap, SWIFT… (null when not found). */
   network: string | null;
   status: "successful" | "pending" | "failed" | "reversed" | "not_found";
   /** The last 4 digits of the account the transfer was credited to, when successful. */

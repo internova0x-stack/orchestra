@@ -12,7 +12,7 @@ import { tenantId } from "../tenant.ts";
 // itself: the amount, the date, and at least one more detail that matches the record (the checkout email, or the
 // last 4 digits of the card or the sending account). Every comparison is made here, in code: the AI only passes on
 // what the payer said. A match ties the conversation to that one payment (conversations.payer_payment_id); nothing
-// else is ever shown to them. No payment network (Faster Payments, SEPA, ACH, Interac, Aani, NIBSS…) is ever called
+// else is ever shown to them. No payment network (Faster Payments, SEPA, ACH, Interac, Aani, NIBSS, M-Pesa, PesaLink, PayShap…) is ever called
 // from here: the bank or payment company runs the status check on its own network (Nov 27: any market, any network).
 
 const T_CHECK = "check_payment_evidence";
@@ -114,7 +114,7 @@ export const checkPaymentEvidence = {
     email: z.string().optional().describe("The email they used at checkout"),
     card_last4: z.string().optional(),
     account_last4: z.string().optional().describe("The last 4 digits of the account they sent from"),
-    currency: z.enum(["USD", "GBP", "EUR", "CAD", "AED", "NGN"]).optional(),
+    currency: z.enum(["USD", "GBP", "EUR", "CAD", "AED", "NGN", "KES", "ZAR"]).optional(),
   }),
   async run(input: { amount: number; on: string; merchant?: string; email?: string; card_last4?: string; account_last4?: string; currency?: string }, ctx: ToolCtx, rules: Rules): Promise<ToolResult> {
     const shown = { amount: input.amount, on: input.on, merchant: input.merchant, given: [input.email && "email", input.card_last4 && "card last 4", input.account_last4 && "account last 4"].filter(Boolean) };
@@ -180,7 +180,7 @@ export const checkTransferStatus = {
   tier: 1 as Tier,
   identity: "payer" as const,
   description:
-    "The status of the payer's bank transfer on its payment network (Faster Payments, SEPA, ACH, Fedwire, RTP, FedNow, Interac, Aani, NIBSS, SWIFT…), by the reference on their bank's receipt or app, for the payment they were matched to (a bank transfer at checkout or a virtual account top-up). The reference is whatever their bank shows: a payment reference, end-to-end ID, trace number, Interac reference number, UETR or NIBSS session ID. The bank or payment company runs the check on its own network; Orkestra never calls a payment network. Use it when nothing has arrived for their checkout.",
+    "The status of the payer's bank transfer on its payment network (Faster Payments, SEPA, ACH, Fedwire, RTP, FedNow, Interac, Aani, NIBSS, M-Pesa, PesaLink, PayShap, SWIFT…), by the reference on their bank's receipt or app, for the payment they were matched to (a bank transfer at checkout or a virtual account top-up). The reference is whatever their bank shows: a payment reference, end-to-end ID, trace number, Interac reference number, UETR or NIBSS session ID. The bank or payment company runs the check on its own network; Orkestra never calls a payment network. Use it when nothing has arrived for their checkout.",
   schema: z.object({ reference: z.string().trim().min(6).max(64).regex(/^[A-Za-z0-9._\/-]+$/).describe("The transfer's reference from their bank's receipt or app, as shown") }),
   async run(input: { reference: string }, ctx: ToolCtx, rules: Rules): Promise<ToolResult> {
     const T = "check_transfer_status";
@@ -234,6 +234,7 @@ export const resendMerchantNotification = {
 
 const CAP: Record<string, string> = {
   USD: "checkout_refund_cap_usd", GBP: "checkout_refund_cap_gbp", EUR: "checkout_refund_cap_eur", CAD: "checkout_refund_cap_cad", AED: "checkout_refund_cap_aed", NGN: "checkout_refund_cap_ngn",
+  KES: "checkout_refund_cap_kes", ZAR: "checkout_refund_cap_zar",
 };
 
 export const refundCheckoutPayment = {
