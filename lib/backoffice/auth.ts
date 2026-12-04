@@ -78,8 +78,8 @@ export async function opsNeedsSetup(sql: Sql): Promise<boolean> {
  * the Demo bank (the Orkestra team's own): a first visitor to /back-office can't claim it.
  */
 export async function setupFirstOwner(sql: Sql, req: Request, input: { name?: unknown; email?: unknown; password?: unknown }) {
-  const staff = await currentStaff(sql, req);
-  if (!staff || staff.role !== "operations_admin" || (staff.tenant ?? tenantId()) !== DEMO_TENANT) {
+  const staff = await consoleRecoverer(sql, req);
+  if (!staff) {
     return { ok: false as const, error: "Sign in to the console as an operations admin of the Demo bank first, then come back here." };
   }
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
@@ -101,22 +101,34 @@ export async function setupFirstOwner(sql: Sql, req: Request, input: { name?: un
   return out;
 }
 
-/** A Demo bank operations admin signed in to the console in this browser (the Orkestra team's own), or null. */
-async function consoleRecoverer(sql: Sql, req: Request) {
+/**
+ * A Demo bank operations admin signed in to the console in this browser (the Orkestra team's own), or null. Never one
+ * of the sample team (`staff_users.demo`, invented people whose one shared password may be given out in demos; Dec 4).
+ */
+export async function consoleRecoverer(sql: Sql, req: Request) {
   const staff = await currentStaff(sql, req);
-  return staff && staff.role === "operations_admin" && (staff.tenant ?? tenantId()) === DEMO_TENANT ? staff : null;
+  if (!staff || staff.role !== "operations_admin" || (staff.tenant ?? tenantId()) !== DEMO_TENANT) return null;
+  const [row] = await acrossClients(async () => sql<{ demo: boolean }[]>`
+    select demo from staff_users where tenant_id = ${DEMO_TENANT} and id = ${staff.id}`);
+  return row && !row.demo ? staff : null;
 }
 
-/** The Owners, for the reset form: only for a Demo bank operations admin signed in to the console. */
+/**
+ * The Owner this console account may reset, for the reset form: only the Owner with the same email as the Demo bank
+ * operations admin signed in to the console (Dec 4, Tomi: one can reset only one's own password, never someone else's).
+ */
 export async function ownersForRecovery(sql: Sql, req: Request) {
-  if (!(await consoleRecoverer(sql, req))) return [];
+  const staff = await consoleRecoverer(sql, req);
+  const email = cleanEmail(staff?.email);
+  if (!email) return [];
   return acrossClients(async () => sql<{ id: string; name: string; email: string }[]>`
-    select id, name, email from ops_users where role = 'owner' order by active desc, name`);
+    select id, name, email from ops_users where role = 'owner' and email = ${email}`);
 }
 
 /**
  * An Owner who forgot their password (Dec 3, Tomi: "Add a reset"): the same safeguard as creating the first Owner. Only
- * someone signed in to the console as an operations admin of the Demo bank can set a new one; the Owner's other sessions
+ * someone signed in to the console as an operations admin of the Demo bank (not a sample account), with the same email
+ * as the Owner, can set a new one; the Owner's other sessions
  * end, the 15-minute lock is lifted and the access log records who did it.
  */
 export async function resetOwnerFromConsole(sql: Sql, req: Request, input: { owner?: unknown; password?: unknown }) {
@@ -128,7 +140,7 @@ export async function resetOwnerFromConsole(sql: Sql, req: Request, input: { own
   const id = typeof input.owner === "string" ? input.owner : "";
   const out = await acrossClients(async () => {
     const [u] = await sql<{ id: string; name: string; email: string }[]>`select id, name, email from ops_users where id = ${id} and role = 'owner'`;
-    if (!u) return { ok: false as const, error: "Choose one of the Owners." };
+    if (!u || u.email !== cleanEmail(staff.email)) return { ok: false as const, error: "You can only reset the Owner account with the same email as your console account." };
     await sql`update ops_users set password_hash = ${hash}, must_change = false, active = true where id = ${u.id}`;
     await sql`delete from ops_sessions where ops_user_id = ${u.id}`;
     await sql`delete from ops_login_attempts where email = ${u.email} and not ok`;

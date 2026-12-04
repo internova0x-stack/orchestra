@@ -900,3 +900,9 @@ new password for one (`resetOwnerFromConsole` in lib/backoffice/auth.ts). The Ow
 lock is lifted, the person is signed in as that Owner and the access log records who did it. Anyone else is shown the two
 steps (sign in to the console, come back). Checked: the back-office test (177 pass) and in a browser (the link and the
 steps screen).
+
+## Back office: the Owner reset tightened (Dec 4, Tomi: "yes")
+- The reset from the console works only for a real Demo bank operations admin (never a sample account, whose shared
+  password may be given out in demos), and only for the Owner with the same email as that console account. Setting up
+  the first Owner also refuses sample accounts. Checked in `tests/backoffice.test.ts`: Zainab (sample) refused, another
+  Owner neither listed nor reset, their password unchanged; 177 tests pass.
