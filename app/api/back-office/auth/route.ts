@@ -1,7 +1,6 @@
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
-import { changeOpsPassword, currentOps, opsCookie, opsNeedsSetup, opsSignIn, opsSignOut, ownersForRecovery, resetOwnerFromConsole, OPS_ROLE_NAME, OPS_PERMISSIONS, opsCan, setupFirstOwner } from "@/lib/backoffice/auth.ts";
-import { currentStaff } from "@/lib/auth.ts";
+import { changeOpsPassword, consoleRecoverer, currentOps, opsCookie, opsNeedsSetup, opsSignIn, opsSignOut, ownersForRecovery, resetOwnerFromConsole, OPS_ROLE_NAME, OPS_PERMISSIONS, opsCan, setupFirstOwner } from "@/lib/backoffice/auth.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
 import { isCopy, notInCopy } from "@/lib/copy.ts";
 
@@ -18,7 +17,7 @@ async function handleGET(req: Request) {
   const needsSetup = me ? false : await opsNeedsSetup(sql);
   // For the first Owner, or an Owner who forgot their password: whether this browser is signed in to the console as a
   // Demo bank operations admin (only then are the Owners listed, for the reset form).
-  const consoleAdmin = me ? null : await currentStaff(sql, req).then((s) => (s && s.role === "operations_admin" && (s.tenant ?? "demo") === "demo" ? s.name : null));
+  const consoleAdmin = me ? null : await consoleRecoverer(sql, req).then((s) => s?.name ?? null);
   const owners = consoleAdmin && !needsSetup ? (await ownersForRecovery(sql, req)).map((o) => ({ id: o.id, label: `${o.name} (${o.email})` })) : [];
   return Response.json({
     needsSetup, consoleAdmin, owners,

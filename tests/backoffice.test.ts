@@ -30,9 +30,17 @@ test("back office: the first Owner only via a Demo bank operations admin; its ow
     const ife = await auth.signIn(sql!, "ife@yourbank.example", "console-pass-1", null);
     assert.ok(ife.ok);
     assert.match((await bo.setupFirstOwner(sql!, req(`${auth.SESSION_COOKIE}=${(ife as { token: string }).token}`), owner)).error!, /operations admin/);
-    // An operations admin of the Demo bank signed in to the console can, once.
+    // Nor a sample account (Dec 4: the sample team's one password may be given out in demos), even an operations admin.
     const zainab = await auth.signIn(sql!, "zainab@yourbank.example", "console-pass-1", null);
-    const consoleCookie = `${auth.SESSION_COOKIE}=${(zainab as { token: string }).token}`;
+    const zainabCookie = `${auth.SESSION_COOKIE}=${(zainab as { token: string }).token}`;
+    assert.match((await bo.setupFirstOwner(sql!, req(zainabCookie), owner)).error!, /operations admin/);
+    // A real operations admin of the Demo bank signed in to the console can, once.
+    await raw!`insert into staff_users (id, name, email, role, password_hash, must_change, tenant_id)
+      values ('tomi-console', 'Tomi Console', ${owner.email}, 'operations_admin', ${await auth.hashPassword("console-pass-1")}, false, 'demo')
+`;
+    const tomi = await auth.signIn(sql!, owner.email, "console-pass-1", null);
+    assert.ok(tomi.ok);
+    const consoleCookie = `${auth.SESSION_COOKIE}=${(tomi as { token: string }).token}`;
     assert.deepEqual(await bo.setupFirstOwner(sql!, req(consoleCookie), owner), { ok: true });
     assert.equal(await bo.opsNeedsSetup(sql!), false);
     assert.match((await bo.setupFirstOwner(sql!, req(consoleCookie), { ...owner, email: "second@orchestra.example" })).error!, /already set up/);
@@ -52,10 +60,19 @@ test("back office: the first Owner only via a Demo bank operations admin; its ow
     assert.match(((await bo.opsSignIn(sql!, owner.email, owner.password, null)) as { error: string }).error, /Too many attempts/);
     assert.deepEqual(await bo.ownersForRecovery(sql!, req()), []);
     assert.deepEqual(await bo.ownersForRecovery(sql!, req(`${auth.SESSION_COOKIE}=${(ife as { token: string }).token}`)), []);
+    assert.deepEqual(await bo.ownersForRecovery(sql!, req(zainabCookie)), [], "never a sample account");
+    assert.match((await bo.resetOwnerFromConsole(sql!, req(zainabCookie), { owner: (await bo.ownersForRecovery(sql!, req(consoleCookie)))[0].id, password: "new-owner-pass-2" })).error!, /operations admin/);
     const owners = await bo.ownersForRecovery(sql!, req(consoleCookie));
     assert.deepEqual(owners.map((o) => o.email), [owner.email]);
     assert.match((await bo.resetOwnerFromConsole(sql!, req(), { owner: owners[0].id, password: "new-owner-pass-2" })).error!, /operations admin/);
     assert.match((await bo.resetOwnerFromConsole(sql!, req(consoleCookie), { owner: owners[0].id, password: "short" })).error!, /.+/);
+    // Only one's own Owner account: another Owner (a different email) is neither listed nor reset from this console account.
+    await raw!`insert into ops_users (id, name, email, role, password_hash) values ('o-other', 'Other Owner', 'other@orchestra.example', 'owner', ${await auth.hashPassword("other-owner-1")})`;
+    assert.deepEqual((await bo.ownersForRecovery(sql!, req(consoleCookie))).map((o) => o.email), [owner.email]);
+    assert.match((await bo.resetOwnerFromConsole(sql!, req(consoleCookie), { owner: "o-other", password: "new-owner-pass-2" })).error!, /same email/);
+    assert.ok(((await bo.opsSignIn(sql!, "other@orchestra.example", "other-owner-1", null)) as { ok: boolean }).ok, "the other Owner's password is unchanged");
+    await raw!`delete from ops_sessions where ops_user_id = 'o-other'`;
+    await raw!`delete from ops_users where id = 'o-other'`;
     assert.deepEqual(await bo.resetOwnerFromConsole(sql!, req(consoleCookie), { owner: owners[0].id, password: "new-owner-pass-2" }), { ok: true, email: owner.email });
     assert.equal(await bo.currentOps(sql!, req(opsCookie)), null, "the Owner's other sessions end");
     assert.equal(((await bo.opsSignIn(sql!, owner.email, owner.password, null)) as { ok: boolean }).ok, false);
@@ -103,6 +120,7 @@ test("back office: the first Owner only via a Demo bank operations admin; its ow
     await raw!`delete from ops_login_attempts`;
     await raw!`update staff_users set password_hash = null, must_change = false where id in ('zainab', 'ife')`;
     await raw!`delete from staff_sessions`;
+    await raw!`delete from staff_users where id = 'tomi-console'`;
   }
 });
 

@@ -24,6 +24,8 @@ and watches Alexis change behaviour.
 - `docs/BUILD-PLAN.md`: the eight build steps in order, each with the tests that say it's done.
 - `docs/STATUS.md`: which steps are built, what has been checked and how, what is still to check.
 - `docs/BACKLOG.md`: everything after the demo, in phase order.
+- `docs/EXPANSION.md`: the plan (Dec 4) for company onboarding with checks, Kenya and South Africa and country
+  segmentation, and five use cases; not built yet.
 - `docs/source/`: the source documents, numbered as in the PRD's document set. The Guardrails policy
   wins over the Playbook; DEMO-SPEC wins over all of them.
 
@@ -72,6 +74,10 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
 - Sign-in and roles: `lib/auth.ts` (roles, `PERMISSIONS`, `requirePermission(sql, req, perm)` in every console route,
   sessions in `staff_sessions`, `login_attempts`); `/signin`, `/account`, `/team`; `/api/staff/users` is "who am I".
   Never take a staff id from the request body: the signed-in person comes from the session.
+- Console password reset (Dec 4, Tomi: clients get a traditional recovery flow): `lib/passwordReset.ts`; Forgot your password on
+  `/signin` emails a one-use link valid for an hour to `/reset/{token}` (outside the site password), the same answer whether or not the
+  email has an account, at most 3 an hour, never for the sample team; sent through Postmark from `ORCHESTRA_NOTIFY_FROM`, else practice
+  mode (recorded, not sent). The back office's reset is separate and only for the Orkestra team (`lib/backoffice/auth.ts`).
 - Support email (Nov 23, Tomi: "Forward and send"): `lib/email/` (`provider.ts` Postmark, checked against its docs: inbound
   address + InboundHookUrl, domains API for the DKIM TXT and Return-Path CNAME, POST /email; practice mode without
   `POSTMARK_SERVER_TOKEN` + `POSTMARK_ACCOUNT_TOKEN`; `channel.ts`: `email_channel` (one row per client), steps receive → DNS → live,

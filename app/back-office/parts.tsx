@@ -73,6 +73,7 @@ function Outside({ needsSetup, consoleAdmin, owners = [], changePassword, onDone
   const notSetUp = needsSetup && !consoleAdmin;
   const recovering = recover && !changePassword && !needsSetup;
   const needConsole = (needsSetup || recovering) && !consoleAdmin;
+  const noOwner = recovering && Boolean(consoleAdmin) && owners.length === 0;
   const title = changePassword ? "Choose a new password" : notSetUp ? "The back office isn’t set up yet" : needsSetup ? "Set up the back office"
     : recovering ? "Reset an Owner’s password" : "Sign in to the back office";
   const back = <button type="button" className="auth-link" onClick={() => { setRecover(false); setError(null); setPassword(""); }}>Back to sign in</button>;
@@ -84,9 +85,9 @@ function Outside({ needsSetup, consoleAdmin, owners = [], changePassword, onDone
           <p className="auth-lead">Replace the temporary password with one of your own.</p>
         ) : needConsole ? (
           <>
-            <p className="auth-lead">{recovering ? "An Owner’s password is reset by an operations admin of the Demo bank." : "Its first Owner is created by an operations admin of the Demo bank."}</p>
+            <p className="auth-lead">{recovering ? "You reset your own Owner password while signed in to the console as an operations admin of the Demo bank, with the same email." : "Its first Owner is created by an operations admin of the Demo bank."}</p>
             <ol className="auth-steps">
-              <li>Sign in to the support console as an operations admin of the Demo bank.</li>
+              <li>Sign in to the support console as an operations admin of the Demo bank{recovering ? ", with the same email as your back-office account" : ""}.</li>
               <li>Come back to this page in the same browser.</li>
             </ol>
             <a className="auth-submit auth-submit-link" href={recovering ? "/signin?next=%2Fback-office%3Freset" : "/signin?next=/back-office"}>Sign in to the console</a>
@@ -94,7 +95,11 @@ function Outside({ needsSetup, consoleAdmin, owners = [], changePassword, onDone
         ) : needsSetup ? (
           <p className="auth-lead">Create its first Owner. You&apos;re signed in to the console as {consoleAdmin}; this is a separate account, only for the Orkestra team.</p>
         ) : recovering ? (
-          <p className="auth-lead">You&apos;re signed in to the console as {consoleAdmin}. Choose the Owner and a new password; their other sessions end and you&apos;re signed in as them.</p>
+          owners.length ? (
+            <p className="auth-lead">You&apos;re signed in to the console as {consoleAdmin}. Choose a new password for your Owner account; its other sessions end and you&apos;re signed in.</p>
+          ) : (
+            <p className="auth-lead">You&apos;re signed in to the console as {consoleAdmin}, but no back-office Owner has the same email. Only the Owner with your console email can be reset here; anyone else is reset by an Owner on the Team page.</p>
+          )
         ) : null}
         {needsSetup && consoleAdmin && (
           <div className="auth-field">
@@ -102,7 +107,7 @@ function Outside({ needsSetup, consoleAdmin, owners = [], changePassword, onDone
             <input id="bo-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
         )}
-        {recovering && consoleAdmin && (
+        {recovering && consoleAdmin && owners.length > 0 && (
           <div className="auth-field">
             <label htmlFor="bo-owner">Owner</label>
             <select id="bo-owner" value={owner || owners[0]?.id || ""} onChange={(e) => setOwner(e.target.value)}>
@@ -116,7 +121,7 @@ function Outside({ needsSetup, consoleAdmin, owners = [], changePassword, onDone
             <input id="bo-email" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
         )}
-        {!needConsole && (
+        {!needConsole && !noOwner && (
           <div className="auth-field">
             <div className="auth-label-row">
               <label htmlFor="bo-password">{changePassword ? "Temporary password" : needsSetup ? "Choose a password" : recovering ? "New password" : "Password"}</label>
@@ -134,7 +139,7 @@ function Outside({ needsSetup, consoleAdmin, owners = [], changePassword, onDone
           </div>
         )}
         {error && <div className="auth-error" role="alert">{error}</div>}
-        {!needConsole && (
+        {!needConsole && !noOwner && (
           <button className="auth-submit" type="submit" disabled={busy || !password || (changePassword ? !next : recovering ? owners.length === 0 : !email || (needsSetup && !name))}>
             {busy ? "Checking…" : changePassword ? "Save my password" : needsSetup ? "Create the first Owner and sign in" : recovering ? "Set the new password and sign in" : "Sign in"}
           </button>
