@@ -25,7 +25,7 @@ export const OPENERS_BY_LANGUAGE: Record<string, string[]> = {
  * Openers by who is chatting (Tomi, Nov 27: they didn't change between a merchant and a personal account): a business
  * account (the ones above), a personal account, and someone who paid a merchant and has no account (a payer).
  */
-export type CustomerKind = "business" | "personal" | "payer" | "telco" | "insurance" | "commerce";
+export type CustomerKind = "business" | "personal" | "payer" | "telco" | "insurance" | "commerce" | "gaming";
 export const OPENERS_BY_KIND: Record<CustomerKind, Record<string, string[]>> = {
   business: OPENERS_BY_LANGUAGE,
   // English only (Tomi, Nov 27): new options aren't translated; other languages fall back to these.
@@ -37,6 +37,8 @@ export const OPENERS_BY_KIND: Record<CustomerKind, Record<string, string[]>> = {
   insurance: { en: ["I had an accident and need to claim", "My premium payment failed", "Where is my claim?", "I need my insurance certificate"] },
   // A customer of the Demo shop (Part C step 4 for online commerce).
   commerce: { en: ["Where is my order?", "I want to return something", "I was charged twice", "My voucher didn't work"] },
+  // A player of the Demo gaming company (Part C step 4 for gaming and prediction markets).
+  gaming: { en: ["My withdrawal hasn't arrived", "My deposit isn't showing", "Why hasn't my bet settled?", "I want to set a deposit limit"] },
 };
 
 export function openersFor(kind: CustomerKind, language: string): string[] {

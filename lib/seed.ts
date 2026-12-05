@@ -11,6 +11,7 @@ import { ruleInUseCase, useCasesOfRule } from "./packs/index.ts";
 import { seedTelco } from "./telco/seed.ts";
 import { seedInsurer } from "./insurance/seed.ts";
 import { seedShop } from "./commerce/seed.ts";
+import { seedOperator } from "./gaming/seed.ts";
 
 /** The Demo telco's client id (setUpDemoTelco, Part C step 4); the version string makes an upgrade set it up. */
 export const DEMO_TELCO = "demo-telco";
@@ -21,6 +22,9 @@ const DEMO_INSURER_VERSION = "demo-insurer-1";
 /** The Demo shop's client id (setUpDemoShop, Part C step 4 for online commerce). */
 export const DEMO_SHOP = "demo-shop";
 const DEMO_SHOP_VERSION = "demo-shop-1";
+/** The Demo gaming company's client id (setUpDemoGaming, Part C step 4 for gaming and prediction markets). */
+export const DEMO_GAMING = "demo-gaming";
+const DEMO_GAMING_VERSION = "demo-gaming-1";
 import { copyMode, type CopySettings } from "./copy.ts";
 
 // The simulated bank. Every date is an offset from `now`, so "inside its window" and "late" stay
@@ -236,6 +240,7 @@ async function seedAcross(sql: Sql, now = new Date()) {
     await setUpDemoTelco(tx, now, true);
     await setUpDemoInsurer(tx, now, true);
     await setUpDemoShop(tx, now, true);
+    await setUpDemoGaming(tx, now, true);
   });
 }
 
@@ -367,7 +372,7 @@ const ready = globalThis as unknown as { __orchestraReady?: Promise<void> };
  * Postgres advisory lock stops two first visitors from seeding at the same time.
  */
 /** A fingerprint of the schema: the database records the one it has, so unchanged schemas aren't re-run. */
-export const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).update(JSON.stringify(RULE_SET.map((r) => r.id))).update(JSON.stringify(SEED_OVERRIDES)).update(JSON.stringify(PRICE_LIST_SEED)).update(JSON.stringify(DOCUMENT_LIST_SEED)).update(DEMO_TELCO_VERSION).update(DEMO_INSURER_VERSION).update(DEMO_SHOP_VERSION).digest("hex").slice(0, 16);
+export const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).update(JSON.stringify(RULE_SET.map((r) => r.id))).update(JSON.stringify(SEED_OVERRIDES)).update(JSON.stringify(PRICE_LIST_SEED)).update(JSON.stringify(DOCUMENT_LIST_SEED)).update(DEMO_TELCO_VERSION).update(DEMO_INSURER_VERSION).update(DEMO_SHOP_VERSION).update(DEMO_GAMING_VERSION).digest("hex").slice(0, 16);
 
 /**
  * Make sure the tables exist and the sample bank is loaded, once per server process. Serverless hosts
@@ -435,6 +440,7 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
         if (!copy) await setUpDemoTelco(tx, new Date(), false);
         if (!copy) await setUpDemoInsurer(tx, new Date(), false);
         if (!copy) await setUpDemoShop(tx, new Date(), false);
+        if (!copy) await setUpDemoGaming(tx, new Date(), false);
         await tx`insert into app_meta (key, value) values ('markets_seeded', ${MARKETS.map((m) => m.id).join(",")})
           on conflict (key) do update set value = excluded.value`;
         await tx`insert into app_meta (key, value) values ('schema_version', ${SCHEMA_VERSION})
@@ -837,6 +843,36 @@ async function setUpDemoShop(tx: any, now: Date, reset: boolean) {
     ('shop-fatima', 'Fatima Patel', 'compliance', 'fatima@yourshop.example', true, '{}', ${DEMO_SHOP}),
     ('shop-kagiso', 'Kagiso Molefe', 'management', 'kagiso@yourshop.example', true, '{}', ${DEMO_SHOP}),
     ('shop-ruan', 'Ruan Pretorius', 'it_admin', 'ruan@yourshop.example', true, '{}', ${DEMO_SHOP})
+    on conflict (id) do nothing`;
+}
+
+/**
+ * The Demo gaming company (Part C step 4 for gaming and prediction markets): a fifth sample client beside the Demo bank, the
+ * Demo telco, the Demo insurer and the Demo shop, live, Kenya, the gaming pack, its records the simulated operator's
+ * (lib/gaming/seed.ts) and its own sample team. Reset demo (reset = true) empties its conversations, cases and actions and
+ * reloads its records; an upgrade only adds what is missing.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function setUpDemoGaming(tx: any, now: Date, reset: boolean) {
+  await tx`insert into tenants (id, name, kind, use_case, sample, hosting, status, markets, country, created_by)
+    values (${DEMO_GAMING}, 'Demo gaming', 'other', 'gaming', true, 'shared', 'live', ${["KE"]}, 'KE', 'Demo setup')
+    on conflict (id) do nothing`;
+  if (reset) {
+    const clientTables = new Set((await tx`select table_name from information_schema.columns
+      where table_schema = 'public' and column_name = 'tenant_id'`).map((r: { table_name: string }) => r.table_name));
+    for (const t of [...TABLES_TO_WIPE, "gam_actions"]) if (clientTables.has(t)) await tx`delete from ${tx(t)} where tenant_id = ${DEMO_GAMING}`;
+  }
+  await seedRulesInto(tx, DEMO_GAMING);
+  const [{ n }] = await tx`select count(*)::int as n from gam_players where tenant_id = ${DEMO_GAMING}`;
+  if (reset || n === 0) await seedOperator(tx, DEMO_GAMING, now);
+  // The sample team (invented people), one per role; they sign in once an admin gives them a password (Team page).
+  await tx`insert into staff_users (id, name, role, email, demo, teams, tenant_id) values
+    ('play-amina', 'Amina Wafula', 'support_agent', 'amina@yourgaming.example', true, '{"Customer support","Payments team"}', ${DEMO_GAMING}),
+    ('play-collins', 'Collins Kiprop', 'supervisor', 'collins@yourgaming.example', true, '{"Payments team","Safer gambling team"}', ${DEMO_GAMING}),
+    ('play-esther', 'Esther Njeri', 'operations_admin', 'esther@yourgaming.example', true, '{}', ${DEMO_GAMING}),
+    ('play-dennis', 'Dennis Ochieng', 'compliance', 'dennis@yourgaming.example', true, '{}', ${DEMO_GAMING}),
+    ('play-faith', 'Faith Muthoni', 'management', 'faith@yourgaming.example', true, '{}', ${DEMO_GAMING}),
+    ('play-samuel', 'Samuel Kibet', 'it_admin', 'samuel@yourgaming.example', true, '{}', ${DEMO_GAMING})
     on conflict (id) do nothing`;
 }
 

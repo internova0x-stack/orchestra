@@ -1188,3 +1188,16 @@ steps screen).
   on, identity, other packs' tools refused; every tool and check); checked in the browser (a sample gaming client's Rules,
   Routing and API pages). Not checked here: a live conversation (no AI key in this environment, and no gaming players in the
   customer app until the Demo gaming company is built).
+
+## Expansion, Part C step 4 for gaming: the Demo gaming company (Dec 5; docs/EXPANSION.md)
+- A fifth sample client beside the Demo bank, the Demo telco, the Demo insurer and the Demo shop: **Demo gaming**
+  (`demo-gaming`, live, Kenya, the gaming and prediction markets pack, its records the simulated operator's).
+  `setUpDemoGaming` (lib/seed.ts) creates it on the next upgrade (rules, records, six invented team members at
+  yourgaming.example); Reset demo resets it too. Part C step 4 is now complete: every use case has a sample business.
+- Customer app: a "Demo gaming · players" group (Brian, Wanjiru, Kevin, Achieng) with their identity answers (date of birth
+  and account number) and gaming quick-taps. Its console says "Demo gaming · sample data".
+- Checked in `tests/gaming.test.ts` ("demo gaming": set up and reset with the demo, its rules the gaming ones only, a
+  conversation for a player is Demo gaming's and knows who it's with); full suite 200 of 200; checked in the browser (the
+  customer app's picker and quick-taps, the back office's client page, its Team page). Not checked here: a live conversation
+  with Alexis (no AI key in this environment).
+

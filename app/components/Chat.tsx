@@ -14,7 +14,7 @@ export { StatusChip, UrgencyChip } from "./chatParts";
 interface PickerUser { id: string; name: string; business: string; role: string; dob: string; registration: string }
 /** Someone who paid a merchant at checkout and has no account (a payment company's customer's customer). */
 /** A customer of a sample client (the Demo telco, the Demo insurer or the Demo shop, Part C step 4): played as that client's customer. */
-interface PickerSubscriber { id: string; client: string; sector: "telco" | "insurance" | "commerce"; idLabel: string; name: string; account: string; lines: string; dob: string; email?: string; number: string }
+interface PickerSubscriber { id: string; client: string; sector: "telco" | "insurance" | "commerce" | "gaming"; idLabel: string; name: string; account: string; lines: string; dob: string; email?: string; number: string }
 interface PickerPayer { id: string; name: string; scene: string; merchant: string; paid: string; details: string[]; session: string | null }
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 /** The bank's support address in the simulated email channel (an invented domain). */
@@ -27,6 +27,8 @@ const SECTOR = {
     intro: "This is what an insurer's customer sees in its app. Messages arrive in the Demo insurer's support console, where its team can watch Alexis and take over." },
   commerce: { email: "support@yourshop.example", from: "shop", group: "Demo shop · customers",
     intro: "This is what an online shop's customer (or a seller on its marketplace) sees in its app. Messages arrive in the Demo shop's support console, where its team can watch Alexis and take over." },
+  gaming: { email: "support@yourgaming.example", from: "operator", group: "Demo gaming · players",
+    intro: "This is what a betting or prediction-market player sees in its app. Messages arrive in the Demo gaming company's support console, where its team can watch Alexis and take over." },
 } as const;
 type Channel = "app" | "whatsapp" | "email";
 
@@ -332,7 +334,7 @@ export default function Chat() {
                     {payers.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.scene}</option>)}
                   </optgroup>
                 )}
-                {(["telco", "insurance", "commerce"] as const).map((k) => {
+                {(["telco", "insurance", "commerce", "gaming"] as const).map((k) => {
                   const group = subscribers.filter((x) => x.sector === k);
                   return group.length > 0 && (
                     <optgroup key={k} label={SECTOR[k].group}>
