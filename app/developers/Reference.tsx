@@ -1,21 +1,25 @@
 // The developer reference (Developers in the sidebar): the connector APIs a client implements (Connectors page) and the
 // Orkestra API other systems call (API page). The machine-readable contracts are the OpenAPI files in /public/openapi.
 
-const ORCHESTRA_ENDPOINTS: [string, string, string][] = [
-  ["POST", "/conversations", "Open a conversation for a customer, on a channel; pass the bank's user id for a customer already signed in to its app"],
+// Every endpoint in public/openapi/api-v1.yaml (Dec 5, Tomi asked why only some were listed). The Events API reports
+// payments and banking records (recalls, reversals, disputes, verification), so only those clients see it.
+const ORCHESTRA_ENDPOINTS: [string, string, string, "banking"?][] = [
+  ["POST", "/conversations", "Open a conversation for a customer, on a channel; pass your own user id for a customer already signed in to your app"],
   ["POST", "/conversations/{id}/messages", "Send the customer's message (or their identity answers, a Yes/Cancel, a code); returns Alexis's reply and any form the channel should show"],
   ["GET", "/conversations/{id}", "The conversation so far, who is handling it, and whether it's waiting for the team"],
   ["POST", "/conversations/{id}/team-replies", "A reply from a team member working in your CRM or helpdesk, delivered to the customer; hand_back returns the chat to Alexis"],
-  ["POST", "/events", "Report a status change (recall, reversal, dispute, verification); Alexis's proactive updates follow. The same event id twice applies once"],
+  ["POST", "/interactions", "Listen mode: send each helpdesk ticket or customer message as it happens; Alexis categorises it, routes it to a team, looks up the records and drafts a reply for your team. She never replies to the sender or acts on the account"],
+  ["POST", "/events", "Report a status change (recall, reversal, dispute, verification); Alexis's proactive updates follow. The same event id twice applies once", "banking"],
 ];
 
-const WEBHOOK_DOCS: [string, string][] = [
+const WEBHOOK_DOCS: [string, string, "banking"?][] = [
   ["case.created", "Alexis handed a conversation to the team, with the handoff summary, urgency, response target and the team it's routed to"],
   ["case.updated", "a supervisor approved or declined, the team resolved a case, someone picked it up or moved it, or it went overdue"],
   ["conversation.taken_over / handed_back", "a member of the team took a conversation over, or handed it back to Alexis"],
   ["conversation.reviewed", "the team reviewed a conversation (good or needs work)"],
   ["message.created", "a reply to the customer from Alexis or the team"],
-  ["customer.notified", "a proactive status update went to the customer's phone on file"],
+  ["customer.notified", "a proactive status update went to the customer's phone on file", "banking"],
+  ["interaction.analyzed", "listen mode: a helpdesk ticket or message was categorised, routed, looked up and a reply drafted for your team"],
 ];
 
 const BANK_ENDPOINTS: [string, string, string][] = [
@@ -289,7 +293,9 @@ export function ConnectorReference() {
 }
 
 /** The Orkestra API: what other systems call, and the webhooks it sends. */
-export function ApiReference() {
+export function ApiReference({ banking = true }: { banking?: boolean }) {
+  const endpoints = ORCHESTRA_ENDPOINTS.filter((e) => banking || e[3] !== "banking");
+  const webhooks = WEBHOOK_DOCS.filter((w) => banking || w[2] !== "banking");
   return (
     <>
       <h2 className="int-ref-h">API reference</h2>
@@ -297,9 +303,10 @@ export function ApiReference() {
         <summary className="panel-head"><span className="panel-title">Orkestra API: what other systems call, and the webhooks it sends</span></summary>
         <div className="dev-body">
           <p>
-            For systems that call Orkestra, and the webhooks Orkestra sends them. A bank&apos;s app, WhatsApp provider or mailbox
-            brings customers&apos; messages to Alexis; the bank reports status changes so Alexis&apos;s proactive updates go out; and a
-            CRM or helpdesk receives each handoff, decision and reply as a webhook, and its agents' replies come back through team-replies, so the team can keep working where they already work.
+            For systems that call Orkestra, and the webhooks Orkestra sends them. Your app, WhatsApp provider or mailbox
+            brings customers&apos; messages to Alexis;{banking ? <> your systems report status changes so Alexis&apos;s proactive updates go out;</> : null} a
+            helpdesk can send its tickets for Alexis to listen to; and a CRM or helpdesk receives each handoff, decision and reply as a
+            webhook, and your team&apos;s replies come back through team-replies, so the team can keep working where it already works.
           </p>
           <div className="dev-row">
             <a className="btn btn-primary" href="/openapi/api-v1.yaml" download>Download the OpenAPI file</a>
@@ -310,14 +317,14 @@ export function ApiReference() {
             <table className="dash-table dev-table">
               <thead><tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">What it does</th></tr></thead>
               <tbody>
-                {ORCHESTRA_ENDPOINTS.map(([m, p, d]) => (
+                {endpoints.map(([m, p, d]) => (
                   <tr key={m + p}><td><span className={`tag ${m === "POST" ? "tag-market" : ""}`}>{m}</span></td><td><span className="ref">{p}</span></td><td className="dev-desc">{d}</td></tr>
                 ))}
               </tbody>
             </table>
           </div>
           <h3 className="dev-h">Webhook events</h3>
-          <ul className="dev-list">{WEBHOOK_DOCS.map(([e, d]) => <li key={e}><span className="ref">{e}</span>: {d}</li>)}</ul>
+          <ul className="dev-list">{webhooks.map(([e, d]) => <li key={e}><span className="ref">{e}</span>: {d}</li>)}</ul>
           <p className="label">
             Each delivery carries <span className="ref">Webhook-Signature: t=…,v1=…</span>, an HMAC-SHA256 of &quot;t.body&quot; with the endpoint&apos;s
             secret. A CRM opens a ticket on <span className="ref">case.created</span> and updates it on <span className="ref">case.updated</span>; a channel
