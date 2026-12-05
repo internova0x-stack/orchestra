@@ -139,7 +139,7 @@ test("the client comes from the sign-in, API key, widget key, email address, con
     assert.deepEqual([byLink.r?.id, byLink.tenant, byLink.source], [conv.id, "northbank", "email form link"]);
   } finally {
     // Leave the database as the other tests expect: everything belongs to the demo client.
-    for (const t of ["conversations", "staff_sessions", "login_attempts", "audit_log"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
+    for (const t of ["conversations", "staff_sessions", "login_attempts", "sign_in_challenges", "audit_log"]) await sql!`delete from ${sql!(t)} where tenant_id = 'northbank'`;
     await sql!`delete from staff_sessions where staff_id in (select id from staff_users where tenant_id = 'northbank')`;
     await sql!`delete from staff_users where tenant_id = 'northbank'`;
     await sql!`delete from api_keys where tenant_id = 'northbank'`;
@@ -721,7 +721,6 @@ test("code scan: every query on a client's records names its client, or is one o
     ["lib/auth.ts", "update staff_users set name ="],
     ["lib/auth.ts", "from login_attempts where email"],
     ["lib/auth.ts", "insert into login_attempts"],
-    ["lib/auth.ts", "update staff_users set last_login_at"],
     ["lib/auth.ts", "delete from staff_sessions where token_hash"],
     ["lib/auth.ts", "update staff_sessions set last_seen"],
     ["lib/passwordReset.ts", "from login_attempts where email"], // a reset lifts the sign-in lock, which is kept by email

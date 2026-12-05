@@ -59,7 +59,12 @@ export const can = (role: Role, p: Permission) => (PERMISSIONS[p] as readonly Ro
 /** What a signed-in person may do: their role's permissions; Reset demo only for the Demo bank's own staff (it resets the demo). */
 export const canFor = (s: { role: Role; tenant?: string }, p: Permission) => can(s.role, p) && (p !== "demo_reset" || (s.tenant ?? DEMO_TENANT) === DEMO_TENANT);
 
-export interface Staff { id: string; name: string; email: string | null; role: Role; must_change: boolean; /** The client the account belongs to (docs/MULTI-TENANCY.md). */ tenant?: string }
+export interface Staff {
+  id: string; name: string; email: string | null; role: Role; must_change: boolean;
+  /** The client the account belongs to (docs/MULTI-TENANCY.md). */ tenant?: string;
+  /** Their company requires two-factor and they haven't set it up yet (lib/twoFactor.ts): only their Account page works. */
+  must_two_factor?: boolean;
+}
 
 export const SESSION_COOKIE = "orc_session";
 const IDLE_MS = 12 * 3_600_000;
@@ -133,7 +138,8 @@ async function signInAcross(sql: Sql, emailRaw: unknown, password: unknown, ua: 
   // one account across all clients).
   const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from login_attempts where email = ${email} and not ok and at > now() - interval '15 minutes'`;
   if (n >= 5) return { ok: false as const, error: "Too many attempts. Wait 15 minutes, or ask an admin to reset your password." };
-  const [u] = await sql<{ id: string; name: string; password_hash: string | null; active: boolean; tenant_id: string }[]>`select id, name, password_hash, active, tenant_id from staff_users where email = ${email}`;
+  const [u] = await sql<{ id: string; name: string; password_hash: string | null; active: boolean; tenant_id: string; two_factor: boolean }[]>`select id, name, password_hash, active, tenant_id,
+    totp_on_at is not null as two_factor from staff_users where email = ${email}`;
   const ok = Boolean(u?.active) && (await checkPassword(password, u?.password_hash ?? null));
   if (ok) useTenant(u.tenant_id, "sign-in");
   await sql`insert into login_attempts (email, ok) values (${email}, ${ok})`;
@@ -141,11 +147,38 @@ async function signInAcross(sql: Sql, emailRaw: unknown, password: unknown, ua: 
     await log(sql, null, `console sign-in failed · ${email.replace(/^(.).*(@.*)$/, "$1•••$2")}`, "refusal");
     return generic;
   }
+  // Two-factor on (lib/twoFactor.ts): the password was right; the code comes next, with a one-use ticket.
+  if (u.two_factor) {
+    const { startChallenge } = await import("./twoFactor.ts");
+    return { ok: true as const, twoFactor: true as const, ticket: await startChallenge(sql, u.tenant_id, u.id) };
+  }
+  return { ok: true as const, token: await startSession(sql, u, ua) };
+}
+
+async function startSession(sql: Sql, u: { id: string; name: string; tenant_id: string }, ua: string | null, how = "") {
   const token = randomBytes(32).toString("base64url");
   await sql`insert into staff_sessions (token_hash, staff_id, user_agent, expires_at, tenant_id) values (${sha(token)}, ${u.id}, ${(ua ?? "").slice(0, 200)}, ${new Date(Date.now() + MAX_MS)}, ${u.tenant_id})`;
-  await sql`update staff_users set last_login_at = now() where id = ${u.id}`;
-  await log(sql, u.name, `${u.name} signed in to the console`);
-  return { ok: true as const, token };
+  await sql`update staff_users set last_login_at = now() where tenant_id = ${u.tenant_id} and id = ${u.id}`;
+  await log(sql, u.name, `${u.name} signed in to the console${how}`);
+  return token;
+}
+
+/** The second step of signing in (two-factor): the ticket from the password step and a code. A session token, or a reason. */
+async function finishSignInAcross(sql: Sql, ticket: unknown, code: unknown, ua: string | null) {
+  if (typeof ticket !== "string" || ticket.length > 100) return { ok: false as const, again: true, error: "Sign in again." };
+  // The ticket names the client (like a session token).
+  const [c] = await sql<{ tenant_id: string; email: string | null }[]>`select c.tenant_id, u.email from sign_in_challenges c
+    join staff_users u on u.tenant_id = c.tenant_id and u.id = c.staff_id where c.token_hash = ${sha(ticket)}`;
+  if (!c) return { ok: false as const, again: true, error: "That took too long. Sign in again." };
+  useTenant(c.tenant_id, "sign-in");
+  const { answerChallenge } = await import("./twoFactor.ts");
+  const out = await answerChallenge(sql, ticket, code);
+  // Wrong codes count towards the same 15-minute pause as wrong passwords.
+  if (c.email) await sql`insert into login_attempts (email, ok, tenant_id) values (${c.email}, ${out.ok}, ${c.tenant_id})`;
+  if (!out.ok) return out;
+  const [u] = await sql<{ id: string; name: string; tenant_id: string; active: boolean }[]>`select id, name, tenant_id, active from staff_users where tenant_id = ${c.tenant_id} and id = ${out.staffId}`;
+  if (!u?.active) return { ok: false as const, again: true, error: "Sign in again." };
+  return { ok: true as const, token: await startSession(sql, u, ua, " (two-factor)"), recoveryLeft: out.recoveryLeft };
 }
 
 async function signOutAcross(sql: Sql, token: string | null) {
@@ -163,13 +196,14 @@ export { tokenFrom };
 async function currentStaffAcross(sql: Sql, req: Request): Promise<Staff | null> {
   const token = tokenFrom(req);
   if (!token) return null;
-  const [s] = await sql<(Staff & { last_seen: Date; expires_at: Date; active: boolean; tenant_id: string })[]>`
-    select u.id, u.name, u.email, u.role, u.must_change, u.active, u.tenant_id, s.last_seen, s.expires_at
-    from staff_sessions s join staff_users u on u.id = s.staff_id where s.token_hash = ${sha(token)}`;
+  const [s] = await sql<(Staff & { last_seen: Date; expires_at: Date; active: boolean; tenant_id: string; must_two_factor: boolean })[]>`
+    select u.id, u.name, u.email, u.role, u.must_change, u.active, u.tenant_id, s.last_seen, s.expires_at,
+      (t.require_two_factor and u.totp_on_at is null) as must_two_factor
+    from staff_sessions s join staff_users u on u.id = s.staff_id join tenants t on t.id = u.tenant_id where s.token_hash = ${sha(token)}`;
   if (!s || !s.active || new Date(s.expires_at) < new Date() || Date.now() - new Date(s.last_seen).getTime() > IDLE_MS) return null;
   useTenant(s.tenant_id, "sign-in");
   if (Date.now() - new Date(s.last_seen).getTime() > 60_000) await sql`update staff_sessions set last_seen = now() where token_hash = ${sha(token)}`;
-  return { id: s.id, name: s.name, email: s.email, role: s.role, must_change: s.must_change, tenant: s.tenant_id };
+  return { id: s.id, name: s.name, email: s.email, role: s.role, must_change: s.must_change, tenant: s.tenant_id, ...(s.must_two_factor ? { must_two_factor: true } : {}) };
 }
 
 /**
@@ -183,6 +217,7 @@ export async function requirePermission(sql: Sql, req: Request, p: Permission): 
   }
   const s = await currentStaff(sql, req);
   if (!s) return Response.json({ ok: false, error: "sign_in", message: "Sign in to the console first." }, { status: 401 });
+  if (s.must_two_factor) return Response.json({ ok: false, error: "two_factor", message: "Your company requires two-factor sign-in. Set it up on your account page first." }, { status: 403 });
   if (s.must_change && p !== "rules_view") return Response.json({ ok: false, error: "change_password", message: "Choose a new password first (your account page)." }, { status: 403 });
   if (!canFor(s, p)) return Response.json({ ok: false, error: "not_allowed", message: `Your role (${ROLE_NAME[s.role]}) doesn't include this.` }, { status: 403 });
   return s;
@@ -202,8 +237,9 @@ export async function changeOwnPassword(sql: Sql, staff: Staff, current: unknown
 // ---------------------------------------------------------------- team accounts (operations or IT admins)
 
 export async function listTeam(sql: Sql) {
-  return sql<{ id: string; name: string; email: string | null; role: Role; active: boolean; has_password: boolean; must_change: boolean; last_login_at: string | null; teams: string[] }[]>`
-    select id, name, email, role, active, password_hash is not null as has_password, must_change, last_login_at, teams from staff_users where tenant_id = ${tenantId()} order by active desc, name`;
+  return sql<{ id: string; name: string; email: string | null; role: Role; active: boolean; has_password: boolean; must_change: boolean; last_login_at: string | null; teams: string[]; two_factor: boolean }[]>`
+    select id, name, email, role, active, password_hash is not null as has_password, must_change, last_login_at, teams,
+      totp_on_at is not null as two_factor from staff_users where tenant_id = ${tenantId()} order by active desc, name`;
 }
 
 /** The teams an account belongs to: only names the routing rules use (`known`), each once, at most 10. */
@@ -237,7 +273,11 @@ export async function addMember(sql: Sql, by: Staff, input: { name?: unknown; em
   return { ok: true as const, id, tempPassword: temp };
 }
 
-export async function updateMember(sql: Sql, by: Staff, id: string, input: { role?: unknown; active?: unknown; reset?: unknown; teams?: unknown }, known: string[] = []) {
+export async function updateMember(sql: Sql, by: Staff, id: string, input: { role?: unknown; active?: unknown; reset?: unknown; teams?: unknown; resetTwoFactor?: unknown }, known: string[] = []) {
+  if (input.resetTwoFactor === true) {
+    const { resetTwoFactor } = await import("./twoFactor.ts");
+    return resetTwoFactor(sql, by, id);
+  }
   const [u] = await sql<{ id: string; name: string; role: Role; active: boolean }[]>`select id, name, role, active from staff_users where tenant_id = ${tenantId()} and id = ${id}`;
   if (!u) return { ok: false as const, error: "No such account." };
   if (u.id === by.id && (input.active === false || (input.role !== undefined && input.role !== u.role))) return { ok: false as const, error: "You can't change your own role or switch yourself off. Ask another admin." };
@@ -291,6 +331,9 @@ export const setupFirstAdmin: typeof setupFirstAdminAcross = (...a) => acrossCli
 
 /** Across all clients (lib/tenant.ts acrossClients): signIn is how a request's client is found, or sets the database up. */
 export const signIn: typeof signInAcross = (...a) => acrossClients(() => signInAcross(...a));
+
+/** Across all clients (lib/tenant.ts acrossClients): finishSignIn is how a request's client is found (the ticket names it). */
+export const finishSignIn: typeof finishSignInAcross = (...a) => acrossClients(() => finishSignInAcross(...a));
 
 /** Across all clients (lib/tenant.ts acrossClients): signOut is how a request's client is found, or sets the database up. */
 export const signOut: typeof signOutAcross = (...a) => acrossClients(() => signOutAcross(...a));

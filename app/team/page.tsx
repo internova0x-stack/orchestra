@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 // Team accounts (operations and IT admins): add people with a role, change roles, switch accounts off, reset passwords.
 // New and reset passwords are temporary: shown once here, and the person chooses their own when they sign in.
 
-interface Member { id: string; name: string; email: string | null; role: string; active: boolean; has_password?: boolean; must_change?: boolean; last_login_at: string | null; teams: string[] }
+interface Member { id: string; name: string; email: string | null; role: string; active: boolean; has_password?: boolean; must_change?: boolean; last_login_at: string | null; teams: string[]; two_factor?: boolean }
 interface RoleInfo { id: string; name: string; about: string }
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Never");
@@ -19,6 +19,8 @@ export default function TeamPage() {
   const [meId, setMeId] = useState("");
   // Supervisors see the team read-only (Dec 1); only operations and IT admins change accounts (the server checks too).
   const [canManage, setCanManage] = useState(false);
+  // Two-factor sign-in for everyone (lib/twoFactor.ts).
+  const [requireTwoFactor, setRequireTwoFactor] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("support_agent");
@@ -36,6 +38,7 @@ export default function TeamPage() {
     setRoles(j.roles ?? []);
     setMeId(j.me ?? "");
     setCanManage(j.canManage === true);
+    setRequireTwoFactor(j.requireTwoFactor === true);
     setAllTeams(j.teams ?? []);
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -78,6 +81,12 @@ export default function TeamPage() {
         </select>
         <button className="btn btn-primary" type="submit" disabled={!name.trim() || !email.trim()}>Add</button>
       </form>
+      <h3 className="dev-h">Sign-in security</h3>
+      <div className="dev-row team-security">
+        <button role="switch" aria-checked={requireTwoFactor} aria-label="Require two-factor sign-in for everyone" className={`int-toggle${requireTwoFactor ? " on" : ""}`}
+          onClick={async () => { const j = await call("/api/team", "PATCH", { requireTwoFactor: !requireTwoFactor }); if (j) setMsg(requireTwoFactor ? "Two-factor is no longer required." : "Two-factor is now required: anyone without it sets it up at their next screen."); }} />
+        <span><b>Require two-factor sign-in for everyone</b><br /><span className="label">Everyone types a code from an authenticator app after their password. Anyone who hasn&apos;t set it up is asked to before they can use the console. Each person turns it on from their Account page.</span></span>
+      </div>
       </>}
 
       <div className="team-wrap">
@@ -90,6 +99,7 @@ export default function TeamPage() {
                 <td>
                   <div className="team-name" title={m.name}>{m.name}{m.id === meId ? " (you)" : ""}</div>
                   {!m.active ? <span className="tag tag-declined">Off</span> : !canManage ? null : !m.has_password ? <span className="tag">No password yet</span> : m.must_change ? <span className="tag tag-pending">Temporary password</span> : null}
+                  {canManage && m.active && (m.two_factor ? <span className="tag tag-live">Two-factor on</span> : requireTwoFactor ? <span className="tag tag-pending">Two-factor not set up</span> : null)}
                 </td>
                 <td className="team-email" title={m.email ?? ""}>{m.email ?? "—"}</td>
                 <td>
@@ -125,6 +135,7 @@ export default function TeamPage() {
                   {canManage && menu === m.id && (
                     <span className="int-menu" role="menu" onClick={(e) => e.stopPropagation()}>
                       <button role="menuitem" onClick={async () => { setMenu(null); const j = await call(`/api/team/${m.id}`, "PATCH", { reset: true }); if (j) { setCopied(false); setSecret({ who: m.name, password: j.tempPassword }); } }}>Reset password</button>
+                      {m.two_factor && m.id !== meId && <button role="menuitem" onClick={async () => { setMenu(null); if (!window.confirm(`Reset ${m.name}'s two-factor? They are signed out and set it up again with a new phone.`)) return; const j = await call(`/api/team/${m.id}`, "PATCH", { resetTwoFactor: true }); if (j) setMsg(`${m.name}'s two-factor was reset. They set it up again when they next sign in.`); }}>Reset two-factor</button>}
                       {m.id !== meId && <button role="menuitem" className={m.active ? "danger" : ""} onClick={() => { setMenu(null); call(`/api/team/${m.id}`, "PATCH", { active: !m.active }); }}>{m.active ? "Switch off" : "Switch on"}</button>}
                     </span>
                   )}

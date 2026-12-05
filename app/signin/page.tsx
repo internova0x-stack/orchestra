@@ -22,6 +22,9 @@ function SignIn() {
   const [asked, setAsked] = useState(false);
   // Arriving from a confirmed sign-up (lib/signup.ts): the account is ready.
   const ready = params.get("ready") === "1";
+  // Two-factor (lib/twoFactor.ts): after the right password, the code from the authenticator app.
+  const [ticket, setTicket] = useState<string | null>(null);
+  const [code, setCode] = useState("");
 
   useEffect(() => {
     fetch("/api/auth/signin", { cache: "no-store" }).then((r) => r.json()).then((j) => setSetup(Boolean(j.needsSetup))).catch(() => setSetup(false));
@@ -37,7 +40,31 @@ function SignIn() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json.ok === false) { setError(json.error ?? "That didn't work. Try again."); return; }
+      if (json.twoFactor && json.ticket) { setTicket(json.ticket); setCode(""); setPassword(""); return; }
       window.location.assign(safe(params.get("next")));
+    } catch {
+      setError("Couldn't reach the app's server. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendCode(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/two-factor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket, code }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.ok === false) {
+        setError(json.error ?? "That didn't work. Try again.");
+        if (json.again) setTicket(null);
+        setCode("");
+        return;
+      }
+      const next = safe(params.get("next"));
+      // Signed in with a recovery code: say how many are left on the Account page.
+      window.location.assign(typeof json.recoveryLeft === "number" ? `/account?recovery=${json.recoveryLeft}` : next);
     } catch {
       setError("Couldn't reach the app's server. Try again.");
     } finally {
@@ -63,6 +90,23 @@ function SignIn() {
   const backToSignIn = <button type="button" className="auth-link" onClick={() => { setForgot(false); setAsked(false); setError(null); }}>Back to sign in</button>;
 
   if (setup === null) return null;
+  if (ticket) {
+    return (
+      <form className="auth-card" onSubmit={sendCode} noValidate>
+        <h1 className="auth-title">Enter your code</h1>
+        <p className="auth-lead">Open your authenticator app and type the 6-digit code for Orkestra.</p>
+        <div className="auth-field">
+          <label htmlFor="code">Code</label>
+          <input id="code" inputMode="text" autoComplete="one-time-code" autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="123 456" />
+          <span className="auth-hint">No phone? Type one of your recovery codes instead.</span>
+        </div>
+        {error && <div className="auth-error" role="alert">{error}</div>}
+        <button className="auth-submit" type="submit" disabled={busy || code.trim().length < 6}>{busy ? "Checking…" : "Continue"}</button>
+        <button type="button" className="auth-link" onClick={() => { setTicket(null); setError(null); setCode(""); }}>Back to sign in</button>
+        <p className="auth-note">Lost your phone and your recovery codes? Ask an operations or IT admin in your team to reset your two-factor.</p>
+      </form>
+    );
+  }
   if (forgot && !setup) {
     return asked ? (
       <div className="auth-card">

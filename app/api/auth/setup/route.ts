@@ -18,7 +18,7 @@ async function handlePOST(req: Request) {
   const out = await setupFirstAdmin(sql, body ?? {});
   if (!out.ok) return Response.json(out, { status: 400 });
   const s = await signIn(sql, body?.email, body?.password, req.headers.get("user-agent"));
-  return Response.json({ ok: true }, { headers: s.ok ? { "Set-Cookie": sessionCookie(s.token, req) } : {} });
+  return Response.json({ ok: true }, { headers: s.ok && s.token ? { "Set-Cookie": sessionCookie(s.token, req) } : {} });
 }
 
 export const POST = tenantRequest(handlePOST);

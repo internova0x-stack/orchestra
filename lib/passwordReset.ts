@@ -99,5 +99,5 @@ export async function completePasswordReset(sql: Sql, token: string, password: u
   }));
   if (!done) return gone;
   const s = await signIn(sql, r.email, password, ua);
-  return { ok: true as const, token: s.ok ? s.token : null };
+  return { ok: true as const, token: s.ok && s.token ? s.token : null };
 }
