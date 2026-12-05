@@ -1,6 +1,6 @@
 import { money } from "@/lib/format.ts";
 import { db, dbProblem } from "@/lib/db.ts";
-import { DEMO_INSURER, DEMO_SHOP, DEMO_TELCO, ensureSeeded } from "@/lib/seed.ts";
+import { DEMO_GAMING, DEMO_INSURER, DEMO_SHOP, DEMO_TELCO, ensureSeeded } from "@/lib/seed.ts";
 import { tenantRequest, withTenant } from "@/lib/tenant.ts";
 import { isCopy, notInCopy } from "@/lib/copy.ts";
 
@@ -113,7 +113,23 @@ async function handleGET() {
     email: r.email,
     number: r.number ?? "",
   }));
-  return Response.json({ users, payers, subscribers: [...subscribers, ...policyholders, ...customers] }, { headers: { "Cache-Control": "no-store" } });
+  // The Demo gaming company's players (Part C step 4 for gaming): full name, date of birth and their account number.
+  const gamers = await withTenant(DEMO_GAMING, async () => sql<{ id: string; full_name: string; dob: string; verification: string; on_break: boolean }[]>`
+    select p.id, p.full_name, to_char(p.date_of_birth, 'YYYY-MM-DD') as dob, p.verification,
+      (p.break_until is not null and p.break_until > now()) as on_break
+    from gam_players p where p.tenant_id = ${DEMO_GAMING} order by p.id`).catch(() => []);
+  const players = gamers.map((r) => ({
+    id: r.id,
+    client: DEMO_GAMING,
+    sector: "gaming" as const,
+    idLabel: "Account number",
+    name: r.full_name,
+    account: "Player",
+    lines: [r.verification === "approved" ? "verified" : "not verified yet", r.on_break ? "on a break" : ""].filter(Boolean).join(" · "),
+    dob: r.dob,
+    number: r.id,
+  }));
+  return Response.json({ users, payers, subscribers: [...subscribers, ...policyholders, ...customers, ...players] }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const GET = tenantRequest(handleGET);

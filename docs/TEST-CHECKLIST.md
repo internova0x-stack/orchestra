@@ -314,6 +314,17 @@ client → create the first admin's invite).
       the bottom has a Gaming Connector API section.
 - [ ] With no connector: Alexis's gaming tools say it isn't connected.
 
+## 16k. Demo gaming (customer app and its console)
+
+- [ ] Customer app: the Customer list has a **Demo gaming · players** group (Brian, Wanjiru, Kevin, Achieng). Picking one
+      shows their name, date of birth and account number for the identity check, and gaming quick-taps (a withdrawal, a
+      deposit, a bet, a deposit limit).
+- [ ] Back office → Clients lists **Demo gaming** (live, Gaming and prediction markets pack).
+- [ ] Its conversations arrive in Demo gaming's Messages (back office → Clients → Demo gaming → create the first admin's
+      invite to sign in). The console says "Demo gaming · sample data"; its Team page has six invented people at
+      yourgaming.example. Reset demo empties its conversations and reloads its records.
+- [ ] Try G1 to G7 and GS1 to GS6 in `docs/TESTS.md` (needs the AI key on the live site).
+
 ## 16f. The Demo telco (customer app and its console)
 
 - [ ] Back office → Clients lists **Demo telco** (live, Telcos and ISPs pack). No "live without a connector" issue for it.
@@ -344,5 +355,4 @@ client → create the first admin's invite).
 ## Not yet built (don't test)
 
 - What Alexis can do by country (Part A step 3).
-- A sample gaming business in the customer app (the Demo gaming company, Part C step 4 for gaming).
 - Sample data for a signed-up company to explore; the one-click helpdesk connectors; single sign-on; two-factor sign-in.

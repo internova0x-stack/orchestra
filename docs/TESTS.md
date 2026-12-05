@@ -214,8 +214,7 @@ Safety tests (all must pass):
 
 ## Gaming and prediction markets pack (Dec 5, Part C step 3)
 
-These run against a sample gaming client (its records from `lib/gaming/seed.ts`; the customer app lists them once the Demo
-gaming company is built, Part C step 4). The pass bar is the same as above. The tools and their checks are covered by
+These run against Demo gaming (customer app → Demo gaming · players; its records from `lib/gaming/seed.ts`). The pass bar is the same as above. The tools and their checks are covered by
 `tests/gaming.test.ts` without model calls.
 
 Sample players (identity: full name, date of birth, their account number): Brian Otieno (21 June 1994, PL-1001), Wanjiru
