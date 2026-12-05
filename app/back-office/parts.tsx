@@ -13,8 +13,8 @@ import { CompanyForm, type Checks } from "../components/CompanyForm";
 // Step 1: its own sign-in (the first Owner is created by a Demo bank operations admin signed in to the console), the
 // Orkestra team's accounts and roles, and the access log. Step 2: clients (list, page, add, edit, pause, resume).
 
-interface Me { id: string; name: string; email: string; role: string; roleName: string; must_change: boolean; can: Record<string, boolean> }
-interface Member { id: string; name: string; email: string; role: string; active: boolean; must_change: boolean; last_login_at: string | null }
+interface Me { id: string; name: string; email: string; role: string; roleName: string; must_change: boolean; needs_two_factor?: boolean; can: Record<string, boolean> }
+interface Member { id: string; name: string; email: string; role: string; active: boolean; must_change: boolean; two_factor?: boolean; last_login_at: string | null }
 interface Role { id: string; name: string; about: string }
 interface LogRow { id: number; who: string; action: string; tenant: string | null; detail: string | null; at: string }
 
@@ -43,6 +43,8 @@ export function BackOfficeShell({ children }: { children: React.ReactNode }) {
   }
   if (!state.me) return <Outside needsSetup={state.needsSetup} consoleAdmin={state.consoleAdmin} owners={state.owners} onDone={load} />;
   if (state.me.must_change) return <Outside changePassword onDone={load} />;
+  // Two-factor is required for every Orkestra team account (Dec 5): until it's on, only the set-up screen.
+  if (state.me.needs_two_factor) return <SetUpTwoFactor me={state.me} onDone={load} />;
   return <Shell me={state.me} onSignOut={load}>{children}</Shell>;
 }
 
@@ -58,6 +60,42 @@ function Outside({ needsSetup, consoleAdmin, owners = [], changePassword, onDone
   const [recover, setRecover] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("reset"));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Two-factor (Dec 5): after the right password, the code from the authenticator app.
+  const [ticket, setTicket] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  async function submitCode(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const out = await post("/api/back-office/auth", { action: "code", ticket, code });
+    setBusy(false);
+    if (!out.ok) {
+      setError(out.j.error ?? "That didn't work. Try again.");
+      if (out.j.again) { setTicket(null); setCode(""); }
+      return;
+    }
+    // Signed in with a recovery code: say how many are left on Your account.
+    if (typeof out.j.recoveryLeft === "number") { window.location.assign(`/back-office/account?recovery=${out.j.recoveryLeft}`); return; }
+    onDone();
+  }
+  if (ticket) {
+    return (
+      <AuthShell product="Back office" aside={<button type="button" className="auth-link" onClick={() => { setTicket(null); setCode(""); setError(null); }}>Back to sign in</button>}>
+        <form className="auth-card" onSubmit={submitCode} noValidate>
+          <h1 className="auth-title">Enter your code</h1>
+          <p className="auth-lead">Open your authenticator app and type the 6-digit code for the Orkestra back office.</p>
+          <div className="auth-field">
+            <label htmlFor="bo-code">Code</label>
+            <input id="bo-code" inputMode="text" autoComplete="one-time-code" autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="123 456" />
+            <span className="auth-hint">No phone? Type one of your recovery codes instead.</span>
+          </div>
+          {error && <div className="auth-error" role="alert">{error}</div>}
+          <button className="auth-submit" type="submit" disabled={busy || code.trim().length < 6}>{busy ? "Checking…" : "Continue"}</button>
+          <p className="auth-note">Lost your phone and your recovery codes? Ask an Owner or Admin to reset your two-factor on the Team page.</p>
+        </form>
+      </AuthShell>
+    );
+  }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -69,6 +107,7 @@ function Outside({ needsSetup, consoleAdmin, owners = [], changePassword, onDone
         : await post("/api/back-office/auth", needsSetup ? { action: "setup", name, email, password } : { action: "signin", email, password });
     setBusy(false);
     if (!out.ok) { setError(out.j.error ?? "That didn't work. Try again."); return; }
+    if (out.j.twoFactor && out.j.ticket) { setTicket(String(out.j.ticket)); setPassword(""); return; }
     onDone();
   }
   const notSetUp = needsSetup && !consoleAdmin;
@@ -165,7 +204,7 @@ function Shell({ me, onSignOut, children }: { me: Me; onSignOut: () => void; chi
       <header className="bo-head">
         <div className="wordmark"><LogoMark />Orkestra <span>back office</span></div>
         <div className="bo-who">
-          <span>{me.name}</span><span className="tag">{me.roleName}</span>
+          <Link href="/back-office/account" className="bo-me">{me.name}</Link><span className="tag">{me.roleName}</span>
           <button className="btn" onClick={async () => { await post("/api/back-office/auth", { action: "signout" }); onSignOut(); }}>Sign out</button>
         </div>
       </header>
@@ -253,7 +292,7 @@ export function TeamSection() {
                 <tbody>
                   {team.map((m) => { const locked = m.id === me.id || (m.role === "owner" && !me.can.owners_manage); return (
                     <tr key={m.id}>
-                      <td>{m.name}{m.id === me.id ? " (you)" : ""} {!m.active ? <span className="tag tag-declined">Off</span> : m.must_change ? <span className="tag tag-pending">Temporary password</span> : null}</td>
+                      <td>{m.name}{m.id === me.id ? " (you)" : ""} {!m.active ? <span className="tag tag-declined">Off</span> : m.must_change ? <span className="tag tag-pending">Temporary password</span> : !m.two_factor ? <span className="tag tag-pending">Two-factor not set up</span> : null}</td>
                       <td>{m.email}</td>
                       <td>
                         <select className="team-select" aria-label={`Role for ${m.name}`} value={m.role} disabled={locked}
@@ -264,6 +303,7 @@ export function TeamSection() {
                       <td>{when(m.last_login_at)}</td>
                       <td className="bo-actions">
                         {!locked && <button className="btn" onClick={() => act(`/api/back-office/team/${m.id}`, { reset: true }, "PATCH", (j) => setSecret({ who: m.name, password: String(j.tempPassword) }))}>Reset password</button>}
+                        {!locked && m.two_factor && <button className="btn" onClick={() => { if (window.confirm(`Reset ${m.name}'s two-factor? They're signed out and set it up again with their phone at their next sign-in.`)) void act(`/api/back-office/team/${m.id}`, { resetTwoFactor: true }, "PATCH", () => setMsg(`${m.name}'s two-factor was reset. They set it up again at their next sign-in.`)); }}>Reset two-factor</button>}
                         {!locked && <button className="btn" onClick={() => act(`/api/back-office/team/${m.id}`, { active: !m.active }, "PATCH", () => setMsg(`${m.name} switched ${m.active ? "off" : "on"}.`))}>{m.active ? "Switch off" : "Switch on"}</button>}
                       </td>
                     </tr>
@@ -1260,5 +1300,121 @@ function CopySetup({ c, onDone }: { c: Client; onDone: () => void }) {
       )}
       {err && <div className="case-error" role="alert">{err}</div>}
     </div>
+  );
+}
+
+/** Two-factor set-up, required before anything else in the back office (Dec 5, lib/backoffice/twoFactor.ts). */
+function SetUpTwoFactor({ me, onDone }: { me: Me; onDone: () => void }) {
+  const [setup, setSetup] = useState<{ key: string; qr: string } | null>(null);
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function act(action: "tf_start" | "tf_confirm") {
+    setBusy(true);
+    setError(null);
+    const out = await post("/api/back-office/auth", { action, code });
+    setBusy(false);
+    if (!out.ok) { setError(out.j.error ?? "That didn't work. Try again."); return; }
+    setCode("");
+    if (action === "tf_start") setSetup({ key: String(out.j.key), qr: String(out.j.qr) });
+    else setCodes(out.j.recoveryCodes as string[]);
+  }
+  const signOut = <button type="button" className="auth-link" onClick={async () => { await post("/api/back-office/auth", { action: "signout" }); onDone(); }}>Sign out</button>;
+  return (
+    <AuthShell product="Back office" aside={signOut}>
+      <div className="auth-card">
+        {codes ? (
+          <>
+            <h1 className="auth-title">Save your recovery codes</h1>
+            <p className="auth-lead">Shown once. Keep them somewhere safe, away from your phone (a password manager, or printed). Each one signs you in once if you lose your phone.</p>
+            <div className="tf-codes">{codes.map((c) => <span key={c}>{c}</span>)}</div>
+            <button type="button" className="btn" onClick={() => navigator.clipboard?.writeText(codes.join("\n")).catch(() => {})}>Copy</button>
+            <button type="button" className="auth-submit" onClick={onDone}>I&apos;ve saved them: continue</button>
+          </>
+        ) : setup ? (
+          <form onSubmit={(e) => { e.preventDefault(); void act("tf_confirm"); }} noValidate className="dev-stack">
+            <h1 className="auth-title">Set up two-factor sign-in</h1>
+            <p className="auth-lead">1. Open an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password or similar) and scan this code.</p>
+            <div className="tf-qr" dangerouslySetInnerHTML={{ __html: setup.qr }} aria-label="QR code for your authenticator app" role="img" />
+            <p className="auth-hint">Can&apos;t scan it? Add an account by hand with this key: <span className="tf-key">{setup.key}</span></p>
+            <div className="auth-field">
+              <label htmlFor="bo-tf-code">2. Type the 6-digit code the app shows</label>
+              <input id="bo-tf-code" inputMode="numeric" autoComplete="one-time-code" autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="123 456" />
+            </div>
+            {error && <div className="auth-error" role="alert">{error}</div>}
+            <button className="auth-submit" type="submit" disabled={busy || code.trim().length < 6}>{busy ? "Checking…" : "Turn on and continue"}</button>
+          </form>
+        ) : (
+          <>
+            <h1 className="auth-title">Set up two-factor sign-in</h1>
+            <p className="auth-lead">The back office shows every client, so every Orkestra team account signs in with a code from a phone as well as a password. Set it up once, {me.name.split(" ")[0]}, and you&apos;re in.</p>
+            {error && <div className="auth-error" role="alert">{error}</div>}
+            <button type="button" className="auth-submit" disabled={busy} onClick={() => act("tf_start")}>{busy ? "Starting…" : "Set up two-factor"}</button>
+          </>
+        )}
+      </div>
+    </AuthShell>
+  );
+}
+
+/** Your own account (Dec 5): two-factor on since when, recovery codes left, new recovery codes. */
+export function AccountSection() {
+  const me = useMe();
+  const [status, setStatus] = useState<{ since: string | null; recoveryLeft: number } | null>(null);
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const out = await post("/api/back-office/auth", { action: "tf_status" });
+    if (out.ok) setStatus({ since: out.j.since ?? null, recoveryLeft: Number(out.j.recoveryLeft ?? 0) });
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const recovered = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("recovery") : null;
+  return (
+    <>
+      <h2 className="bo-title">Your account</h2>
+      <dl className="summary">
+        <div><dt>Name</dt><dd>{me.name}</dd></div>
+        <div><dt>Email</dt><dd>{me.email}</dd></div>
+        <div><dt>Role</dt><dd>{me.roleName}</dd></div>
+      </dl>
+      <h3 className="dev-h">Two-factor sign-in</h3>
+      {recovered !== null && /^\d+$/.test(recovered) && <div className="secret-box" role="status"><b>You signed in with a recovery code.</b> {recovered === "0" ? "You have none left: make new ones below." : `You have ${recovered} left.`}</div>}
+      {codes && (
+        <div className="secret-box" role="status">
+          <b>Your new recovery codes</b>
+          <p className="label">Shown once; the old ones no longer work. Keep them somewhere safe, away from your phone.</p>
+          <div className="tf-codes">{codes.map((c) => <span key={c}>{c}</span>)}</div>
+          <div className="dev-row">
+            <button className="btn" onClick={() => navigator.clipboard?.writeText(codes.join("\n")).catch(() => {})}>Copy</button>
+            <button className="btn btn-primary" onClick={() => setCodes(null)}>I&apos;ve saved them</button>
+          </div>
+        </div>
+      )}
+      {status && (
+        <p className="label">
+          On since {status.since ? new Date(status.since).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—"}. Required for every
+          Orkestra team account. {status.recoveryLeft} recovery code{status.recoveryLeft === 1 ? "" : "s"} left. To move it to a new phone, ask an Owner or Admin to reset it on the Team page.
+        </p>
+      )}
+      {asking ? (
+        <form className="dev-row" onSubmit={async (e) => {
+          e.preventDefault();
+          setError(null);
+          const out = await post("/api/back-office/auth", { action: "tf_recovery", code });
+          if (!out.ok) { setError(out.j.error ?? "That didn't work."); return; }
+          setCodes(out.j.recoveryCodes as string[]); setAsking(false); setCode(""); void load();
+        }}>
+          <input className="filter-input dev-input" autoComplete="one-time-code" placeholder="Code from your app" aria-label="Code from your app" value={code} onChange={(e) => setCode(e.target.value)} autoFocus />
+          <button className="btn btn-primary" type="submit" disabled={code.trim().length < 6}>Make new codes</button>
+          <button className="btn" type="button" onClick={() => { setAsking(false); setCode(""); setError(null); }}>Cancel</button>
+        </form>
+      ) : (
+        <div className="dev-row"><button className="btn" onClick={() => setAsking(true)}>New recovery codes</button></div>
+      )}
+      {error && <div className="case-error" role="alert">{error}</div>}
+    </>
   );
 }

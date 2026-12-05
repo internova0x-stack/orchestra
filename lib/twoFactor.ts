@@ -12,15 +12,15 @@ import type { Staff } from "./auth.ts";
 // accepted once. A company's operations or IT admins can require it for everyone (Team page): until someone has set it
 // up, their console shows only their Account page. An admin can reset it for someone who lost their phone.
 
-const STEP_SECONDS = 30;
-const DIGITS = 6;
+export const STEP_SECONDS = 30;
+export const DIGITS = 6;
 /** One step either side, for a phone's clock that is a little off. */
 const WINDOW = 1;
 const RECOVERY_CODES = 10;
 /** How long the second step waits after the right password, and how many wrong codes it takes. */
 export const CHALLENGE_MINUTES = 5;
 export const CHALLENGE_TRIES = 5;
-const ISSUER = "Orkestra";
+export const ISSUER = "Orkestra";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -76,11 +76,11 @@ export function matchCode(secret: string, typed: string, lastStep: number | null
   return null;
 }
 
-const newRecoveryCodes = () => Array.from({ length: RECOVERY_CODES }, () => {
+export const newRecoveryCodes = () => Array.from({ length: RECOVERY_CODES }, () => {
   const s = Array.from({ length: 10 }, () => "abcdefghjkmnpqrstuvwxyz23456789"[randomInt(31)]).join("");
   return `${s.slice(0, 5)}-${s.slice(5)}`;
 });
-const recoveryHash = (c: string) => sha(`recovery:${c.toLowerCase().replace(/[^a-z0-9]/g, "")}`);
+export const recoveryHash = (c: string) => sha(`recovery:${c.toLowerCase().replace(/[^a-z0-9]/g, "")}`);
 
 async function log(sql: Sql, staff: string | null, summary: string, kind: "identity" | "refusal" | "rule_edit" = "identity") {
   await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, ${kind}, 'console_account', ${summary}, ${staff})`;

@@ -1395,8 +1395,22 @@ do $$ begin
       where c.tenant_id = 'demo' and c.customer_name is null and u.id = coalesce(c.verified_user_id, c.typing_user_id);
   end if;
 end $$;
+-- Two-factor sign-in for the back office (Dec 5, Tomi: "build the back office 2FA"; lib/backoffice/twoFactor.ts): required for
+-- every Orkestra team account. The same codes as the console's (lib/twoFactor.ts): the secret sealed, recovery codes hashed.
+alter table ops_users add column if not exists totp_sealed text;
+alter table ops_users add column if not exists totp_pending_sealed text;
+alter table ops_users add column if not exists totp_on_at timestamptz;
+alter table ops_users add column if not exists totp_last_step bigint;
+alter table ops_users add column if not exists recovery_hashes text[] not null default '{}';
+create table if not exists ops_sign_in_challenges (
+  token_hash text primary key,
+  ops_user_id text not null references ops_users(id) on delete cascade,
+  wrong int not null default 0,
+  expires_at timestamptz not null
+);
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
+    revoke all on ops_sign_in_challenges from orchestra_tenant;
     revoke all on ops_copies from orchestra_tenant;
     revoke all on ops_users, ops_sessions, ops_login_attempts, ops_access_log from orchestra_tenant;
     revoke all on sequence ops_login_attempts_id_seq, ops_access_log_id_seq from orchestra_tenant;

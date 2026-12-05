@@ -15,6 +15,16 @@ const req = (cookie = "", method = "GET") => new Request("https://orc.example/ap
 
 test("back office: the first Owner only via a Demo bank operations admin; its own accounts, roles, sessions and access log", { skip }, async () => {
   const bo = await import("../lib/backoffice/auth.ts");
+  const tf = await import("../lib/backoffice/twoFactor.ts");
+  const { totpCode, stepAt } = await import("../lib/twoFactor.ts");
+  // Two-factor is required for every back-office account (Dec 5): set it up with the code an authenticator app would show.
+  const setUpTf = async (who: Parameters<typeof tf.startOpsTwoFactor>[1]) => {
+    const st = await tf.startOpsTwoFactor(sql!, who);
+    assert.ok(st.ok);
+    const done = await tf.confirmOpsTwoFactor(sql!, who, totpCode((st as { key: string }).key.replace(/ /g, ""), stepAt()));
+    assert.ok(done.ok);
+    return (st as { key: string }).key.replace(/ /g, "");
+  };
   const auth = await import("../lib/auth.ts");
   await seed(raw!, new Date());
   await raw!`delete from ops_users`;
@@ -52,6 +62,10 @@ test("back office: the first Owner only via a Demo bank operations admin; its ow
     assert.ok(s.ok);
     let opsCookie = `${bo.OPS_COOKIE}=${(s as { token: string }).token}`;
     assert.equal(await auth.currentStaff(sql!, req(`${auth.SESSION_COOKIE}=${(s as { token: string }).token}`)), null);
+    const before = await bo.requireOps(sql!, req(opsCookie), "team_manage");
+    assert.ok(before instanceof Response && before.status === 403, "nothing until two-factor is set up");
+    assert.equal(((await before.json()) as { error: string }).error, "set_up_two_factor");
+    await setUpTf((await bo.currentOps(sql!, req(opsCookie)))!);
     const me = await bo.requireOps(sql!, req(opsCookie), "team_manage");
     assert.ok(!(me instanceof Response) && me.role === "owner");
 
@@ -77,7 +91,8 @@ test("back office: the first Owner only via a Demo bank operations admin; its ow
     assert.equal(await bo.currentOps(sql!, req(opsCookie)), null, "the Owner's other sessions end");
     assert.equal(((await bo.opsSignIn(sql!, owner.email, owner.password, null)) as { ok: boolean }).ok, false);
     const again = await bo.opsSignIn(sql!, owner.email, "new-owner-pass-2", null);
-    assert.ok(again.ok, "the lock is lifted and the new password works");
+    assert.ok(again.ok && "token" in again, "the lock is lifted and the new password works; two-factor was reset too, so no code is asked");
+    assert.equal((await bo.currentOps(sql!, req(`${bo.OPS_COOKIE}=${(again as { token: string }).token}`)))!.needs_two_factor, true, "set up again at once");
     owner.password = "new-owner-pass-2";
     opsCookie = `${bo.OPS_COOKIE}=${(again as { token: string }).token}`;
 
@@ -91,6 +106,7 @@ test("back office: the first Owner only via a Demo bank operations admin; its ow
     assert.ok(first instanceof Response && first.status === 403, "a temporary password must be changed first");
     const sade = (await bo.currentOps(sql!, req(sadeCookie)))!;
     assert.equal((await bo.changeOpsPassword(sql!, sade, (added as { tempPassword: string }).tempPassword, "sade-new-pass-2")).ok, true);
+    await setUpTf((await bo.currentOps(sql!, req(sadeCookie)))!);
     assert.ok(!((await bo.requireOps(sql!, req(sadeCookie), "overview")) instanceof Response));
     for (const p of ["team_manage", "access_log_view", "clients_manage", "billing_view"] as const) {
       const r = await bo.requireOps(sql!, req(sadeCookie), p);
@@ -523,5 +539,78 @@ test("access log: an Owner or Admin reads a conversation only with a reason; the
     await raw!`delete from ops_access_log where tenant_id = ${T}`;
     await raw!`delete from tenants where id = ${T}`;
     await seed(raw!, new Date());
+  }
+});
+
+// Two-factor sign-in for the back office (Dec 5, Tomi: "build the back office 2FA").
+test("back office two-factor: the code after the password, recovery codes once, wrong codes, resets by an Owner or Admin", { skip }, async () => {
+  const bo = await import("../lib/backoffice/auth.ts");
+  const tf = await import("../lib/backoffice/twoFactor.ts");
+  const { totpCode, stepAt } = await import("../lib/twoFactor.ts");
+  const auth = await import("../lib/auth.ts");
+  await seed(raw!, new Date());
+  await raw!`delete from ops_users`;
+  await raw!`delete from ops_login_attempts`;
+  try {
+    await raw!`insert into ops_users (id, name, email, role, password_hash) values
+      ('o-ada', 'Ada Owner', 'ada@orchestra.example', 'owner', ${await auth.hashPassword("ada-owner-pass-1")}),
+      ('o-bo', 'Bo Admin', 'bo@orchestra.example', 'admin', ${await auth.hashPassword("bo-admin-pass-1")})`;
+    const cookie = (t: string) => req(`${bo.OPS_COOKIE}=${t}`);
+    const first = await bo.opsSignIn(sql!, "ada@orchestra.example", "ada-owner-pass-1", null);
+    assert.ok(first.ok && "token" in first);
+    const ada = (await bo.currentOps(sql!, cookie(first.token!)))!;
+    assert.equal(ada.needs_two_factor, true);
+    const st = await tf.startOpsTwoFactor(sql!, ada);
+    assert.ok(st.ok && st.qr.includes("<svg"));
+    const key = st.key.replace(/ /g, "");
+    assert.match((await tf.confirmOpsTwoFactor(sql!, ada, "000000")).error ?? (totpCode(key, stepAt()) === "000000" ? "doesn't match" : ""), /doesn't match/);
+    const on = await tf.confirmOpsTwoFactor(sql!, ada, totpCode(key, stepAt()));
+    assert.ok(on.ok && on.recoveryCodes.length === 10);
+    const [stored] = await raw!`select totp_sealed, recovery_hashes from ops_users where id = 'o-ada'`;
+    assert.ok(!String(stored.totp_sealed).includes(key), "the secret is sealed");
+    assert.ok(!stored.recovery_hashes.includes(on.recoveryCodes[0]), "recovery codes kept only as hashes");
+    assert.ok((await tf.startOpsTwoFactor(sql!, ada)).ok === false, "can't be set up twice or turned off");
+
+    // Next sign-in: the password gives a ticket, not a session.
+    const s2 = await bo.opsSignIn(sql!, "ada@orchestra.example", "ada-owner-pass-1", null);
+    assert.ok(s2.ok && "twoFactor" in s2 && !("token" in s2));
+    const ticket = (s2 as { ticket: string }).ticket;
+    const bad = await bo.finishOpsSignIn(sql!, ticket, "123 45x", null);
+    assert.equal(bad.ok, false);
+    // The code used to switch it on can't be used again (one use per time step); the next one can.
+    const next = totpCode(key, stepAt() + 1);
+    const good = await bo.finishOpsSignIn(sql!, ticket, next, null);
+    assert.ok(good.ok, "the next code signs in");
+    assert.equal((await bo.currentOps(sql!, cookie((good as { token: string }).token)))!.needs_two_factor, false);
+    assert.equal((await bo.finishOpsSignIn(sql!, ticket, next, null)).ok, false, "a ticket works once");
+    // Five wrong codes end the ticket.
+    const s3 = (await bo.opsSignIn(sql!, "ada@orchestra.example", "ada-owner-pass-1", null)) as { ticket: string };
+    for (let i = 0; i < 4; i++) assert.equal((await bo.finishOpsSignIn(sql!, s3.ticket, "999999", null) as { again?: boolean }).again, false);
+    assert.match(((await bo.finishOpsSignIn(sql!, s3.ticket, "999999", null)) as { error: string }).error, /Too many wrong codes/);
+    // A recovery code works once and says how many are left.
+    const s4 = (await bo.opsSignIn(sql!, "ada@orchestra.example", "ada-owner-pass-1", null)) as { ticket: string };
+    const rec = await bo.finishOpsSignIn(sql!, s4.ticket, on.recoveryCodes[0].toUpperCase(), null);
+    assert.ok(rec.ok && rec.recoveryLeft === 9);
+    const s5 = (await bo.opsSignIn(sql!, "ada@orchestra.example", "ada-owner-pass-1", null)) as { ticket: string };
+    assert.equal((await bo.finishOpsSignIn(sql!, s5.ticket, on.recoveryCodes[0], null)).ok, false);
+
+    // Resets: an Admin can't reset an Owner's; nobody resets their own; an Owner resets an Admin's, ending their sessions.
+    const boIn = await bo.opsSignIn(sql!, "bo@orchestra.example", "bo-admin-pass-1", null);
+    const boUser = (await bo.currentOps(sql!, cookie((boIn as { token: string }).token)))!;
+    const st2 = await tf.startOpsTwoFactor(sql!, boUser);
+    assert.ok((await tf.confirmOpsTwoFactor(sql!, boUser, totpCode((st2 as { key: string }).key.replace(/ /g, ""), stepAt()))).ok);
+    assert.match((await bo.updateOps(sql!, boUser, "o-ada", { resetTwoFactor: true })).error!, /Only an Owner/);
+    assert.match((await bo.updateOps(sql!, ada, "o-ada", { resetTwoFactor: true })).error!, /your own two-factor/);
+    assert.ok((await bo.updateOps(sql!, ada, "o-bo", { resetTwoFactor: true })).ok);
+    assert.equal(await bo.currentOps(sql!, cookie((boIn as { token: string }).token)), null, "signed out");
+    const boAgain = await bo.opsSignIn(sql!, "bo@orchestra.example", "bo-admin-pass-1", null);
+    assert.ok(boAgain.ok && "token" in boAgain, "no code asked: set it up again");
+    assert.ok((await bo.listOps(sql!)).some((m) => m.id === "o-bo" && !m.two_factor));
+
+    const log = (await bo.accessLog(sql!)).map((l) => `${l.action} ${l.detail ?? ""}`);
+    for (const a of ["turned on two-factor sign-in", "sign-in failed: wrong two-factor code", "signed in with a two-factor recovery code", "two-factor reset"]) assert.ok(log.some((l) => l.includes(a)), a);
+  } finally {
+    await raw!`delete from ops_users`;
+    await raw!`delete from ops_login_attempts`;
   }
 });

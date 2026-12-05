@@ -1209,3 +1209,7 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
   .api-act-table td:nth-child(6) { grid-area: 4 / 2; color: var(--text-2); }
   .api-act-table code { white-space: normal; word-break: break-all; }
 }
+
+/* Back office header: your name opens Your account (Dec 5). */
+.bo-me { color: inherit; text-decoration: none; }
+.bo-me:hover { text-decoration: underline; }
