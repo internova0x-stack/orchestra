@@ -357,7 +357,8 @@ a { color: var(--brand-accent); }
 .cases-page { display: flex; flex-direction: column; gap: var(--space-4); height: 100%; min-height: 0; }
 .stat-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); }
 .stat-row-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.stat-note { font-size: var(--size-xs); color: var(--ink-500); }
+.stat-note { font-size: var(--size-xs); color: var(--brand-accent); } /* Tomi, Dec 5: "purple instead of grey" */
+.mini-note { color: var(--brand-accent); }
 .stat { background: var(--surface-panel); border: 1px solid var(--edge); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); display: grid; gap: 2px; }
 .stat-value { font-size: var(--size-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
 .stat-stop .stat-value { color: var(--stop); }

@@ -1421,3 +1421,5 @@ steps screen).
   under it "3 of 7 finished conversations" (resolved by Alexis out of resolved by Alexis plus handed to a person; open ones
   aren't counted). The top row has five tiles.
 - Checked: in the browser; typecheck.
+- Messages (Tomi: "merge as well"): the strip's "resolved without a person" is gone; "43% resolved by Alexis · 3 of 7".
+  The second figure on both is purple (`--brand-accent`; Tomi: "purple instead of grey").

@@ -231,10 +231,11 @@ export default function InboxPage() {
         <div className="stat-strip" aria-label="Message numbers">
           <MiniStat value={counts.total} label="conversations" />
           <MiniStat value={counts.open} label="open now" />
-          <MiniStat value={counts.resolvedByAlexis} label="resolved by Alexis" />
+          {/* Tomi, Dec 5: one figure, not two ("resolved without a person" was the same as a share). */}
+          <MiniStat value={counts.withoutPerson == null ? "–" : `${counts.withoutPerson}%`} label="resolved by Alexis"
+            note={counts.resolvedByAlexis + counts.handedOff ? `${counts.resolvedByAlexis} of ${counts.resolvedByAlexis + counts.handedOff}` : undefined} />
           <MiniStat value={counts.handedOff} label="handed to a person" />
           <MiniStat value={counts.urgentOpen} label="urgent and open" tone={counts.urgentOpen ? "stop" : undefined} />
-          <MiniStat value={counts.withoutPerson == null ? "–" : `${counts.withoutPerson}%`} label="resolved without a person" />
         </div>
       )}
 
@@ -399,8 +400,8 @@ export default function InboxPage() {
   );
 }
 
-function MiniStat({ value, label, tone }: { value: number | string; label: string; tone?: "stop" }) {
-  return <span className={`mini-stat${tone ? ` mini-${tone}` : ""}`}><b>{value}</b> {label}</span>;
+function MiniStat({ value, label, tone, note }: { value: number | string; label: string; tone?: "stop"; note?: string }) {
+  return <span className={`mini-stat${tone ? ` mini-${tone}` : ""}`}><b>{value}</b> {label}{note && <span className="mini-note"> · {note}</span>}</span>;
 }
 
 
