@@ -20,7 +20,7 @@ import { emitEvent } from "./api/webhooks.ts";
 import { tenantId } from "./tenant.ts";
 import { plainText } from "./plainText.ts";
 import { clientMarkets, clientPack } from "./packs/index.ts";
-import { recordSortedAnswer } from "./tools/sorted.ts";
+import { maybeAskSorted, recordSortedAnswer } from "./tools/sorted.ts";
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
@@ -96,8 +96,8 @@ async function sessionContext(sql: Sql, now: Date, user: VerifiedUser | null, co
     lines.push("- A member of the support team took this conversation over earlier and replied in person; their replies are marked [Reply from …]. They have handed it back to you. Build on what they said, check the records before repeating any fact, and don't introduce yourself again.");
   }
   lines.push(ownWords
-    ? `- The customer sees the identity form when you call ${pack!.identityTool}, and Yes/Cancel buttons when an action needs their confirmation, and two buttons asking whether it's sorted when you call ask_if_sorted.`
-    : "- The customer sees each payment card you look up under your reply, the identity form when you call verify_identity, and Yes/Cancel buttons when an action needs their confirmation, and two buttons asking whether it's sorted when you call ask_if_sorted.");
+    ? `- The customer sees the identity form when you call ${pack!.identityTool}, and Yes/Cancel buttons when an action needs their confirmation. After a reply that answers their question or finishes what they asked, the app shows "Did that sort it?" with two buttons, so don't ask that yourself.`
+    : "- The customer sees each payment card you look up under your reply, the identity form when you call verify_identity, and Yes/Cancel buttons when an action needs their confirmation. After a reply that answers their question or finishes what they asked, the app shows \"Did that sort it?\" with two buttons, so don't ask that yourself.");
   return lines.join("\n");
 }
 
@@ -486,6 +486,9 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
   const tools = toolDefinitions("customer", pack, await clientMarkets(sql));
   const instructions = (pack?.prompts ?? []).map(promptFile);
   let wroteText = false;
+  // Alexis's words this turn, and when it started: for "Did that sort it?" at the end (lib/tools/sorted.ts).
+  let turnText = "";
+  const turnStart = new Date();
 
   try {
     for (let step = 0; step < MAX_STEPS; step++) {
@@ -517,6 +520,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
             brokeLine = true;
           }
           emit({ type: "text", delta: event.delta.text });
+          turnText += event.delta.text;
         }
       }
       const message = await stream.finalMessage();
@@ -586,6 +590,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
       saved = [...messages];
     }
     await save();
+    await maybeAskSorted(sql, conv.id, turnText, turnStart, emit).catch((e) => console.error("sorted check failed", e));
     emit({ type: "done" });
   } catch (err) {
     console.error("turn failed", err);
