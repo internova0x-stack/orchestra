@@ -255,6 +255,19 @@ Sign in to a telco client's console (its first admin's invite from the back offi
       Download the OpenAPI file button gives `telco-connector-v1.yaml`. The API reference at the bottom has a Telco
       Connector API section.
 
+## 16g. The insurance pack (an insurer's console)
+
+Add a client with the use case Insurance in the back office and sign in to its console (its first admin's invite).
+- [ ] **Rules** shows an insurer's categories: Policies and documents, Cover questions, Premiums and renewals, Claims, plus
+      the shared ones. No Payouts, Cards, Airtime or Network. Every insurance value is marked Sample.
+- [ ] **Limits and approvals** has "Claims on one policy in 12 months before the team starts the next one: 3 claims".
+- [ ] **What Alexis can see** has four switches: policies, policy documents, premium payments, claims.
+- [ ] **Routing** lists Policies and documents (Policy team), Cover questions and Claims (Claims team), Premiums and
+      renewals (Billing team).
+- [ ] **API** shows an **Insurance Connector** tile; the Download button gives `insurance-connector-v1.yaml`; the API
+      reference at the bottom has an Insurance Connector API section.
+- [ ] A real (not sample) insurer with no connector: Alexis's insurance tools say it isn't connected.
+
 ## 16f. The Demo telco (customer app and its console)
 
 - [ ] Back office → Clients lists **Demo telco** (live, Telcos and ISPs pack). No "live without a connector" issue for it.
@@ -285,6 +298,6 @@ Sign in to a telco client's console (its first admin's invite from the back offi
 ## Not yet built (don't test)
 
 - What Alexis can do by country (Part A step 3) and the packs for insurance, online commerce and gaming (Part C step 3):
-  payments and banking and telcos have packs; Alexis is off for any other use case.
-- Sample businesses for insurance, online commerce and gaming (each comes with its pack).
+  payments and banking, telcos and insurance have packs; Alexis is off for any other use case.
+- Sample businesses for insurance (a Demo insurer: waiting for Tomi), online commerce and gaming (each comes with its pack).
 - Sample data for a signed-up company to explore; the one-click helpdesk connectors; single sign-on; two-factor sign-in.

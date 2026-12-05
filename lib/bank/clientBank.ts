@@ -5,6 +5,7 @@ import { openCreds, sealCreds } from "../crm/credentials.ts";
 import { webhookUrlProblem } from "../api/webhooks.ts";
 import { DEMO_TENANT, tenantId } from "../tenant.ts";
 import { httpTelco } from "../telco/http.ts";
+import { httpInsurer } from "../insurance/http.ts";
 import { clientPack } from "../packs/index.ts";
 import { isSample } from "../sample.ts";
 
@@ -94,8 +95,10 @@ export function lazyBank(sql: Sql, simulated: () => BankConnector): BankConnecto
 
 /** Which connector a client connects: its use case's (the Bank Connector, or a telco's Telco Connector). */
 async function connectorKind(sql: Sql) {
-  const telco = (await clientPack(sql))?.useCase === "telco";
-  return telco
+  const useCase = (await clientPack(sql))?.useCase;
+  if (useCase === "insurance") return { name: "Insurance Connector", party: "insurer", openapi: "/openapi/insurance-connector-v1.yaml", example: "https://insurer.example/support-connector/v1",
+    probe: (url: string, key: string, fetcher: Fetch) => httpInsurer(url, key, fetcher).getCustomer("orchestra-connection-check") };
+  return useCase === "telco"
     ? { name: "Telco Connector", party: "telco", openapi: "/openapi/telco-connector-v1.yaml", example: "https://telco.example/support-connector/v1",
         probe: (url: string, key: string, fetcher: Fetch) => httpTelco(url, key, fetcher).getSubscriber("orchestra-connection-check") }
     : { name: "Bank Connector", party: "bank", openapi: "/openapi/bank-connector-v1.yaml", example: "https://bank.example/support-connector/v1",
@@ -107,7 +110,7 @@ export async function bankView(sql: Sql) {
   const tenant = tenantId();
   const row = await rowFor(sql, tenant);
   const kind = await connectorKind(sql);
-  const telco = kind.party === "telco";
+  const telco = kind.party !== "bank"; // BANK_API_URL is the demo bank's own setting, never another pack's
   const envUrl = telco ? undefined : process.env.BANK_API_URL?.trim();
   const envKey = telco ? false : Boolean(process.env.BANK_API_KEY?.trim());
   let host: string | null = null;

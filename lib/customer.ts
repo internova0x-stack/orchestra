@@ -2,6 +2,7 @@ import type { Sql } from "./db.ts";
 import type { BankUser } from "./bank/contract.ts";
 import { bank } from "./bank/index.ts";
 import { telco } from "./telco/index.ts";
+import { insurer } from "./insurance/index.ts";
 import { clientPack } from "./packs/index.ts";
 
 // Who the customer is, from the client's own system (Dec 4, docs/EXPANSION.md Part C step 3): the Bank Connector for
@@ -19,6 +20,12 @@ export async function customerById(sql: Sql, id: string): Promise<Customer | nul
     return s ? { id: s.id, full_name: s.full_name, first_name: s.first_name, role: s.role === "owner" ? "payment_rights" : "view_only",
       holder_id: s.account_id, holder_name: s.account_name, personal: !s.business, country: s.country } : null;
   }
+  if (pack?.useCase === "insurance") {
+    const c = await insurer(sql).getCustomer(id);
+    // The policyholder may ask for changes; someone covered under another person's or a company's policy gets information only.
+    return c ? { id: c.id, full_name: c.full_name, first_name: c.first_name, role: c.role === "holder" ? "payment_rights" : "view_only",
+      holder_id: c.holder_id, holder_name: c.holder_name, personal: !c.business, country: c.country } : null;
+  }
   return bank(sql).getUser(id);
 }
 
@@ -26,5 +33,6 @@ export async function customerById(sql: Sql, id: string): Promise<Customer | nul
 export async function checkCustomer(sql: Sql, a: { full_name: string; date_of_birth: string; registration_number: string }): Promise<string | null> {
   const pack = await clientPack(sql);
   if (pack?.useCase === "telco") return (await telco(sql).verifyIdentity({ full_name: a.full_name, date_of_birth: a.date_of_birth, number: a.registration_number })).subscriber_id;
+  if (pack?.useCase === "insurance") return (await insurer(sql).verifyIdentity({ full_name: a.full_name, date_of_birth: a.date_of_birth, policy_number: a.registration_number })).customer_id;
   return (await bank(sql).verifyIdentity(a)).user_id;
 }

@@ -137,5 +137,5 @@ telecoms, e-commerce, ride-hailing and food delivery, and is replaced by this pa
 - Rule values for Kenya and South Africa (legal adviser or a local compliance contact), before Part A step 1 is used by a
   real client.
 - Whether to use an automatic verification provider, and which (Part B step 4).
-- The order of the use-case packs (Part C step 3): telcos and ISPs first (Tomi, Dec 4, built, with the Demo telco for step 4); the next pack is
-  still to choose.
+- The order of the use-case packs (Part C step 3): telcos and ISPs first (Tomi, Dec 4, built, with the Demo telco for step 4); insurance second (Tomi, Dec 5,
+  built; a Demo insurer for step 4 still to agree); online commerce and gaming still to choose.

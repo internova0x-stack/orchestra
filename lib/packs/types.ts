@@ -12,6 +12,10 @@ export interface Pack {
   staffTools: string[];
   /** The tool that runs the standard identity check for this use case (it shows the secure form). */
   identityTool: string;
+  /** How Alexis names the two roles the identity check returns (full rights; information only). Banking keeps its own words. */
+  roles?: { full: string; limited: string };
+  /** The other route offered once the identity check has ended (two failed tries). */
+  otherRoute?: string;
   /** Alexis's instructions: files in prompts/, in order. */
   prompts: string[];
   /** The pack's rules: the rule ids, or every rule that isn't the engine's. */

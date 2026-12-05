@@ -1,0 +1,355 @@
+openapi: 3.1.0
+info:
+  title: Orkestra Insurance Connector API
+  version: "1.0.0"
+  summary: The contract an insurer implements so Orkestra's AI support agent can read its policy records and request actions.
+  description: |
+    An insurer (or its middleware) implements these endpoints once. Orkestra calls them over HTTPS to answer
+    policyholders: it never stores the insurer's records, only what each conversation needed, in its audit log.
+
+    **Rules of the contract**
+    - Every record belongs to a policyholder (a person, or a business with a group or fleet policy). Orkestra always passes
+      the verified customer's policyholder id and the insurer returns only that policyholder's records.
+    - Card and account numbers never appear; a payment method is described in words ("card ending 4417" at most).
+    - Amounts are decimal strings in the currency's major unit ("500.00"); currencies are ISO 4217 codes. Times are ISO 8601
+      with a time zone.
+    - A review hold comes back as a flag only (`review_hold: true`). The insurer never sends Orkestra the reason, so the agent
+      can't reveal it.
+    - Actions carry an `Idempotency-Key` header. The same key twice must return the first result, never act twice.
+    - A record that doesn't exist, or doesn't belong to the policyholder, is a 404.
+    - An action the insurer won't take answers 200 with `accepted: false` and a `status` saying why.
+
+    **Version 1 covers** the identity check, the customer, their policies and documents, the policy wording (exactly as the
+    policy document has it), premium payments and collecting a failed one again, automatic renewal, starting a claim (the
+    first notice of loss, which the claims team then takes) and claim status. Nothing in this contract decides cover or a
+    claim: the agent quotes the wording and hands decisions to the insurer's own team. Policy changes, cancellations,
+    payment methods and reinstating a lapsed policy are never done through it.
+
+    Orkestra keeps its own record of the actions it asked for and its audit log; the insurer only answers for its own records.
+servers:
+  - url: https://insurer.example/support-connector/v1
+    description: Your implementation (example address)
+security:
+  - bearer: []
+tags:
+  - name: Identity
+  - name: Policies and documents
+  - name: Premiums
+  - name: Claims
+  - name: Actions
+
+paths:
+  /identity/verify:
+    post:
+      tags: [Identity]
+      summary: Check a customer's identity
+      description: |
+        The standard identity check: full name, date of birth, and a policy number the customer holds or is covered under
+        (spaces and dashes ignored). Returns the customer it identifies, or null. Never say which answer was wrong.
+      operationId: verifyIdentity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerCheck" }
+            example: { full_name: "Chidi Okeke", date_of_birth: "1985-03-12", policy_number: "POL-M-20481" }
+      responses:
+        "200":
+          description: The customer identified, or null
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [customer_id]
+                properties:
+                  customer_id: { type: [string, "null"] }
+              example: { customer_id: "CU-1" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /customers/{customerId}:
+    get:
+      tags: [Identity]
+      summary: Get a verified customer's profile
+      operationId: getCustomer
+      parameters:
+        - { name: customerId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The customer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /policyholders/{holderId}/policies:
+    get:
+      tags: [Policies and documents]
+      summary: The policyholder's policies
+      operationId: listPolicies
+      parameters:
+        - { $ref: "#/components/parameters/HolderId" }
+      responses:
+        "200": { description: The policies, content: { application/json: { schema: { $ref: "#/components/schemas/PolicyList" } } } }
+
+  /policyholders/{holderId}/policies/{policyId}/wording:
+    get:
+      tags: [Policies and documents]
+      summary: The policy's wording, section by section
+      description: Exactly as the policy document has it. The agent quotes it; it never turns it into a decision on cover.
+      operationId: getWording
+      parameters:
+        - { $ref: "#/components/parameters/HolderId" }
+        - { $ref: "#/components/parameters/PolicyId" }
+      responses:
+        "200": { description: The wording, content: { application/json: { schema: { $ref: "#/components/schemas/WordingList" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /policyholders/{holderId}/policies/{policyId}/documents:
+    get:
+      tags: [Policies and documents]
+      summary: The policy's documents on file
+      operationId: listDocuments
+      parameters:
+        - { $ref: "#/components/parameters/HolderId" }
+        - { $ref: "#/components/parameters/PolicyId" }
+      responses:
+        "200": { description: The documents, newest first, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentList" } } } }
+
+  /policyholders/{holderId}/policies/{policyId}/documents/{documentId}/send:
+    post:
+      tags: [Actions]
+      summary: Email a document to the address on the policy
+      description: Only ever to the address the insurer holds. `status` is `sent`, or why not (`not_found`, `no_email_on_file`). `sent_to` is the address masked ("c•••@example.com").
+      operationId: sendDocument
+      parameters:
+        - { $ref: "#/components/parameters/HolderId" }
+        - { $ref: "#/components/parameters/PolicyId" }
+        - { name: documentId, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody: { $ref: "#/components/requestBodies/Action" }
+      responses:
+        "200":
+          description: The result
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/ActionResult" }
+                  - type: object
+                    properties: { sent_to: { type: [string, "null"] } }
+
+  /policyholders/{holderId}/policies/{policyId}/auto-renew:
+    post:
+      tags: [Actions]
+      summary: Switch automatic renewal on or off
+      description: Policies in force only. `status` is `auto_renew_on` or `auto_renew_off`, or why not (`already_on`, `already_off`, `policy_lapsed`, `policy_cancelled`).
+      operationId: setAutoRenew
+      parameters:
+        - { $ref: "#/components/parameters/HolderId" }
+        - { $ref: "#/components/parameters/PolicyId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/ActionRequest" }
+                - type: object
+                  required: [on]
+                  properties: { on: { type: boolean } }
+      responses:
+        "200": { description: The result, content: { application/json: { schema: { $ref: "#/components/schemas/ActionResult" } } } }
+
+  /policyholders/{holderId}/policies/{policyId}/claims:
+    post:
+      tags: [Actions]
+      summary: Start a claim (first notice of loss)
+      description: |
+        Records what happened, when and where, and returns the new claim's id. The claims team then takes it; nothing here
+        decides it. Policies in force only: `status` is `received`, or why not (`policy_lapsed`, `policy_cancelled`).
+      operationId: startClaim
+      parameters:
+        - { $ref: "#/components/parameters/HolderId" }
+        - { $ref: "#/components/parameters/PolicyId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/ActionRequest" }
+                - type: object
+                  required: [incident_date, what_happened]
+                  properties:
+                    incident_date: { type: string, format: date }
+                    what_happened: { type: string }
+                    where: { type: [string, "null"] }
+      responses:
+        "200":
+          description: The result
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/ActionResult" }
+                  - type: object
+                    properties: { claim_id: { type: [string, "null"] } }
+
+  /policyholders/{holderId}/premiums:
+    get:
+      tags: [Premiums]
+      summary: The policyholder's recent premiums
+      operationId: listPremiums
+      parameters:
+        - { $ref: "#/components/parameters/HolderId" }
+        - { name: policy_id, in: query, schema: { type: string } }
+      responses:
+        "200": { description: The premiums, newest first, content: { application/json: { schema: { $ref: "#/components/schemas/PremiumList" } } } }
+
+  /policyholders/{holderId}/premiums/{premiumId}/retry:
+    post:
+      tags: [Actions]
+      summary: Collect a failed premium again
+      description: With the payment method on the policy. `status` is `paid`, `already_retried`, or why not (`paid`, `due`, `not_found`).
+      operationId: retryPremium
+      parameters:
+        - { $ref: "#/components/parameters/HolderId" }
+        - { name: premiumId, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody: { $ref: "#/components/requestBodies/Action" }
+      responses:
+        "200": { description: The result, content: { application/json: { schema: { $ref: "#/components/schemas/ActionResult" } } } }
+
+  /policyholders/{holderId}/claims:
+    get:
+      tags: [Claims]
+      summary: The policyholder's claims
+      operationId: listClaims
+      parameters:
+        - { $ref: "#/components/parameters/HolderId" }
+        - { name: id, in: query, schema: { type: string } }
+      responses:
+        "200": { description: The claims, newest first, content: { application/json: { schema: { $ref: "#/components/schemas/ClaimList" } } } }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  parameters:
+    HolderId: { name: holderId, in: path, required: true, schema: { type: string } }
+    PolicyId: { name: policyId, in: path, required: true, schema: { type: string } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+  requestBodies:
+    Action:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ActionRequest" }
+  responses:
+    Unauthorized: { description: The API key is missing or wrong }
+    NotFound: { description: No such record for this policyholder }
+  schemas:
+    CustomerCheck:
+      type: object
+      required: [full_name, date_of_birth, policy_number]
+      properties:
+        full_name: { type: string }
+        date_of_birth: { type: string, format: date }
+        policy_number: { type: string, description: A policy number the customer holds or is covered under }
+    Customer:
+      type: object
+      required: [id, full_name, first_name, role, holder_id, holder_name, business, country]
+      properties:
+        id: { type: string }
+        full_name: { type: string }
+        first_name: { type: string }
+        role: { type: string, enum: [holder, insured], description: "holder holds the policies and may change them; insured is covered under someone else's policy (information only)" }
+        holder_id: { type: string }
+        holder_name: { type: string }
+        business: { type: boolean }
+        country: { type: string, description: ISO 3166 country code }
+    Policy:
+      type: object
+      required: [id, product, kind, status, start_date, end_date, premium, currency, frequency, insured, auto_renew, members, review_hold]
+      properties:
+        id: { type: string }
+        product: { type: string, description: "The product's name as the insurer sells it" }
+        kind: { type: string, enum: [motor, health, home, life, travel] }
+        status: { type: string, enum: [active, lapsed, cancelled] }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date, description: When it ends or renews }
+        premium: { type: string }
+        currency: { type: string }
+        frequency: { type: string, enum: [monthly, annual] }
+        insured: { type: string, description: "What or who is insured, in words" }
+        sum_insured: { type: [string, "null"] }
+        excess: { type: [string, "null"] }
+        auto_renew: { type: boolean }
+        renewal_premium: { type: [string, "null"], description: The premium offered for the next period, once set }
+        members: { type: array, items: { type: string }, description: People covered besides the holder }
+        review_hold: { type: boolean }
+    PolicyList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Policy" } } } }
+    WordingSection:
+      type: object
+      required: [section, title, body]
+      properties:
+        section: { type: string }
+        title: { type: string }
+        body: { type: string, description: Exactly as the policy document has it }
+    WordingList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/WordingSection" } } } }
+    Document:
+      type: object
+      required: [id, policy_id, title, kind, issued_at]
+      properties:
+        id: { type: string }
+        policy_id: { type: string }
+        title: { type: string }
+        kind: { type: string, enum: [schedule, certificate, wording, receipt, renewal] }
+        issued_at: { type: string, format: date-time }
+    DocumentList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Document" } } } }
+    Premium:
+      type: object
+      required: [id, policy_id, amount, currency, due_date, status, paid_with]
+      properties:
+        id: { type: string }
+        policy_id: { type: string }
+        amount: { type: string }
+        currency: { type: string }
+        due_date: { type: string, format: date }
+        status: { type: string, enum: [paid, failed, due] }
+        paid_with: { type: string, description: "In words: \"card ending 4417\", \"direct debit\"" }
+        failure: { type: [string, "null"], description: Why a collection failed, in plain words }
+        paid_at: { type: [string, "null"], format: date-time }
+        retry_reference: { type: [string, "null"] }
+    PremiumList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Premium" } } } }
+    Claim:
+      type: object
+      required: [id, policy_id, incident_date, reported_at, what_happened, status, documents_needed, review_hold]
+      properties:
+        id: { type: string }
+        policy_id: { type: string }
+        incident_date: { type: string, format: date }
+        reported_at: { type: string, format: date-time }
+        what_happened: { type: string }
+        status: { type: string, enum: [received, assessing, awaiting_documents, approved, declined, paid] }
+        documents_needed: { type: array, items: { type: string } }
+        next_step: { type: [string, "null"], description: "The claims team's own next step, as it words it" }
+        settled_amount: { type: [string, "null"] }
+        currency: { type: [string, "null"] }
+        review_hold: { type: boolean }
+    ClaimList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Claim" } } } }
+    ActionRequest:
+      type: object
+      required: [reference, requested_by]
+      properties:
+        reference: { type: string, description: Orkestra's own reference for the action }
+        requested_by: { type: string, description: "Alexis, or the name of the team member" }
+        reason: { type: [string, "null"] }
+    ActionResult:
+      type: object
+      required: [accepted, status]
+      properties:
+        accepted: { type: boolean }
+        insurer_reference: { type: [string, "null"] }
+        status: { type: string }

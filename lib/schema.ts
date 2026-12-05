@@ -1116,6 +1116,57 @@ create table if not exists telco_actions (
 create unique index if not exists telco_actions_once on telco_actions (tenant_id, kind, record_id) where kind in ('resend','refund');
 create index if not exists telco_actions_account on telco_actions (tenant_id, account_id, kind, created_at);
 create sequence if not exists telco_action_seq start 40001;
+-- The insurance pack (Dec 5, docs/EXPANSION.md Part C step 3, Tomi's second pack). As the telco's: a sample business uses
+-- the simulated insurer below (lib/insurance/simulated.ts); a real insurer is reached through its own Insurance Connector.
+-- ins_actions is Orkestra's own record of what Alexis did. Policy wording is per product (ins_wording).
+create table if not exists ins_holders (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, name text not null,
+  business boolean not null default false, country text not null, email text, primary key (tenant_id, id)
+);
+create table if not exists ins_customers (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, holder_id text not null,
+  full_name text not null, first_name text not null, date_of_birth date not null,
+  role text not null check (role in ('holder','insured')), primary key (tenant_id, id)
+);
+create table if not exists ins_policies (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, holder_id text not null,
+  product text not null, kind text not null check (kind in ('motor','health','home','life','travel')),
+  status text not null check (status in ('active','lapsed','cancelled')), start_date date not null, end_date date not null,
+  premium numeric(14,2) not null, currency text not null, frequency text not null check (frequency in ('monthly','annual')),
+  insured text not null, sum_insured numeric(14,2), excess numeric(14,2), auto_renew boolean not null default true,
+  renewal_premium numeric(14,2), review_hold boolean not null default false, members text[] not null default '{}',
+  primary key (tenant_id, id)
+);
+create table if not exists ins_wording (
+  tenant_id text not null references tenants(id) on delete cascade, product text not null, section text not null,
+  title text not null, body text not null, sort int not null default 0, primary key (tenant_id, product, section)
+);
+create table if not exists ins_documents (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, policy_id text not null,
+  title text not null, kind text not null, issued_at timestamptz not null, primary key (tenant_id, id)
+);
+create table if not exists ins_premiums (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, holder_id text not null, policy_id text not null,
+  amount numeric(14,2) not null, currency text not null, due_date date not null,
+  status text not null check (status in ('paid','failed','due')), paid_with text not null, failure text,
+  paid_at timestamptz, retry_reference text, primary key (tenant_id, id)
+);
+create table if not exists ins_claims (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, holder_id text not null, policy_id text not null,
+  incident_date date not null, reported_at timestamptz not null, what_happened text not null,
+  status text not null check (status in ('received','assessing','awaiting_documents','approved','declined','paid')),
+  documents_needed text[] not null default '{}', next_step text, settled_amount numeric(14,2), currency text,
+  review_hold boolean not null default false, reference text, primary key (tenant_id, id)
+);
+create table if not exists ins_actions (
+  tenant_id text not null references tenants(id) on delete cascade, reference text not null, kind text not null,
+  record_id text not null, holder_id text not null, conversation_id uuid, created_at timestamptz not null default now(),
+  primary key (tenant_id, reference)
+);
+create unique index if not exists ins_actions_once on ins_actions (tenant_id, kind, record_id) where kind in ('retry','claim');
+create index if not exists ins_actions_holder on ins_actions (tenant_id, holder_id, kind, created_at);
+create sequence if not exists ins_action_seq start 60001;
+create sequence if not exists ins_claim_seq start 3101;
 do $$ declare t record; begin
   if not exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then return; end if;
   grant usage on schema public to orchestra_tenant;

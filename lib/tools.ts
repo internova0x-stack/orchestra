@@ -30,6 +30,7 @@ import { dataKindOf } from "./dataAccess.ts";
 import { setCustomerCountry } from "./tools/country.ts";
 import { checkPaymentEvidence, checkTransferStatus, getCheckoutPayment, refundCheckoutPayment, resendMerchantNotification } from "./tools/checkout.ts";
 import { changePlan, checkLine, checkNetworkStatus, getBills, getLines, getPlans, getPurchases, refundPurchase, resendPurchase, restartRouter, verifySubscriber } from "./tools/telco.ts";
+import { getClaims, getPolicies, getPolicyDocuments, getPolicyWording, getPremiums, retryPremium, sendPolicyDocument, setAutoRenew, startClaim, verifyPolicyholder } from "./tools/insurance.ts";
 import { freezeCard, getCard, orderReplacement, unfreezeCard, changeCardSettings } from "./tools/cards.ts";
 import { autoAssign, routeCase } from "./routing.ts";
 import { listTransactions, openDispute } from "./tools/transactions.ts";
@@ -175,6 +176,12 @@ const TRIGGERS = {
   bill_disputed: { urgency: "normal", label: "A bill or charge disputed as wrong" },
   line_fault: { urgency: "normal", label: "A line or router fault a restart didn't fix: a technician may be needed" },
   outage_not_listed: { urgency: "normal", label: "No service, no known outage and the line check found nothing" },
+  // The insurance pack (Dec 5).
+  claim_started: { urgency: "normal", label: "A claim was started (or needs the claims team to start it): the claims team takes it from here" },
+  claim_query: { urgency: "normal", label: "A question about a claim's decision or payment that needs the claims team" },
+  cover_question: { urgency: "normal", label: "Whether something is covered: the claims team decides" },
+  premium_problem: { urgency: "normal", label: "A premium past the grace period, a lapsed policy, or a collection that failed again" },
+  policy_change_requested: { urgency: "normal", label: "A change to a policy (details, drivers, members, cancelling) or its email address" },
 } as const;
 
 type Trigger = keyof typeof TRIGGERS;
@@ -888,7 +895,8 @@ const TOOLS: ToolDef<any>[] = [verifyIdentity, searchKnowledgeBase, escalateToHu
   watchCase, findCase, draftClaimPack, summariseCase, draftReply, draftCaseNotes,
   getBillPaymentStatus, refundBillPayment, getUssdSession,
   checkPaymentEvidence, getCheckoutPayment, checkTransferStatus, resendMerchantNotification, refundCheckoutPayment, setCustomerCountry,
-  verifySubscriber, getLines, getPlans, changePlan, getPurchases, resendPurchase, refundPurchase, getBills, checkNetworkStatus, checkLine, restartRouter];
+  verifySubscriber, getLines, getPlans, changePlan, getPurchases, resendPurchase, refundPurchase, getBills, checkNetworkStatus, checkLine, restartRouter,
+  verifyPolicyholder, getPolicies, getPolicyWording, getPolicyDocuments, sendPolicyDocument, getPremiums, retryPremium, setAutoRenew, startClaim, getClaims];
 
 /** Tool definitions for the model: the engine's and the client's pack's (lib/packs/), for the customer or for the team (staff
  * mode: lookups and drafts only, never actions on the account). Order is fixed so the prompt cache holds. */

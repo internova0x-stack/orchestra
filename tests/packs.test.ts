@@ -32,7 +32,7 @@ test("packs: every tool is the engine's or exactly one pack's; banking keeps eve
   for (const p of ALL_PACKS()) assert.ok((USE_CASES as readonly { id: string }[]).some((u) => u.id === p.useCase), p.useCase);
   // Banking: all of Alexis's tools, as before the split (the engine's staff-only ones are for the team).
   const staffOnly = ENGINE_STAFF_TOOLS.filter((n) => !ENGINE_TOOLS.includes(n));
-  assert.deepEqual(names("customer"), TOOL_NAMES.filter((n) => !staffOnly.includes(n) && !PACKS.telco.tools.includes(n)).sort());
+  assert.deepEqual(names("customer"), TOOL_NAMES.filter((n) => !staffOnly.includes(n) && !PACKS.telco.tools.includes(n) && !PACKS.insurance.tools.includes(n)).sort());
   assert.deepEqual(new Set(names("staff")), toolsFor(BANKING_PACK, "staff"));
   // No pack: the engine alone (not offered to the model at all while Alexis is off, but the engine is all there is).
   assert.deepEqual(names("customer", null), [...ENGINE_TOOLS].sort());
@@ -41,10 +41,10 @@ test("packs: every tool is the engine's or exactly one pack's; banking keeps eve
   assert.ok(RULE_SET.some(isEngineRule) && RULE_SET.some((r) => !isEngineRule(r)));
   for (const id of ["alexis_enabled", "outage_mode", "retention_conversation_days", "route_complaint", "time_complaint", "notify_case_urgent"]) assert.ok(isEngineRule(RULE_SET.find((r) => r.id === id)!), id);
   for (const id of ["recall_cap_usd", "see_balances", "route_payouts"]) { const r = RULE_SET.find((x) => x.id === id); if (r) assert.ok(!isEngineRule(r), id); }
-  assert.deepEqual(Object.keys(PACKS), ["payments_banking", "telco"]);
+  assert.deepEqual(Object.keys(PACKS), ["payments_banking", "telco", "insurance"]);
 });
 
-test("packs: an insurance client (no pack yet) has Alexis off, engine rules only, banking tools refused, Go live blocked", { skip }, async () => {
+test("packs: an online commerce client (no pack yet) has Alexis off, engine rules only, banking tools refused, Go live blocked", { skip }, async () => {
   const cl = await import("../lib/backoffice/clients.ts");
   const ob = await import("../lib/backoffice/onboarding.ts");
   const { operations, runTurn } = await import("../lib/agent.ts");
@@ -55,27 +55,27 @@ test("packs: an insurance client (no pack yet) has Alexis off, engine rules only
   await seed(raw!, new Date());
   const owner = { id: "o-test", name: "Tomi Owner", email: "tomi@orchestra.example", role: "owner" as const, must_change: false };
   try {
-    assert.ok((await cl.addClient(sql!, owner, { name: "Coast Cover", kind: "other", useCase: "insurance", markets: ["KE"] })).ok);
+    assert.ok((await cl.addClient(sql!, owner, { name: "Coast Shop", kind: "other", useCase: "commerce", markets: ["KE"] })).ok);
     assert.ok((await cl.addClient(sql!, owner, { name: "North Bank plc", kind: "bank", markets: ["UK"] })).ok);
 
     // Rules: the engine's alone without a pack; the whole banking set for the bank.
     const ids = async (t: string) => (await raw!`select id from rules where tenant_id = ${t}`).map((r) => r.id as string).sort();
-    assert.deepEqual(await ids("coast-cover"), RULE_SET.filter(isEngineRule).map((r) => r.id).sort());
+    assert.deepEqual(await ids("coast-shop"), RULE_SET.filter(isEngineRule).map((r) => r.id).sort());
     assert.equal((await ids("north-bank-plc")).length, RULE_SET.filter((r) => ruleInUseCase(r, "payments_banking")).length);
-    assert.equal((await raw!`select count(*)::int as n from rule_overrides where tenant_id = 'coast-cover' and rule_id not in (select id from rules where tenant_id = 'coast-cover')`)[0].n, 0);
+    assert.equal((await raw!`select count(*)::int as n from rule_overrides where tenant_id = 'coast-shop' and rule_id not in (select id from rules where tenant_id = 'coast-shop')`)[0].n, 0);
 
-    // Alexis is off for the insurer (not for the bank): its customer's message waits for its team, with no model call.
-    assert.deepEqual(await withTenant("coast-cover", () => operations(sql!)), { alexisOn: false, outage: null, paused: false, noPack: true });
+    // Alexis is off for the shop (not for the bank): its customer's message waits for its team, with no model call.
+    assert.deepEqual(await withTenant("coast-shop", () => operations(sql!)), { alexisOn: false, outage: null, paused: false, noPack: true });
     assert.equal((await withTenant("north-bank-plc", () => operations(sql!))).noPack, undefined);
     const events: { type: string }[] = [];
-    await withTenant("coast-cover", () => runTurn(sql!, { conversationId: randomUUID(), typingUserId: null, message: "My claim hasn't been paid" }, (e) => events.push(e)));
+    await withTenant("coast-shop", () => runTurn(sql!, { conversationId: randomUUID(), typingUserId: null, message: "My order hasn't arrived" }, (e) => events.push(e)));
     assert.ok(events.some((e) => e.type === "team_queue"), JSON.stringify(events));
-    const [q] = await raw!`select summary from audit_log where tenant_id = 'coast-cover' and tool = 'alexis_enabled'`;
+    const [q] = await raw!`select summary from audit_log where tenant_id = 'coast-shop' and tool = 'alexis_enabled'`;
     assert.match(q.summary, /isn't available for this use case yet/);
-    assert.equal((await raw!`select count(*)::int as n from ai_usage where tenant_id = 'coast-cover'`)[0].n, 0, "no model call");
+    assert.equal((await raw!`select count(*)::int as n from ai_usage where tenant_id = 'coast-shop'`)[0].n, 0, "no model call");
 
     // A banking tool is refused for it, even if asked for by name; an engine tool still runs its own checks.
-    await withTenant("coast-cover", async () => {
+    await withTenant("coast-shop", async () => {
       const conv = await createConversation(sql!, randomUUID(), null);
       const ctx = { sql: sql!, conv, user: null, now: new Date(), toolUseId: randomUUID(), emit: () => {} };
       const out = await runTool("get_balance", {}, ctx);
@@ -85,13 +85,13 @@ test("packs: an insurance client (no pack yet) has Alexis off, engine rules only
     });
 
     // The back office: an issue saying so (not "switched off by their team"), and Go live is blocked.
-    const issues = await issuesFor(sql!, { id: "coast-cover", name: "Coast Cover", status: "onboarding" });
+    const issues = await issuesFor(sql!, { id: "coast-shop", name: "Coast Shop", status: "onboarding" });
     assert.ok(issues.some((i) => i.kind === "no_pack") && !issues.some((i) => i.kind === "alexis_off" || i.kind === "bank"), JSON.stringify(issues));
-    assert.match(((await ob.goLive(sql!, owner, "coast-cover")) as { error?: string }).error!, /no pack/);
+    assert.match(((await ob.goLive(sql!, owner, "coast-shop")) as { error?: string }).error!, /no pack/);
   } finally {
-    for (const t of ["audit_log", "conversations", "rule_changes", "rule_overrides", "rules", "ai_usage"]) await raw!`delete from ${raw!(t)} where tenant_id in ('north-bank-plc', 'coast-cover')`;
-    await raw!`delete from ops_access_log where tenant_id in ('north-bank-plc', 'coast-cover')`;
-    await raw!`delete from tenants where id in ('north-bank-plc', 'coast-cover')`;
+    for (const t of ["audit_log", "conversations", "rule_changes", "rule_overrides", "rules", "ai_usage"]) await raw!`delete from ${raw!(t)} where tenant_id in ('north-bank-plc', 'coast-shop')`;
+    await raw!`delete from ops_access_log where tenant_id in ('north-bank-plc', 'coast-shop')`;
+    await raw!`delete from tenants where id in ('north-bank-plc', 'coast-shop')`;
     await seed(raw!, new Date());
   }
 });
