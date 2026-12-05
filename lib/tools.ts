@@ -28,7 +28,6 @@ import { getBillPaymentStatus, getUssdSession, refundBillPayment } from "./tools
 import { conversationMarket, marketName } from "./market.ts";
 import { dataKindOf } from "./dataAccess.ts";
 import { setCustomerCountry } from "./tools/country.ts";
-import { askIfSorted, noteCustomerSorted } from "./tools/sorted.ts";
 import { checkPaymentEvidence, checkTransferStatus, getCheckoutPayment, refundCheckoutPayment, resendMerchantNotification } from "./tools/checkout.ts";
 import { changePlan, checkLine, checkNetworkStatus, getBills, getLines, getPlans, getPurchases, refundPurchase, resendPurchase, restartRouter, verifySubscriber } from "./tools/telco.ts";
 import { cancelOrder, getOrders, getReturns, getSellerPayouts, getVouchers, refundPayment, startReturn, verifyShopper } from "./tools/commerce.ts";
@@ -912,7 +911,7 @@ const TOOLS: ToolDef<any>[] = [verifyIdentity, searchKnowledgeBase, escalateToHu
   getPaymentById, getPaymentTimeline, getLoan, payoffQuote, requestDeferral, getPayoutStatus, listHolds,
   watchCase, findCase, draftClaimPack, summariseCase, draftReply, draftCaseNotes,
   getBillPaymentStatus, refundBillPayment, getUssdSession,
-  checkPaymentEvidence, getCheckoutPayment, checkTransferStatus, resendMerchantNotification, refundCheckoutPayment, setCustomerCountry, askIfSorted, noteCustomerSorted,
+  checkPaymentEvidence, getCheckoutPayment, checkTransferStatus, resendMerchantNotification, refundCheckoutPayment, setCustomerCountry,
   verifySubscriber, getLines, getPlans, changePlan, getPurchases, resendPurchase, refundPurchase, getBills, checkNetworkStatus, checkLine, restartRouter,
   verifyPolicyholder, getPolicies, getPolicyWording, getPolicyDocuments, sendPolicyDocument, getPremiums, retryPremium, setAutoRenew, startClaim, getClaims,
   verifyShopper, getOrders, cancelOrder, startReturn, refundPayment, getReturns, getVouchers, getSellerPayouts,

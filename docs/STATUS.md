@@ -1429,10 +1429,14 @@ steps screen).
 Tomi asked how "resolved", "open" and the other figures are worked out, then: "go ahead with both. Also add an information
 button on each card". On how a customer confirms, Tomi chose "Both" (buttons and their own words); on an unconfirmed ending,
 "New status, still billed".
-- `ask_if_sorted` (engine tool): with the closing recap, the customer app and website chat show "Yes, that's sorted" and
-  "I still need help"; the Channel API returns `needs: [{ type: "sorted_check", answers }]` (OpenAPI updated, `/try-your-chat`
-  shows it); on email and WhatsApp Alexis asks in words. The answer (button or typed) is recorded in code; a new question
-  after a yes clears it. `note_customer_sorted` records it when the customer says so unasked.
+- "Did that sort it?" is asked by the app, not Alexis (`maybeAskSorted`), after a reply in which she looked something up or
+  acted, unless a form, a yes or a code is waiting, a case is open with the team, or her reply ends with a question about the
+  request. The customer app and website chat show "Yes, that's sorted" and "I still need help"; the Channel API returns
+  `needs: [{ type: "sorted_check", answers }]` (OpenAPI updated, `/try-your-chat` shows it); on email and WhatsApp the question
+  follows in words. The answer (button or typed) is recorded in code; a new question after a yes clears it; a clear closing in
+  the customer's own words ("thanks, that's all") counts unasked. First built as tools for Alexis (`ask_if_sorted`,
+  `note_customer_sorted`): in the scripted runs she recorded answers nobody gave and called it before writing her answer, cutting
+  answers short, so both tools were removed.
 - Statuses: only a yes makes "Resolved by Alexis" (at once). Quiet 15 minutes without one: "Ended, not confirmed" (grey chip,
   a Messages filter). Billed like any finished conversation (Plan and usage shows it in the count); saves no staff time on the
   Dashboard; still written to a connected helpdesk, tagged `ai_unconfirmed`. The resolved share is out of all finished
@@ -1440,6 +1444,8 @@ button on each card". On how a customer confirms, Tomi chose "Both" (buttons and
 - Open now: the Dashboard now uses the same list as Messages, so helpdesk tickets Orkestra only listens to aren't counted.
 - Every Dashboard card has an "i" button; clicking it shows what the figure means (closes on a click elsewhere or Escape).
 - Checked: full suite (229 pass, a new test for the sorted check and updated status, count and dashboard tests), typecheck,
-  the Dashboard and Messages in the browser. Not yet checked live: a real chat with Alexis calling `ask_if_sorted` (needs the
-  AI service; no key in the build environment). Conversations from before this change have no confirmation, so they show as
+  the Dashboard and Messages in the browser. The 12 scripted conversations were run twice against the live model, each round from Reset demo
+  (Dec 5): 12 of 12 passed both times (pass bar 11). The question showed after answers in tests 1, 3, 5, 8, 9, 10 and 12, and
+  not while Alexis asked for details (tests 3, 6, 7), waited for a yes (4) or had handed off (2, 4, 6, 11). Seen, not yet
+  fixed: in test 7 Alexis twice opened a reply with a stray line of her own date working ("Monday was 30 November 2026."). Conversations from before this change have no confirmation, so they show as
   "Ended, not confirmed" and the resolved share starts at 0% until new conversations come in.

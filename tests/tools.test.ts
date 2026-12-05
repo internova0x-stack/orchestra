@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { seed } from "../lib/seed.ts";
 import { runTool, respondBy, AWAITING_IDENTITY, AWAITING_CODE, type StreamEvent, type ToolCtx, type ToolResult } from "../lib/tools.ts";
 import { createConversation, loadConversation, verifiedUser, type Conversation } from "../lib/session.ts";
-import { recordSortedAnswer, SORTED_NO_BUTTON, SORTED_YES_BUTTON } from "../lib/tools/sorted.ts";
+import { maybeAskSorted, recordSortedAnswer, SORTED_NO_BUTTON, SORTED_YES_BUTTON } from "../lib/tools/sorted.ts";
 import { checkIdentity } from "../lib/identity.ts";
 import { Rules } from "../lib/rules.ts";
 import { fromLocal } from "../lib/time.ts";
@@ -1157,18 +1157,41 @@ test("cases: every conversation is listed, resolved by Alexis or handed off, wit
 });
 
 
-test("sorted: Alexis asks, the customer's answer is recorded in code, and only a yes resolves it", { skip }, async () => {
+test("sorted: the app asks after a reply that looked something up, the answer is recorded in code, and only a yes resolves it", { skip }, async () => {
   await seed(sql!, MONDAY);
   const said = (q: string) => sql!.json([{ role: "user", content: q }, { role: "assistant", content: [{ type: "text", text: "Done." }] }] as never);
   const a = await session("ada", MONDAY);
   const events = a.events;
-  const asked = await call(a, "ask_if_sorted", {});
-  assert.equal(asked.ok, true);
+  // A reply with nothing looked up or done in the turn: no question.
+  let start = new Date();
+  assert.equal(await maybeAskSorted(sql!, a.conv.id, "Hello, I'm Alexis.", start, (e) => events.push(e)), false);
+  // She looked something up but ends by asking about the request: wait for their answer.
+  start = new Date();
+  await call(a, "get_transfer_status", { recipient: "Lumen Print" });
+  assert.equal(await maybeAskSorted(sql!, a.conv.id, "I found two payments.\n\nWhich one do you mean?", start, (e) => events.push(e)), false);
+  assert.equal(await maybeAskSorted(sql!, a.conv.id, "I can't see it yet.\n\nPlease ask the payer for their proof of payment and send me the details.", start, (e) => events.push(e)), false);
+  assert.equal(await maybeAskSorted(sql!, a.conv.id, "Nothing matches yet. I still need the name of the sending bank. Once you have it, send the details here.", start, (e) => events.push(e)), false);
+  assert.equal(await maybeAskSorted(sql!, a.conv.id, "Nothing came in. I need Adeyemi Stores' proof of payment to pass it on.", start, (e) => events.push(e)), false);
+  assert.equal(await maybeAskSorted(sql!, a.conv.id, "Could you ask them for the reference? Then I'll search again.", start, (e) => events.push(e)), false);
+  // Telling them not to send something here isn't asking for it.
+  assert.equal(await maybeAskSorted(sql!, a.conv.id, "Upload it in the dashboard. Please don't send documents in chat, because I can't accept them here.", start, () => {}), true);
+  await sql!`update conversations set sorted_asked_at = null where id = ${a.conv.id}`;
+  // A full answer, ending with an offer of more help: the app asks.
+  assert.equal(await maybeAskSorted(sql!, a.conv.id, "Your payment arrived on Friday.\n\nIs there anything else I can help with?", start, (e) => events.push(e)), true);
   assert.ok(events.some((e) => e.type === "sorted_check"), "the app shows the two buttons");
   const conv = (await loadConversation(sql!, a.conv.id))!;
   assert.ok(conv.sorted_asked_at);
   assert.equal(await recordSortedAnswer(sql!, conv, "Where is my other payout?", MONDAY), undefined, "a new question isn't an answer");
   assert.equal(await recordSortedAnswer(sql!, conv, SORTED_YES_BUTTON, MONDAY), true);
+  // A question left unanswered is withdrawn when a later reply doesn't ask: a later "yes" is to something else.
+  const w = await session("maya", MONDAY);
+  const ws = new Date();
+  await call(w, "get_transfer_status", { recipient: "Ridgeway Haulage" });
+  assert.equal(await maybeAskSorted(sql!, w.conv.id, "It failed because the account is closed.", ws, () => {}), true);
+  const ws2 = new Date();
+  await call(w, "get_transfer_status", { recipient: "Ridgeway Haulage" });
+  assert.equal(await maybeAskSorted(sql!, w.conv.id, "Is this the payment you mean?", ws2, () => {}), false);
+  assert.equal(await recordSortedAnswer(sql!, (await loadConversation(sql!, w.conv.id))!, "Yes, that's the one.", MONDAY), undefined);
   await sql!`update conversations set messages = ${said("Where is my payment?")} where id = ${a.conv.id}`;
   const later = new Date(MONDAY.getTime() + 60 * 60_000);
   assert.equal((await listCases(sql!, later)).find((r) => r.id === a.conv.id)!.status, "Resolved by Alexis");
@@ -1177,16 +1200,22 @@ test("sorted: Alexis asks, the customer's answer is recorded in code, and only a
   await recordSortedAnswer(sql!, again, "Actually, one more thing about my card", MONDAY);
   assert.equal((await listCases(sql!, later)).find((r) => r.id === a.conv.id)!.status, "Ended, not confirmed");
   // "I still need help" is a no.
-  const b = await session("maya", MONDAY);
-  await call(b, "ask_if_sorted", {});
+  const b = await session("tunde", MONDAY);
+  await sql!`update conversations set sorted_asked_at = now() where id = ${b.conv.id}`;
   assert.equal(await recordSortedAnswer(sql!, (await loadConversation(sql!, b.conv.id))!, SORTED_NO_BUTTON, MONDAY), false);
-  // Said in their own words without being asked: Alexis notes it.
+  // Said in their own words without being asked: the app recognises it; a question or a "no" isn't one.
   const c = await session("lena", MONDAY);
-  const noted = await call(c, "note_customer_sorted", { sorted: true, said: "Thanks, that's everything" });
-  assert.equal(noted.ok, true);
-  assert.equal((await loadConversation(sql!, c.conv.id))!.customer_sorted, true);
-  const [row] = await sql!<{ summary: string }[]>`select summary from audit_log where conversation_id = ${c.conv.id} and tool = 'note_customer_sorted'`;
-  assert.match(row.summary, /customer said it's sorted/);
+  const cc = (await loadConversation(sql!, c.conv.id))!;
+  assert.equal(await recordSortedAnswer(sql!, cc, "Is that all you can tell me?", MONDAY), undefined);
+  assert.equal(await recordSortedAnswer(sql!, cc, "Thanks, that's all I needed", MONDAY), true);
+  const [row] = await sql!<{ summary: string }[]>`select summary from audit_log where conversation_id = ${c.conv.id} and tool = 'sorted_check'`;
+  assert.match(row.summary, /in their own words/);
+  // A case open with the team: the app doesn't ask.
+  const m = await session("maya", MONDAY);
+  start = new Date();
+  await call(m, "escalate_to_human", { request: "Payout late", checked: "PO-77310", did: "None", needed: "Chase", told: "The team will pick it up", trigger: "payout_past_window", urgency: "high" });
+  await call(m, "get_transfer_status", { recipient: "Lumen Print" });
+  assert.equal(await maybeAskSorted(sql!, m.conv.id, "The team will pick it up.", start, () => {}), false);
 });
 
 // ---------------------------------------------------------------- the console: taking a conversation over

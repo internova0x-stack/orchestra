@@ -28,7 +28,7 @@ export interface Msg {
   handoff?: Handoff;
   proof?: Proof;
   confirm?: { action: string; consequence: string; state: "open" | "answered" };
-  /** Alexis asked whether the request is sorted (ask_if_sorted): two buttons under her reply. */
+  /** Alexis asked whether the request is sorted (maybeAskSorted, after her reply): two buttons under her reply. */
   sorted?: "open" | "answered";
   code?: { sentTo: string; code: string; state: "open" | "sent"; retry?: boolean };
   update?: boolean;
