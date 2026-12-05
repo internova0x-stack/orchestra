@@ -16,7 +16,7 @@ function notConnected(): CommerceConnector {
   return new Proxy({} as CommerceConnector, {
     get(_t, prop) {
       if (prop === "then") return undefined;
-      return async () => { throw new BankApiError(503, "No Commerce Connector is set up for this company yet (API page → Connector)."); };
+      return async () => { throw new BankApiError(503, "No Commerce Connector is set up for this company yet (Developers → Connectors)."); };
     },
   });
 }

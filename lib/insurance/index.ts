@@ -16,7 +16,7 @@ function notConnected(): InsuranceConnector {
   return new Proxy({} as InsuranceConnector, {
     get(_t, prop) {
       if (prop === "then") return undefined;
-      return async () => { throw new BankApiError(503, "No Insurance Connector is set up for this company yet (API page → Connector)."); };
+      return async () => { throw new BankApiError(503, "No Insurance Connector is set up for this company yet (Developers → Connectors)."); };
     },
   });
 }

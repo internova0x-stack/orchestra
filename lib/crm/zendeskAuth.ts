@@ -104,7 +104,7 @@ export async function finishZendeskSignIn(sql: Sql, q: { code?: string | null; s
   try {
     const url = `${origin.replace(/\/+$/, "")}/api/v1/connectors/zendesk/webhook/${await webhookToken(sql, "zendesk")}`;
     const made = await zendeskApi(subdomain, t.accessToken, fetcher)<{ webhook: { id: string } }>("POST", "/api/v2/webhooks", {
-      webhook: { name: "Orkestra", description: "New tickets and customer replies, for Orkestra's AI (added when your admin signed in; Disconnect on Orkestra's API page removes it).",
+      webhook: { name: "Orkestra", description: "New tickets and customer replies, for Orkestra's AI (added when your admin signed in; Disconnect in Orkestra's Developers → Connectors removes it).",
         endpoint: url, http_method: "POST", request_format: "json", status: "active", subscriptions: ZENDESK_EVENTS },
     });
     const secret = await zendeskApi(subdomain, t.accessToken, fetcher)<{ signing_secret: { secret: string } }>("GET", `/api/v2/webhooks/${encodeURIComponent(made.webhook.id)}/signing_secret`);
@@ -143,7 +143,7 @@ export function zendeskBearer(sql: Sql, fetcher: Fetch = fetch): () => Promise<s
     return await sql.begin(async (tx) => {
       const [row] = await tx<{ credentials: string | null }[]>`select credentials from crm_connectors where tenant_id = ${tenantId()} and kind = 'zendesk' for update`;
       const c = openCreds(row?.credentials ?? null);
-      if (!c?.subdomain || !c.refreshToken) throw new CrmError(401, "Zendesk isn't signed in. Use Sign in again on the API page.");
+      if (!c?.subdomain || !c.refreshToken) throw new CrmError(401, "Zendesk isn't signed in. Use Sign in again in Developers → Connectors.");
       if (c.accessToken && Number(c.accessUntil) > Date.now()) return c.accessToken;
       if (!zendeskAppReady()) throw new CrmError(401, "Sign in with Zendesk isn't set up on this Orkestra yet (ZENDESK_CLIENT_ID and ZENDESK_CLIENT_SECRET).");
       const j = await zendeskTokenCall(c.subdomain, { grant_type: "refresh_token", refresh_token: c.refreshToken, refresh_token_expires_in: REFRESH_TTL, ...app() }, fetcher);

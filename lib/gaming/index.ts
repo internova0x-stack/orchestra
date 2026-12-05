@@ -16,7 +16,7 @@ function notConnected(): GamingConnector {
   return new Proxy({} as GamingConnector, {
     get(_t, prop) {
       if (prop === "then") return undefined;
-      return async () => { throw new BankApiError(503, "No Gaming Connector is set up for this company yet (API page → Connector)."); };
+      return async () => { throw new BankApiError(503, "No Gaming Connector is set up for this company yet (Developers → Connectors)."); };
     },
   });
 }

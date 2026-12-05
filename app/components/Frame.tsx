@@ -17,6 +17,9 @@ const ICONS: Record<string, React.ReactNode> = {
   code: <><path d="m16 18 6-6-6-6" /><path d="m8 6-6 6 6 6" /></>,
   team: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
   shield: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></>,
+  plug: <><path d="M9 2v6M15 2v6" /><path d="M6 8h12v4a6 6 0 0 1-12 0V8z" /><path d="M12 18v4" /></>,
+  chat: <><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></>,
+  webhook: <><circle cx="6" cy="17" r="3" /><circle cx="18" cy="17" r="3" /><circle cx="12" cy="6" r="3" /><path d="M9 17h6M10.5 8.6 7.5 14.4M13.5 8.6l3 5.8" /></>,
   external: <><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></>,
 };
 const Icon = ({ name }: { name: string }) => <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>;
@@ -31,7 +34,14 @@ const TABS = [
   { href: "/billing", label: "Plan and usage", icon: "receipt", perm: "billing_view" },
   { href: "/company", label: "Company checks", icon: "shield", perm: "company_checks" },
 ];
-const PAGE_PERM: Record<string, string> = { ...Object.fromEntries(TABS.map((t) => [t.href, t.perm])), "/": "", "/developers": "api_view", "/try-your-chat": "api_view", "/account": "", "/settings": "", "/settings/organisation": "", "/settings/team": "team_view", "/settings/notifications": "rules_view" };
+// Developers (Tomi, Dec 5: API, Connectors, Channels and Webhooks in the sidebar rather than tabs on one page).
+const DEV = [
+  { href: "/developers", label: "API", icon: "code" },
+  { href: "/developers/connectors", label: "Connectors", icon: "plug" },
+  { href: "/developers/channels", label: "Channels", icon: "chat" },
+  { href: "/developers/webhooks", label: "Webhooks", icon: "webhook" },
+];
+const PAGE_PERM: Record<string, string> = { ...Object.fromEntries(TABS.map((t) => [t.href, t.perm])), "/": "", "/developers": "api_view", "/developers/connectors": "api_view", "/developers/channels": "api_view", "/developers/webhooks": "api_view", "/try-your-chat": "api_view", "/account": "", "/settings": "", "/settings/organisation": "", "/settings/team": "team_view", "/settings/notifications": "rules_view" };
 interface Me { id: string; name: string; email: string | null; role: string; roleName: string; must_change: boolean }
 
 import { announceReset } from "./events";
@@ -140,7 +150,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   const allowed = (href: string) => { const p = PAGE_PERM[href]; return p === undefined || p === "" || perms.includes(p); };
   const home = TABS.find((t) => perms.includes(t.perm))?.href ?? "/settings";
 
-  const current = TABS.find((x) => x.href === path)?.label ?? (path === "/developers" ? "API" : path === "/try-your-chat" ? "API · Test your own chat" : path.startsWith("/settings") ? "Settings" : "Support console");
+  const current = TABS.find((x) => x.href === path)?.label ?? (DEV.find((d) => d.href === path)?.label ?? (path === "/try-your-chat" ? "Channels · Test your own chat" : path.startsWith("/settings") ? "Settings" : "Support console"));
 
   return (
     <div className={`app${collapsed ? " sidebar-collapsed" : ""}`}>
@@ -174,7 +184,9 @@ export default function Frame({ children }: { children: React.ReactNode }) {
             {perms.includes("api_view") && <>
               <p className="nav-label">Developers</p>
               <ul className="nav">
-                <li><Link href="/developers" className="tab" title={collapsed ? "API" : undefined} aria-current={path === "/developers" ? "page" : undefined}><Icon name="code" /><span className="tab-label">API</span></Link></li>
+                {DEV.map((d) => (
+                  <li key={d.href}><Link href={d.href} className="tab" title={collapsed ? d.label : undefined} aria-current={path === d.href ? "page" : undefined}><Icon name={d.icon} /><span className="tab-label">{d.label}</span></Link></li>
+                ))}
               </ul>
             </>}
             <ul className="nav">

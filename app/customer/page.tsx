@@ -15,7 +15,7 @@ export default function CustomerPage() {
   if (isCopy()) {
     return (
       <AuthShell>
-        <AuthMessage title="Not part of a dedicated copy">The customer test app isn&apos;t included. Customers reach Alexis through your website chat, support email or your own app (the console&apos;s API page).</AuthMessage>
+        <AuthMessage title="Not part of a dedicated copy">The customer test app isn&apos;t included. Customers reach Alexis through your website chat, support email or your own app (the console&apos;s Developers pages).</AuthMessage>
       </AuthShell>
     );
   }

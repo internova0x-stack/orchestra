@@ -20,10 +20,10 @@ const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 export const ITEMS = [
   { id: "first_admin", name: "First admin signed in", how: "Send the first-admin invite below; done once they have chosen a password and signed in." },
-  { id: "bank", name: "Bank Connector connected and working", how: "Their admin connects it on the API page (Bank Connector); done once its last check worked." },
+  { id: "bank", name: "Bank Connector connected and working", how: "Their admin connects it in Developers → Connectors (Bank Connector); done once its last check worked." },
   { id: "rules_reviewed", name: "Rules reviewed with them", how: "Go through the Rules screen with their team, then tick this (or done when they change a rule themselves)." },
   { id: "team", name: "Team invited", how: "Their admin adds the rest of the team on the Team page; done with at least two active accounts." },
-  { id: "channel", name: "A channel set up", how: "Website chat or support email live, or an API key for the Channel API (API page)." },
+  { id: "channel", name: "A channel set up", how: "Website chat or support email live, or an API key for the Channel API (Developers → API)." },
   { id: "test_conversation", name: "A test conversation", how: "Someone has had a conversation with their Alexis." },
 ] as const;
 export type ItemId = (typeof ITEMS)[number]["id"];
