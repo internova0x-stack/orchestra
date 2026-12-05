@@ -280,8 +280,8 @@ alter table crm_connectors add column if not exists secret_last4 text;
 alter table crm_connectors add column if not exists webhook_token text;
 alter table crm_connectors add column if not exists connected_by text;
 alter table crm_connectors add column if not exists connected_at timestamptz;
--- The email channel (Nov 23): the bank's support address forwarded to Orkestra (Postmark inbound), replies sent from
--- that address once its domain's DNS records are in place. One row. Practice mode (no Postmark keys) records instead.
+-- The email channel (Nov 23): the bank's support address forwarded to Orkestra (Resend: received at its receiving domain), replies sent from
+-- that address once its domain's DNS records are in place. One row. Practice mode (no Resend key) records instead.
 -- Website chat widget (Nov 25, lib/widget.ts): one per institution, kept by Reset demo.
 create table if not exists chat_widget (
   id int primary key default 1 check (id = 1),
@@ -307,7 +307,7 @@ create table if not exists email_channel (
   inbound_secret text,
   base_url text,
   practice boolean not null default false,
-  domain_id bigint,
+  domain_id text,
   records jsonb not null default '[]',
   test_received_at timestamptz,
   test_from text,
@@ -923,6 +923,9 @@ do $$ begin
   end if;
 end $$;
 create unique index if not exists email_channel_inbound_secret on email_channel (inbound_secret);
+-- Dec 5 (Tomi: "switch to resend"): Resend's domain ids are text, and its received email finds the client by the forwarding address.
+alter table email_channel alter column domain_id type text using domain_id::text;
+create index if not exists email_channel_forward_address on email_channel (lower(forward_address));
 -- Step 3, API keys, webhooks, events and connectors (Dec 1): one connector per product per client, and the bank's event
 -- ids are applied once per client.
 do $$ begin
@@ -1395,8 +1398,22 @@ do $$ begin
       where c.tenant_id = 'demo' and c.customer_name is null and u.id = coalesce(c.verified_user_id, c.typing_user_id);
   end if;
 end $$;
+-- Two-factor sign-in for the back office (Dec 5, Tomi: "build the back office 2FA"; lib/backoffice/twoFactor.ts): required for
+-- every Orkestra team account. The same codes as the console's (lib/twoFactor.ts): the secret sealed, recovery codes hashed.
+alter table ops_users add column if not exists totp_sealed text;
+alter table ops_users add column if not exists totp_pending_sealed text;
+alter table ops_users add column if not exists totp_on_at timestamptz;
+alter table ops_users add column if not exists totp_last_step bigint;
+alter table ops_users add column if not exists recovery_hashes text[] not null default '{}';
+create table if not exists ops_sign_in_challenges (
+  token_hash text primary key,
+  ops_user_id text not null references ops_users(id) on delete cascade,
+  wrong int not null default 0,
+  expires_at timestamptz not null
+);
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
+    revoke all on ops_sign_in_challenges from orchestra_tenant;
     revoke all on ops_copies from orchestra_tenant;
     revoke all on ops_users, ops_sessions, ops_login_attempts, ops_access_log from orchestra_tenant;
     revoke all on sequence ops_login_attempts_id_seq, ops_access_log_id_seq from orchestra_tenant;

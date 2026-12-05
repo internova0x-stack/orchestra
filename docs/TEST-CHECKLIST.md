@@ -10,8 +10,8 @@ Before you start:
 - Press **Reset demo** (top of the console) before section 1, so the sample data is fresh.
 - To try other roles: **Team** page → "Let the sample team sign in" gives the six sample accounts (one per role,
   @yourbank.example) one password. Use a private browser window for a second person.
-- Emails (password reset, sign-up confirmation, case emails, the support email channel) are only sent once Postmark is set
-  up. Until then they run in practice mode: recorded, not sent. Lines that need a real email say so.
+- Emails (password reset, sign-up confirmation, case emails, the support email channel) are only sent once Resend is set
+  up (`RESEND_API_KEY`, `ORCHESTRA_NOTIFY_FROM`; the support email also `RESEND_RECEIVING_DOMAIN`). Until then they run in practice mode: recorded, not sent. Lines that need a real email say so.
 
 ## 1. Alexis with customers (the pitch tests)
 
@@ -59,7 +59,7 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 - [ ] Cases opens on "My teams"; **Pick up**, **Move team** and **Assign** (supervisors) work.
 - [ ] "How cases are handled": switching on automatic assignment gives new cases to the team member with the fewest
       open; overdue cases are raised when their switch is on.
-- [ ] Case email switches (urgent, high, normal, overdue): with Postmark set up, the routed team gets one email per
+- [ ] Case email switches (urgent, high, normal, overdue): with Resend set up, the routed team gets one email per
       case and kind, with no customer details. (Practice mode: shown on the case as recorded, not sent.)
 - [ ] A support agent can't approve; a compliance or management account sees Cases read-only.
 
@@ -100,7 +100,7 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 ## 8. Sign-in and accounts
 
 - [ ] Five wrong passwords in 15 minutes pause that email.
-- [ ] **Forgot your password?** on the sign-in page: "Check your email" whatever the email; with Postmark set up, the
+- [ ] **Forgot your password?** on the sign-in page: "Check your email" whatever the email; with Resend set up, the
       link arrives, works once within an hour, and signs you in; your other sessions end.
 - [ ] A sample (@yourbank.example) account never gets a reset email.
 - [ ] **Your account** page: change your password; "Your data is stored in" shows the region (once recorded, section 14).
@@ -112,7 +112,7 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
       shows it on a sample bank website, and a conversation appears in Messages as "Website chat".
 - [ ] A signed-in customer arriving with the bank's token is already verified; a bad token is refused.
 - [ ] Too many new conversations from one visitor in an hour are refused.
-- [ ] **Support email** (needs Postmark): the steps receive → DNS records → live; an email to the address becomes a
+- [ ] **Support email** (needs Resend): the steps receive → DNS records → live; an email to the address becomes a
       conversation; drafts-first mode waits for the team; replies keep the thread.
 - [ ] **Your own chat**: `/try-your-chat` plays a customer through the Channel API, showing each request and answer.
 
@@ -181,9 +181,9 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 - [ ] A gmail.com, yahoo.com or similar address is refused ("Use your work email").
 - [ ] A short password or missing field is refused in plain words.
 - [ ] After sending: "Check your email". Nothing appears in Clients yet.
-- [ ] With Postmark set up: the email's link → **Confirm and create my account** → sign-in page says the account is
+- [ ] With Resend set up: the email's link → **Confirm and create my account** → sign-in page says the account is
       ready; sign in with the password chosen. The link works only once.
-- [ ] Without Postmark: back office → **Clients** → "Sign-ups waiting" shows it ("email not sent"); **Create the
+- [ ] Without Resend: back office → **Clients** → "Sign-ups waiting" shows it ("email not sent"); **Create the
       account** after checking who they are; they can then sign in.
 - [ ] Signing up again with an email that already has an account: same "Check your email"; that person is emailed a
       reminder to sign in; no second account.
@@ -220,7 +220,7 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 - [ ] **Approve** stays greyed out while anything is missing. **Ask for more** and **Reject** need a note.
 - [ ] **Mark as seen elsewhere** on a missing document (say where): it counts as given; **Undo** removes it.
 - [ ] **Ask for more**: the client's Company checks page shows the note in an amber box and opens again; they fix it and send
-      it again. With Postmark set up, its operations admins get an email (else "practice mode").
+      it again. With Resend set up, its operations admins get an email (else "practice mode").
 - [ ] **Reject**: its console banner says Orkestra couldn't approve it and the reason is on its Company checks page;
       everything stays off. **Ask for more** opens it again.
 - [ ] **Approve** when nothing is missing: it leaves the queue and its keys and channels work.

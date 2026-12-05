@@ -126,8 +126,8 @@ test("company checks review: only Owners and Admins decide; approve only when no
   const A = "kilima-review", B = "protea-review";
   const owner = { id: "o", name: "Tomi Owner", email: "t@o.example", role: "owner" as const, must_change: false };
   const sent: { to: string; subject: string; text: string }[] = [];
-  const fetcher = (async (_u: string, init: RequestInit) => { const b = JSON.parse(String(init.body)); sent.push({ to: b.To, subject: b.Subject, text: b.TextBody }); return new Response(JSON.stringify({ MessageID: "m" }), { status: 200 }); }) as typeof fetch;
-  process.env.POSTMARK_SERVER_TOKEN = "test-token";
+  const fetcher = (async (_u: string, init: RequestInit) => { const b = JSON.parse(String(init.body)); sent.push({ to: b.to, subject: b.subject, text: b.text }); return new Response(JSON.stringify({ MessageID: "m" }), { status: 200 }); }) as typeof fetch;
+  process.env.RESEND_API_KEY = "test-token";
   process.env.ORCHESTRA_NOTIFY_FROM = "notify@orkestra.example";
   await raw!`insert into tenants (id, name, kind, status, markets, country, use_case, checks) values
     (${A}, 'Kilima Pay', 'fintech', 'onboarding', '{KE}', 'KE', 'payments_banking', 'pending'),
@@ -189,7 +189,7 @@ test("company checks review: only Owners and Admins decide; approve only when no
     assert.ok(!(await rv.checksQueue(sql!)).some((r) => r.id === A), "an approved company leaves the queue");
 
     // Reject: locked, stays off, at the end of the queue; asking for more opens it again. Practice mode: recorded, not sent.
-    delete process.env.POSTMARK_SERVER_TOKEN;
+    delete process.env.RESEND_API_KEY;
     await raw!`insert into staff_users (tenant_id, id, name, email, role) values (${B}, 'protea-admin', 'Thabo', 'thabo@protea.example', 'operations_admin')`;
     assert.deepEqual(await rv.decideChecks(sql!, owner, B, "rejected", "We couldn't confirm the company's registration.", fetcher), { ok: true, emailed: 1, practice: true });
     assert.equal(sent.length, 2, "nothing sent in practice mode");
@@ -212,7 +212,7 @@ test("company checks review: only Owners and Admins decide; approve only when no
     // A client the Orkestra team set up (no checks) has nothing to decide.
     assert.match(err(await rv.decideChecks(sql!, owner, "demo", "approved", "", fetcher)), /no company checks waiting/);
   } finally {
-    delete process.env.POSTMARK_SERVER_TOKEN;
+    delete process.env.RESEND_API_KEY;
     delete process.env.ORCHESTRA_NOTIFY_FROM;
     for (const t of ["company_documents", "company_checks", "audit_log", "api_keys", "staff_users"]) await raw!`delete from ${raw!(t)} where tenant_id in (${A}, ${B})`;
     await raw!`delete from ops_access_log where tenant_id in (${A}, ${B})`;

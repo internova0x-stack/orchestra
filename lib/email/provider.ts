@@ -1,90 +1,130 @@
-// The email service behind the email channel (Tomi, Nov 23: "Forward and send"). Postmark, checked against its
-// developer docs on Nov 23:
-// - a server's inbound address is <hash>@inbound.postmarkapp.com; "<hash>+<something>@…" arrives with MailboxHash set;
-//   GET /server returns InboundAddress, PUT /server sets InboundHookUrl (X-Postmark-Server-Token);
-// - POST /email sends (From must be a verified domain or sender signature), MessageStream "outbound";
-// - POST /domains {Name, ReturnPathDomain} returns the DKIM TXT record (DKIMPendingHost/DKIMPendingTextValue once it
-//   exists, DKIMHost/DKIMTextValue after) and the Return-Path CNAME (ReturnPathDomain → ReturnPathDomainCNAMEValue);
-//   PUT /domains/{id}/verifyDkim and /verifyReturnPath check them (X-Postmark-Account-Token).
-// Without POSTMARK_SERVER_TOKEN and POSTMARK_ACCOUNT_TOKEN the channel runs in practice mode: nothing is sent or
-// received for real; the API page plays the forwarded email and the DNS check, and replies are recorded.
+import { createHmac, timingSafeEqual } from "node:crypto";
 
-export interface DnsRecord { type: "TXT" | "CNAME"; host: string; value: string; verified: boolean }
+// The email service (Dec 5, Tomi: "switch to resend", in place of Postmark: free to start, and it receives email). Checked
+// against Resend's official SDK (resend 6.42, its types and REST calls; resend.com's docs weren't reachable from the build
+// machine):
+// - every call: https://api.resend.com, header Authorization: Bearer RESEND_API_KEY (a full-access key: domains and webhooks);
+// - POST /emails {from, to, subject, text, headers} sends, returns {id};
+// - POST /domains {name, capabilities: {sending, receiving}} adds a domain, returns {id, status, records[]}; GET /domains
+//   lists ({data}); GET /domains/{id} returns its records; POST /domains/{id}/verify asks Resend to look them up. A record
+//   is {record: SPF | DKIM | Receiving | …, name, type: MX | TXT | CNAME, value, ttl, status, priority?}; a domain's
+//   status is not_started, pending, verified, failed, partially_verified or partially_failed;
+// - receiving: Resend gives the account an address domain (RESEND_RECEIVING_DOMAIN, shown in its dashboard under
+//   Receiving) where any address receives. A received email is announced by the webhook event `email.received`
+//   ({type, created_at, data: {email_id, from, to, cc, received_for, message_id, subject, …}}, no body); the body and
+//   headers come from GET /emails/receiving/{id} ({from, to, subject, text, html, headers: {name: value}, message_id});
+// - POST /webhooks {endpoint, events} creates a webhook and returns its signing_secret (whsec_…). Deliveries are signed
+//   the Standard Webhooks way (svix-id/-timestamp/-signature or webhook-id/-timestamp/-signature): HMAC-SHA256 with the
+//   base64 key after "whsec_" over "{id}.{timestamp}.{raw body}", base64, sent as "v1,<sig>" (several, space-separated).
+// Without RESEND_API_KEY and RESEND_RECEIVING_DOMAIN the support email runs in practice mode: nothing is sent or received
+// for real; the API page plays the forwarded email and the DNS check, and replies are recorded. Orkestra's own emails
+// (case emails, password resets, sign-up links, company-check decisions) need RESEND_API_KEY and ORCHESTRA_NOTIFY_FROM (notifyReady in lib/caseEmails.ts).
+
+export interface DnsRecord { type: "TXT" | "CNAME" | "MX"; host: string; value: string; verified: boolean; priority?: number }
 export interface OutgoingEmail { from: string; to: string; subject: string; text: string; headers: Record<string, string> }
 
 type Fetch = typeof fetch;
-const API = "https://api.postmarkapp.com";
+const API = "https://api.resend.com";
 
-export function postmarkReady(): boolean {
-  return Boolean(process.env.POSTMARK_SERVER_TOKEN?.trim() && process.env.POSTMARK_ACCOUNT_TOKEN?.trim());
+/** The support email channel can really receive and send. */
+export function emailReady(): boolean {
+  return Boolean(process.env.RESEND_API_KEY?.trim() && receivingDomain());
 }
 
-async function call<T>(fetcher: Fetch, method: string, path: string, token: { server?: boolean; account?: boolean }, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json", "Content-Type": "application/json" };
-  if (token.server) headers["X-Postmark-Server-Token"] = process.env.POSTMARK_SERVER_TOKEN!.trim();
-  if (token.account) headers["X-Postmark-Account-Token"] = process.env.POSTMARK_ACCOUNT_TOKEN!.trim();
-  const res = await fetcher(`${API}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  const json = (await res.json().catch(() => ({}))) as T & { ErrorCode?: number; Message?: string };
-  if (!res.ok || (json.ErrorCode && json.ErrorCode !== 0)) {
-    throw Object.assign(new Error(`Postmark ${method} ${path}: ${json.Message ?? res.status}`), { status: res.status, code: json.ErrorCode });
-  }
+export function receivingDomain(): string | null {
+  const d = process.env.RESEND_RECEIVING_DOMAIN?.trim().toLowerCase().replace(/^.*@/, "");
+  return d || null;
+}
+
+async function call<T>(fetcher: Fetch, method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetcher(`${API}${path}`, {
+    method,
+    headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}` },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = (await res.json().catch(() => ({}))) as T & { message?: string; name?: string };
+  if (!res.ok) throw Object.assign(new Error(`Resend ${method} ${path}: ${json.message ?? res.status}`), { status: res.status, code: json.name });
   return json;
 }
 
-interface PmDomain {
-  ID: number; Name: string; DKIMVerified: boolean; ReturnPathDomainVerified: boolean;
-  DKIMHost?: string; DKIMTextValue?: string; DKIMPendingHost?: string; DKIMPendingTextValue?: string;
-  ReturnPathDomain?: string; ReturnPathDomainCNAMEValue?: string;
+interface RsRecord { record: string; name: string; type: string; value: string; status: string; priority?: number }
+interface RsDomain { id: string; name: string; status: string; records?: RsRecord[] }
+
+/** Resend's records as the API page shows them: the full host name, and whether each is found. */
+function recordsOf(d: RsDomain): DnsRecord[] {
+  return (d.records ?? [])
+    .filter((r) => r.record === "SPF" || r.record === "DKIM") // sending only: the bank keeps receiving its own mail
+    .map((r) => {
+      const host = !r.name || r.name === "@" ? d.name : r.name.toLowerCase().endsWith(d.name.toLowerCase()) ? r.name : `${r.name}.${d.name}`;
+      return { type: (r.type === "MX" || r.type === "CNAME" ? r.type : "TXT") as DnsRecord["type"], host, value: r.value, verified: r.status === "verified", ...(r.priority !== undefined ? { priority: r.priority } : {}) };
+    });
 }
 
-function recordsOf(d: PmDomain): DnsRecord[] {
-  const dkimHost = d.DKIMPendingHost || d.DKIMHost || "";
-  const dkimValue = d.DKIMPendingTextValue || d.DKIMTextValue || "";
-  return [
-    { type: "TXT", host: dkimHost, value: dkimValue, verified: Boolean(d.DKIMVerified) },
-    { type: "CNAME", host: d.ReturnPathDomain ?? `pm-bounces.${d.Name}`, value: d.ReturnPathDomainCNAMEValue ?? "pm.mtasv.net", verified: Boolean(d.ReturnPathDomainVerified) },
-  ];
-}
-
-export function postmark(fetcher: Fetch = fetch) {
+export function resend(fetcher: Fetch = fetch) {
   return {
-    /** The server's inbound address, and point its inbound webhook at Orkestra. */
-    async setUpInbound(hookUrl: string): Promise<string> {
-      const server = await call<{ InboundAddress: string }>(fetcher, "GET", "/server", { server: true });
-      await call(fetcher, "PUT", "/server", { server: true }, { InboundHookUrl: hookUrl });
-      return server.InboundAddress;
+    /** The webhook for received email at this address: found, or created (its signing secret is only returned then). */
+    async receivingWebhook(endpoint: string): Promise<{ id: string; secret: string | null }> {
+      const list = await call<{ data?: { id: string; endpoint: string; status: string; events: string[] | null }[] }>(fetcher, "GET", "/webhooks");
+      const found = list.data?.find((w) => w.endpoint === endpoint && w.status === "enabled" && (w.events ?? []).includes("email.received"));
+      if (found) {
+        const full = await call<{ signing_secret?: string }>(fetcher, "GET", `/webhooks/${found.id}`).catch(() => ({ signing_secret: undefined }));
+        return { id: found.id, secret: full.signing_secret ?? null };
+      }
+      const made = await call<{ id: string; signing_secret: string }>(fetcher, "POST", "/webhooks", { endpoint, events: ["email.received"] });
+      return { id: made.id, secret: made.signing_secret };
     },
-    /** Add the bank's domain (or find it if it's already there) and return the DNS records it needs. */
-    async addDomain(name: string): Promise<{ id: number; records: DnsRecord[] }> {
-      const list = await call<{ Domains: { ID: number; Name: string }[] }>(fetcher, "GET", "/domains?count=500&offset=0", { account: true });
-      const found = list.Domains?.find((d) => d.Name.toLowerCase() === name.toLowerCase());
+    /** Add the bank's domain for sending (or find it if it's already there) and return the DNS records it needs. */
+    async addDomain(name: string): Promise<{ id: string; records: DnsRecord[] }> {
+      const list = await call<{ data?: { id: string; name: string }[] }>(fetcher, "GET", "/domains");
+      const found = list.data?.find((d) => d.name.toLowerCase() === name.toLowerCase());
       const d = found
-        ? await call<PmDomain>(fetcher, "GET", `/domains/${found.ID}`, { account: true })
-        : await call<PmDomain>(fetcher, "POST", "/domains", { account: true }, { Name: name, ReturnPathDomain: `pm-bounces.${name}` });
-      return { id: d.ID, records: recordsOf(d) };
+        ? await call<RsDomain>(fetcher, "GET", `/domains/${found.id}`)
+        : await call<RsDomain>(fetcher, "POST", "/domains", { name, capabilities: { sending: "enabled", receiving: "disabled" } });
+      return { id: d.id, records: recordsOf(d) };
     },
-    /** Ask Postmark to look the records up now. */
-    async verifyDomain(id: number): Promise<{ records: DnsRecord[]; verified: boolean }> {
-      await call(fetcher, "PUT", `/domains/${id}/verifyDkim`, { account: true }).catch(() => null);
-      await call(fetcher, "PUT", `/domains/${id}/verifyReturnPath`, { account: true }).catch(() => null);
-      const d = await call<PmDomain>(fetcher, "GET", `/domains/${id}`, { account: true });
-      // Replies are signed (DKIM) from the start; the Return-Path only improves bounce handling, so DKIM decides.
-      return { records: recordsOf(d), verified: Boolean(d.DKIMVerified) };
+    /** Ask Resend to look the records up now. */
+    async verifyDomain(id: string): Promise<{ records: DnsRecord[]; verified: boolean }> {
+      await call(fetcher, "POST", `/domains/${id}/verify`).catch(() => null);
+      const d = await call<RsDomain>(fetcher, "GET", `/domains/${id}`);
+      return { records: recordsOf(d), verified: d.status === "verified" };
     },
     async send(e: OutgoingEmail): Promise<string> {
-      const out = await call<{ MessageID: string }>(fetcher, "POST", "/email", { server: true }, {
-        From: e.from, To: e.to, Subject: e.subject, TextBody: e.text, MessageStream: "outbound",
-        Headers: Object.entries(e.headers).map(([Name, Value]) => ({ Name, Value })),
-      });
-      return out.MessageID;
+      const out = await call<{ id: string }>(fetcher, "POST", "/emails", { from: e.from, to: e.to, subject: e.subject, text: e.text, headers: e.headers });
+      return out.id;
+    },
+    /** A received email in full (the webhook only announces it). */
+    async received(id: string): Promise<ReceivedEmail> {
+      return call<ReceivedEmail>(fetcher, "GET", `/emails/receiving/${encodeURIComponent(id)}`);
     },
   };
 }
 
-/** Practice mode's DNS records: shaped like Postmark's, never checked against real DNS. */
+export interface ReceivedEmail {
+  id: string; from: string; to: string[]; received_for?: string[]; subject: string; text: string | null; html: string | null;
+  headers: Record<string, string> | null; message_id: string;
+}
+
+/** A webhook delivery from Resend is genuine: signed with one of these secrets, within 5 minutes. */
+export function verifyResendSignature(raw: string, headers: Headers, secrets: string[], now = Date.now()): boolean {
+  const id = headers.get("svix-id") ?? headers.get("webhook-id");
+  const ts = headers.get("svix-timestamp") ?? headers.get("webhook-timestamp");
+  const sig = headers.get("svix-signature") ?? headers.get("webhook-signature");
+  if (!id || !ts || !sig || !/^\d{1,12}$/.test(ts) || Math.abs(now / 1000 - Number(ts)) > 300) return false;
+  const given = sig.split(" ").map((s) => s.split(",")).filter(([v, s]) => v === "v1" && s).map(([, s]) => Buffer.from(s, "base64"));
+  for (const secret of secrets) {
+    const key = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
+    if (!key.length) continue;
+    const want = createHmac("sha256", key).update(`${id}.${ts}.${raw}`).digest();
+    if (given.some((g) => g.length === want.length && timingSafeEqual(g, want))) return true;
+  }
+  return false;
+}
+
+/** Practice mode's DNS records: shaped like Resend's, never checked against real DNS. */
 export function practiceRecords(domain: string): DnsRecord[] {
   return [
-    { type: "TXT", host: `practice${new Date().getFullYear()}pm._domainkey.${domain}`, value: "k=rsa;p=PRACTICE-ONLY-NOT-A-REAL-KEY", verified: false },
-    { type: "CNAME", host: `pm-bounces.${domain}`, value: "pm.mtasv.net", verified: false },
+    { type: "MX", host: `send.${domain}`, value: "feedback-smtp.practice.example", verified: false, priority: 10 },
+    { type: "TXT", host: `send.${domain}`, value: "v=spf1 include:practice.example ~all", verified: false },
+    { type: "TXT", host: `resend._domainkey.${domain}`, value: "p=PRACTICE-ONLY-NOT-A-REAL-KEY", verified: false },
   ];
 }

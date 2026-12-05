@@ -35,7 +35,7 @@ test("sample data: a signed-up telco gets its own sample subscribers, played onl
   await seed(raw!, new Date());
   await cleanUp(CLIENT);
   await raw!`delete from signups`;
-  delete process.env.POSTMARK_SERVER_TOKEN;
+  delete process.env.RESEND_API_KEY;
   try {
     // Signed up (practice mode, so the Orkestra team creates the account): it starts with sample data for its use case.
     assert.ok((await su.requestSignup(sql!, { company: "Lakeside Mobile", market: "KE", useCase: "telco", name: "Achieng Otieno", email: "achieng@lakeside.example", password: "lakeside-pass-1" }, "v1")).ok);

@@ -3,6 +3,7 @@ import type { Sql } from "../db.ts";
 import { checkPassword, currentStaff, hashPassword, passwordProblem } from "../auth.ts";
 import { DEMO_TENANT, acrossClients, tenantId } from "../tenant.ts";
 import { isCopy, notInCopy } from "../copy.ts";
+import { answerOpsChallenge, clearOpsTwoFactor, startOpsChallenge } from "./twoFactor.ts";
 
 // The back office's sign-in (docs/BACK-OFFICE.md, step 1): the Orkestra team's own accounts, separate from the banks'
 // support console. An Orkestra team account is not an account at any bank, and a bank's account can't open the back
@@ -43,7 +44,8 @@ export const OPS_PERMISSIONS = {
 export type OpsPermission = keyof typeof OPS_PERMISSIONS;
 export const opsCan = (role: OpsRole, p: OpsPermission) => (OPS_PERMISSIONS[p] as readonly OpsRole[]).includes(role);
 
-export interface OpsUser { id: string; name: string; email: string; role: OpsRole; must_change: boolean }
+/** `needs_two_factor`: signed in with the password but two-factor isn't set up yet (Dec 5): only the set-up screen works. */
+export interface OpsUser { id: string; name: string; email: string; role: OpsRole; must_change: boolean; needs_two_factor?: boolean }
 
 export const OPS_COOKIE = "orc_ops_session";
 const IDLE_MS = 4 * 3_600_000;
@@ -148,11 +150,13 @@ export async function resetOwnerFromConsole(sql: Sql, req: Request, input: { own
     if (!u || u.email !== cleanEmail(staff.email)) return { ok: false as const, error: "You can only reset the Owner account with the same email as your console account." };
     await sql`update ops_users set password_hash = ${hash}, must_change = false, active = true where id = ${u.id}`;
     await sql`delete from ops_sessions where ops_user_id = ${u.id}`;
+    // Lost phone and recovery codes too: the same safeguard resets two-factor, set up again at once (Dec 5).
+    await sql`update ops_users set totp_sealed = null, totp_pending_sealed = null, totp_on_at = null, totp_last_step = null, recovery_hashes = '{}' where id = ${u.id}`;
     await sql`delete from ops_login_attempts where email = ${u.email} and not ok`;
     return { ok: true as const, user: u };
   });
   if (!out.ok) return out;
-  await logAccess(sql, { id: out.user.id, name: out.user.name }, "Owner password reset from the console", { detail: `by ${staff.name} (console)` });
+  await logAccess(sql, { id: out.user.id, name: out.user.name }, "Owner password and two-factor reset from the console", { detail: `by ${staff.name} (console)` });
   return { ok: true as const, email: out.user.email };
 }
 
@@ -163,19 +167,35 @@ export async function opsSignIn(sql: Sql, emailRaw: unknown, password: unknown, 
   return acrossClients(async () => {
     const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from ops_login_attempts where email = ${email} and not ok and at > now() - interval '15 minutes'`;
     if (n >= 5) return { ok: false as const, error: "Too many attempts. Wait 15 minutes, or ask an Owner to reset your password." };
-    const [u] = await sql<{ id: string; name: string; password_hash: string | null; active: boolean }[]>`select id, name, password_hash, active from ops_users where email = ${email}`;
+    const [u] = await sql<{ id: string; name: string; password_hash: string | null; active: boolean; totp_on_at: Date | null }[]>`select id, name, password_hash, active, totp_on_at from ops_users where email = ${email}`;
     const ok = Boolean(u?.active) && (await checkPassword(password, u?.password_hash ?? null));
     await sql`insert into ops_login_attempts (email, ok) values (${email}, ${ok})`;
     if (!ok) {
       await logAccess(sql, { id: null, name: email.replace(/^(.).*(@.*)$/, "$1•••$2") }, "sign-in failed");
       return generic;
     }
-    const token = randomBytes(32).toString("base64url");
+    // Two-factor on: the code comes next, and the session starts only after it (finishOpsSignIn).
+    if (u.totp_on_at) return { ok: true as const, twoFactor: true as const, ticket: await startOpsChallenge(sql, u.id) };
+    return { ok: true as const, token: await startOpsSession(sql, u, ua) };
+  });
+}
+
+async function startOpsSession(sql: Sql, u: { id: string; name: string }, ua: string | null, detail: string | null = null): Promise<string> {
+  const token = randomBytes(32).toString("base64url");
+  await acrossClients(async () => {
     await sql`insert into ops_sessions (token_hash, ops_user_id, user_agent, expires_at) values (${sha(token)}, ${u.id}, ${(ua ?? "").slice(0, 200)}, ${new Date(Date.now() + MAX_MS)})`;
     await sql`update ops_users set last_login_at = now() where id = ${u.id}`;
-    await logAccess(sql, { id: u.id, name: u.name }, "signed in");
-    return { ok: true as const, token };
   });
+  await logAccess(sql, u, "signed in", { detail });
+  return token;
+}
+
+/** The second step of signing in: the ticket from opsSignIn and the code from the app (or a recovery code). */
+export async function finishOpsSignIn(sql: Sql, ticket: unknown, code: unknown, ua: string | null) {
+  const out = await answerOpsChallenge(sql, ticket, code);
+  if (!out.ok) return out;
+  const token = await startOpsSession(sql, out, ua, out.recoveryLeft === null ? "with two-factor" : "with a recovery code");
+  return { ok: true as const, token, recoveryLeft: out.recoveryLeft };
 }
 
 export async function opsSignOut(sql: Sql, req: Request) {
@@ -191,12 +211,12 @@ export async function currentOps(sql: Sql, req: Request): Promise<OpsUser | null
   const token = tokenFrom(req);
   if (!token) return null;
   return acrossClients(async () => {
-    const [s] = await sql<(OpsUser & { active: boolean; last_seen: Date; expires_at: Date })[]>`
-      select u.id, u.name, u.email, u.role, u.must_change, u.active, s.last_seen, s.expires_at
+    const [s] = await sql<(OpsUser & { active: boolean; last_seen: Date; expires_at: Date; totp_on_at: Date | null })[]>`
+      select u.id, u.name, u.email, u.role, u.must_change, u.active, u.totp_on_at, s.last_seen, s.expires_at
       from ops_sessions s join ops_users u on u.id = s.ops_user_id where s.token_hash = ${sha(token)}`;
     if (!s || !s.active || new Date(s.expires_at) < new Date() || Date.now() - new Date(s.last_seen).getTime() > IDLE_MS) return null;
     if (Date.now() - new Date(s.last_seen).getTime() > 60_000) await sql`update ops_sessions set last_seen = now() where token_hash = ${sha(token)}`;
-    return { id: s.id, name: s.name, email: s.email, role: s.role, must_change: s.must_change };
+    return { id: s.id, name: s.name, email: s.email, role: s.role, must_change: s.must_change, needs_two_factor: !s.totp_on_at };
   });
 }
 
@@ -210,6 +230,7 @@ export async function requireOps(sql: Sql, req: Request, p: OpsPermission): Prom
   const me = await currentOps(sql, req);
   if (!me) return Response.json({ ok: false, error: "sign_in", message: "Sign in to the back office first." }, { status: 401 });
   if (me.must_change) return Response.json({ ok: false, error: "change_password", message: "Choose a new password first." }, { status: 403 });
+  if (me.needs_two_factor) return Response.json({ ok: false, error: "set_up_two_factor", message: "Set up two-factor sign-in first." }, { status: 403 });
   if (!opsCan(me.role, p)) return Response.json({ ok: false, error: "not_allowed", message: `Your role (${OPS_ROLE_NAME[me.role]}) doesn't include this.` }, { status: 403 });
   return me;
 }
@@ -232,8 +253,8 @@ export async function changeOpsPassword(sql: Sql, me: OpsUser, current: unknown,
 const tempPassword = () => `${randomBytes(9).toString("base64url")}7`;
 
 export async function listOps(sql: Sql) {
-  return acrossClients(async () => sql<{ id: string; name: string; email: string; role: OpsRole; active: boolean; must_change: boolean; last_login_at: Date | null }[]>`
-    select id, name, email, role, active, must_change, last_login_at from ops_users order by active desc, name`);
+  return acrossClients(async () => sql<{ id: string; name: string; email: string; role: OpsRole; active: boolean; must_change: boolean; two_factor: boolean; last_login_at: Date | null }[]>`
+    select id, name, email, role, active, must_change, totp_on_at is not null as two_factor, last_login_at from ops_users order by active desc, name`);
 }
 
 /** A new Orkestra team member with a temporary password, shown once; they choose their own at first sign-in. */
@@ -257,10 +278,11 @@ export async function addOps(sql: Sql, by: OpsUser, input: { name?: unknown; ema
 }
 
 /** Change a member's role, switch them off or on, or reset their password. An Owner always remains. */
-export async function updateOps(sql: Sql, by: OpsUser, id: string, input: { role?: unknown; active?: unknown; reset?: unknown }) {
+export async function updateOps(sql: Sql, by: OpsUser, id: string, input: { role?: unknown; active?: unknown; reset?: unknown; resetTwoFactor?: unknown }) {
   return acrossClients(async () => {
     const [u] = await sql<{ id: string; name: string; role: OpsRole; active: boolean }[]>`select id, name, role, active from ops_users where id = ${id}`;
     if (!u) return { ok: false as const, error: "No such account." };
+    if (u.id === by.id && input.resetTwoFactor === true) return { ok: false as const, error: "Ask another Owner or Admin to reset your own two-factor." };
     if (u.id === by.id && (input.role !== undefined || input.active === false)) return { ok: false as const, error: "You can't change your own role or switch yourself off." };
     if (!opsCan(by.role, "owners_manage") && (u.role === "owner" || input.role === "owner")) return { ok: false as const, error: "Only an Owner can make someone an Owner or change an Owner's account." };
     let temp: string | null = null;
@@ -277,12 +299,14 @@ export async function updateOps(sql: Sql, by: OpsUser, id: string, input: { role
       await sql`update ops_users set password_hash = ${await hashPassword(temp)}, must_change = true where id = ${id}`;
       await sql`delete from ops_sessions where ops_user_id = ${id}`;
     }
+    // Lost phone (Dec 5): their two-factor is cleared and they're signed out; they set it up again at their next sign-in.
+    if (input.resetTwoFactor === true) await clearOpsTwoFactor(sql, id);
     const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from ops_users where role = 'owner' and active and password_hash is not null`;
     if (n === 0) {
       await sql`update ops_users set role = ${u.role}, active = ${u.active} where id = ${id}`;
       return { ok: false as const, error: "Keep at least one active Owner." };
     }
-    const what = [input.role !== undefined && `role → ${OPS_ROLE_NAME[input.role as OpsRole]}`, typeof input.active === "boolean" && (input.active ? "switched on" : "switched off"), temp && "password reset"].filter(Boolean).join(", ");
+    const what = [input.role !== undefined && `role → ${OPS_ROLE_NAME[input.role as OpsRole]}`, typeof input.active === "boolean" && (input.active ? "switched on" : "switched off"), temp && "password reset", input.resetTwoFactor === true && "two-factor reset"].filter(Boolean).join(", ");
     await logAccess(sql, by, "changed a team member", { detail: `${u.name} · ${what}` });
     return { ok: true as const, tempPassword: temp };
   });

@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Sql } from "./db.ts";
 import { hashPassword, passwordProblem } from "./auth.ts";
 import { consoleUrl, notifyReady } from "./caseEmails.ts";
-import { postmark } from "./email/provider.ts";
+import { resend } from "./email/provider.ts";
 import { MARKETS } from "./rules.ts";
 import { seedClientRules } from "./seed.ts";
 import { acrossClients } from "./tenant.ts";
@@ -19,7 +19,7 @@ import { logAccess, type OpsUser } from "./backoffice/auth.ts";
 // rules, team and channels, but its Alexis answers no real customer (its website chat, support email and API keys don't
 // work) and it can't go live until the Orkestra team approves it in the back office. Limits against abuse: sign-ups per
 // address and per hour, and free email domains refused for the work email; both are platform settings in the back office
-// (app_meta 'signup_settings'). Without Postmark (ORCHESTRA_NOTIFY_FROM + POSTMARK_SERVER_TOKEN) the email isn't sent
+// (app_meta 'signup_settings'). Without Resend (ORCHESTRA_NOTIFY_FROM + RESEND_API_KEY) the email isn't sent
 // (practice mode); the Orkestra team sees waiting sign-ups in the back office and can create the account for them.
 
 export const CONFIRM_HOURS = 24;
@@ -124,7 +124,7 @@ export async function requestSignup(sql: Sql, input: Record<string, unknown>, vi
       `${consoleUrl()}/get-started/confirm/${token}`, "",
       `It works once, for ${CONFIRM_HOURS} hours. If you didn't ask for this, ignore this email: nothing has been set up.`,
     ];
-    await postmark(fetcher).send({ from: process.env.ORCHESTRA_NOTIFY_FROM!.trim(), to: email, subject: made.existing ? "You already have an Orkestra account" : "Confirm your email for Orkestra", text: body.join("\n"), headers: {} })
+    await resend(fetcher).send({ from: process.env.ORCHESTRA_NOTIFY_FROM!.trim(), to: email, subject: made.existing ? "You already have an Orkestra account" : "Confirm your email for Orkestra", text: body.join("\n"), headers: {} })
       .catch(() => null);
   }
   return { ok: true, practice };

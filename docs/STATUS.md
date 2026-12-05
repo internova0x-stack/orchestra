@@ -1464,3 +1464,30 @@ button on each card". On how a customer confirms, Tomi chose "Both" (buttons and
   API page → Recent API calls (All / Errors, the last 24 hours' count, cards on a phone). Back office issues: "none of its calls has
   worked yet" (warning), refused calls in the last 24 hours (a note, a warning at 10 or more), "went quiet" (calls stopped 3 days ago).
   Checked with real calls on a local server (one worked, four refused) and in the browser; three new tests (233 pass).
+
+## Back-office two-factor sign-in (Dec 5, Tomi: "build the back office 2FA")
+- Built: `lib/backoffice/twoFactor.ts`, the same authenticator-app codes and one-use recovery codes as the console, on the
+  Orkestra team's own accounts. Required for everyone and can't be turned off: after the password, someone without it sees only
+  the set-up screen (every back-office route answers `set_up_two_factor`). Sign-in asks for the code after the password (or a
+  recovery code). Team page: "Two-factor not set up" tag and Reset two-factor (Owners and Admins; only an Owner resets an Owner's;
+  never your own). Your account (`/back-office/account`, the name in the header): status and New recovery codes. An Owner's reset
+  from the console clears it too. Every step is in the access log.
+- Checked: `tests/backoffice.test.ts` (234 pass); in the browser, set up with a QR key, recovery codes shown, signed out, signed
+  back in with a code, Your account shows it on with 10 codes left.
+
+## Folded console sidebar (Dec 5)
+- Folded, the sidebar shows only the logo mark, the toggle and the icons (labels hidden, a thin line between sections); below
+  900px wide it's a bar across the top and doesn't fold. Checked at 1280 and 960 px, dark and light: nothing spills over.
+
+## Email service: Resend in place of Postmark (Dec 5, Tomi: "yes switch to resend")
+- Why: Resend's free plan (3,000 emails a month, 100 a day) includes receiving email, which the support email channel needs;
+  Postmark's free plan doesn't. Earlier sections that say Postmark now mean Resend.
+- Built: `lib/email/provider.ts` (Resend's REST API, checked against its official SDK, resend 6.42, since resend.com wasn't
+  reachable from the build machine), `/api/v1/email/received` (replaces `/api/v1/email/inbound/{secret}`), the client found by the
+  forwarding address. Orkestra's own emails (case emails, password resets, sign-up links, company-check decisions) send
+  through Resend when `RESEND_API_KEY` and `ORCHESTRA_NOTIFY_FROM` are set.
+- Settings in Vercel: `RESEND_API_KEY` (a full-access key), `ORCHESTRA_NOTIFY_FROM` (an address on a domain verified in Resend),
+  `RESEND_RECEIVING_DOMAIN` (the receiving address domain Resend shows under Receiving). Optional `RESEND_WEBHOOK_SECRET`.
+- Checked: tests with Resend's calls faked (requests, records, a received email, the webhook signature); 234 pass. Not yet
+  checked against a real Resend account: sending, receiving, and whether a custom Message-ID header is kept.
+

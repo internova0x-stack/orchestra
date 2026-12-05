@@ -1,7 +1,8 @@
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
-import { changeOpsPassword, consoleRecoverer, currentOps, opsCookie, opsNeedsSetup, opsSignIn, opsSignOut, ownersForRecovery, resetOwnerFromConsole, OPS_ROLE_NAME, OPS_PERMISSIONS, opsCan, setupFirstOwner } from "@/lib/backoffice/auth.ts";
+import { changeOpsPassword, consoleRecoverer, currentOps, finishOpsSignIn, opsCookie, opsNeedsSetup, opsSignIn, opsSignOut, ownersForRecovery, resetOwnerFromConsole, OPS_ROLE_NAME, OPS_PERMISSIONS, opsCan, setupFirstOwner } from "@/lib/backoffice/auth.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { confirmOpsTwoFactor, newOpsRecovery, opsTwoFactorStatus, startOpsTwoFactor } from "@/lib/backoffice/twoFactor.ts";
 import { isCopy, notInCopy } from "@/lib/copy.ts";
 
 export const runtime = "nodejs";
@@ -33,7 +34,23 @@ async function handlePOST(req: Request) {
   if (origin && origin !== new URL(req.url).origin) return Response.json({ ok: false, error: "forbidden" }, { status: 403 });
   const sql = db();
   await ensureSeeded(sql);
-  const body = (await req.json().catch(() => ({}))) as { action?: string; name?: unknown; email?: unknown; password?: unknown; owner?: unknown; current?: unknown; next?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; name?: unknown; email?: unknown; password?: unknown; owner?: unknown; current?: unknown; next?: unknown; ticket?: unknown; code?: unknown };
+  // Two-factor (Dec 5, lib/backoffice/twoFactor.ts): the code after the password; setting it up (required for everyone); new recovery codes.
+  if (body.action === "code") {
+    const out = await finishOpsSignIn(sql, body.ticket, body.code, req.headers.get("user-agent"));
+    if (!out.ok) return Response.json(out, { status: 401 });
+    return Response.json({ ok: true, recoveryLeft: out.recoveryLeft }, { headers: { "Set-Cookie": opsCookie(out.token, req) } });
+  }
+  if (body.action === "tf_status" || body.action === "tf_start" || body.action === "tf_confirm" || body.action === "tf_recovery") {
+    const me = await currentOps(sql, req);
+    if (!me) return Response.json({ ok: false, error: "Sign in to the back office first." }, { status: 401 });
+    if (me.must_change) return Response.json({ ok: false, error: "Choose a new password first." }, { status: 403 });
+    const out = body.action === "tf_status" ? { ok: true as const, ...(await opsTwoFactorStatus(sql, me)) }
+      : body.action === "tf_start" ? await startOpsTwoFactor(sql, me)
+      : body.action === "tf_confirm" ? await confirmOpsTwoFactor(sql, me, body.code)
+      : await newOpsRecovery(sql, me, body.code);
+    return Response.json(out, { status: out.ok ? 200 : 400 });
+  }
   if (body.action === "signout") {
     await opsSignOut(sql, req);
     return Response.json({ ok: true }, { headers: { "Set-Cookie": opsCookie("", req, 0) } });
@@ -49,6 +66,7 @@ async function handlePOST(req: Request) {
     if (!out.ok) return Response.json(out, { status: 400 });
     const s = await opsSignIn(sql, out.email, body.password, req.headers.get("user-agent"));
     if (!s.ok) return Response.json(s, { status: 401 });
+    if (!s.token) return Response.json({ ok: false, error: "Sign in again." }, { status: 401 }); // two-factor was just cleared, so this doesn't happen
     return Response.json({ ok: true }, { headers: { "Set-Cookie": opsCookie(s.token, req) } });
   }
   if (body.action === "setup") {
@@ -59,7 +77,8 @@ async function handlePOST(req: Request) {
   }
   const s = await opsSignIn(sql, body.email, body.password, req.headers.get("user-agent"));
   if (!s.ok) return Response.json(s, { status: 401 });
-  return Response.json({ ok: true }, { headers: { "Set-Cookie": opsCookie(s.token, req) } });
+  if ("twoFactor" in s && s.twoFactor) return Response.json({ ok: true, twoFactor: true, ticket: s.ticket });
+  return Response.json({ ok: true }, { headers: { "Set-Cookie": opsCookie(s.token!, req) } });
 }
 
 export const GET = tenantRequest(handleGET);

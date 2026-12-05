@@ -1,13 +1,13 @@
 import type { Sql } from "./db.ts";
 import { Rules } from "./rules.ts";
 import { acrossClients, tenantId } from "./tenant.ts";
-import { postmark } from "./email/provider.ts";
+import { resend } from "./email/provider.ts";
 
 // Case emails (Tomi, Dec 1: "Email the team on new cases"). When a case opens at an urgency the institution chose (urgent
 // and high by default, switches on the Cases screen) and when a case passes its response target with nobody on it, the
 // team it was routed to is emailed: its members (Team page) and its shared inbox if one is set (Routing page). The email
-// comes from Orkestra's own notifications address (ORCHESTRA_NOTIFY_FROM, sent through Postmark with
-// POSTMARK_SERVER_TOKEN); without both it runs in practice mode: recorded on the case, not sent. It carries the case's
+// comes from Orkestra's own notifications address (ORCHESTRA_NOTIFY_FROM, sent through Resend with
+// RESEND_API_KEY); without both it runs in practice mode: recorded on the case, not sent. It carries the case's
 // reference, urgency, team, why it was handed over, the response target and a link, never the customer's
 // details or what they wrote. Each case sends each kind once. Runs after the response (from emitEvent), never blocking a turn.
 
@@ -15,7 +15,7 @@ export type CaseEmailKind = "opened" | "overdue";
 const emailOk = (e: string) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(e);
 
 export function notifyReady(): boolean {
-  return Boolean(process.env.POSTMARK_SERVER_TOKEN?.trim() && process.env.ORCHESTRA_NOTIFY_FROM?.trim());
+  return Boolean(process.env.RESEND_API_KEY?.trim() && process.env.ORCHESTRA_NOTIFY_FROM?.trim());
 }
 
 /** The console's public address, for the link in the email. */
@@ -79,7 +79,7 @@ export async function notifyCase(sql: Sql, reference: string, kind: CaseEmailKin
     else if (!practice) {
       const from = process.env.ORCHESTRA_NOTIFY_FROM!.trim();
       for (const addr of to) {
-        await postmark(fetcher).send({ from, to: addr, subject, text: body, headers: { "X-Case-Reference": reference } })
+        await resend(fetcher).send({ from, to: addr, subject, text: body, headers: { "X-Case-Reference": reference } })
           .catch((err: Error) => { error = `${error ? `${error}; ` : ""}${addr}: ${err.message.slice(0, 150)}`; });
       }
     }

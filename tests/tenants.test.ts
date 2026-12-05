@@ -121,10 +121,10 @@ test("the client comes from the sign-in, API key, widget key, email address, con
     await sql!`delete from email_channel`;
     assert.ok((await em.startEmail(app!, { address: "help@north.example", staff: bayo, baseUrl: "https://orc.example" })).ok);
     await sql!`update email_channel set tenant_id = 'northbank'`;
-    const secret = (await withTenant("northbank", () => em.emailChannel(app!)))!.inbound_secret;
-    const byEmail = await inRequest(() => em.inboundSecretOk(app!, secret));
+    const fwd = (await withTenant("northbank", () => em.emailChannel(app!)))!.forward_address;
+    const byEmail = await inRequest(() => em.channelForAddress(app!, [`Help <${fwd.toUpperCase()}>`]));
     assert.deepEqual([byEmail.r, byEmail.tenant, byEmail.source], [true, "northbank", "support email address"]);
-    const wrongEmail = await inRequest(() => em.inboundSecretOk(app!, "guess"));
+    const wrongEmail = await inRequest(() => em.channelForAddress(app!, ["guess@inbound.practice.example"]));
     assert.deepEqual([wrongEmail.r, wrongEmail.tenant], [false, "demo"]);
 
     // A connector's webhook token.
@@ -420,18 +420,18 @@ test("each client has its own website chat and support email; the key and inboun
     assert.equal(await widgetLib.widget(app!), null);
     assert.ok(await widgetLib.liveWidget(app!, nw.key));
 
-    // Both connect a support email: each address's inbound secret finds its own client.
+    // Both connect a support email: each forwarding address finds its own client.
     assert.ok((await em.startEmail(app!, { address: "help@demo.example", staff: bayo, baseUrl: "https://orc.example" })).ok);
     assert.ok((await withTenant("northbank", () => em.startEmail(app!, { address: "help@north.example", staff: bayo, baseUrl: "https://orc.example" }))).ok);
     const de = (await em.emailChannel(app!))!, ne = (await withTenant("northbank", () => em.emailChannel(app!)))!;
     assert.deepEqual([de.address, ne.address], ["help@demo.example", "help@north.example"]);
-    assert.notEqual(de.inbound_secret, ne.inbound_secret);
-    assert.deepEqual(await inRequest(() => em.inboundSecretOk(app!, ne.inbound_secret)), { r: true, tenant: "northbank" });
-    assert.deepEqual(await inRequest(() => em.inboundSecretOk(app!, de.inbound_secret)), { r: true, tenant: "demo" });
+    assert.notEqual(de.forward_address, ne.forward_address);
+    assert.deepEqual(await inRequest(() => em.channelForAddress(app!, [ne.forward_address])), { r: true, tenant: "northbank" });
+    assert.deepEqual(await inRequest(() => em.channelForAddress(app!, [de.forward_address])), { r: true, tenant: "demo" });
     await em.disconnectEmail(app!, bayo);
     assert.equal(await em.emailChannel(app!), null);
     assert.equal((await withTenant("northbank", () => em.emailChannel(app!)))?.address, "help@north.example");
-    assert.deepEqual(await inRequest(() => em.inboundSecretOk(app!, de.inbound_secret)), { r: false, tenant: "demo" });
+    assert.deepEqual(await inRequest(() => em.channelForAddress(app!, [de.forward_address])), { r: false, tenant: "demo" });
   } finally {
     await sql!`delete from chat_widget`;
     await sql!`delete from email_channel`;

@@ -19,6 +19,9 @@
   --brand-text: #a49dfa;
   --surface-page: #000000;
   --shadow-popover: 0 0 0 1px #2e2e34, 0 8px 24px rgba(0, 0, 0, 0.6);
+  /* A card that floats over others (the Dashboard's explanations): a step lighter than the panels, so its shadow shows on black. */
+  --surface-float: #1c1c21;
+  --shadow-float: 0 0 0 1px #34343c, 0 12px 32px rgba(0, 0, 0, 0.8), 0 2px 8px rgba(0, 0, 0, 0.6);
   color-scheme: dark;
 }
 
@@ -36,6 +39,9 @@
   --brand-text: var(--brand-600);
   /* The page behind the panels: white in the light theme, black in the dark one. */
   --surface-page: var(--surface-0);
+  /* A card that floats over others (Dec 5, Tomi: "Our card should have a shadow behind it", after Stripe's). */
+  --surface-float: var(--surface-0);
+  --shadow-float: 0 0 0 1px #d6dee8, 0 10px 28px rgba(30, 44, 66, 0.16), 0 2px 6px rgba(30, 44, 66, 0.08);
   --font-sans: var(--font-inter), Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 [data-theme='light'] { color-scheme: light; }
@@ -359,9 +365,11 @@ a { color: var(--brand-accent); }
 .stat-row-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stat-row-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .stat:has(.stat-info-btn) { position: relative; padding-right: var(--space-8, 32px); }
-.stat-info-btn { position: absolute; top: var(--space-2); right: var(--space-2); width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border-strong); background: transparent; color: var(--text-2); font: 600 12px/1 var(--font-sans); font-style: italic; cursor: pointer; display: grid; place-items: center; }
+.stat-info-btn { position: absolute; top: var(--space-3); right: var(--space-3); width: 16px; height: 16px; padding: 0; border-radius: 4px; border: 1.5px solid var(--text-2); background: transparent; color: var(--text-2); font: 700 10px/1 var(--font-sans); cursor: pointer; display: grid; place-items: center; }
+/* Tomi, Dec 5 (after Stripe's): a smaller "i"; the explanation just under it, smaller text, a card with a shadow. */
+.stat-info-btn::before { content: ""; position: absolute; inset: -8px; } /* a bigger tap target than it looks */
 .stat-info-btn:hover, .stat-info-btn[aria-expanded="true"] { color: var(--brand-accent); border-color: var(--brand-accent); background: color-mix(in srgb, var(--brand-600) 12%, transparent); }
-.stat-info { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; right: 0; min-width: 240px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); border: 1px solid var(--border-strong); background: var(--surface-panel); color: var(--text-1); font-size: var(--size-sm); line-height: 1.45; box-shadow: var(--shadow-popover); }
+.stat-info { position: absolute; z-index: 20; top: calc(var(--space-3) + 16px + 6px); right: var(--space-2); width: max-content; max-width: min(300px, calc(100vw - 32px)); padding: 10px 14px; border-radius: var(--radius-md); border: 0; background: var(--surface-float); color: var(--text-1); font-size: var(--size-xs); line-height: 1.5; font-weight: 400; box-shadow: var(--shadow-float); }
 .stat-note { font-size: var(--size-xs); color: var(--brand-accent); } /* Tomi, Dec 5: "purple instead of grey" */
 .mini-note { color: var(--brand-accent); }
 .stat { background: var(--surface-panel); border: 1px solid var(--edge); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); display: grid; gap: 2px; }
@@ -728,13 +736,19 @@ a { color: var(--brand-accent); }
 .sidebar-toggle { margin-left: auto; width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-2); cursor: pointer; }
 .sidebar-toggle:hover { background: var(--surface-sunk); color: var(--text-1); }
 .sidebar-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* The fold is for wide screens; below 900px the sidebar is a bar across the top and never folds. */
+@media (min-width: 900px) {
 .sidebar-collapsed .sidebar { width: 64px; padding-left: var(--space-2); padding-right: var(--space-2); }
 .sidebar-collapsed .workspace { flex-direction: column; height: auto; gap: var(--space-2); padding: 0; }
 .sidebar-collapsed .sidebar-toggle { margin-left: 0; }
-.sidebar-collapsed .workspace-name, .sidebar-collapsed .nav-label, .sidebar-collapsed .tab-label,
-.sidebar-collapsed .nav .tab { justify-content: center; padding-left: 0; padding-right: 0; }
+/* Folded: the logo mark, the toggle and the icons only (Tomi, Dec 5); a thin line stands where each section's label was. */
+.sidebar-collapsed .sidebar { overflow-x: hidden; }
+.sidebar-collapsed .workspace-name, .sidebar-collapsed .tab-label { display: none; }
+.sidebar-collapsed .nav-label { height: 1px; margin: 0 var(--space-2) var(--space-4); padding: 0; overflow: hidden; font-size: 0; background: var(--border-subtle); }
+.sidebar-collapsed .nav .tab { justify-content: center; padding-left: 0; padding-right: 0; gap: 0; }
 .sidebar-collapsed .nav { margin-bottom: var(--space-4); }
-@media (max-width: 899px) { .sidebar-toggle { display: none !important; } .sidebar-collapsed .sidebar { width: auto; } .sidebar-collapsed .tab-label { display: inline; } }
+}
+@media (max-width: 899px) { .sidebar-toggle { display: none !important; } }
 /* Top bar order (Nov 23): Reset demo, the theme icon, then who is signed in at the far right */
 .theme-toggle { width: 36px; padding: 0; display: inline-grid; place-items: center; }
 .theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -1209,3 +1223,7 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
   .api-act-table td:nth-child(6) { grid-area: 4 / 2; color: var(--text-2); }
   .api-act-table code { white-space: normal; word-break: break-all; }
 }
+
+/* Back office header: your name opens Your account (Dec 5). */
+.bo-me { color: inherit; text-decoration: none; }
+.bo-me:hover { text-decoration: underline; }

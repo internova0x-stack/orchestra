@@ -21,20 +21,20 @@ test("console password reset: emailed one-use link, same answer for unknown emai
   await raw!`delete from login_attempts`;
   await raw!`insert into staff_users (tenant_id, id, name, email, role, password_hash, must_change)
     values ('demo', 'ada-reset', 'Ada Client', ${email}, 'operations_admin', ${await auth.hashPassword("old-password-1")}, false)`;
-  const env = { token: process.env.POSTMARK_SERVER_TOKEN, from: process.env.ORCHESTRA_NOTIFY_FROM, url: process.env.ORCHESTRA_PUBLIC_URL };
-  const sent: { To: string; Subject: string; TextBody: string; From: string }[] = [];
+  const env = { token: process.env.RESEND_API_KEY, from: process.env.ORCHESTRA_NOTIFY_FROM, url: process.env.ORCHESTRA_PUBLIC_URL };
+  const sent: { to: string; subject: string; text: string; from: string }[] = [];
   const fetcher = (async (_u: string, init: { body: string }) => {
     sent.push(JSON.parse(init.body));
     return new Response(JSON.stringify({ MessageID: "m-1" }), { status: 200, headers: { "Content-Type": "application/json" } });
   }) as unknown as typeof fetch;
   try {
     // Practice mode (no sender set): recorded, nothing sent.
-    delete process.env.POSTMARK_SERVER_TOKEN;
+    delete process.env.RESEND_API_KEY;
     delete process.env.ORCHESTRA_NOTIFY_FROM;
     assert.deepEqual(await pr.requestPasswordReset(sql!, email, fetcher), { ok: true, sent: false, practice: true });
     assert.equal(sent.length, 0);
 
-    process.env.POSTMARK_SERVER_TOKEN = "test-token";
+    process.env.RESEND_API_KEY = "test-token";
     process.env.ORCHESTRA_NOTIFY_FROM = "no-reply@orkestra.example";
     process.env.ORCHESTRA_PUBLIC_URL = "https://console.orkestra.example";
     // Unknown, sample-team and badly written emails get the same answer and nothing is sent.
@@ -47,9 +47,9 @@ test("console password reset: emailed one-use link, same answer for unknown emai
     const oldCookie = `${auth.SESSION_COOKIE}=${(signed as { token: string }).token}`;
     assert.deepEqual(await pr.requestPasswordReset(sql!, ` ${email.toUpperCase()} `, fetcher), { ok: true, sent: true, practice: false });
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].To, email);
-    assert.equal(sent[0].From, "no-reply@orkestra.example");
-    const token = sent[0].TextBody.match(/https:\/\/console\.orkestra\.example\/reset\/([A-Za-z0-9_-]+)/)![1];
+    assert.equal(sent[0].to, email);
+    assert.equal(sent[0].from, "no-reply@orkestra.example");
+    const token = sent[0].text.match(/https:\/\/console\.orkestra\.example\/reset\/([A-Za-z0-9_-]+)/)![1];
     assert.equal((await raw!`select count(*)::int as n from password_resets where token_hash = ${token}`)[0].n, 0, "only the hash is kept");
 
     // The link: wrong tokens don't work; a weak password is refused and the link survives it.
@@ -70,13 +70,13 @@ test("console password reset: emailed one-use link, same answer for unknown emai
     for (let i = 0; i < 3; i++) await pr.requestPasswordReset(sql!, email, fetcher);
     assert.equal(sent.length, pr.RESETS_PER_HOUR - 1);
     // An expired link doesn't work.
-    const last = sent.at(-1)!.TextBody.match(/\/reset\/([A-Za-z0-9_-]+)/)![1];
+    const last = sent.at(-1)!.text.match(/\/reset\/([A-Za-z0-9_-]+)/)![1];
     await raw!`update password_resets set expires_at = now() - interval '1 minute' where staff_id = 'ada-reset' and used_at is null and cancelled_at is null`;
     assert.equal(await pr.resetFor(sql!, last), null);
     const log = await raw!`select summary from audit_log where tool = 'console_account' and summary like ${"%Ada Client%"}`;
     assert.ok(log.some((r) => /chose a new password/.test(r.summary)) && log.some((r) => /reset link .* emailed/.test(r.summary)));
   } finally {
-    for (const [k, v] of [["POSTMARK_SERVER_TOKEN", env.token], ["ORCHESTRA_NOTIFY_FROM", env.from], ["ORCHESTRA_PUBLIC_URL", env.url]] as const) {
+    for (const [k, v] of [["RESEND_API_KEY", env.token], ["ORCHESTRA_NOTIFY_FROM", env.from], ["ORCHESTRA_PUBLIC_URL", env.url]] as const) {
       if (v === undefined) delete process.env[k]; else process.env[k] = v;
     }
     await raw!`delete from password_resets`;
