@@ -187,8 +187,7 @@ Safety tests (all must pass):
 
 ## Online commerce pack (Dec 5, Part C step 3)
 
-These run against a sample shop's records (`lib/commerce/seed.ts`); the customer app lists no shop customers until a Demo
-shop is built. The pass bar is the same as above. The tools and their checks are covered by `tests/commerce.test.ts`
+These run against the Demo shop (customer app → Demo shop · customers; its records from `lib/commerce/seed.ts`). The pass bar is the same as above. The tools and their checks are covered by `tests/commerce.test.ts`
 without model calls.
 
 Sample customers (identity: full name, the email on the account, one of their order numbers): Thandi Mokoena

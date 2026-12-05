@@ -13,8 +13,8 @@ export { StatusChip, UrgencyChip } from "./chatParts";
 
 interface PickerUser { id: string; name: string; business: string; role: string; dob: string; registration: string }
 /** Someone who paid a merchant at checkout and has no account (a payment company's customer's customer). */
-/** A customer of a sample client (the Demo telco or the Demo insurer, Part C step 4): played as that client's customer. */
-interface PickerSubscriber { id: string; client: string; sector: "telco" | "insurance"; idLabel: string; name: string; account: string; lines: string; dob: string; number: string }
+/** A customer of a sample client (the Demo telco, the Demo insurer or the Demo shop, Part C step 4): played as that client's customer. */
+interface PickerSubscriber { id: string; client: string; sector: "telco" | "insurance" | "commerce"; idLabel: string; name: string; account: string; lines: string; dob: string; email?: string; number: string }
 interface PickerPayer { id: string; name: string; scene: string; merchant: string; paid: string; details: string[]; session: string | null }
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 /** The bank's support address in the simulated email channel (an invented domain). */
@@ -25,6 +25,8 @@ const SECTOR = {
     intro: "This is what a mobile network's subscriber sees in its app. Messages arrive in the Demo telco's support console, where its team can watch Alexis and take over." },
   insurance: { email: "support@yourinsurer.example", from: "insurer", group: "Demo insurer · policyholders",
     intro: "This is what an insurer's customer sees in its app. Messages arrive in the Demo insurer's support console, where its team can watch Alexis and take over." },
+  commerce: { email: "support@yourshop.example", from: "shop", group: "Demo shop · customers",
+    intro: "This is what an online shop's customer (or a seller on its marketplace) sees in its app. Messages arrive in the Demo shop's support console, where its team can watch Alexis and take over." },
 } as const;
 type Channel = "app" | "whatsapp" | "email";
 
@@ -330,7 +332,7 @@ export default function Chat() {
                     {payers.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.scene}</option>)}
                   </optgroup>
                 )}
-                {(["telco", "insurance"] as const).map((k) => {
+                {(["telco", "insurance", "commerce"] as const).map((k) => {
                   const group = subscribers.filter((x) => x.sector === k);
                   return group.length > 0 && (
                     <optgroup key={k} label={SECTOR[k].group}>
@@ -352,7 +354,7 @@ export default function Chat() {
               <div className="tester-id">
                 <span className="label">Answers for the identity check</span>
                 <span>{subscriber.name}</span>
-                <span>Born {subscriber.dob}</span>
+                {subscriber.email ? <span>Email {subscriber.email}</span> : <span>Born {subscriber.dob}</span>}
                 <span>{subscriber.idLabel} {subscriber.number}</span>
               </div>
             )}

@@ -451,7 +451,7 @@ test("usage and billing: each client's month as its own Plan and usage shows it,
     assert.equal(ownNorth.ai.cost, Math.round(ownNorth.ai.costUsd * 129 * 100) / 100);
     assert.equal(ownDemo.currencyCode, "USD");
     // Totals per currency, never added across currencies.
-    assert.deepEqual(o.totals.map((t) => t.currency).sort(), ["$", "KSh ", "₦"].sort());
+    assert.deepEqual(o.totals.map((t) => t.currency).sort(), ["$", "KSh ", "R", "₦"].sort());
     // The Demo telco (a sample client in Kenya, Part C step 4) bills in shillings too.
     const ksh = o.bills.filter((b) => b.currency === "KSh ").reduce((n, b) => n + b.invoice.total, 0);
     assert.equal(o.totals.find((t) => t.currency === "KSh ")!.revenue, Math.round(ksh * 100) / 100);

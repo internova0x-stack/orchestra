@@ -289,6 +289,16 @@ the first admin's invite).
 - [ ] With no connector: Alexis's shop tools say it isn't connected.
 - [ ] **Try your own chat** with a shop: the identity form asks for the full name, the email on the account and an order number.
 
+## 16i. The Demo shop (customer app and its console)
+
+- [ ] Customer app: the Customer list has a **Demo shop · customers** group (Thandi, Pieter, Lerato, and Sipho, a
+      marketplace seller). Picking one shows their name, the email on their account and an order (or payout) number for
+      the identity check, and shop quick-taps (where is my order, a return, charged twice, a voucher).
+- [ ] When Alexis asks who they are, the form asks for the full name, the email on the account and an order number.
+- [ ] Its conversations arrive in the Demo shop's Messages (back office → Clients → Demo shop → create the first admin's
+      invite to sign in). The console says "Demo shop · sample data"; its Team page has six invented people at
+      yourshop.example. Reset demo empties its conversations and reloads its records.
+
 ## 16f. The Demo telco (customer app and its console)
 
 - [ ] Back office → Clients lists **Demo telco** (live, Telcos and ISPs pack). No "live without a connector" issue for it.
@@ -320,5 +330,5 @@ the first admin's invite).
 
 - What Alexis can do by country (Part A step 3) and the gaming pack (Part C step 3): payments and banking, telcos,
   insurance and online commerce have packs; Alexis is off for gaming.
-- A Demo shop in the customer app, and sample businesses for gaming.
+- Sample businesses for gaming.
 - Sample data for a signed-up company to explore; the one-click helpdesk connectors; single sign-on; two-factor sign-in.
