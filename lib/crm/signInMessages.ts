@@ -1,5 +1,5 @@
-// What the API page says when "Sign in with Zoho" or "Sign in with HubSpot" comes back (lib/crm/zohoAuth.ts,
-// lib/crm/hubspotAuth.ts). The callback sends only a code in the address (?zoho=… or ?hubspot=…), never free text, so
+// What the API page says when "Sign in with Zoho", "Sign in with HubSpot" or "Sign in with Zendesk" comes back (lib/crm/zohoAuth.ts,
+// lib/crm/hubspotAuth.ts, lib/crm/zendeskAuth.ts). The callback sends only a code in the address (?zoho=…, ?hubspot=…, ?zendesk=…), never free text, so
 // nothing in the address can put words on the page.
 
 export const ZOHO_PROBLEMS = {
@@ -26,3 +26,16 @@ export const HUBSPOT_PROBLEMS = {
 } as const;
 
 export type HubSpotProblem = keyof typeof HUBSPOT_PROBLEMS;
+
+export const ZENDESK_PROBLEMS = {
+  cancelled: "Zendesk sign-in was cancelled, so nothing was connected.",
+  refused: "Zendesk didn't complete the sign-in. Press Connect again.",
+  expired: "That sign-in took too long or was started by someone else. Press Connect again.",
+  address: "That doesn't look like a Zendesk address. Type the first part of it, for example yourbank for yourbank.zendesk.com.",
+  not_ready: "Sign in with Zendesk isn't set up on this Orkestra yet. Contact Orkestra support.",
+  unreachable: "Couldn't reach Zendesk to finish the sign-in. Try again.",
+  not_admin: "Sign in as a Zendesk administrator: Orkestra adds its webhook and works for the whole help desk.",
+  elsewhere: "That Zendesk account is already connected to another organisation on Orkestra. Contact Orkestra support.",
+} as const;
+
+export type ZendeskProblem = keyof typeof ZENDESK_PROBLEMS;

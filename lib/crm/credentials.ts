@@ -12,11 +12,10 @@ export interface Field { id: string; label: string; placeholder: string; secret?
 export const FIELDS: Record<CrmKind, Field[]> = {
   // Zoho Desk has nothing to type: the admin signs in with Zoho (lib/crm/zohoAuth.ts).
   zoho: [],
-  zendesk: [
-    { id: "subdomain", label: "Your Zendesk address", placeholder: "yourbank", suffix: ".zendesk.com" },
-    { id: "email", label: "Admin email", placeholder: "it-admin@yourbank.com" },
-    { id: "token", label: "API token", placeholder: "Paste the token", secret: true, hint: "In Zendesk: Admin Center → Apps and integrations → APIs → Zendesk API → Add API token." },
-  ],
+  // Zendesk: nothing to type here either. The admin names their Zendesk address and signs in (lib/crm/zendeskAuth.ts);
+  // Zendesk's Developer Terms don't let its customers hand API tokens to a vendor. An API token is kept only for the
+  // Orkestra team's own test account (ZENDESK_API_TOKEN).
+  zendesk: [],
   freshdesk: [
     { id: "domain", label: "Your Freshdesk address", placeholder: "yourbank", suffix: ".freshdesk.com" },
     { id: "apiKey", label: "API key", placeholder: "Paste the key", secret: true, hint: "In Freshdesk: your profile picture (top right) → Profile settings → the API key is below Change password. Use an admin's." },
@@ -54,7 +53,8 @@ export function cleanCreds(kind: CrmKind, input: Record<string, unknown>): { ok:
 export function connectorFor(kind: CrmKind, c: Creds, fetcher: Fetch = fetch): CrmConnector {
   if (kind === "zoho") return zoho({ accountsServer: c.accountsServer, clientId: process.env.ZOHO_CLIENT_ID ?? "", clientSecret: process.env.ZOHO_CLIENT_SECRET ?? "",
     refreshToken: c.refreshToken, orgId: c.orgId, departmentId: c.departmentId || null, sourceId: c.sourceId || null }, fetcher);
-  if (kind === "zendesk") return zendesk({ subdomain: c.subdomain, email: c.email, token: c.token }, fetcher);
+  // A signed-in Zendesk renews its token through the database (zendeskBearer in lib/crm/service.ts's liveConnector); here, the token as kept.
+  if (kind === "zendesk") return c.refreshToken ? zendesk({ subdomain: c.subdomain, bearer: async () => c.accessToken }, fetcher) : zendesk({ subdomain: c.subdomain, email: c.email, token: c.token }, fetcher);
   if (kind === "freshdesk") return freshdesk({ domain: c.domain, apiKey: c.apiKey }, fetcher);
   if (kind === "salesforce") return salesforce({ instanceUrl: c.instanceUrl, clientId: c.clientId, clientSecret: c.clientSecret }, fetcher);
   return c.refreshToken
@@ -66,7 +66,8 @@ export function connectorFor(kind: CrmKind, c: Creds, fetcher: Fetch = fetch): C
 export function describeCreds(kind: CrmKind, c: Creds): { account: string; last4: string } {
   if (kind === "zoho") return { account: `${c.portal || "Zoho Desk"} (${ZOHO_DATA_CENTRES[c.accountsServer]?.name ?? "Zoho"} data centre)`, last4: (c.refreshToken ?? "").slice(-4) };
   if (kind === "hubspot") return { account: `${c.hubDomain || "HubSpot"} (HubSpot account ${c.hubId ?? "?"})`, last4: (c.refreshToken ?? c.accessToken ?? "").slice(-4) };
-  const secret = FIELDS[kind].find((f) => f.secret)!;
+  if (kind === "zendesk" && c.refreshToken) return { account: `${c.subdomain}.zendesk.com`, last4: c.refreshToken.slice(-4) };
+  const secret = FIELDS[kind].find((f) => f.secret) ?? { id: "token" };
   const account = kind === "zendesk" ? `${c.subdomain}.zendesk.com as ${c.email}` : kind === "freshdesk" ? `${c.domain}.freshdesk.com`
     : kind === "salesforce" ? c.instanceUrl.replace(/^https:\/\//, "") : "your HubSpot account";
   return { account, last4: (c[secret.id] ?? "").slice(-4) };

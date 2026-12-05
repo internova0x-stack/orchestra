@@ -263,3 +263,11 @@ Covered by `tests/hubspot.test.ts` without model calls (a stand-in HubSpot answe
 - H2 Sign in with HubSpot (a real HubSpot account): connected; a new ticket arrives in Messages through the app's webhook;
   the same account can't be connected by a second client; Disconnect deletes the sign-in.
 
+## Zendesk connector (Dec 5, helpdesk 3 of 3)
+
+Covered by `tests/zendesk.test.ts` without model calls (a stand-in Zendesk answers each call). In the browser, with the demo:
+- ZD1 Send a sample ticket: the ticket is read, sorted, and written back as Zendesk takes it: tags, priority and group with
+  an internal comment that says the customer was matched by contact details only.
+- ZD2 Sign in with Zendesk (a real Zendesk, as an administrator): connected, the webhook added; a new ticket and a
+  customer's reply arrive in Messages; the team's own reply doesn't; Disconnect removes the webhook and the sign-in.
+

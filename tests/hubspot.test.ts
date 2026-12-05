@@ -42,7 +42,7 @@ function fakeHubSpot(routes: (c: Call) => { status?: number; body: unknown } | n
 const app = () => ({ clientId: "hs-client", clientSecret: "hs-secret", refreshToken: `rt-${Math.random()}` });
 
 test("HubSpot is offered after Zoho Desk (Zoho, then HubSpot, then Zendesk); the app asks for exactly what the code uses", () => {
-  assert.deepEqual(OFFERED_KINDS, ["zoho", "hubspot"]);
+  assert.deepEqual(OFFERED_KINDS, ["zoho", "hubspot", "zendesk"]);
   assert.equal(CRM_NAME.hubspot.startsWith("HubSpot"), true);
   const meta = JSON.parse(readFileSync(new URL("../integrations/hubspot-app/src/app/app-hsmeta.json", import.meta.url), "utf8"));
   assert.deepEqual([...meta.config.auth.requiredScopes].sort(), [...HUBSPOT_SCOPES].sort(), "the app's requiredScopes and HUBSPOT_SCOPES agree");

@@ -110,8 +110,8 @@ async function clientForPortalAcross(sql: Sql, portalId: string): Promise<string
 }
 export const clientForPortal: typeof clientForPortalAcross = (...a) => acrossClients(() => clientForPortalAcross(...a));
 
-/** A ticket Orkestra itself opened (data entry): HubSpot reports it as new, but it isn't news. */
-export async function ownTicket(sql: Sql, ticketId: string): Promise<boolean> {
-  const [r] = await sql`select 1 from crm_records where tenant_id = ${tenantId()} and kind = 'hubspot' and (ticket_id = ${ticketId} or (ticket_id = 'pending' and created_at > now() - interval '2 minutes'))`;
+/** A ticket Orkestra itself opened (data entry): the helpdesk reports it as new, but it isn't news. */
+export async function ownTicket(sql: Sql, ticketId: string, kind: "hubspot" | "zendesk" = "hubspot"): Promise<boolean> {
+  const [r] = await sql`select 1 from crm_records where tenant_id = ${tenantId()} and kind = ${kind} and (ticket_id = ${ticketId} or (ticket_id = 'pending' and created_at > now() - interval '2 minutes'))`;
   return Boolean(r);
 }

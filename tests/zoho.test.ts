@@ -38,7 +38,7 @@ const cfg = (over: Partial<Parameters<typeof zoho>[0]> = {}) => ({ accountsServe
   refreshToken: `rt-${Math.random()}`, orgId: "6400001", departmentId: "dept-1", sourceId: "0b7e4f7e-0000-4000-8000-000000000001", ...over });
 
 test("Zoho Desk is the helpdesk offered (Zoho first, then HubSpot, then Zendesk)", () => {
-  assert.deepEqual(OFFERED_KINDS, ["zoho", "hubspot"]);
+  assert.deepEqual(OFFERED_KINDS, ["zoho", "hubspot", "zendesk"]);
   assert.equal(CRM_NAME.zoho, "Zoho Desk");
   assert.ok(ZOHO_SCOPES.includes("Desk.tickets.ALL") && ZOHO_SCOPES.includes("Desk.webhooks.CREATE"));
 });

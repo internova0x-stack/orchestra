@@ -40,13 +40,34 @@ const firstId = (...vals: unknown[]) => {
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 
 // ---------------------------------------------------------------- Zendesk (Support API v2)
-// Auth: an API token, "email/token:token" as Basic. A trigger or webhook sends {"ticket_id": "{{ticket.id}}"}.
+// Auth: Sign in with Zendesk (Tomi, Dec 5: the third helpdesk; lib/crm/zendeskAuth.ts): Orkestra's global OAuth client,
+// a bearer token per account that Orkestra renews and saves (Zendesk replaces the refresh token on every renewal). An API
+// token ("email/token:token" as Basic) is kept only for the Orkestra team's own test account (ZENDESK_API_TOKEN).
+// New tickets and customer replies come from the webhook Orkestra adds at sign-in (Zendesk's ticket events,
+// zen:event-type:ticket.created and ticket.comment_added); a trigger's {"ticket_id": "{{ticket.id}}"} also works.
 
-export function zendesk(cfg: { subdomain: string; email: string; token: string }, fetcher: Fetch = fetch): CrmConnector {
-  const req = client(`https://${cfg.subdomain}.zendesk.com`, { Authorization: `Basic ${Buffer.from(`${cfg.email}/token:${cfg.token}`).toString("base64")}` }, fetcher);
+const ZD_EVENT = "zen:event-type:";
+
+export type ZendeskConfig = { subdomain: string } & ({ email: string; token: string } | { bearer: () => Promise<string> });
+
+export function zendesk(cfg: ZendeskConfig, fetcher: Fetch = fetch): CrmConnector {
+  const base = `https://${cfg.subdomain}.zendesk.com`;
+  const req = async <T>(method: string, path: string, body?: unknown): Promise<T> =>
+    client(base, { Authorization: "bearer" in cfg ? `Bearer ${await cfg.bearer()}` : `Basic ${Buffer.from(`${cfg.email}/token:${cfg.token}`).toString("base64")}` }, fetcher)<T>(method, path, body);
   return {
     kind: "zendesk",
-    ticketIdFrom: (b) => firstId(obj(b).ticket_id, obj(obj(b).ticket).id, obj(obj(b).detail).id),
+    ticketIdFrom(b) {
+      const e = obj(b);
+      const type = typeof e.type === "string" ? e.type : "";
+      if (type.startsWith(ZD_EVENT)) {
+        if (type === `${ZD_EVENT}ticket.created`) return firstId(obj(e.detail).id);
+        // A customer's public reply; the team's own replies and internal notes (Orkestra's included) are not news.
+        const c = obj(obj(e.event).comment);
+        if (type === `${ZD_EVENT}ticket.comment_added` && c.is_public === true && obj(c.author).is_staff === false) return firstId(obj(e.detail).id);
+        return null;
+      }
+      return firstId(e.ticket_id, obj(e.ticket).id, obj(e.detail).id);
+    },
     // /users/me also answers anonymous callers (Zendesk's docs: "Allowed For Anonymous users"), so a wrong token
     // comes back as an anonymous user rather than an error: only a signed-in agent or admin counts as connected.
     ping: async () => {

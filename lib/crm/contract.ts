@@ -17,7 +17,7 @@ export type CrmKind = (typeof CRM_KINDS)[number];
  * Nov 23: moved to the backlog) keep their code and tests, but the API page doesn't list them, their webhooks answer
  * 404 and data entry skips them. Tests that exercise one add it here for their duration.
  */
-export const OFFERED_KINDS: CrmKind[] = ["zoho", "hubspot"];
+export const OFFERED_KINDS: CrmKind[] = ["zoho", "hubspot", "zendesk"];
 export const offered = (kind: string): kind is CrmKind => (OFFERED_KINDS as readonly string[]).includes(kind);
 export const CRM_NAME: Record<CrmKind, string> = { zoho: "Zoho Desk", zendesk: "Zendesk", freshdesk: "Freshdesk", salesforce: "Salesforce Service Cloud", hubspot: "HubSpot Service Hub" };
 

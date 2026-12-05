@@ -327,7 +327,7 @@ client → create the first admin's invite).
 
 ## 16l. Zoho Desk (API page → Connectors)
 
-- [ ] As an operations or IT admin (Zainab or Dayo in the Demo bank): API page → Connectors lists **Zoho Desk** and **HubSpot**.
+- [ ] As an operations or IT admin (Zainab or Dayo in the Demo bank): API page → Connectors lists **Zoho Desk**, **HubSpot** and **Zendesk**.
       Its panel has **Sign in with Zoho** (greyed out with "isn't set up on this Orkestra yet" until Orkestra's Zoho app
       is registered) and **Try a demo instead**.
 - [ ] Try a demo → **Send a sample ticket**: David Park's "Transfer to our supplier hasn't arrived" appears in Messages as a
@@ -356,6 +356,20 @@ client → create the first admin's invite).
 - [ ] Create a ticket in HubSpot (Service → Tickets → Create ticket, with a contact and a description): within a minute it
       appears in Orkestra's Messages, and in HubSpot the ticket gets a priority and a note from Orkestra.
 - [ ] Disconnect: the API page says how to uninstall Orkestra in HubSpot (Settings → Integrations → Connected apps).
+
+## 16n. Zendesk (API page → Connectors)
+
+- [ ] As an operations or IT admin: API page → Connectors → **Zendesk**. Its panel asks for **Your Zendesk address**
+      (yourbank.zendesk.com) and has **Sign in with Zendesk** (greyed out with "isn't set up on this Orkestra yet" until
+      Zendesk approves Orkestra's sign-in) and **Try a demo instead**.
+- [ ] Try a demo → **Send a sample ticket**: Ada Okafor's "Payment to Lumen Print still not received" appears in Messages,
+      sorted. "What Orkestra wrote into the pretend Zendesk" lists PUT (tags, priority, group, an internal comment). End the demo.
+- [ ] Once Zendesk has approved Orkestra (see the report): type your Zendesk address and Sign in with Zendesk as a Zendesk
+      administrator. You come back with "Connected to Zendesk, and Orkestra added its webhook there". In Zendesk → Admin
+      Center → Apps and integrations → Webhooks there is one called Orkestra.
+- [ ] Email your Zendesk's support address: within a minute it appears in Messages, and in Zendesk the ticket gets the
+      ai-agent tags and an internal note. Reply as the customer: the conversation is updated. A team reply doesn't create anything new.
+- [ ] Disconnect: in Zendesk the Orkestra webhook is gone.
 
 ## 16f. The Demo telco (customer app and its console)
 
@@ -386,4 +400,4 @@ client → create the first admin's invite).
 
 ## Not yet built (don't test)
 
-- Sample data for a signed-up company to explore; the Zendesk connector; single sign-on; two-factor sign-in.
+- Sample data for a signed-up company to explore; single sign-on; two-factor sign-in.
