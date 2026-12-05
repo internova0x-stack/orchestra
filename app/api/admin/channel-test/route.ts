@@ -1,4 +1,5 @@
 import { requirePermission } from "@/lib/auth.ts";
+import { readAnswers } from "@/lib/identity.ts";
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { conversationMessages, openConversation, sendToAlexis } from "@/lib/api/channel.ts";
@@ -39,8 +40,7 @@ async function handlePOST(req: Request) {
   if (body.action === "send") {
     if (!process.env.ANTHROPIC_API_KEY) return Response.json({ status: 503, body: { error: "not_configured" } });
     const i = r.identity as Record<string, unknown> | undefined;
-    const identity = i && typeof i.full_name === "string" && typeof i.date_of_birth === "string" && typeof i.registration_number === "string"
-      ? { full_name: i.full_name, date_of_birth: i.date_of_birth, registration_number: i.registration_number } : undefined;
+    const identity = readAnswers(i);
     if (typeof r.text !== "string" && typeof r.confirm !== "boolean" && typeof r.code !== "string" && !identity) {
       return Response.json({ status: 400, body: { error: "bad_request", message: "Send text, identity, confirm or code." } });
     }

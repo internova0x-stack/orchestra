@@ -1,4 +1,5 @@
 import { db } from "@/lib/db.ts";
+import { readAnswers } from "@/lib/identity.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { runTurn } from "@/lib/agent.ts";
 import type { StreamEvent } from "@/lib/tools.ts";
@@ -27,7 +28,7 @@ async function handlePOST(req: Request) {
     conversationId?: string;
     typingUserId?: string;
     message?: string;
-    identity?: { full_name: string; date_of_birth: string; registration_number: string };
+    identity?: { full_name: string; date_of_birth: string; registration_number: string; email?: string };
     confirm?: boolean;
     code?: string;
     image?: { media_type: string; data: string };
@@ -59,7 +60,7 @@ async function handlePOST(req: Request) {
             conversationId: body.conversationId!,
             typingUserId: body.typingUserId ?? null,
             message: typeof body.message === "string" ? body.message.slice(0, 4000) : undefined,
-            identity: body.identity,
+            identity: body.identity === undefined ? undefined : readAnswers(body.identity),
             confirm: typeof body.confirm === "boolean" ? body.confirm : undefined,
             code: typeof body.code === "string" ? body.code.slice(0, 12) : undefined,
             image: imageOk(body.image) ? (body.image as { media_type: "image/jpeg"; data: string }) : undefined,

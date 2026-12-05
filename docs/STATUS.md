@@ -1118,3 +1118,33 @@ steps screen).
   a conversation for a customer is the Demo insurer's and knows who it's with); `tests/backoffice.test.ts` allows naira
   totals; full suite 192 of 192; checked in the browser (customer app picker and identity answers, back office, invite
   into its console, its team). Not checked here: a live conversation with Alexis (no AI key in this environment).
+
+## Expansion, Part C step 3: the online commerce pack (Dec 5; docs/EXPANSION.md; Tomi chose online commerce third)
+- The Commerce Connector: `public/openapi/commerce-connector-v1.yaml` (identity, customer, orders with tracking, cancel,
+  start a return, refund a payment problem, returns, vouchers and store credit, a seller's payouts), `lib/commerce/`
+  (`contract.ts`, `http.ts`, `serve.ts` the reference server, `simulated.ts`, `seed.ts`). A client's own connector is kept
+  in the same place as a bank's (API page → Commerce Connector); a sample client uses the simulated shop; any other client
+  is refused.
+- Sample shop records (`com_*` tables, South African samples, rand): Thandi Mokoena (a parcel on its way, an order being
+  packed, trainers to return and final-sale earphones), Pieter van der Merwe (charged twice, a parcel six days late, an
+  order past the return window), Lerato Dlamini (a R8,999 television above the refund cap, an order on a review hold,
+  vouchers and store credit), Sipho Ndlovu selling as Ndlovu Crafts (payouts, one on a review hold).
+- The identity check for a shop asks for the email on the account instead of a date of birth (shops don't hold one): the
+  form, the website chat, the email link's form, the Channel API (`needs` says `second: "email"`) and the test pages all
+  read it (`readAnswers` in `lib/identity.ts`).
+- Tools (`lib/tools/commerce.ts`): `verify_shopper`, `get_orders` (the courier's estimate, never a promise; late past
+  `com_late_days` goes to the team), `cancel_order` (before it ships), `start_return` (delivered, inside the window, items
+  the shop allows), `refund_payment` (a double charge or a failed order's payment), `get_returns`, `get_vouchers`,
+  `get_seller_payouts`. The refund cap per currency and returns or refunds per customer in 30 days are internal limits.
+  Checks in DEMO-SPEC's order; actions recorded in `com_actions`. Handoff reasons: delivery_problem,
+  order_change_requested, return_problem, payment_problem, voucher_problem, payout_problem.
+- Rules (`lib/packs/commerceRules.ts`, all sample): Orders and delivery, Cancellations, Returns and refunds, Payments,
+  Vouchers, Seller payouts, the caps and limit, four "What Alexis can see" switches, routing (Delivery, Returns, Payments,
+  Seller support teams), time saved. Alexis's instructions: `prompts/commerce.md` (same guardrails; never promises a
+  delivery or that a return will be accepted, never changes an address).
+- API page: a Commerce Connector API reference. The Rules screen now puts R and KSh in front of amounts as it does $, £ and
+  ₦ (it showed "5000 R"). `tests/packs.test.ts` now uses gaming for "no pack yet".
+- Checked in `tests/commerce.test.ts` (contract matches the OpenAPI file and the reference server; a shop's rules, Alexis
+  on, identity by email, other packs' tools refused; every tool and check); full suite 195 of 195; checked in the browser
+  (a sample shop's Rules, Routing and API pages). Not checked here: a live conversation (no AI key in this environment,
+  and no sample shop in the customer app until a Demo shop is built).

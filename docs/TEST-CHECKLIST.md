@@ -235,9 +235,9 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 - [ ] **Edit** a client and change its use case: saved, and the change is in the access log.
 - [ ] The Overview's table names each client's use case; a client's console → Account shows its organisation and use case.
 - [ ] Open a banking client: **Alexis** says "Payments and banking pack"; a telco says "Telcos and ISPs pack". Open an
-      insurer (or online commerce, or gaming): it says there is no pack yet, and Issues shows "No Alexis pack yet for its
+      gaming client: it says there is no pack yet, and Issues shows "No Alexis pack yet for its
       use case". Go live is refused for it.
-- [ ] As a customer of that insurer (website chat or the Channel API), write a message: no AI answer; it waits for the
+- [ ] As a customer of that gaming client (website chat or the Channel API), write a message: no AI answer; it waits for the
       team in Messages. A banking client's Alexis answers as before.
 
 ## 16e. The telco pack (a telco client's console)
@@ -274,6 +274,21 @@ client added with the use case Insurance.
 - [ ] The Demo insurer's console says "Demo insurer · sample data"; its Team page has six invented people at
       yourinsurer.example. Reset demo empties its conversations and reloads its records.
 
+## 16h. The online commerce pack (a shop's console)
+
+Sign in to the console of a client added with the use case Online commerce (back office → Clients → Add a client → create
+the first admin's invite).
+- [ ] **Rules** shows a shop's categories: Orders and delivery, Cancellations, Returns and refunds, Payments, Vouchers,
+      Seller payouts, plus the shared ones. No Payouts, Cards, Airtime or Claims. Every shop value is marked Sample.
+- [ ] **Limits and approvals** has the return or refund amount Alexis may start without the team, per currency (R5,000 for
+      South Africa), and returns or refunds per customer in 30 days.
+- [ ] **What Alexis can see** has four switches: orders, returns, vouchers, seller payouts.
+- [ ] **Routing** lists Orders and delivery, Returns and refunds, Payments, Vouchers, Seller payouts, each with an example.
+- [ ] **API** shows a **Commerce Connector** tile; the Download button gives `commerce-connector-v1.yaml`; the API reference
+      at the bottom has a Commerce Connector API section.
+- [ ] With no connector: Alexis's shop tools say it isn't connected.
+- [ ] **Try your own chat** with a shop: the identity form asks for the full name, the email on the account and an order number.
+
 ## 16f. The Demo telco (customer app and its console)
 
 - [ ] Back office → Clients lists **Demo telco** (live, Telcos and ISPs pack). No "live without a connector" issue for it.
@@ -303,7 +318,7 @@ client added with the use case Insurance.
 
 ## Not yet built (don't test)
 
-- What Alexis can do by country (Part A step 3) and the packs for insurance, online commerce and gaming (Part C step 3):
-  payments and banking, telcos and insurance have packs; Alexis is off for any other use case.
-- Sample businesses for online commerce and gaming (each comes with its pack).
+- What Alexis can do by country (Part A step 3) and the gaming pack (Part C step 3): payments and banking, telcos,
+  insurance and online commerce have packs; Alexis is off for gaming.
+- A Demo shop in the customer app, and sample businesses for gaming.
 - Sample data for a signed-up company to explore; the one-click helpdesk connectors; single sign-on; two-factor sign-in.

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db.ts";
+import { readAnswers } from "@/lib/identity.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { runTurn } from "@/lib/agent.ts";
 import type { StreamEvent } from "@/lib/tools.ts";
@@ -30,9 +31,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ key: str
   if (!body?.conversationId || !(await liveWidget(sql, key)) || !(await isWidgetConversation(sql, body.conversationId))) {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
-  const identity = body.identity && typeof body.identity === "object"
-    ? { full_name: String(body.identity.full_name ?? "").slice(0, 200), date_of_birth: String(body.identity.date_of_birth ?? "").slice(0, 20), registration_number: String(body.identity.registration_number ?? "").slice(0, 60) }
-    : undefined;
+  const identity = readAnswers(body.identity);
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {

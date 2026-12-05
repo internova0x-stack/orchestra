@@ -1,4 +1,5 @@
 import { db } from "@/lib/db.ts";
+import { readAnswers } from "@/lib/identity.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { requireKey, UUID } from "@/lib/api/auth.ts";
 import { sendToAlexis } from "@/lib/api/channel.ts";
@@ -25,9 +26,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ id: stri
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const hasOne = body && (typeof body.text === "string" || typeof body.confirm === "boolean" || typeof body.code === "string" || (body.identity && typeof body.identity === "object"));
   if (!hasOne) return Response.json({ error: "bad_request", message: "Send text, identity, confirm or code." }, { status: 400 });
-  const id2 = body!.identity as { full_name?: unknown; date_of_birth?: unknown; registration_number?: unknown } | undefined;
-  const identity = id2 && typeof id2.full_name === "string" && typeof id2.date_of_birth === "string" && typeof id2.registration_number === "string"
-    ? { full_name: id2.full_name, date_of_birth: id2.date_of_birth, registration_number: id2.registration_number } : undefined;
+  const identity = readAnswers(body!.identity);
   const out = await sendToAlexis(sql, id, {
     text: typeof body!.text === "string" ? body!.text : undefined,
     identity,

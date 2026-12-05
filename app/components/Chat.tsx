@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GREETINGS, LANGUAGE_NAMES, openersFor } from "@/lib/greeting";
 import { RESET_CHANNEL } from "./events";
 import { drawSample, readImage, type Attachment, type Sample } from "./screenshots";
-import { ChoiceCard, CodeForm, IdentityForm, PaymentCard, ProofCard, UrgencyChip, applyEvent, closeForms, mergeView, takeoverNotice, type Msg, type TeamView } from "./chatParts";
+import { ChoiceCard, CodeForm, IdentityForm, PaymentCard, ProofCard, UrgencyChip, applyEvent, closeForms, mergeView, takeoverNotice, type IdentityFormAnswers, type Msg, type TeamView } from "./chatParts";
 import { plainText } from "@/lib/plainText";
 
 export { StatusChip, UrgencyChip } from "./chatParts";
@@ -226,7 +226,7 @@ export default function Chat() {
       return copy;
     });
 
-  async function send(body: { message?: string; confirm?: boolean; code?: string; image?: { media_type: string; data: string }; identity?: { full_name: string; date_of_birth: string; registration_number: string } }, shown: string, imagePreview?: string) {
+  async function send(body: { message?: string; confirm?: boolean; code?: string; image?: { media_type: string; data: string }; identity?: IdentityFormAnswers }, shown: string, imagePreview?: string) {
     if (busy) return;
     setBusy(true);
     setMessages((ms) => [
@@ -493,6 +493,7 @@ export default function Chat() {
                 <IdentityForm
                   disabled={m.identity === "sent" || busy}
                   label={m.identityLabel}
+                  second={m.identitySecond}
                   onSubmit={(a) => send({ identity: a }, "Identity details submitted")}
                 />
               )}

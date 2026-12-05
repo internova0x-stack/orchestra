@@ -1167,6 +1167,48 @@ create unique index if not exists ins_actions_once on ins_actions (tenant_id, ki
 create index if not exists ins_actions_holder on ins_actions (tenant_id, holder_id, kind, created_at);
 create sequence if not exists ins_action_seq start 60001;
 create sequence if not exists ins_claim_seq start 3101;
+-- The online commerce pack (Dec 5, docs/EXPANSION.md Part C step 3): the simulated shop's records for sample clients
+-- (lib/commerce/seed.ts), and Orkestra's own record of the actions it asked a shop to take (com_actions).
+create table if not exists com_customers (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, full_name text not null, first_name text not null,
+  email text not null, country text not null, kind text not null check (kind in ('shopper','seller')), store_name text,
+  store_credit numeric(14,2) not null default 0, currency text not null, primary key (tenant_id, id)
+);
+create table if not exists com_orders (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, customer_id text not null,
+  placed_at timestamptz not null, status text not null check (status in ('placed','packed','shipped','delivered','cancelled','returned')),
+  total numeric(14,2) not null, currency text not null, paid_with text not null,
+  payment_status text not null check (payment_status in ('paid','charged_twice','refunded','failed')),
+  seller text, items jsonb not null default '[]', carrier text, tracking text, estimate date, delivered_at timestamptz,
+  events jsonb not null default '[]', review_hold boolean not null default false, refund_reference text, cancel_reference text,
+  primary key (tenant_id, id)
+);
+create table if not exists com_returns (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, order_id text not null, customer_id text not null,
+  status text not null check (status in ('requested','label_sent','received','refunded','rejected')), created_at timestamptz not null,
+  items text[] not null default '{}', reason text, refund_amount numeric(14,2), currency text not null, reference text,
+  primary key (tenant_id, id)
+);
+create table if not exists com_vouchers (
+  tenant_id text not null references tenants(id) on delete cascade, code text not null, customer_id text,
+  kind text not null check (kind in ('amount','percent')), value numeric(14,2) not null, currency text, min_spend numeric(14,2),
+  expires date, status text not null check (status in ('active','used','expired')), primary key (tenant_id, code)
+);
+create table if not exists com_payouts (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, seller_id text not null,
+  amount numeric(14,2) not null, currency text not null, period text not null,
+  status text not null check (status in ('scheduled','processing','paid','failed')), due_date date not null,
+  paid_at timestamptz, failure text, review_hold boolean not null default false, primary key (tenant_id, id)
+);
+create table if not exists com_actions (
+  tenant_id text not null references tenants(id) on delete cascade, reference text not null, kind text not null,
+  record_id text not null, customer_id text not null, conversation_id uuid, created_at timestamptz not null default now(),
+  primary key (tenant_id, reference)
+);
+create unique index if not exists com_actions_once on com_actions (tenant_id, kind, record_id) where kind in ('cancel','return','refund');
+create index if not exists com_actions_customer on com_actions (tenant_id, customer_id, kind, created_at);
+create sequence if not exists com_action_seq start 70001;
+create sequence if not exists com_return_seq start 501;
 do $$ declare t record; begin
   if not exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then return; end if;
   grant usage on schema public to orchestra_tenant;

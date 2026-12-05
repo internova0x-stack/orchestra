@@ -14,6 +14,10 @@ export interface Pack {
   identityTool: string;
   /** How Alexis names the two roles the identity check returns (full rights; information only). Banking keeps its own words. */
   roles?: { full: string; limited: string };
+  /** The identity form's third question, and whether its second asks for the email on the account instead of the date
+   *  of birth (a shop holds no date of birth). The form in an email link reads these; the tool's event carries the same. */
+  identityLabel?: string;
+  identitySecond?: "email";
   /** The other route offered once the identity check has ended (two failed tries). */
   otherRoute?: string;
   /** Alexis's instructions: files in prompts/, in order. */

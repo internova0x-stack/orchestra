@@ -21,7 +21,7 @@ export interface ChannelReply {
   /** Alexis's reply, or null when a member of the team is handling the conversation or it's waiting for them. */
   reply: string | null;
   handled_by: string | null;
-  needs: ({ type: "identity"; label?: string } | { type: "confirm"; action: string; consequence: string } | { type: "code"; sent_to: string })[];
+  needs: ({ type: "identity"; label?: string; second?: "email" } | { type: "confirm"; action: string; consequence: string } | { type: "code"; sent_to: string })[];
   cards: unknown[];
   handoff: { reference: string; urgency: string; respond: string } | null;
   proof: unknown | null;
@@ -70,7 +70,7 @@ export async function sendToAlexis(
     switch (e.type) {
       case "text": text += e.delta; break;
       case "break": if (text) text += "\n\n"; break;
-      case "identity_form": out.needs.push({ type: "identity", ...(e.label ? { label: e.label } : {}) }); break;
+      case "identity_form": out.needs.push({ type: "identity", ...(e.label ? { label: e.label } : {}), ...(e.second ? { second: e.second } : {}) }); break;
       case "confirm": out.needs.push({ type: "confirm", action: e.action, consequence: e.consequence }); break;
       case "code_form": out.needs.push({ type: "code", sent_to: e.sentTo }); break;
       case "card": out.cards.push(...e.cards); break;

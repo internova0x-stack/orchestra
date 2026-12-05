@@ -28,10 +28,10 @@ interface Market { id: string; name: string }
 const ORDER = ["Payouts", "Incoming payments", "Proof of payment", "Verification", "Fees and FX", "Limits and approvals", "Response targets"];
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const MONEY = ["$", "£", "₦"];
+const MONEY = ["$", "£", "€", "₦", "R", "KSh"];
 function shown(value: string | null, unit: string | null) {
   if (value == null) return "the default";
-  const prefix = unit && MONEY.includes(unit) ? unit : "";
+  const prefix = unit && MONEY.includes(unit) ? (unit.length > 1 ? `${unit} ` : unit) : "";
   const suffix = unit && !MONEY.includes(unit) ? ` ${unit}` : "";
   return `${prefix}${prefix && /^\d+(\.\d+)?$/.test(value) ? Number(value).toLocaleString("en-GB") : value}${suffix}`;
 }

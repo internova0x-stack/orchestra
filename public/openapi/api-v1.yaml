@@ -105,11 +105,13 @@ paths:
                 text: { type: string, maxLength: 4000 }
                 identity:
                   type: object
-                  required: [full_name, date_of_birth, registration_number]
+                  required: [full_name, registration_number]
+                  description: "full_name and registration_number, with date_of_birth, or email when the identity need says second: email"
                   properties:
                     full_name: { type: string }
                     date_of_birth: { type: string, format: date }
-                    registration_number: { type: string, description: "A business's registration number, or a personal account's last 4 digits" }
+                    email: { type: string, description: "The email on the account, when the need says second: email (online shops)" }
+                    registration_number: { type: string, description: "A business's registration number, or a personal account's last 4 digits; the need's label says what to ask for" }
                 confirm: { type: boolean }
                 code: { type: string }
             examples:
@@ -340,7 +342,7 @@ components:
           description: Forms the channel shows (send the answer back to the same endpoint)
           items:
             oneOf:
-              - { type: object, required: [type], properties: { type: { const: identity } } }
+              - { type: object, required: [type], properties: { type: { const: identity }, label: { type: string, description: "What to ask for as the third answer" }, second: { type: string, enum: [email], description: "Ask for the email on the account instead of the date of birth" } } }
               - { type: object, required: [type, action, consequence], properties: { type: { const: confirm }, action: { type: string }, consequence: { type: string } } }
               - { type: object, required: [type, sent_to], properties: { type: { const: code }, sent_to: { type: string, description: "The masked phone on file the code went to" } } }
         cards: { type: array, description: "Payment cards Alexis looked up (reference, amount, status, stages)", items: { type: object } }

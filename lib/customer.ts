@@ -3,6 +3,7 @@ import type { BankUser } from "./bank/contract.ts";
 import { bank } from "./bank/index.ts";
 import { telco } from "./telco/index.ts";
 import { insurer } from "./insurance/index.ts";
+import { shop } from "./commerce/index.ts";
 import { clientPack } from "./packs/index.ts";
 
 // Who the customer is, from the client's own system (Dec 4, docs/EXPANSION.md Part C step 3): the Bank Connector for
@@ -26,13 +27,20 @@ export async function customerById(sql: Sql, id: string): Promise<Customer | nul
     return c ? { id: c.id, full_name: c.full_name, first_name: c.first_name, role: c.role === "holder" ? "payment_rights" : "view_only",
       holder_id: c.holder_id, holder_name: c.holder_name, personal: !c.business, country: c.country } : null;
   }
+  if (pack?.useCase === "commerce") {
+    const c = await shop(sql).getCustomer(id);
+    // A shopper or a marketplace seller acts for themselves.
+    return c ? { id: c.id, full_name: c.full_name, first_name: c.first_name, role: "payment_rights",
+      holder_id: c.id, holder_name: c.kind === "seller" && c.store_name ? c.store_name : c.full_name, personal: c.kind !== "seller", country: c.country } : null;
+  }
   return bank(sql).getUser(id);
 }
 
 /** The standard identity check against the client's system: the customer id the answers identify, or null. */
-export async function checkCustomer(sql: Sql, a: { full_name: string; date_of_birth: string; registration_number: string }): Promise<string | null> {
+export async function checkCustomer(sql: Sql, a: { full_name: string; date_of_birth: string; registration_number: string; email?: string }): Promise<string | null> {
   const pack = await clientPack(sql);
   if (pack?.useCase === "telco") return (await telco(sql).verifyIdentity({ full_name: a.full_name, date_of_birth: a.date_of_birth, number: a.registration_number })).subscriber_id;
   if (pack?.useCase === "insurance") return (await insurer(sql).verifyIdentity({ full_name: a.full_name, date_of_birth: a.date_of_birth, policy_number: a.registration_number })).customer_id;
-  return (await bank(sql).verifyIdentity(a)).user_id;
+  if (pack?.useCase === "commerce") return (await shop(sql).verifyIdentity({ full_name: a.full_name, email: a.email ?? "", order_number: a.registration_number })).customer_id;
+  return (await bank(sql).verifyIdentity({ full_name: a.full_name, date_of_birth: a.date_of_birth, registration_number: a.registration_number })).user_id;
 }

@@ -6,6 +6,7 @@ import { webhookUrlProblem } from "../api/webhooks.ts";
 import { DEMO_TENANT, tenantId } from "../tenant.ts";
 import { httpTelco } from "../telco/http.ts";
 import { httpInsurer } from "../insurance/http.ts";
+import { httpShop } from "../commerce/http.ts";
 import { clientPack } from "../packs/index.ts";
 import { isSample } from "../sample.ts";
 
@@ -96,6 +97,8 @@ export function lazyBank(sql: Sql, simulated: () => BankConnector): BankConnecto
 /** Which connector a client connects: its use case's (the Bank Connector, or a telco's Telco Connector). */
 async function connectorKind(sql: Sql) {
   const useCase = (await clientPack(sql))?.useCase;
+  if (useCase === "commerce") return { name: "Commerce Connector", party: "shop", openapi: "/openapi/commerce-connector-v1.yaml", example: "https://shop.example/support-connector/v1",
+    probe: (url: string, key: string, fetcher: Fetch) => httpShop(url, key, fetcher).getCustomer("orchestra-connection-check") };
   if (useCase === "insurance") return { name: "Insurance Connector", party: "insurer", openapi: "/openapi/insurance-connector-v1.yaml", example: "https://insurer.example/support-connector/v1",
     probe: (url: string, key: string, fetcher: Fetch) => httpInsurer(url, key, fetcher).getCustomer("orchestra-connection-check") };
   return useCase === "telco"

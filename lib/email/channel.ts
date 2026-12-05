@@ -1,3 +1,4 @@
+import { clientPack } from "../packs/index.ts";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { Sql } from "../db.ts";
 import type { StaffUser } from "../staff.ts";
@@ -322,7 +323,8 @@ async function conversationForLinkAcross(sql: Sql, t: string) {
   useTenant(conv.tenant_id, "email form link");
   const loaded = await loadConversation(sql, conv.id);
   if (!loaded) return null;
-  const need = loaded.pending_identity_tool_id ? { type: "identity" as const }
+  const pack = loaded.pending_identity_tool_id ? await clientPack(sql) : null;
+  const need = loaded.pending_identity_tool_id ? { type: "identity" as const, ...(pack?.identityLabel ? { label: pack.identityLabel } : {}), ...(pack?.identitySecond ? { second: pack.identitySecond } : {}) }
     : loaded.pending_code ? { type: "code" as const, sent_to: loaded.pending_code.sent_to ?? "the phone number on your account" }
     : loaded.pending_action && !loaded.pending_action.confirmed ? { type: "confirm" as const, action: loaded.pending_action.action ?? loaded.pending_action.label, consequence: loaded.pending_action.consequence ?? "" }
     : null;
