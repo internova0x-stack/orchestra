@@ -1076,3 +1076,20 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .acct-who small { color: var(--text-2); font-size: var(--size-xs); }
 .acct-rule { border: 0; border-top: 1px solid var(--edge); margin: 6px 0; }
 @media (max-width: 700px) { .acct-org { display: none; } }
+
+/* Developers → Resources (Dec 5): one explainer per piece of the integration. */
+.res { max-width: 1100px; }
+.res-intro { margin: 0 0 var(--space-4); color: var(--text-2); max-width: 760px; }
+.res-index { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
+.res-index a { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--edge); color: var(--text-1); text-decoration: none; font-size: var(--size-sm); }
+.res-index a:hover { background: var(--surface-sunk); }
+.res-group-intro { margin: 0 0 var(--space-3); }
+.res-card { margin-bottom: var(--space-4); scroll-margin-top: var(--space-6); }
+.res-head { padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--edge); }
+.res-head .panel-title { margin: 0 0 var(--space-1); }
+.res-head .label { margin: 0; }
+.res-body { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); padding: var(--space-4) var(--space-6) var(--space-6); }
+.res-body p { margin: 0 0 var(--space-2); }
+.res-h { margin: var(--space-3) 0 var(--space-2); font-size: var(--size-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-2); }
+.res-body > div > .res-h:first-child { margin-top: 0; }
+@media (max-width: 899px) { .res-body { grid-template-columns: 1fr; } }

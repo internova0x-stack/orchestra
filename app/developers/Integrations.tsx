@@ -937,10 +937,10 @@ const turn = await fetch(ORCHESTRA + "/conversations/" + conversationId + "/mess
     <div>
       <PanelHead letter="Y" tile={5} name="Your own chat" sub="Keep the chat you already have. Your server passes each customer message to Alexis and shows her reply in your design." />
       <ol className="dev-list">
-        <li><b>Create an API key</b> (API keys tab) and keep it on your server only. {hasKey ? "✓ You have one." : ""}</li>
+        <li><b>Create an API key</b> (Developers → API) and keep it on your server only. {hasKey ? "✓ You have one." : ""}</li>
         <li><b>Open a conversation</b> when a customer starts chatting. Pass their id if your app has signed them in: they arrive verified.</li>
         <li><b>Send each message</b> and show what comes back: the reply, and anything in <span className="ref">needs</span> (Yes/Cancel buttons, a code box, or the identity form).</li>
-        <li><b>Team replies</b>: add a webhook (Webhooks tab) for <span className="ref">message.created</span> and <span className="ref">conversation.taken_over</span>, or check <span className="ref">GET /conversations/{"{id}"}</span>.</li>
+        <li><b>Team replies</b>: add a webhook (Developers → Webhooks) for <span className="ref">message.created</span> and <span className="ref">conversation.taken_over</span>, or check <span className="ref">GET /conversations/{"{id}"}</span>.</li>
       </ol>
       <div className="int-actions"><a className="btn btn-primary" href="/try-your-chat" target="_blank" rel="noopener">Test it as a customer</a><a className="btn" href="/openapi/api-v1.yaml" download>Download the API reference</a></div>
       <p className="label">The test page shows each request your server would send and the answer it gets back, with the same call as curl.</p>

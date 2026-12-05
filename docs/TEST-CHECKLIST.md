@@ -440,6 +440,13 @@ client → create the first admin's invite).
 - [ ] Each opens its own page with the first item's settings shown beside the list; no tabs across the top.
 - [ ] Signing in with Zoho Desk, HubSpot or Zendesk brings you back to Connectors.
 
+## 16s. Resources (Developers → Resources)
+
+- [ ] Developers → **Resources** explains each piece: your connector, helpdesks, website chat, support email, your own chat,
+      API keys, the Events API (banks and payment companies only) and webhooks. Each says what it is, who sets it up and the steps.
+- [ ] The connector is your use case's (a telco sees the Telco Connector, a bank the Bank Connector).
+- [ ] Each **Open …** button goes to its setting; **Download the contract** downloads the OpenAPI file.
+
 ## Not yet built (don't test)
 
 - Single sign-on.
