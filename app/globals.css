@@ -1093,3 +1093,30 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .res-h { margin: var(--space-3) 0 var(--space-2); font-size: var(--size-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-2); }
 .res-body > div > .res-h:first-child { margin-top: 0; }
 @media (max-width: 899px) { .res-body { grid-template-columns: 1fr; } }
+
+/* Registration progress (Dec 5, Tomi: a count and bar, each piece of information and its status). */
+.cp { padding: var(--space-4) var(--space-6); margin-bottom: var(--space-4); max-width: 860px; }
+.cp-top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); }
+.cp-count { font-size: var(--size-lg); color: var(--text-1); }
+.cp-text { margin: var(--space-1) 0 0; }
+.cp-bar { height: 8px; border-radius: 999px; background: var(--surface-sunk); overflow: hidden; margin: var(--space-3) 0; }
+.cp-bar span { display: block; height: 100%; border-radius: 999px; background: var(--brand-accent); transition: width 0.3s ease; }
+.cp-list { list-style: none; margin: 0; padding: 0; }
+.cp-list li { display: grid; grid-template-columns: 22px minmax(160px, 1fr) 2fr auto; align-items: center; gap: var(--space-3); padding: 10px 0; border-top: 1px solid var(--edge); }
+.cp-dot { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; border: 1.5px solid var(--edge-strong); color: var(--ok); }
+.cp-dot.given, .cp-dot.seen { border-color: var(--ok-line); background: var(--ok-bg); }
+.cp-name { color: var(--text-1); text-decoration: none; font-weight: 500; }
+.cp-name:hover { text-decoration: underline; }
+.cp-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-list .tag { margin-left: 0; justify-self: end; }
+@media (max-width: 700px) { .cp-list li { grid-template-columns: 22px 1fr auto; } .cp-note { display: none; } }
+
+/* Registration step 3 (Dec 5): the company form, wider than the sign-in card. */
+.auth-main-wide { max-width: 960px; }
+.reg-steps { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: 0; padding: 0; justify-content: center; font-size: var(--size-sm); color: var(--text-2); }
+.reg-steps li { display: inline-flex; align-items: center; gap: var(--space-2); }
+.reg-steps li.done { color: var(--ok); }
+.reg-steps li.on { color: var(--text-1); font-weight: 600; }
+.reg-card .dev-body, .reg-card > div:not(.reg-done) { padding: 0; max-width: none; }
+.reg-card .cp { padding: var(--space-4); max-width: none; }
+.reg-done { display: grid; gap: var(--space-4); }

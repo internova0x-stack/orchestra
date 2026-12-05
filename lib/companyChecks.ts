@@ -89,7 +89,39 @@ export async function companyChecks(sql: Sql, client = tenantId()) {
     decision: c?.decision ?? null, decisionNote: c?.decision_note ?? null, decidedBy: c?.decided_by ?? null, decidedAt: c?.decided_at ?? null,
     required: required.map((d) => ({ id: d.id, name: d.name, files: docs.filter((x) => x.doc_type === d.id), seen: seen[d.id] ?? null })),
     missing: missingFor(c?.details ?? EMPTY, required, docs, seen),
+    /** Each piece of information and whether it is given (Tomi, Dec 5: "a progress count/bar for which information is
+     * submitted, not submitted and status of the information"). */
+    progress: progressOf(c?.details ?? EMPTY, required, docs, seen),
   };
+}
+
+export type ItemState = "given" | "missing" | "seen";
+export interface ProgressItem { id: string; name: string; state: ItemState; note: string | null }
+
+/** The registration's pieces in order: details, people, then each document. A document seen elsewhere by Orkestra counts. */
+function progressOf(raw: Details, required: DocType[], docs: DocumentRow[], seen: Record<string, Seen>): { items: ProgressItem[]; given: number; total: number } {
+  const d = { ...EMPTY, ...raw };
+  const licensed = required.some((r) => r.id === "licence");
+  const detailGaps = [
+    !d.registeredName && "registered name", !d.registrationNumber && "registration number", !d.registeredAddress && "registered address",
+    licensed && !d.regulator && "regulator", licensed && !d.licenceNumber && "licence number",
+  ].filter(Boolean) as string[];
+  const people = d.people ?? [];
+  const shares = people.reduce((n, p) => n + (p.role !== "director" ? p.share ?? 0 : 0), 0);
+  const peopleGap = !people.some((p) => p.role !== "owner") ? "add at least one director"
+    : people.some((p) => p.role !== "director" && p.share === null) ? "give each owner's share"
+      : shares > 100 ? "owners' shares add up to more than 100%" : null;
+  const items: ProgressItem[] = [
+    { id: "details", name: "Company details", state: detailGaps.length ? "missing" : "given", note: detailGaps.length ? `Still needed: ${detailGaps.join(", ")}` : null },
+    { id: "people", name: "Directors and owners", state: peopleGap ? "missing" : "given", note: peopleGap ? `Still needed: ${peopleGap}` : `${people.length} ${people.length === 1 ? "person" : "people"}` },
+    ...required.map((r): ProgressItem => {
+      const files = docs.filter((x) => x.doc_type === r.id);
+      return files.length ? { id: `doc-${r.id}`, name: r.name, state: "given", note: files.map((f) => f.filename).join(", ") }
+        : seen[r.id] ? { id: `doc-${r.id}`, name: r.name, state: "seen", note: `Seen by Orkestra: ${seen[r.id].note}` }
+          : { id: `doc-${r.id}`, name: r.name, state: "missing", note: null };
+    }),
+  ];
+  return { items, given: items.filter((i) => i.state !== "missing").length, total: items.length };
 }
 
 /** What still stops it being submitted, in plain words. */

@@ -41,6 +41,10 @@ test("company checks: the list follows country and use case; details and documen
       assert.equal(c.status, "draft");
       assert.ok(c.missing.includes("The registered company name") && c.missing.includes("CR12 (directors and shareholders)"));
       assert.match(err(await cc.submitChecks(sql!, "Wanjiru")), /Still needed/);
+      // The progress the registration step and the console show (Dec 5): details, people, then each document.
+      assert.equal(c.progress.given, 0);
+      assert.deepEqual(c.progress.items.slice(0, 2).map((i) => [i.id, i.state]), [["details", "missing"], ["people", "missing"]]);
+      assert.equal(c.progress.total, 2 + c.required.length);
 
       // Details: saved as a draft; a director and owners' shares.
       assert.ok((await cc.saveDetails(sql!, "Wanjiru", { registeredName: "Savanna Check Limited", registrationNumber: "PVT-ABC123", registeredAddress: "1 Riverside Drive, Nairobi",
@@ -48,6 +52,8 @@ test("company checks: the list follows country and use case; details and documen
       c = await cc.companyChecks(sql!);
       assert.equal(c.details.people.length, 2, "an empty row is dropped");
       assert.ok(c.missing.includes("Owners' shares that add up to 100% or less"));
+      assert.deepEqual([c.progress.items[0].state, c.progress.items[1].state], ["given", "missing"]);
+      assert.match(c.progress.items[1].note!, /more than 100%/);
 
       // Uploads: the type is checked from the file itself, the size is limited, the item must be on the list.
       assert.match(err(await cc.uploadDocument(sql!, "Wanjiru", "cr12", { name: "x.pdf", type: "application/pdf", bytes: Buffer.from("not a pdf") })), /PDF, JPEG or PNG/);
@@ -69,7 +75,9 @@ test("company checks: the list follows country and use case; details and documen
       // Still the shares: corrected, then sent for review; locked afterwards.
       assert.match(err(await cc.submitChecks(sql!, "Wanjiru")), /Owners' shares/);
       assert.ok((await cc.saveDetails(sql!, "Wanjiru", { ...c.details, people: [{ name: "Wanjiru Kamau", role: "director_owner", share: 60 }, { name: "Otieno Odhiambo", role: "owner", share: 40 }] })).ok);
-      assert.deepEqual((await cc.companyChecks(sql!)).missing, []);
+      const full = await cc.companyChecks(sql!);
+      assert.deepEqual(full.missing, []);
+      assert.equal(full.progress.given, full.progress.total, "everything given");
       assert.deepEqual(await cc.submitChecks(sql!, "Wanjiru"), { ok: true });
       assert.equal((await cc.companyChecks(sql!)).status, "submitted");
       assert.match(err(await cc.saveDetails(sql!, "Wanjiru", { registeredName: "Changed" })), /sent for review/);

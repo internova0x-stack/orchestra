@@ -1361,3 +1361,14 @@ steps screen).
   keys, the Events API (payments and banking only: its events are recalls, reversals, disputes and verification) and
   webhooks. Each: what it is, who sets it up, the steps, a button to its setting and, where there is one, the contract.
 - Checked: full suite; in the browser as the Demo bank and as a signed-up telco.
+
+## Company checks in registration, with progress (Dec 5, Tomi: "Isn't that part of the registration process? ... there should be a progress count/bar")
+
+- Registration has three steps: your account (Get started), confirm your email, your company. Step 3
+  (`/get-started/company`) opens after the first sign-in and asks for the company details, directors and owners, and
+  documents, then Send for review; Finish later opens the console.
+- Progress everywhere: "N of M given", a bar, and each item with its state (given, missing, seen by Orkestra) and the overall
+  status (not sent yet, with Orkestra, more needed, approved, not approved), on step 3, on Company checks and in the console's note.
+- Company checks leaves the sidebar for the Demo bank, companies the Orkestra team set up and approved companies; Settings →
+  Organisation says where it stands.
+- Checked: `tests/companyChecks.test.ts` (progress); full suite 227 of 227; in the browser as a signed-up telco.

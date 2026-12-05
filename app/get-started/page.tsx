@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AuthMessage, AuthShell } from "../components/AuthShell";
+import { AuthMessage, AuthShell, RegSteps } from "../components/AuthShell";
 
 // Get started (Dec 4, docs/EXPANSION.md Part B step 1; lib/signup.ts): a company signs itself up. It chooses its market
 // (Tomi: "Clients should select their market when signing up") and what it does; its first admin gives their name, work
@@ -34,6 +34,7 @@ export default function GetStarted() {
   if (sent) {
     return (
       <AuthShell>
+        <RegSteps at={2} />
         <div className="auth-card">
           <h1 className="auth-title">Check your email</h1>
           <p className="auth-lead">We sent a link to {f.email}. Open it to confirm your email and create your account. It works for 24 hours.</p>
@@ -44,6 +45,7 @@ export default function GetStarted() {
   }
   return (
     <AuthShell aside={<>Already have an account? <a href="/signin">Sign in</a></>}>
+      <RegSteps at={1} />
       <form className="auth-card" onSubmit={submit} noValidate>
         <h1 className="auth-title">Get started with Orkestra</h1>
         <p className="auth-lead">Set up your company&apos;s support console. You can explore it and set up your rules and team straight away; Alexis answers your customers once we&apos;ve checked your company.</p>

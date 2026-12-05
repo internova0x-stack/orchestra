@@ -447,6 +447,17 @@ client → create the first admin's invite).
 - [ ] The connector is your use case's (a telco sees the Telco Connector, a bank the Bank Connector).
 - [ ] Each **Open …** button goes to its setting; **Download the contract** downloads the OpenAPI file.
 
+## 16t. Company checks as part of registration
+
+- [ ] Get started shows 3 steps: Your account, Confirm your email, Your company.
+- [ ] After the confirm link, signing in opens **Tell us about your company** (step 3), not the console.
+- [ ] A count and bar ("1 of 6 given") and each item marked Given, Missing or Seen by Orkestra, with the status
+      (Not sent yet, With Orkestra, More needed, Approved). The count moves when you save details or upload a document.
+- [ ] **Finish later** opens the console; the purple note says "Finish registering your company. N of M given" with
+      **Continue registration**.
+- [ ] After sending for review, the note says Orkestra is reviewing it.
+- [ ] Demo bank and approved companies: no Company checks in the sidebar; Settings → Organisation gives its status.
+
 ## Not yet built (don't test)
 
 - Single sign-on.

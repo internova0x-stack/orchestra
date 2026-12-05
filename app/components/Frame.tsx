@@ -73,6 +73,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   const [sampleData, setSampleData] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [checksPending, setChecksPending] = useState<string | null>(null);
+  const [registration, setRegistration] = useState<{ given: number; total: number; sent: boolean; more: boolean } | null>(null);
   const outside = path.startsWith("/customer") || path.startsWith("/back-office") || path.startsWith("/invite/") || path.startsWith("/reset/") || path.startsWith("/get-started") || path.startsWith("/e/") || path.startsWith("/w/") || path === "/try-widget" || path === "/login" || path === "/signin";
 
   // Who is signed in, and what their role allows. Not signed in: to the sign-in page.
@@ -87,6 +88,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
       setDemo(typeof j.sampleNote === "string" ? j.sampleNote : null);
       setSampleData(j.sampleData === true);
       setChecksPending(j.checks === "pending" || j.checks === "rejected" ? j.checks : null);
+      setRegistration(j.registration ?? null);
       if (j.me?.must_change && path !== "/settings") window.location.assign("/settings?first=1");
       else if (j.me?.must_two_factor && path !== "/settings") window.location.assign("/settings?twofactor=1");
       // The console's address starts each person on their first screen: the Dashboard (Tomi, Nov 23), or the first
@@ -183,7 +185,14 @@ export default function Frame({ children }: { children: React.ReactNode }) {
         </div>
       )}
       {checksPending === "rejected" && <div className="banner" role="note"><span>Orkestra couldn&apos;t approve your company, so Alexis, your website chat, support email and API keys stay switched off. The reason is on the <a href="/company">Company checks</a> page.</span></div>}
-      {checksPending === "pending" && <div className="banner" role="note"><span>Your company is being checked by Orkestra. Until it&apos;s approved, Alexis doesn&apos;t answer your customers, and your website chat, support email and API keys don&apos;t work. You can set up your rules, team and channels now, and send your company details on the <a href="/company">Company checks</a> page.</span></div>}
+      {checksPending === "pending" && (
+        <div className="banner banner-action" role="note">
+          {registration?.sent
+            ? <span>Orkestra is reviewing your company. Until it&apos;s approved, Alexis doesn&apos;t answer your customers, and your website chat, support email and API keys don&apos;t work.</span>
+            : <span>{registration?.more ? "Orkestra asked for more about your company." : "Finish registering your company."} {registration ? <b>{registration.given} of {registration.total} given.</b> : null} Until Orkestra approves it, Alexis doesn&apos;t answer your customers, and your website chat, support email and API keys don&apos;t work.</span>}
+          {path !== "/company" && <a className="btn" href="/company">{registration?.sent ? "See its status" : "Continue registration"}</a>}
+        </div>
+      )}
       <div className="shell">
         {/* Sidebar (design system: ds-sidebar) */}
         <aside className="sidebar" aria-label="Console">
@@ -196,7 +205,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
           </div>
           <nav aria-label="Screens">
             <ul className="nav">
-              {TABS.filter((x) => perms.includes(x.perm)).map((x) => (
+              {TABS.filter((x) => perms.includes(x.perm) && (x.href !== "/company" || checksPending !== null)).map((x) => (
                 <li key={x.href}>
                   <Link href={x.href} className="tab" title={collapsed ? x.label : undefined} aria-current={path === x.href ? "page" : undefined}><Icon name={x.icon} /><span className="tab-label">{x.label}</span></Link>
                 </li>

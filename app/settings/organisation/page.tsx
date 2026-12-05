@@ -10,12 +10,22 @@ interface Who {
   organisation: { name: string; useCase: string; country: string | null; markets: string[]; status: string } | null;
   dataRegion: { name: string | null; hosting: string } | null;
   checks: string | null;
+  registration?: { given: number; total: number; sent: boolean; more: boolean } | null;
   sampleData?: boolean;
   demo?: boolean;
 }
 
 const STATUS: Record<string, string> = { onboarding: "Setting up", listening: "Listening (Alexis reads, doesn't reply)", live: "Live", paused: "Paused by Orkestra" };
-const CHECKS: Record<string, string> = { pending: "Waiting for Orkestra's review", approved: "Approved", rejected: "Not approved: see Company checks", more: "Orkestra asked for more" };
+
+/** Where the company's registration stands, in words (Dec 5). */
+function checksText(w: Who) {
+  if (w.checks === null) return "Done by the Orkestra team when it set up your company";
+  if (w.checks === "approved") return "Approved by Orkestra";
+  if (w.checks === "rejected") return "Not approved";
+  const r = w.registration;
+  if (r?.sent) return "With Orkestra for review";
+  return `${r?.more ? "Orkestra asked for more" : "Not sent yet"}${r ? ` · ${r.given} of ${r.total} given` : ""}`;
+}
 
 export default function OrganisationSettings() {
   const [who, setWho] = useState<Who | null>(null);
@@ -43,13 +53,13 @@ export default function OrganisationSettings() {
         {o && o.markets.length > 0 && <div><dt>Markets</dt><dd>{o.markets.join(", ")}<span className="label"> · where your customers are; Orkestra adds markets</span></dd></div>}
         {o && <div><dt>Status</dt><dd>{STATUS[o.status] ?? o.status}</dd></div>}
         {who.dataRegion && <div><dt>Your data is stored in</dt><dd>{who.dataRegion.name ?? "Not recorded yet: ask Orkestra"}<span className="label"> · {who.dataRegion.hosting === "dedicated" ? "your own dedicated copy" : "Orkestra's shared platform"}. Your customers' conversations and the activity log are kept there.</span></dd></div>}
-        {who.checks && <div><dt>Company checks</dt><dd>{CHECKS[who.checks] ?? who.checks}{can("company_checks") && <> · <a className="case-link" href="/company">Open</a></>}</dd></div>}
+        <div><dt>Company checks</dt><dd>{checksText(who)}{who.checks && can("company_checks") && <> · <a className="case-link" href="/company">Open</a></>}</dd></div>
         {can("billing_view") && <div><dt>Plan and usage</dt><dd><a className="case-link" href="/billing">Open plan and usage</a></dd></div>}
       </dl>
       {who.sampleData && (
         <>
           <h3 className="dev-h">Sample data</h3>
-          <p className="label">Your console has invented customers and conversations to explore with. Your website chat, support email, API keys and helpdesk stay off until it goes. It goes by itself when you connect your own system on the API page.</p>
+          <p className="label">Your console has invented customers and conversations to explore with. Your website chat, support email, API keys and helpdesk stay off until it goes. It goes by itself when you connect your own system in Developers → Connectors.</p>
           {can("data_erase")
             ? <div className="dev-row"><button className="btn int-danger" onClick={removeSample} disabled={removing}>{removing ? "Removing…" : "Remove sample data"}</button></div>
             : <p className="label">An operations admin can remove it.</p>}
