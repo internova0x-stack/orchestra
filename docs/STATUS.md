@@ -1290,6 +1290,6 @@ steps screen).
 - Disconnect removes the webhook and revokes the token in Zendesk, then forgets the details.
 - The earlier typed-details test now uses Freshdesk (still typed, not offered).
 - Checked in `tests/zendesk.test.ts` (5 tests: events, the address and sign-in address, the signature, the sign-in end to
-  end with admins only, one account per client, renewals one at a time and Disconnect, the demo); full suite FULL of FULL;
+  end with admins only, one account per client, renewals one at a time and Disconnect, the demo); full suite 223 of 223;
   checked in the browser (the API page's Zendesk panel, the demo). Not checked here: a real Zendesk account (needs
   Zendesk to approve Orkestra's global OAuth client).
