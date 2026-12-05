@@ -430,7 +430,8 @@ client → create the first admin's invite).
 - [ ] **Team and security** (operations and IT admins; supervisors read-only): add people, roles, teams, the two-factor switch.
 - [ ] **Notifications**: the four case email switches (no longer on the Cases screen); a change is in the Rules history.
 - [ ] Old links still work: `/account` opens Settings → Your account, `/team` opens Team and security.
-- [ ] Your name shows once, at the foot of the sidebar (not in the top bar too).
+- [ ] Top right, your organisation's initials and name open a menu: Settings, your name and role (opens Your account),
+      Sign out. Click outside it or press Escape to close it. The sidebar no longer has Settings or your name.
 
 ## 16r. Developers in the sidebar
 

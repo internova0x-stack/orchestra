@@ -1347,3 +1347,9 @@ steps screen).
   (the bank's or pack's connector, the helpdesks, the connector reference), Channels, Webhooks. `/developers` stays the API
   page, so old links work; helpdesk sign-ins return to Connectors. Messages that said "API page" now name the right page.
 - Checked: full suite 227 of 227; all four pages in the browser.
+
+## Account menu, top right (Dec 5, Tomi: "this kind of treatment for settings but on the top right corner")
+
+- The top bar's right-hand corner has the organisation (initials tile and name); it opens a menu with the organisation,
+  Settings, the signed-in person (name and role, opens Your account) and Sign out. Settings and the name left the sidebar.
+- Checked: full suite 227 of 227; in the browser, dark and light themes.
