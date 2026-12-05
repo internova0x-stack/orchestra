@@ -1479,3 +1479,15 @@ button on each card". On how a customer confirms, Tomi chose "Both" (buttons and
 - Folded, the sidebar shows only the logo mark, the toggle and the icons (labels hidden, a thin line between sections); below
   900px wide it's a bar across the top and doesn't fold. Checked at 1280 and 960 px, dark and light: nothing spills over.
 
+## Email service: Resend in place of Postmark (Dec 5, Tomi: "yes switch to resend")
+- Why: Resend's free plan (3,000 emails a month, 100 a day) includes receiving email, which the support email channel needs;
+  Postmark's free plan doesn't. Earlier sections that say Postmark now mean Resend.
+- Built: `lib/email/provider.ts` (Resend's REST API, checked against its official SDK, resend 6.42, since resend.com wasn't
+  reachable from the build machine), `/api/v1/email/received` (replaces `/api/v1/email/inbound/{secret}`), the client found by the
+  forwarding address. Orkestra's own emails (case emails, password resets, sign-up links, company-check decisions) send
+  through Resend when `RESEND_API_KEY` and `ORCHESTRA_NOTIFY_FROM` are set.
+- Settings in Vercel: `RESEND_API_KEY` (a full-access key), `ORCHESTRA_NOTIFY_FROM` (an address on a domain verified in Resend),
+  `RESEND_RECEIVING_DOMAIN` (the receiving address domain Resend shows under Receiving). Optional `RESEND_WEBHOOK_SECRET`.
+- Checked: tests with Resend's calls faked (requests, records, a received email, the webhook signature); 234 pass. Not yet
+  checked against a real Resend account: sending, receiving, and whether a custom Message-ID header is kept.
+

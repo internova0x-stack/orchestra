@@ -2,13 +2,13 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Sql } from "./db.ts";
 import { hashPassword, passwordProblem, signIn } from "./auth.ts";
 import { consoleUrl, notifyReady } from "./caseEmails.ts";
-import { postmark } from "./email/provider.ts";
+import { resend } from "./email/provider.ts";
 import { acrossClients, useTenant } from "./tenant.ts";
 
 // Console password reset (Dec 4, Tomi: "Forgot password on the console is for clients. Clients should have a traditional
 // password recovery flow"). Someone who forgot their console password types their work email; if it belongs to an active
 // account, a one-use link valid for an hour is emailed to that address (Orkestra's own sender, ORCHESTRA_NOTIFY_FROM
-// through Postmark; without them, practice mode: recorded, not sent). The answer is the same whether or not the email has
+// through Resend; without them, practice mode: recorded, not sent). The answer is the same whether or not the email has
 // an account. Choosing a new password ends the account's other sessions and lifts the sign-in lock. An admin can still
 // give a temporary password on the Team page.
 
@@ -56,7 +56,7 @@ export async function requestPasswordReset(sql: Sql, emailRaw: unknown, fetcher:
   ].join("\n");
   let error: string | null = null;
   if (!practice) {
-    await postmark(fetcher).send({ from: process.env.ORCHESTRA_NOTIFY_FROM!.trim(), to: email, subject: "Reset your Orkestra password", text: body, headers: {} })
+    await resend(fetcher).send({ from: process.env.ORCHESTRA_NOTIFY_FROM!.trim(), to: email, subject: "Reset your Orkestra password", text: body, headers: {} })
       .catch((err: Error) => { error = err.message.slice(0, 150); });
   }
   const who = email.replace(/^(.).*(@.*)$/, "$1•••$2");

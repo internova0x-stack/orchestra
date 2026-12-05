@@ -1,22 +1,23 @@
 import { clientPack } from "../packs/index.ts";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import type { Sql } from "../db.ts";
 import type { StaffUser } from "../staff.ts";
 import { openConversation, sendToAlexis, type ChannelReply } from "../api/channel.ts";
 import { loadConversation } from "../session.ts";
 import { storeForTeam } from "../agent.ts";
-import { postmark, postmarkReady, practiceRecords, type DnsRecord, type OutgoingEmail } from "./provider.ts";
+import { emailReady, practiceRecords, receivingDomain, resend, verifyResendSignature, type DnsRecord, type OutgoingEmail, type ReceivedEmail } from "./provider.ts";
+import { openCreds, sealCreds } from "../crm/credentials.ts";
 import { tenantId, useTenant, acrossClients } from "../tenant.ts";
 
 // The email channel (Tomi, Nov 23: "email connections can be done now"; "Forward and send"). A bank forwards its
-// support address to Orkestra's private inbound address; Orkestra replies from that address once its domain's DNS
+// support address to Orkestra's private address at Resend's receiving domain (lib/email/provider.ts); Orkestra replies from that address once its domain's DNS
 // records are in place. Three steps on the API page: receive (a test email arrives), reply (DNS checked), go live
 // (Drafts first: the team sends from Messages; or Alexis replies). Forms Alexis needs over email (the identity
 // check, a Yes/Cancel, a one-time code) go out as a private link to /e/<token>, valid 24 hours.
 
 export interface EmailChannel {
   address: string; domain: string; forward_hash: string; forward_address: string; inbound_secret: string; base_url: string;
-  practice: boolean; domain_id: number | null; records: DnsRecord[]; test_received_at: Date | null; test_from: string | null;
+  practice: boolean; domain_id: string | null; records: DnsRecord[]; test_received_at: Date | null; test_from: string | null;
   test_subject: string | null; confirm_code: string | null; confirm_link: string | null; dns_checked_at: Date | null;
   dns_verified_at: Date | null; mode: "drafts" | "replies"; live: boolean; live_at: Date | null; connected_by: string | null;
   tenant_id: string;
@@ -33,7 +34,7 @@ export async function emailChannel(sql: Sql): Promise<EmailChannel | null> {
 /** What the API page shows. The forwarding address and the inbound secret only for people who manage the API page. */
 export async function emailView(sql: Sql, manager: boolean) {
   const c = await emailChannel(sql);
-  const service = postmarkReady() ? "postmark" : "practice";
+  const service = emailReady() ? "resend" : "practice";
   if (!c) return { connected: false as const, service };
   const [today] = await sql<{ received: number; sent: number; drafts: number }[]>`
     select count(*) filter (where summary like 'email received%')::int as received, count(*) filter (where summary like 'email sent%')::int as sent,
@@ -62,21 +63,21 @@ export async function startEmail(sql: Sql, input: { address: string; staff: Staf
   }
   const hash = token(6).replace(/[-_]/g, "x").toLowerCase();
   const secret = token(24);
-  let forward: string, records: DnsRecord[], domainId: number | null = null;
-  const practice = !postmarkReady();
+  let forward: string, records: DnsRecord[], domainId: string | null = null;
+  const practice = !emailReady();
   if (practice) {
     forward = `${domain.split(".")[0]}-${hash}@inbound.practice.example`;
     records = practiceRecords(domain);
   } else {
     try {
-      const pm = postmark(fetcher);
-      const inbound = await pm.setUpInbound(`${input.baseUrl}/api/v1/email/inbound/${secret}`);
-      forward = inbound.replace("@", `+${hash}@`);
-      const d = await pm.addDomain(domain);
+      const rs = resend(fetcher);
+      await ensureReceivingWebhook(sql, rs, `${input.baseUrl}${RECEIVED_PATH}`);
+      forward = `${domain.split(".")[0].replace(/[^a-z0-9]/g, "")}-${hash}@${receivingDomain()!}`;
+      const d = await rs.addDomain(domain);
       domainId = d.id;
       records = d.records;
     } catch (err) {
-      return { ok: false as const, error: `The email service didn't accept this: ${(err as Error).message.replace(/^Postmark /, "")}` };
+      return { ok: false as const, error: `The email service didn't accept this: ${(err as Error).message.replace(/^Resend /, "")}` };
     }
   }
   await sql`delete from email_channel where tenant_id = ${tenantId()}`;
@@ -96,11 +97,11 @@ export async function checkDns(sql: Sql, staff: StaffUser, fetcher: Fetch = fetc
     verified = true;
   } else {
     try {
-      const out = await postmark(fetcher).verifyDomain(c.domain_id!);
+      const out = await resend(fetcher).verifyDomain(c.domain_id!);
       records = out.records;
       verified = out.verified;
     } catch (err) {
-      return { ok: false as const, error: `Couldn't check the records: ${(err as Error).message.replace(/^Postmark /, "")}` };
+      return { ok: false as const, error: `Couldn't check the records: ${(err as Error).message.replace(/^Resend /, "")}` };
     }
   }
   await sql`update email_channel set records = ${sql.json(records as never)}, dns_checked_at = now(),
@@ -133,22 +134,70 @@ async function log(sql: Sql, conversationId: string | null, kind: "action" | "er
     values (${tenantId()}, ${conversationId}, ${`email-${Date.now()}-${token(3)}`}, ${kind}, 'email', ${summary.slice(0, 500)}, ${staff})`;
 }
 
-/** Whether a call to the inbound address carries the channel's secret. */
-async function inboundSecretOkAcross(sql: Sql, secret: string): Promise<boolean> {
-  if (!secret) return false;
-  // Across all clients: the secret in the inbound address is how an email's client is found.
-  const [c] = await sql<{ inbound_secret: string; tenant_id: string }[]>`select inbound_secret, tenant_id from email_channel where inbound_secret = ${secret}
+// ---------------------------------------------------------------- Resend's webhook
+
+/** Where Resend announces received email: one address for every client, the client found by the recipient. */
+export const RECEIVED_PATH = "/api/v1/email/received";
+const HOOK_KEY = (endpoint: string) => `resend_webhook:${endpoint}`;
+
+/** The webhook for received email exists at this address, and its signing secret is kept (sealed) to check deliveries. */
+async function ensureReceivingWebhook(sql: Sql, rs: ReturnType<typeof resend>, endpoint: string) {
+  const hook = await rs.receivingWebhook(endpoint);
+  const secret = hook.secret;
+  if (!secret) return;
+  await acrossClients(async () => {
+    await sql`insert into app_meta (key, value) values (${HOOK_KEY(endpoint)}, ${sealCreds({ id: hook.id, secret })})
+      on conflict (key) do update set value = excluded.value`;
+  });
+}
+
+/** The signing secrets of Orkestra's receiving webhooks (RESEND_WEBHOOK_SECRET too, for one added in Resend's dashboard). */
+async function webhookSecrets(sql: Sql): Promise<string[]> {
+  const rows = await acrossClients(async () => sql<{ value: string }[]>`select value from app_meta where key like 'resend_webhook:%'`);
+  const kept = rows.map((r) => openCreds(r.value)?.secret).filter((x): x is string => typeof x === "string");
+  const env = process.env.RESEND_WEBHOOK_SECRET?.trim();
+  return env ? [env, ...kept] : kept;
+}
+
+/** A delivery is genuinely from Resend. */
+export async function resendDeliveryOk(sql: Sql, raw: string, headers: Headers): Promise<boolean> {
+  return verifyResendSignature(raw, headers, await webhookSecrets(sql));
+}
+
+/** The client whose forwarding address received this email; names it for the request (lib/tenant.ts). */
+async function channelForAddressAcross(sql: Sql, addresses: string[]): Promise<boolean> {
+  const list = [...new Set(addresses.map((a) => (/<([^>]+)>/.exec(a)?.[1] ?? a).trim().toLowerCase()).filter(Boolean))].slice(0, 20);
+  if (!list.length) return false;
+  // Across all clients: the forwarding address is how an email's client is found.
+  const [c] = await sql<{ tenant_id: string }[]>`select tenant_id from email_channel where lower(forward_address) in ${sql(list)}
     and not exists (select 1 from tenants t where t.id = email_channel.tenant_id and (t.checks in ('pending', 'rejected') or t.sample_data))`; // not before a signed-up company is approved
   if (!c) return false;
-  const a = Buffer.from(c.inbound_secret), b = Buffer.from(secret);
-  const ok = a.length === b.length && timingSafeEqual(a, b);
-  if (ok) useTenant(c.tenant_id, "support email address");
-  return ok;
+  useTenant(c.tenant_id, "support email address");
+  return true;
+}
+
+/** A received email from Resend in the shape handleInbound reads. */
+export function fromResend(r: ReceivedEmail, forwardAddress: string, forwardHash: string): InboundEmail {
+  const m = /^\s*(?:"?([^"<]*)"?\s*)?<([^>]+)>\s*$/.exec(r.from ?? "");
+  const text = r.text ?? (r.html ? r.html.replace(/<br\s*\/?>|<\/p>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&") : "");
+  return {
+    From: m ? m[2] : r.from, FromName: m?.[1]?.trim() || undefined, FromFull: { Email: m ? m[2] : r.from },
+    To: (r.to ?? []).join(", "), OriginalRecipient: forwardAddress, MailboxHash: forwardHash, Subject: r.subject ?? "",
+    TextBody: text, MessageID: r.message_id, Headers: Object.entries(r.headers ?? {}).map(([Name, Value]) => ({ Name, Value: String(Value) })),
+  };
+}
+
+/** Resend announced a received email for this request's client: fetch it whole and handle it. */
+export async function receiveFromResend(sql: Sql, emailId: string, fetcher: Fetch = fetch): Promise<InboundResult> {
+  const c = await emailChannel(sql);
+  if (!c) return { ok: false, error: "not_connected" };
+  const r = await resend(fetcher).received(emailId);
+  return handleInbound(sql, fromResend(r, c.forward_address, c.forward_hash), { fetcher });
 }
 
 // ---------------------------------------------------------------- receiving
 
-/** The fields Orkestra reads from Postmark's inbound JSON. */
+/** An incoming email as Orkestra reads it (fromResend builds it; the fields keep the names they had with Postmark). */
 export interface InboundEmail {
   From?: string; FromName?: string; FromFull?: { Email?: string; Name?: string };
   To?: string; OriginalRecipient?: string; MailboxHash?: string; Subject?: string;
@@ -160,7 +209,7 @@ const header = (e: InboundEmail, name: string) => e.Headers?.find((h) => h.Name.
 const ids = (v: string | null) => (v ? v.match(/<[^>]+>/g) ?? [] : []);
 export const baseSubject = (s: string) => s.replace(/^\s*((re|fw|fwd|aw|sv)\s*:\s*)+/i, "").trim().toLowerCase();
 
-/** The customer's new words: Postmark's stripped reply when it has one, else the body without quoted history. */
+/** The customer's new words: a stripped reply when given, else the body without quoted history. */
 export function newText(e: InboundEmail): string {
   if (e.StrippedTextReply?.trim()) return e.StrippedTextReply.trim();
   const lines = (e.TextBody ?? "").replace(/\r/g, "").split("\n");
@@ -292,7 +341,7 @@ export async function sendEmail(sql: Sql, conversationId: string, text: string, 
       await sql`insert into email_practice_sent (tenant_id, conversation_id, sent_from, sent_to, subject, body, headers)
         values (${tenantId()}, ${conversationId}, ${email.from}, ${email.to}, ${email.subject}, ${email.text}, ${sql.json(email.headers as never)})`;
     } else {
-      await postmark(fetcher).send(email);
+      await resend(fetcher).send(email);
     }
   } catch (err) {
     await log(sql, conversationId, "error", `email to ${email.to} failed: ${(err as Error).message.slice(0, 200)}`);
@@ -331,8 +380,8 @@ async function conversationForLinkAcross(sql: Sql, t: string) {
   return { id: conv.id, need };
 }
 
-/** Across all clients (lib/tenant.ts acrossClients): inboundSecretOk is how a request's client is found, or sets the database up. */
-export const inboundSecretOk: typeof inboundSecretOkAcross = (...a) => acrossClients(() => inboundSecretOkAcross(...a));
+/** Across all clients (lib/tenant.ts acrossClients): channelForAddress is how a request's client is found, or sets the database up. */
+export const channelForAddress: typeof channelForAddressAcross = (...a) => acrossClients(() => channelForAddressAcross(...a));
 
 /** Across all clients (lib/tenant.ts acrossClients): conversationForLink is how a request's client is found, or sets the database up. */
 export const conversationForLink: typeof conversationForLinkAcross = (...a) => acrossClients(() => conversationForLinkAcross(...a));

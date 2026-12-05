@@ -2325,37 +2325,63 @@ test("support email (practice mode): set up, test email, DNS, drafts first, thre
   await sql!`update conversations set email_link_expires = now() - interval '1 minute' where id = ${cid}`;
   assert.equal(await em.conversationForLink(sql!, link![1]), null, "expired after 24 hours");
 
-  assert.equal(await em.inboundSecretOk(sql!, (await em.emailChannel(sql!))!.inbound_secret), true);
-  assert.equal(await em.inboundSecretOk(sql!, "guess"), false);
+  assert.equal(await em.channelForAddress(sql!, [(await em.emailChannel(sql!))!.forward_address]), true);
+  assert.equal(await em.channelForAddress(sql!, ["guess@inbound.practice.example"]), false);
   await em.disconnectEmail(sql!, bayo);
   assert.equal(await em.emailChannel(sql!), null);
 });
 
-test("support email: Postmark calls follow its API (inbound hook, domain records, sending)", { skip: false }, async () => {
-  const { postmark } = await import("../lib/email/provider.ts");
-  process.env.POSTMARK_SERVER_TOKEN = "srv"; process.env.POSTMARK_ACCOUNT_TOKEN = "acc";
+test("support email: Resend calls follow its API (receiving webhook, domain records, sending, a received email)", { skip: false }, async () => {
+  const { resend, verifyResendSignature } = await import("../lib/email/provider.ts");
+  const { fromResend } = await import("../lib/email/channel.ts");
+  process.env.RESEND_API_KEY = "re_test";
   const calls: { method: string; url: string; headers: Record<string, string>; body: unknown }[] = [];
   const fake = (async (url: string | URL | Request, init?: RequestInit) => {
     const u = String(url), method = init?.method ?? "GET";
     calls.push({ method, url: u, headers: init?.headers as Record<string, string>, body: init?.body ? JSON.parse(String(init.body)) : null });
-    const json = u.endsWith("/server") && method === "GET" ? { InboundAddress: "abc123@inbound.postmarkapp.com" }
-      : u.includes("/domains?") ? { Domains: [] }
-      : u.endsWith("/domains") ? { ID: 7, Name: "yourbank.com", DKIMVerified: false, ReturnPathDomainVerified: false, DKIMPendingHost: "2025pm._domainkey.yourbank.com", DKIMPendingTextValue: "k=rsa;p=XYZ", ReturnPathDomain: "pm-bounces.yourbank.com", ReturnPathDomainCNAMEValue: "pm.mtasv.net" }
-      : u.endsWith("/email") ? { MessageID: "m-1", ErrorCode: 0 } : {};
+    const json = u.endsWith("/webhooks") && method === "GET" ? { data: [] }
+      : u.endsWith("/webhooks") ? { object: "webhook", id: "wh_1", signing_secret: "whsec_c2VjcmV0" }
+      : u.endsWith("/domains") && method === "GET" ? { data: [] }
+      : u.endsWith("/domains") ? { id: "dom_1", name: "yourbank.com", status: "not_started", records: [
+          { record: "SPF", name: "send", type: "MX", value: "feedback-smtp.us-east-1.amazonses.com", ttl: "Auto", status: "not_started", priority: 10 },
+          { record: "SPF", name: "send", type: "TXT", value: "v=spf1 include:amazonses.com ~all", ttl: "Auto", status: "not_started" },
+          { record: "DKIM", name: "resend._domainkey", type: "TXT", value: "p=XYZ", ttl: "Auto", status: "verified" }] }
+      : u.endsWith("/emails") ? { id: "em_1" }
+      : u.includes("/emails/receiving/") ? { id: "rcv_1", from: "Ada Okafor <ada@x.example>", to: ["yourbank-abc@x.resend.app"], subject: "Payout", text: "Where is it?", html: null, headers: { "message-id": "<m1@x>", "auto-submitted": "no" }, message_id: "<m1@x>" }
+      : {};
     return new Response(JSON.stringify(json), { status: 200 });
   }) as typeof fetch;
   try {
-    const pm = postmark(fake);
-    assert.equal(await pm.setUpInbound("https://orc.example/api/v1/email/inbound/s3cret"), "abc123@inbound.postmarkapp.com");
-    assert.deepEqual(calls[1], { method: "PUT", url: "https://api.postmarkapp.com/server", headers: calls[1].headers, body: { InboundHookUrl: "https://orc.example/api/v1/email/inbound/s3cret" } });
-    assert.equal(calls[1].headers["X-Postmark-Server-Token"], "srv");
-    const d = await pm.addDomain("yourbank.com");
-    assert.deepEqual(d.records.map((r) => [r.type, r.host, r.value]), [["TXT", "2025pm._domainkey.yourbank.com", "k=rsa;p=XYZ"], ["CNAME", "pm-bounces.yourbank.com", "pm.mtasv.net"]]);
-    assert.equal(calls.find((c) => c.url.endsWith("/domains"))!.headers["X-Postmark-Account-Token"], "acc");
-    await pm.send({ from: "support@yourbank.com", to: "ada@x.example", subject: "Re: Hi", text: "Hello", headers: { "In-Reply-To": "<a@b>" } });
-    assert.deepEqual(calls.at(-1)!.body, { From: "support@yourbank.com", To: "ada@x.example", Subject: "Re: Hi", TextBody: "Hello", MessageStream: "outbound", Headers: [{ Name: "In-Reply-To", Value: "<a@b>" }] });
+    const rs = resend(fake);
+    assert.deepEqual(await rs.receivingWebhook("https://orc.example/api/v1/email/received"), { id: "wh_1", secret: "whsec_c2VjcmV0" });
+    assert.deepEqual(calls[1], { method: "POST", url: "https://api.resend.com/webhooks", headers: calls[1].headers, body: { endpoint: "https://orc.example/api/v1/email/received", events: ["email.received"] } });
+    assert.equal(calls[1].headers.Authorization, "Bearer re_test");
+    const d = await rs.addDomain("yourbank.com");
+    assert.equal(d.id, "dom_1");
+    assert.deepEqual(calls.at(-1)!.body, { name: "yourbank.com", capabilities: { sending: "enabled", receiving: "disabled" } });
+    assert.deepEqual(d.records.map((r) => [r.type, r.host, r.value, r.verified, r.priority]), [
+      ["MX", "send.yourbank.com", "feedback-smtp.us-east-1.amazonses.com", false, 10],
+      ["TXT", "send.yourbank.com", "v=spf1 include:amazonses.com ~all", false, undefined],
+      ["TXT", "resend._domainkey.yourbank.com", "p=XYZ", true, undefined]]);
+    assert.equal(await rs.send({ from: "support@yourbank.com", to: "ada@x.example", subject: "Re: Hi", text: "Hello", headers: { "In-Reply-To": "<a@b>" } }), "em_1");
+    assert.deepEqual(calls.at(-1)!.body, { from: "support@yourbank.com", to: "ada@x.example", subject: "Re: Hi", text: "Hello", headers: { "In-Reply-To": "<a@b>" } });
+    const got = await rs.received("rcv_1");
+    assert.equal(calls.at(-1)!.url, "https://api.resend.com/emails/receiving/rcv_1");
+    const e = fromResend(got, "yourbank-abc@x.resend.app", "abc");
+    assert.deepEqual([e.From, e.FromName, e.Subject, e.TextBody, e.MailboxHash], ["ada@x.example", "Ada Okafor", "Payout", "Where is it?", "abc"]);
+    assert.deepEqual(e.Headers?.find((h) => h.Name === "auto-submitted"), { Name: "auto-submitted", Value: "no" });
+
+    // A delivery counts only when signed with the webhook's secret, within 5 minutes.
+    const { createHmac } = await import("node:crypto");
+    const raw = JSON.stringify({ type: "email.received", data: { email_id: "rcv_1" } }), ts = String(Math.floor(Date.now() / 1000));
+    const sig = createHmac("sha256", Buffer.from("c2VjcmV0", "base64")).update(`msg_1.${ts}.${raw}`).digest("base64");
+    const h = (s: string, t = ts) => new Headers({ "svix-id": "msg_1", "svix-timestamp": t, "svix-signature": `v1,${s}` });
+    assert.equal(verifyResendSignature(raw, h(sig), ["whsec_c2VjcmV0"]), true);
+    assert.equal(verifyResendSignature(raw, h(sig), ["whsec_b3RoZXI="]), false, "another secret");
+    assert.equal(verifyResendSignature(raw + " ", h(sig), ["whsec_c2VjcmV0"]), false, "the body changed");
+    assert.equal(verifyResendSignature(raw, h(sig, String(Number(ts) - 600)), ["whsec_c2VjcmV0"]), false, "too old");
   } finally {
-    delete process.env.POSTMARK_SERVER_TOKEN; delete process.env.POSTMARK_ACCOUNT_TOKEN;
+    delete process.env.RESEND_API_KEY;
   }
 });
 

@@ -2,7 +2,7 @@ import type { Sql } from "../db.ts";
 import { acrossClients, withTenant } from "../tenant.ts";
 import { companyChecks, logChecks, type Decision } from "../companyChecks.ts";
 import { consoleUrl, notifyReady } from "../caseEmails.ts";
-import { postmark } from "../email/provider.ts";
+import { resend } from "../email/provider.ts";
 import { logAccess, type OpsUser } from "./auth.ts";
 
 // The review of company checks (Dec 4, docs/EXPANSION.md Part B step 3). The back office's "Company checks" queue lists
@@ -13,7 +13,7 @@ import { logAccess, type OpsUser } from "./auth.ts";
 // - Ask for more, with a note: the checks open again for the company's admin, who sees the note on the Company checks page.
 // - Reject, with a reason: everything stays switched off; asking for more later reopens it.
 // Each decision is in the access log with the person's name (which the client's admins see on their Team page) and in the
-// client's activity log; the client's operations admins are emailed (practice mode without Postmark: not sent).
+// client's activity log; the client's operations admins are emailed (practice mode without Resend: not sent).
 
 export interface QueueRow {
   id: string; name: string; country: string | null; useCase: string | null; checks: string;
@@ -41,7 +41,7 @@ const SUBJECT: Record<Decision, string> = {
   rejected: "Your company checks were not approved",
 };
 
-/** Email the client's operations admins about the decision. Never throws; practice mode without Postmark. */
+/** Email the client's operations admins about the decision. Never throws; practice mode without Resend. */
 async function emailAdmins(sql: Sql, client: string, company: string, decision: Decision, note: string, fetcher: typeof fetch) {
   const to = await withTenant(client, async () => sql<{ email: string; name: string }[]>`select email, name from staff_users
     where tenant_id = ${client} and active and role = 'operations_admin' and email is not null order by name`);
@@ -60,7 +60,7 @@ async function emailAdmins(sql: Sql, client: string, company: string, decision: 
   ];
   let emailed = 0;
   for (const a of to) {
-    const ok = await postmark(fetcher).send({ from: process.env.ORCHESTRA_NOTIFY_FROM!.trim(), to: a.email, subject: SUBJECT[decision],
+    const ok = await resend(fetcher).send({ from: process.env.ORCHESTRA_NOTIFY_FROM!.trim(), to: a.email, subject: SUBJECT[decision],
       text: [`Hello ${a.name},`, "", ...lines].join("\n"), headers: {} }).then(() => true).catch(() => false);
     if (ok) emailed++;
   }

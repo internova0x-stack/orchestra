@@ -63,19 +63,19 @@ test("case emails: the team's members and shared inbox, at the urgencies switche
     assert.deepEqual([over.kind, over.recipients], ["overdue", ["bayo@yourbank.example"]]);
     assert.deepEqual(await notifyCase(sql!, "ESC-E5", "overdue"), { sent: false, why: "someone_on_it" });
 
-    // Sent for real: from Orkestra's notifications address through Postmark, one email per person.
-    process.env.POSTMARK_SERVER_TOKEN = "test-server-token";
+    // Sent for real: from Orkestra's notifications address through Resend, one email per person.
+    process.env.RESEND_API_KEY = "test-server-token";
     process.env.ORCHESTRA_NOTIFY_FROM = "notifications@orchestra.example";
-    const sent: { From: string; To: string; Subject: string }[] = [];
+    const sent: { from: string; to: string; subject: string }[] = [];
     const stub = (async (_u: unknown, init?: RequestInit) => { sent.push(JSON.parse(String(init!.body))); return new Response(JSON.stringify({ MessageID: "m" }), { status: 200 }); }) as typeof fetch;
     await open("ESC-E6", "urgent", "Payments team");
     assert.deepEqual(await notifyCase(sql!, "ESC-E6", "opened", stub), { sent: true });
-    assert.deepEqual(sent.map((s) => [s.From, s.To]), [
+    assert.deepEqual(sent.map((s) => [s.from, s.to]), [
       ["notifications@orchestra.example", "bayo@yourbank.example"], ["notifications@orchestra.example", "ife@yourbank.example"], ["notifications@orchestra.example", "payments@yourbank.example"],
     ]);
     assert.equal((await caseEmailsFor(sql!, "ESC-E6"))[0].practice, false);
   } finally {
-    delete process.env.POSTMARK_SERVER_TOKEN;
+    delete process.env.RESEND_API_KEY;
     delete process.env.ORCHESTRA_NOTIFY_FROM;
     await sql!`delete from team_inboxes`;
     await seed(sql!, new Date());

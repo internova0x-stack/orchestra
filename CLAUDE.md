@@ -93,12 +93,15 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   `app/back-office/icon.png` (back office, black-ground logo).
 - Console password reset (Dec 4, Tomi: clients get a traditional recovery flow): `lib/passwordReset.ts`; Forgot your password on
   `/signin` emails a one-use link valid for an hour to `/reset/{token}` (outside the site password), the same answer whether or not the
-  email has an account, at most 3 an hour, never for the sample team; sent through Postmark from `ORCHESTRA_NOTIFY_FROM`, else practice
+  email has an account, at most 3 an hour, never for the sample team; sent through Resend from `ORCHESTRA_NOTIFY_FROM`, else practice
   mode (recorded, not sent). The back office's reset is separate and only for the Orkestra team (`lib/backoffice/auth.ts`).
-- Support email (Nov 23, Tomi: "Forward and send"): `lib/email/` (`provider.ts` Postmark, checked against its docs: inbound
-  address + InboundHookUrl, domains API for the DKIM TXT and Return-Path CNAME, POST /email; practice mode without
-  `POSTMARK_SERVER_TOKEN` + `POSTMARK_ACCOUNT_TOKEN`; `channel.ts`: `email_channel` (one row per client), steps receive → DNS → live,
-  `handleInbound` from `/api/v1/email/inbound/{secret}` (threading by headers, else sender + subject; auto-replies and
+- Support email (Nov 23, Tomi: "Forward and send"): `lib/email/` (`provider.ts` Resend since Dec 5 (Tomi: "switch to resend", was Postmark),
+  checked against its official SDK's types: a forwarding address `{name}-{hash}@RESEND_RECEIVING_DOMAIN`, one `email.received` webhook created by
+  the API (`POST /webhooks`, its signing secret sealed in `app_meta` 'resend_webhook:{endpoint}', or `RESEND_WEBHOOK_SECRET`; Standard Webhooks
+  signature, `verifyResendSignature`), the email fetched from `GET /emails/receiving/{id}` and turned into Orkestra's shape (`fromResend`),
+  domains API for the sending SPF and DKIM records, `POST /emails`; practice mode without `RESEND_API_KEY` + `RESEND_RECEIVING_DOMAIN`;
+  `channel.ts`: `email_channel` (one row per client), steps receive → DNS → live, `handleInbound` from `/api/v1/email/received` (the
+  client found by the address it was sent to, `channelForAddress`; threading by headers, else sender + subject; auto-replies and
   loops dropped; drafts first = `awaiting_team 'email_drafts'`, or Alexis replies), team replies emailed from
   `emitEvent('message.created')`, forms as a one-use 24-hour link to `/e/{token}` (outside the site password and the
   console frame). API page → Channels → Support email (`/api/admin/email`). Email conversations have `origin = 'email'`.
@@ -193,7 +196,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   `emitEvent` (case.created; case.updated with overdue), after the response; the routed team's members (`teamRecipients`)
   and its shared inbox (`team_inboxes`, Routing page, `rules_approve`); switches `notify_case_urgent/high/normal/overdue`
   on the Cases screen; once per case and kind (`case_emails`, shown on the case); sent from `ORCHESTRA_NOTIFY_FROM` through
-  Postmark (`POSTMARK_SERVER_TOKEN`), else practice mode (recorded, not sent); link from `ORCHESTRA_PUBLIC_URL` or Vercel's
+  Resend (`RESEND_API_KEY`), else practice mode (recorded, not sent); link from `ORCHESTRA_PUBLIC_URL` or Vercel's
   production address; never the customer's details or words. `maybeSweepOverdue` (from ensureSeeded, every 5 minutes)
   finds overdue cases without anyone opening Cases.
 - Who a conversation is with (Dec 1): `conversations.customer_name`, `holder_id`, `holder_name`, `holder_country`, set by

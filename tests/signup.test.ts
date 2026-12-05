@@ -23,7 +23,7 @@ test("sign-up: checked, limited, confirmed by email into a client in onboarding 
   await seed(raw!, new Date());
   await raw!`delete from signups`;
   await raw!`delete from app_meta where key = 'signup_settings'`;
-  delete process.env.POSTMARK_SERVER_TOKEN;
+  delete process.env.RESEND_API_KEY;
   const owner = { id: "o", name: "Tomi Owner", email: "t@o.example", role: "owner" as const, must_change: false };
   let client = "";
   try {
@@ -37,9 +37,9 @@ test("sign-up: checked, limited, confirmed by email into a client in onboarding 
 
     // A good one: stored (practice mode: no Postmark), nothing created yet; the link comes by email.
     const sent: { to: string; text: string }[] = [];
-    process.env.POSTMARK_SERVER_TOKEN = "test-token";
+    process.env.RESEND_API_KEY = "test-token";
     process.env.ORCHESTRA_NOTIFY_FROM = "hello@orkestra.example";
-    const fetcher = (async (_u: string, init: { body: string }) => { const b = JSON.parse(init.body); sent.push({ to: b.To, text: b.TextBody }); return new Response(JSON.stringify({ MessageID: "m1", ErrorCode: 0 }), { status: 200 }); }) as unknown as typeof fetch;
+    const fetcher = (async (_u: string, init: { body: string }) => { const b = JSON.parse(init.body); sent.push({ to: b.to, text: b.text }); return new Response(JSON.stringify({ id: "m1" }), { status: 200 }); }) as unknown as typeof fetch;
     assert.deepEqual(await su.requestSignup(sql!, form(), "v1", fetcher), { ok: true, practice: false });
     assert.equal(sent.length, 1);
     assert.equal(sent[0].to, "wanjiru@savannapay.example");
@@ -104,7 +104,7 @@ test("sign-up: checked, limited, confirmed by email into a client in onboarding 
     assert.equal((await su.saveSignupSettings(sql!, owner, { blockedDomains: "not a domain" })).ok, false);
 
     // Practice mode (no Postmark): not sent; the Orkestra team creates the account from the back office.
-    delete process.env.POSTMARK_SERVER_TOKEN;
+    delete process.env.RESEND_API_KEY;
     assert.deepEqual(await su.requestSignup(sql!, form({ company: "Protea Pay", market: "ZA", useCase: "insurance", email: "thabo@proteapay.example", name: "Thabo Nkosi" }), "v12"), { ok: true, practice: true });
     const w = (await su.waitingSignups(sql!)).find((x) => x.email === "thabo@proteapay.example")!;
     assert.equal(w.practice, true);
@@ -118,7 +118,7 @@ test("sign-up: checked, limited, confirmed by email into a client in onboarding 
     for (const tb of ["audit_log", "rule_changes", "rule_overrides", "rules", "ins_actions", "ins_claims", "ins_premiums", "ins_documents", "ins_wording", "ins_policies", "ins_customers", "ins_holders"]) await raw!`delete from ${raw!(tb)} where tenant_id = 'protea-pay'`;
     await raw!`delete from tenants where id = 'protea-pay'`;
   } finally {
-    delete process.env.POSTMARK_SERVER_TOKEN;
+    delete process.env.RESEND_API_KEY;
     delete process.env.ORCHESTRA_NOTIFY_FROM;
     await raw!`delete from signups`;
     await raw!`delete from app_meta where key = 'signup_settings'`;

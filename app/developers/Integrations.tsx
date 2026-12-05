@@ -610,8 +610,8 @@ function CrmPanel({ c, canManage, busy, act, onReload, onConnect }: {
 }
 
 interface EmailState {
-  connected: boolean; service: "postmark" | "practice"; step?: number; address?: string; domain?: string; practice?: boolean;
-  forwardAddress?: string | null; records?: { type: string; host: string; value: string; verified: boolean }[];
+  connected: boolean; service: "resend" | "practice"; step?: number; address?: string; domain?: string; practice?: boolean;
+  forwardAddress?: string | null; records?: { type: string; host: string; value: string; verified: boolean; priority?: number }[];
   test?: { at: string; from: string | null; subject: string | null } | null; confirm?: { code: string | null; link: string | null } | null;
   dnsCheckedAt?: string | null; dnsVerifiedAt?: string | null; mode?: "drafts" | "replies"; live?: boolean;
   today?: { received: number; sent: number; drafts: number };
@@ -649,7 +649,7 @@ function EmailPanel({ e, canManage, busy, act, onReload }: {
   const [showSetup, setShowSetup] = useState(false);
   useEffect(() => { setMode(e.mode ?? "drafts"); }, [e.mode]);
   const practiceNote = e.service === "practice" && (
-    <div className="int-note-box"><b>Practice mode.</b> Orkestra has no email service yet (the Orkestra team adds Postmark's keys), so nothing is
+    <div className="int-note-box"><b>Practice mode.</b> Orkestra has no email service yet (the Orkestra team adds the email service's key), so nothing is
       really received or sent: you play the forwarded email here, and replies are recorded in the conversation's activity.</div>
   );
   const head = <PanelHead letter="@" tile={5} name={e.live ? "Support email" : "Connect your support email"} sub={e.live ? `${e.address} · forwarding ✓ · replies ✓` : "Customers keep emailing your usual address. Alexis reads each email and replies from that address."} />;
@@ -685,12 +685,12 @@ function EmailPanel({ e, canManage, busy, act, onReload }: {
   const recordsBox = (
     <>
       <table className="int-dns">
-        <thead><tr><th>Type</th><th>Name</th><th>Value</th><th></th></tr></thead>
-        <tbody>{(e.records ?? []).map((r) => (
-          <tr key={r.host}><td>{r.type}{r.verified ? " ✓" : ""}</td><td className="ref">{r.host}</td><td className="ref">{r.value}</td><td><CopyButton text={r.value} /></td></tr>
+        <thead><tr><th>Type</th><th>Name</th><th>Value</th><th>Priority</th><th></th></tr></thead>
+        <tbody>{(e.records ?? []).map((r, i) => (
+          <tr key={`${i}-${r.host}`}><td>{r.type}{r.verified ? " ✓" : ""}</td><td className="ref">{r.host}</td><td className="ref">{r.value}</td><td>{r.priority ?? ""}</td><td><CopyButton text={r.value} /></td></tr>
         ))}</tbody>
       </table>
-      <div className="int-actions"><CopyButton text={(e.records ?? []).map((r) => `${r.type}  ${r.host}  ${r.value}`).join("\n")} /><span className="label">copies all the records, to send your IT team</span></div>
+      <div className="int-actions"><CopyButton text={(e.records ?? []).map((r) => `${r.type}  ${r.host}  ${r.value}${r.priority !== undefined ? `  (priority ${r.priority})` : ""}`).join("\n")} /><span className="label">copies all the records, to send your IT team</span></div>
     </>
   );
 
