@@ -13,13 +13,19 @@ export { StatusChip, UrgencyChip } from "./chatParts";
 
 interface PickerUser { id: string; name: string; business: string; role: string; dob: string; registration: string }
 /** Someone who paid a merchant at checkout and has no account (a payment company's customer's customer). */
-/** A subscriber of a sample telco (the Demo telco, Part C step 4): played as that client's customer. */
-interface PickerSubscriber { id: string; client: string; name: string; account: string; lines: string; dob: string; number: string }
+/** A customer of a sample client (the Demo telco or the Demo insurer, Part C step 4): played as that client's customer. */
+interface PickerSubscriber { id: string; client: string; sector: "telco" | "insurance"; idLabel: string; name: string; account: string; lines: string; dob: string; number: string }
 interface PickerPayer { id: string; name: string; scene: string; merchant: string; paid: string; details: string[]; session: string | null }
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 /** The bank's support address in the simulated email channel (an invented domain). */
 const SUPPORT_EMAIL = "support@yourbank.example";
-const TELCO_SUPPORT_EMAIL = "support@yourtelco.example";
+/** Each sample client's sector: its support address, what its customer is, and where its messages arrive. */
+const SECTOR = {
+  telco: { email: "support@yourtelco.example", from: "network", group: "Demo telco · subscribers",
+    intro: "This is what a mobile network's subscriber sees in its app. Messages arrive in the Demo telco's support console, where its team can watch Alexis and take over." },
+  insurance: { email: "support@yourinsurer.example", from: "insurer", group: "Demo insurer · policyholders",
+    intro: "This is what an insurer's customer sees in its app. Messages arrive in the Demo insurer's support console, where its team can watch Alexis and take over." },
+} as const;
 type Channel = "app" | "whatsapp" | "email";
 
 const greeting = (lang = "en"): Msg => ({ id: newId(), role: "alexis", text: GREETINGS[lang] ?? GREETINGS.en, showLabel: true });
@@ -294,7 +300,8 @@ export default function Chat() {
   const selected = users.find((u) => u.id === typingUserId);
   const payer = payers.find((p) => p.id === typingUserId);
   const subscriber = picked ? subscribers.find((x) => x.client === picked[1] && x.id === picked[2]) : undefined;
-  const supportEmail = client ? TELCO_SUPPORT_EMAIL : SUPPORT_EMAIL;
+  const sector = subscriber ? SECTOR[subscriber.sector] : null;
+  const supportEmail = sector ? sector.email : SUPPORT_EMAIL;
   const empty = messages.length === 1 && channel !== "email";
   const firstEmail = channel === "email" && !messages.some((m) => m.role === "customer");
   const who = (m: Msg) => (m.staff ? `${m.staff} · Support team` : channel === "email" ? "Alexis, AI support assistant" : "Alexis · AI");
@@ -306,8 +313,8 @@ export default function Chat() {
         <aside className="tester panel" aria-label="Tester controls">
           <div className="panel-head"><span className="panel-title">Playing the customer</span></div>
           <div className="tester-body">
-            <p className="label">{client
-              ? "This is what a mobile network's subscriber sees in its app. Messages arrive in the Demo telco's support console, where its team can watch Alexis and take over."
+            <p className="label">{sector
+              ? sector.intro
               : "This is what a bank's customer sees in their app. Messages arrive in the bank's support console, where the team can watch Alexis and take over."}</p>
             <label className="tester-field">
               <span className="label">Customer</span>
@@ -323,11 +330,14 @@ export default function Chat() {
                     {payers.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.scene}</option>)}
                   </optgroup>
                 )}
-                {subscribers.length > 0 && (
-                  <optgroup label="Demo telco · subscribers">
-                    {subscribers.map((x) => <option key={x.id} value={`sample:${x.client}:${x.id}`}>{x.name} · {x.account} · {x.lines}</option>)}
-                  </optgroup>
-                )}
+                {(["telco", "insurance"] as const).map((k) => {
+                  const group = subscribers.filter((x) => x.sector === k);
+                  return group.length > 0 && (
+                    <optgroup key={k} label={SECTOR[k].group}>
+                      {group.map((x) => <option key={`${x.client}:${x.id}`} value={`sample:${x.client}:${x.id}`}>{x.name} · {x.account} · {x.lines}</option>)}
+                    </optgroup>
+                  );
+                })}
               </select>
             </label>
             {payer && (
@@ -343,7 +353,7 @@ export default function Chat() {
                 <span className="label">Answers for the identity check</span>
                 <span>{subscriber.name}</span>
                 <span>Born {subscriber.dob}</span>
-                <span>Mobile number {subscriber.number}</span>
+                <span>{subscriber.idLabel} {subscriber.number}</span>
               </div>
             )}
             {selected && (
@@ -421,7 +431,7 @@ export default function Chat() {
           const alert = outbox.find((m) => m.conversation_id && m.conversation_id !== conversationId && !dismissed.includes(m.conversation_id) && Date.now() - new Date(m.sent_at).getTime() < 30 * 60_000);
           return alert ? (
             <div className="alert-banner" role="status">
-              <span className="label">Notification from your {client ? "network" : "bank"}</span>
+              <span className="label">Notification from your {sector ? sector.from : "bank"}</span>
               <span>{alert.body}</span>
               <span className="dev-row">
                 <button className="btn btn-primary" onClick={() => openAlert(alert)}>Reply</button>
@@ -477,7 +487,7 @@ export default function Chat() {
               )}
               {m.proof && <ProofCard proof={m.proof} conversationId={conversationId} />}
               {channel !== "app" && (m.identity || m.confirm || m.code) && (
-                <div className="secure-link label">Secure link from the {client ? "network" : "bank"}: opens this form outside the {channel === "whatsapp" ? "chat" : "email"}</div>
+                <div className="secure-link label">Secure link from the {sector ? sector.from : "bank"}: opens this form outside the {channel === "whatsapp" ? "chat" : "email"}</div>
               )}
               {m.identity && (
                 <IdentityForm
@@ -497,7 +507,7 @@ export default function Chat() {
           ))}
           {empty && (
             <div className="openers">
-              {openersFor(subscriber ? "telco" : payer ? "payer" : selected?.role === "Personal" ? "personal" : "business", language).map((o) => (
+              {openersFor(subscriber ? subscriber.sector : payer ? "payer" : selected?.role === "Personal" ? "personal" : "business", language).map((o) => (
                 <button key={o} className="btn" onClick={() => send({ message: o }, o)} disabled={busy}>{o}</button>
               ))}
             </div>

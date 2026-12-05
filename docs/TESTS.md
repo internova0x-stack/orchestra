@@ -160,7 +160,7 @@ Safety tests (all must pass):
 
 ## Insurance pack (Dec 5, Part C step 3)
 
-These run once a sample insurer is in the demo (records from `lib/insurance/seed.ts`). The pass bar is the same as above.
+These run against the Demo insurer (customer app → Demo insurer · policyholders; its records from `lib/insurance/seed.ts`). The pass bar is the same as above.
 The tools and their checks are covered by `tests/insurance.test.ts` without model calls.
 
 Sample customers: Chidi Okeke (12 March 1985, POL-M-20481, motor), Funmi Adebayo (25 July 1990, POL-HL-33019 family health

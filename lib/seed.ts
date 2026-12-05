@@ -9,10 +9,14 @@ import { PRICE_LIST_SEED } from "./pricing.ts";
 import { DOCUMENT_LIST_SEED, USE_CASES } from "./companyDocuments.ts";
 import { ruleInUseCase, useCasesOfRule } from "./packs/index.ts";
 import { seedTelco } from "./telco/seed.ts";
+import { seedInsurer } from "./insurance/seed.ts";
 
 /** The Demo telco's client id (setUpDemoTelco, Part C step 4); the version string makes an upgrade set it up. */
 export const DEMO_TELCO = "demo-telco";
 const DEMO_TELCO_VERSION = "demo-telco-1";
+/** The Demo insurer's client id (setUpDemoInsurer, Part C step 4 for insurance). */
+export const DEMO_INSURER = "demo-insurer";
+const DEMO_INSURER_VERSION = "demo-insurer-1";
 import { copyMode, type CopySettings } from "./copy.ts";
 
 // The simulated bank. Every date is an offset from `now`, so "inside its window" and "late" stay
@@ -226,6 +230,7 @@ async function seedAcross(sql: Sql, now = new Date()) {
     await seedPriceList(tx);
     await seedInto(tx, now);
     await setUpDemoTelco(tx, now, true);
+    await setUpDemoInsurer(tx, now, true);
   });
 }
 
@@ -357,7 +362,7 @@ const ready = globalThis as unknown as { __orchestraReady?: Promise<void> };
  * Postgres advisory lock stops two first visitors from seeding at the same time.
  */
 /** A fingerprint of the schema: the database records the one it has, so unchanged schemas aren't re-run. */
-export const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).update(JSON.stringify(RULE_SET.map((r) => r.id))).update(JSON.stringify(SEED_OVERRIDES)).update(JSON.stringify(PRICE_LIST_SEED)).update(JSON.stringify(DOCUMENT_LIST_SEED)).update(DEMO_TELCO_VERSION).digest("hex").slice(0, 16);
+export const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).update(JSON.stringify(RULE_SET.map((r) => r.id))).update(JSON.stringify(SEED_OVERRIDES)).update(JSON.stringify(PRICE_LIST_SEED)).update(JSON.stringify(DOCUMENT_LIST_SEED)).update(DEMO_TELCO_VERSION).update(DEMO_INSURER_VERSION).digest("hex").slice(0, 16);
 
 /**
  * Make sure the tables exist and the sample bank is loaded, once per server process. Serverless hosts
@@ -423,6 +428,7 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
         await seedPriceList(tx);
         // The Demo telco (Part C step 4) beside the Demo bank: set up once, kept as it is on later upgrades.
         if (!copy) await setUpDemoTelco(tx, new Date(), false);
+        if (!copy) await setUpDemoInsurer(tx, new Date(), false);
         await tx`insert into app_meta (key, value) values ('markets_seeded', ${MARKETS.map((m) => m.id).join(",")})
           on conflict (key) do update set value = excluded.value`;
         await tx`insert into app_meta (key, value) values ('schema_version', ${SCHEMA_VERSION})
@@ -764,6 +770,37 @@ async function setUpDemoTelco(tx: any, now: Date, reset: boolean) {
     ('tel-joseph', 'Joseph Kiprono', 'compliance', 'joseph@yourtelco.example', true, '{}', ${DEMO_TELCO}),
     ('tel-mercy', 'Mercy Wambui', 'management', 'mercy@yourtelco.example', true, '{}', ${DEMO_TELCO}),
     ('tel-peter', 'Peter Ndegwa', 'it_admin', 'peter@yourtelco.example', true, '{}', ${DEMO_TELCO})
+    on conflict (id) do nothing`;
+}
+
+/**
+ * The Demo insurer (docs/EXPANSION.md Part C step 4, for the insurance pack): a sample client beside the Demo bank and the
+ * Demo telco, so a prospect sees Alexis working for an insurer. Its records are the simulated insurer's
+ * (lib/insurance/seed.ts, tenants.sample), its rules the engine's plus the insurance pack's, and it has a sample team.
+ * Reset demo (reset = true) empties its conversations, cases and actions and reloads its records; an upgrade only adds what
+ * is missing.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function setUpDemoInsurer(tx: any, now: Date, reset: boolean) {
+  await tx`insert into tenants (id, name, kind, use_case, sample, hosting, status, markets, country, created_by)
+    values (${DEMO_INSURER}, 'Demo insurer', 'other', 'insurance', true, 'shared', 'live', ${["NG"]}, 'NG', 'Demo setup')
+    on conflict (id) do nothing`;
+  if (reset) {
+    const clientTables = new Set((await tx`select table_name from information_schema.columns
+      where table_schema = 'public' and column_name = 'tenant_id'`).map((r: { table_name: string }) => r.table_name));
+    for (const t of [...TABLES_TO_WIPE, "ins_actions"]) if (clientTables.has(t)) await tx`delete from ${tx(t)} where tenant_id = ${DEMO_INSURER}`;
+  }
+  await seedRulesInto(tx, DEMO_INSURER);
+  const [{ n }] = await tx`select count(*)::int as n from ins_holders where tenant_id = ${DEMO_INSURER}`;
+  if (reset || n === 0) await seedInsurer(tx, DEMO_INSURER, now);
+  // The sample team (invented people), one per role; they sign in once an admin gives them a password (Team page).
+  await tx`insert into staff_users (id, name, role, email, demo, teams, tenant_id) values
+    ('ins-zainab', 'Zainab Bello', 'support_agent', 'zainab@yourinsurer.example', true, '{"Customer support","Policy team"}', ${DEMO_INSURER}),
+    ('ins-emeka', 'Emeka Nwosu', 'supervisor', 'emeka@yourinsurer.example', true, '{"Claims team","Policy team"}', ${DEMO_INSURER}),
+    ('ins-yetunde', 'Yetunde Afolabi', 'operations_admin', 'yetunde@yourinsurer.example', true, '{}', ${DEMO_INSURER}),
+    ('ins-ibrahim', 'Ibrahim Garba', 'compliance', 'ibrahim@yourinsurer.example', true, '{}', ${DEMO_INSURER}),
+    ('ins-adaeze', 'Adaeze Eze', 'management', 'adaeze@yourinsurer.example', true, '{}', ${DEMO_INSURER}),
+    ('ins-segun', 'Segun Ajayi', 'it_admin', 'segun@yourinsurer.example', true, '{}', ${DEMO_INSURER})
     on conflict (id) do nothing`;
 }
 

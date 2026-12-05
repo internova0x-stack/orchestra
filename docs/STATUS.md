@@ -1105,4 +1105,16 @@ steps screen).
 - Checked in `tests/insurance.test.ts` (contract matches the OpenAPI file and the reference server; an insurer's rules,
   Alexis on, identity against the insurer's records, other packs' tools refused; every tool and check); full suite 191 of
   191; checked in the browser (a sample insurer's Rules, Routing and API pages). Not checked here: a live conversation.
-- Not yet: a Demo insurer in the demo and the customer app (the step 4 equivalent), waiting for Tomi.
+- The Demo insurer followed (below).
+
+## Expansion, Part C step 4 for insurance: the Demo insurer (Dec 5; docs/EXPANSION.md)
+- A third sample client beside the Demo bank and the Demo telco: **Demo insurer** (`demo-insurer`, live, Nigeria, the
+  insurance pack, its records the simulated insurer's). `setUpDemoInsurer` (lib/seed.ts) creates it on the next upgrade
+  (rules, records, six invented team members at yourinsurer.example); Reset demo resets it too.
+- Customer app: a "Demo insurer · policyholders" group (Chidi, Funmi, Tobi, Ngozi) with their identity answers (a policy
+  number each) and insurance quick-taps; requests name the sample client as for the Demo telco. Its console says
+  "Demo insurer · sample data".
+- Checked in `tests/insurance.test.ts` ("demo insurer": set up and reset with the demo, its rules the insurance ones only,
+  a conversation for a customer is the Demo insurer's and knows who it's with); `tests/backoffice.test.ts` allows naira
+  totals; full suite 192 of 192; checked in the browser (customer app picker and identity answers, back office, invite
+  into its console, its team). Not checked here: a live conversation with Alexis (no AI key in this environment).
