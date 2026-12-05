@@ -3,8 +3,9 @@ import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { requireApiAdmin } from "@/lib/api/admin.ts";
 import { offered, type CrmKind } from "@/lib/crm/contract.ts";
-import { checkConnection, connectWithCredentials, connectorActivity, connectorSettings, disconnect, handleCrmWebhook, healthOf, sandboxCalls, saveConnector, webhookToken, type CrmMode } from "@/lib/crm/service.ts";
-import { FIELDS } from "@/lib/crm/credentials.ts";
+import { checkConnection, connectWithCredentials, connectorActivity, connectorSettings, disconnect, handleCrmWebhook, healthOf, sandboxCalls, saveConnector, storedCreds, webhookToken, type CrmMode } from "@/lib/crm/service.ts";
+import { FIELDS, openCreds } from "@/lib/crm/credentials.ts";
+import { zohoAppReady } from "@/lib/crm/zohoAuth.ts";
 import { can } from "@/lib/auth.ts";
 import { SAMPLE_WEBHOOK } from "@/lib/crm/sandbox.ts";
 import { tenantId, tenantRequest } from "@/lib/tenant.ts";
@@ -13,7 +14,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** The CRM connectors offered to banks (Zendesk and HubSpot): settings, whether their credentials are set, and the sandbox's recent writes. */
+/** The helpdesk connectors offered to clients (Zoho Desk for now): settings, whether their credentials are set, and the sandbox's recent writes. */
 async function handleGET(req: Request) {
   if (!process.env.DATABASE_URL) return Response.json({ connectors: [] }, { status: 503 });
   const sql = db();
@@ -30,6 +31,8 @@ async function handleGET(req: Request) {
     webhookPath: manager && c.mode !== "off" ? `/api/v1/connectors/${c.kind}/webhook/${await webhookToken(sql, c.kind)}` : null,
     ticketsWeek: week.find((w) => w.source === c.kind)?.n ?? 0,
     writes: c.mode === "sandbox" ? await sandboxCalls(sql, c.kind) : [],
+    // Zoho Desk: connected by signing in with Zoho; whether Orkestra's app is set up, and whether the webhook was added for them.
+    signIn: c.kind === "zoho" ? { ready: zohoAppReady(), autoHook: c.mode === "live" && Boolean(openCreds(await storedCreds(sql, c.kind))?.webhookId) } : null,
   })));
   return Response.json({ connectors }, { headers: { "Cache-Control": "no-store" } });
 }

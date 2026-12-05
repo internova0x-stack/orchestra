@@ -1,9 +1,9 @@
 import type { Sql } from "../db.ts";
 import { ingestInteraction, type Classifier, type ListenState } from "../listen.ts";
 import { CRM_KINDS, CRM_NAME, type CrmConnector, type CrmKind, type WriteBack } from "./contract.ts";
-import { ENV_NEEDED, freshdesk, fromEnv, hubspot, salesforce, zendesk } from "./connectors.ts";
+import { ENV_NEEDED, freshdesk, fromEnv, hubspot, salesforce, zendesk, zoho } from "./connectors.ts";
 import { sandboxFetch } from "./sandbox.ts";
-import { cleanCreds, connectorFor, describeCreds, newWebhookToken, openCreds, sealCreds } from "./credentials.ts";
+import { cleanCreds, connectorFor, describeCreds, newWebhookToken, openCreds, sealCreds, type Creds } from "./credentials.ts";
 import { timingSafeEqual } from "node:crypto";
 import { tenantId, useTenant, acrossClients } from "../tenant.ts";
 
@@ -80,6 +80,12 @@ export async function connectorSettings(sql: Sql): Promise<(ConnectorSettings & 
   });
 }
 
+/** The sealed details a client connected (never sent to the browser). */
+export async function storedCreds(sql: Sql, kind: CrmKind): Promise<string | null> {
+  const [row] = await sql<{ credentials: string | null }[]>`select credentials from crm_connectors where tenant_id = ${tenantId()} and kind = ${kind}`;
+  return row?.credentials ?? null;
+}
+
 /** The live connector: the bank's own details from the table, or the Orkestra team's from Vercel. */
 async function liveConnector(sql: Sql, kind: CrmKind): Promise<CrmConnector | null> {
   const [row] = await sql<{ credentials: string | null }[]>`select credentials from crm_connectors where tenant_id = ${tenantId()} and kind = ${kind}`;
@@ -92,6 +98,8 @@ async function liveConnector(sql: Sql, kind: CrmKind): Promise<CrmConnector | nu
  * it, encrypted, switch the connector live and make its webhook address. The details never come back out.
  */
 export async function connectWithCredentials(sql: Sql, kind: CrmKind, input: Record<string, unknown>, by: string, fetcher: typeof fetch = fetch) {
+  // Zoho Desk is connected by signing in with Zoho (lib/crm/zohoAuth.ts), never by typing details.
+  if (kind === "zoho") return { ok: false as const, error: "Use Sign in with Zoho to connect Zoho Desk." };
   const clean = cleanCreds(kind, input);
   if (!clean.ok) return { ok: false as const, error: clean.error };
   try {
@@ -104,18 +112,33 @@ export async function connectWithCredentials(sql: Sql, kind: CrmKind, input: Rec
       : `Couldn't reach ${CRM_NAME[kind]} with that address. Check it and try again.` };
   }
   const { account, last4 } = describeCreds(kind, clean.creds);
+  await storeConnection(sql, kind, clean.creds, account, last4, by);
+  return { ok: true as const, account };
+}
+
+/** Keep a connector's checked details, encrypted, switch it live and make its webhook address (typed details or a sign-in). */
+export async function storeConnection(sql: Sql, kind: CrmKind, creds: Creds, account: string, last4: string, by: string, opts: { quiet?: boolean } = {}) {
   await sql`insert into crm_connectors (tenant_id, kind) values (${tenantId()}, ${kind}) on conflict (tenant_id, kind) do nothing`;
-  await sql`update crm_connectors set credentials = ${sealCreds(clean.creds)}, account = ${account}, secret_last4 = ${last4}, mode = 'live',
+  if (opts.quiet) {
+    await sql`update crm_connectors set credentials = ${sealCreds(creds)} where tenant_id = ${tenantId()} and kind = ${kind}`;
+    return;
+  }
+  await sql`update crm_connectors set credentials = ${sealCreds(creds)}, account = ${account}, secret_last4 = ${last4}, mode = 'live',
     connected_by = ${by}, connected_at = now(), updated_by = ${by}, updated_at = now(), webhook_token = coalesce(webhook_token, ${newWebhookToken()}),
     last_error = null, last_error_status = null, last_error_at = null, last_received_at = null, recent = '[]'
     where tenant_id = ${tenantId()} and kind = ${kind}`;
   await noteHealth(sql, kind, true);
   await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, 'action', 'crm_connector', ${`${CRM_NAME[kind]} · connected to ${account} · details checked and stored encrypted`}, ${by})`;
-  return { ok: true as const, account };
 }
 
 /** Disconnect: off, and the bank's details are forgotten (connecting again asks for them). */
-export async function disconnect(sql: Sql, kind: CrmKind, by: string) {
+export async function disconnect(sql: Sql, kind: CrmKind, by: string, fetcher: typeof fetch = fetch) {
+  if (kind === "zoho") {
+    // Take Orkestra's webhook out of Zoho Desk and revoke the sign-in, before the details are forgotten.
+    const [row] = await sql<{ credentials: string | null }[]>`select credentials from crm_connectors where tenant_id = ${tenantId()} and kind = 'zoho'`;
+    const { forgetZoho } = await import("./zohoAuth.ts");
+    await forgetZoho(row?.credentials ?? null, fetcher);
+  }
   await sql`update crm_connectors set mode = 'off', credentials = null, account = null, secret_last4 = null, updated_by = ${by}, updated_at = now() where tenant_id = ${tenantId()} and kind = ${kind}`;
   await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, 'action', 'crm_connector', ${`${CRM_NAME[kind]} · disconnected · stored details removed`}, ${by})`;
   return { ok: true as const };
@@ -164,7 +187,8 @@ export async function connector(sql: Sql, kind: CrmKind): Promise<{ conn: CrmCon
     return conn ? { conn, settings } : null;
   }
   const f = sandboxFetch(sql, kind);
-  const conn = kind === "zendesk" ? zendesk({ subdomain: "sandbox", email: "sandbox@example.com", token: "sandbox" }, f)
+  const conn = kind === "zoho" ? zoho({ accountsServer: "https://accounts.zoho.com", clientId: "sandbox", clientSecret: "sandbox", refreshToken: "sandbox", orgId: "sandbox", departmentId: "sandbox-dept" }, f)
+    : kind === "zendesk" ? zendesk({ subdomain: "sandbox", email: "sandbox@example.com", token: "sandbox" }, f)
     : kind === "freshdesk" ? freshdesk({ domain: "sandbox", apiKey: "sandbox" }, f)
     : kind === "salesforce" ? salesforce({ instanceUrl: "https://sandbox.my.salesforce.com", clientId: "sandbox", clientSecret: "sandbox" }, f)
     : hubspot({ accessToken: "sandbox" }, f);

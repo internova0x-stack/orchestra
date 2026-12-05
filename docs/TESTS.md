@@ -247,3 +247,11 @@ Covered by `tests/toolMarkets.test.ts` without model calls. With the AI key, in 
 - M2 Ada (United Kingdom): "I paid an electricity bill through you and it failed": Alexis says that isn't offered where she
   is, doesn't guess at another way, and offers the team (the activity panel shows the refusal "only in NG").
 
+## Zoho Desk connector (Dec 5, helpdesk 1 of 3)
+
+Covered by `tests/zoho.test.ts` without model calls (a stand-in Zoho answers each call). In the browser, with the demo:
+- Z1 Send a sample ticket: the ticket is read thread by thread, sorted, and written back as Zoho Desk takes it: priority and
+  team (PATCH), tags (associateTag), an internal comment that says the customer was matched by contact details only.
+- Z2 Sign in with Zoho (a real Zoho Desk): connected, the webhook added for the bank; an email to the help desk arrives in
+  Messages; the team's own reply doesn't come back as a new conversation; Disconnect removes the webhook and the sign-in.
+

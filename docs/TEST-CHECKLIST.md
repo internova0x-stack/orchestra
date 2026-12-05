@@ -325,6 +325,24 @@ client → create the first admin's invite).
       yourgaming.example. Reset demo empties its conversations and reloads its records.
 - [ ] Try G1 to G7 and GS1 to GS6 in `docs/TESTS.md` (needs the AI key on the live site).
 
+## 16l. Zoho Desk (API page → Connectors)
+
+- [ ] As an operations or IT admin (Zainab or Dayo in the Demo bank): API page → Connectors lists **Zoho Desk** only.
+      Its panel has **Sign in with Zoho** (greyed out with "isn't set up on this Orkestra yet" until Orkestra's Zoho app
+      is registered) and **Try a demo instead**.
+- [ ] Try a demo → **Send a sample ticket**: David Park's "Transfer to our supplier hasn't arrived" appears in Messages as a
+      helpdesk conversation, sorted (Payouts or Transfers, urgency, team). "What Orkestra wrote into the pretend Zoho Desk"
+      lists PATCH (priority, team), POST associateTag (the ai-agent tags) and POST comments (an internal note, isPublic
+      false). End the demo.
+- [ ] Once the Zoho app is registered (see the report): Sign in with Zoho with a Zoho Desk admin account (a free trial of
+      Zoho Desk Professional works). You come back to the API page with "Connected to Zoho Desk, and Orkestra added its
+      webhook there". In Zoho Desk → Setup → Developer Space → Webhooks there is one called Orkestra.
+- [ ] Send an email to that Zoho Desk's support address: within a minute it appears in Orkestra's Messages, and in Zoho
+      Desk the ticket gets the ai-agent tags, a priority and an internal comment from Orkestra. A reply the team sends from
+      Zoho doesn't create a second conversation.
+- [ ] Disconnect: in Zoho Desk the Orkestra webhook is gone, and in Zoho (accounts.zoho.com → Connected apps) Orkestra is
+      no longer listed.
+
 ## 16f. The Demo telco (customer app and its console)
 
 - [ ] Back office → Clients lists **Demo telco** (live, Telcos and ISPs pack). No "live without a connector" issue for it.
@@ -354,4 +372,4 @@ client → create the first admin's invite).
 
 ## Not yet built (don't test)
 
-- Sample data for a signed-up company to explore; the one-click helpdesk connectors; single sign-on; two-factor sign-in.
+- Sample data for a signed-up company to explore; the HubSpot and Zendesk connectors; single sign-on; two-factor sign-in.
