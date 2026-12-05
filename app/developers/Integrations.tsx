@@ -29,10 +29,10 @@ interface Bank {
   own: { url: string; keyLast4: string; connectedBy: string; connectedAt: string; lastOkAt: string | null; lastError: string | null; lastErrorAt: string | null } | null;
 }
 
-type Tab = "all" | "channels" | "connectors" | "webhooks" | "keys";
+type Tab = "channels" | "connectors" | "webhooks" | "keys";
 type Tone = "warn" | "ok" | "info" | "muted";
 interface Item {
-  id: string; tab: Exclude<Tab, "all">; name: string; sub: string; letter: string; tile: 1 | 2 | 3 | 4 | 5;
+  id: string; tab: Tab; name: string; sub: string; letter: string; tile: 1 | 2 | 3 | 4 | 5;
   state: "attention" | "active" | "off" | "demo"; chip: { text: string; tone: Tone } | null;
   primary: { label: string; run: () => void } | null;
   menu: { label: string; run: () => void; danger?: boolean }[];
@@ -45,9 +45,12 @@ const ago = (iso: string) => {
 };
 const toLines = (g: Record<string, string>) => Object.entries(g).map(([t, id]) => `${t} = ${id}`).join("\n");
 const fromLines = (s: string) => Object.fromEntries(s.split("\n").map((l) => l.split("=").map((x) => x.trim())).filter((p) => p.length === 2 && p[0] && p[1]));
+const FILTER: Record<Tab, string> = { keys: "Filter API keys", connectors: "Filter connectors", channels: "Filter channels", webhooks: "Filter webhooks" };
 const TILE: Record<string, 1 | 2 | 3 | 4 | 5> = { zoho: 2, zendesk: 1, freshdesk: 2, salesforce: 3, hubspot: 4 };
 
-export default function Integrations() {
+/** One Developers page's connections (Tomi, Dec 5: API, Connectors, Channels and Webhooks as sidebar items, not tabs). */
+export default function Integrations({ only }: { only: Tab }) {
+  const tab = only;
   const [conns, setConns] = useState<Conn[]>([]);
   const [keys, setKeys] = useState<Key[]>([]);
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
@@ -57,9 +60,9 @@ export default function Integrations() {
   const [email, setEmail] = useState<EmailState | null>(null);
   const [chat, setChat] = useState<WidgetState | null>(null);
   const [canManage, setCanManage] = useState(false);
-  const [tab, setTab] = useState<Tab>("all");
   const [q, setQ] = useState("");
-  const [selected, setSelected] = useState<string>("bank");
+  const [selected, setSelected] = useState<string>(only === "connectors" ? "bank" : "");
+  const picked = useRef(only === "connectors");
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [adding, setAdding] = useState<"key" | "webhook" | null>(null);
   const [secret, setSecret] = useState<{ label: string; value: string } | null>(null);
@@ -274,7 +277,14 @@ export default function Integrations() {
     return out;
   }, [bankInfo, email, chat, conns, endpoints, deliveries, keys, canManage]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shown = items.filter((i) => (tab === "all" || i.tab === tab) && (!q.trim() || `${i.name} ${i.sub}`.toLowerCase().includes(q.trim().toLowerCase())));
+  const shown = items.filter((i) => i.tab === tab && (!q.trim() || `${i.name} ${i.sub}`.toLowerCase().includes(q.trim().toLowerCase())));
+  useEffect(() => {
+    // Open the first connection on this page once it has loaded, so its settings show beside the list.
+    if (picked.current || !loaded || adding) return;
+    picked.current = true;
+    const first = items.find((i) => i.tab === tab);
+    if (first) setSelected(first.id);
+  }, [loaded, items, tab, adding]);
   const groups: [string, Item[]][] = [
     ["Needs attention", shown.filter((i) => i.state === "attention")],
     ["Active", shown.filter((i) => i.state === "active")],
@@ -286,19 +296,12 @@ export default function Integrations() {
     <div className="int">
       <div className="int-list">
         <div className="int-bar">
-          <label className="sr-only" htmlFor="int-q">Filter connections</label>
-          <input id="int-q" className="int-search" placeholder="Filter connections" value={q} onChange={(e) => setQ(e.target.value)} />
-          <div className="int-seg" role="tablist" aria-label="Show">
-            {(["all", "channels", "connectors", "webhooks", "keys"] as Tab[]).map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-                {t === "all" ? "All" : t === "channels" ? "Channels" : t === "connectors" ? "Connectors" : t === "webhooks" ? "Webhooks" : "API keys"}
-              </button>
-            ))}
-          </div>
+          <label className="sr-only" htmlFor="int-q">{FILTER[tab]}</label>
+          <input id="int-q" className="int-search" placeholder={FILTER[tab]} value={q} onChange={(e) => setQ(e.target.value)} />
           {canManage && tab !== "connectors" && (
             <div className="int-add">
-              {(tab === "all" || tab === "keys") && <button className="btn btn-primary" onClick={() => { setAdding("key"); setSelected(""); }}>Create an API key</button>}
-              {(tab === "all" || tab === "webhooks") && <button className="btn" onClick={() => { setAdding("webhook"); setSelected(""); }}>Add a webhook</button>}
+              {tab === "keys" && <button className="btn btn-primary" onClick={() => { setAdding("key"); setSelected(""); }}>Create an API key</button>}
+              {tab === "webhooks" && <button className="btn" onClick={() => { setAdding("webhook"); setSelected(""); }}>Add a webhook</button>}
             </div>
           )}
         </div>

@@ -1340,3 +1340,10 @@ steps screen).
   two-factor lands on Settings → Your account.
 - Tomi: the name showed twice (top right and foot of the sidebar); the top bar no longer shows it.
 - Checked: full suite 227 of 227; in the browser, all four sections and both redirects.
+
+## Developers as sidebar items (Dec 5, Tomi: "API, Connectors, Channels, Webhooks as options on the side bar as opposed to tabs")
+
+- The API page's tabs are now four pages under Developers in the sidebar: API (keys, Orkestra API reference), Connectors
+  (the bank's or pack's connector, the helpdesks, the connector reference), Channels, Webhooks. `/developers` stays the API
+  page, so old links work; helpdesk sign-ins return to Connectors. Messages that said "API page" now name the right page.
+- Checked: full suite 227 of 227; all four pages in the browser.

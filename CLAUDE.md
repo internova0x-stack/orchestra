@@ -245,7 +245,9 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   merchant payouts and holds, bills, USSD) through `bank(sql)`, never with their own SQL for those records; Orchestra's
   own case records (disputes, reversals, deferrals, waivers, recalls, escalations) stay local; each client's own connector (API page → Bank Connector, `bank_connectors`, key sealed; `lib/bank/clientBank.ts`), and for the demo client only `BANK_API_URL` + `BANK_API_KEY`, else the simulated bank; a client without one is refused; `/api/bank/v1` is the reference
   implementation; `public/openapi/bank-connector-v1.yaml` is the contract (a test keeps it in step with the server).
-  API page: `/developers`.
+  Developers (Dec 5, Tomi: sidebar items, not tabs): API `/developers` (API keys, Orkestra API reference), Connectors
+  `/developers/connectors` (Bank or pack connector, helpdesks, connector reference), Channels `/developers/channels`, Webhooks
+  `/developers/webhooks`; one `Integrations only=…` component, the references in `app/developers/Reference.tsx`.
 - API names carry no brand (Tomi, Dec 3: before the first client integrates), so a rename never breaks a bank's integration: webhook
   and copy-report header `Webhook-Signature`, `Copy-Id`; API keys `ak_…` (old `orc_…` keys still accepted); widget global `SupportChat`;
   email headers `X-Conversation-Id`, `X-Case-Reference`; CRM tags `ai-agent`, `ai_*`. Keep new API names brand-free.

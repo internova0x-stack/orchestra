@@ -16,7 +16,7 @@ function notConnected(): TelcoConnector {
   return new Proxy({} as TelcoConnector, {
     get(_t, prop) {
       if (prop === "then") return undefined;
-      return async () => { throw new BankApiError(503, "No Telco Connector is set up for this company yet (API page → Connector)."); };
+      return async () => { throw new BankApiError(503, "No Telco Connector is set up for this company yet (Developers → Connectors)."); };
     },
   });
 }

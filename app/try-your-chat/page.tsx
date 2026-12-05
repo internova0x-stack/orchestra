@@ -39,7 +39,7 @@ export default function TryYourChat() {
 
   const api = useCallback(async (action: string, method: string, path: string, request?: object, log = true) => {
     const r = await fetch("/api/admin/channel-test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, conversation_id: convRef.current, request }) });
-    const j = r.ok ? await r.json() : { status: r.status, body: { error: r.status === 403 ? "Your role can't use the API page." : "That didn't go through." } };
+    const j = r.ok ? await r.json() : { status: r.status, body: { error: r.status === 403 ? "Your role can't use the developer pages." : "That didn't go through." } };
     if (log) setCalls((cs) => [{ id: Date.now() + Math.random(), method, path, request, status: j.status, response: j.body }, ...cs].slice(0, 20));
     return j as { status: number; body: Record<string, unknown> };
   }, []);
@@ -100,7 +100,7 @@ export default function TryYourChat() {
       <p className="label ych-intro">
         Play a customer in the stand-in chat on the left. On the right is each request your server would send to Orkestra and
         the answer it gets back, to show in your own chat. These are real conversations: they appear in Messages, where you can
-        take one over and watch the team&apos;s reply arrive here. <a href="/developers">Back to the API page</a>
+        take one over and watch the team&apos;s reply arrive here. <a href="/developers/channels">Back to Channels</a>
       </p>
       <div className="ych-grid">
         <section className="panel ych-chat" aria-label="Your chat (stand-in)">

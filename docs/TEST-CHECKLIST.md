@@ -432,6 +432,13 @@ client → create the first admin's invite).
 - [ ] Old links still work: `/account` opens Settings → Your account, `/team` opens Team and security.
 - [ ] Your name shows once, at the foot of the sidebar (not in the top bar too).
 
+## 16r. Developers in the sidebar
+
+- [ ] Under **Developers** in the sidebar: **API** (API keys and the API reference), **Connectors** (your Bank Connector or
+      your use case's connector, and helpdesks), **Channels** (support email, website chat, your own chat), **Webhooks**.
+- [ ] Each opens its own page with the first item's settings shown beside the list; no tabs across the top.
+- [ ] Signing in with Zoho Desk, HubSpot or Zendesk brings you back to Connectors.
+
 ## Not yet built (don't test)
 
 - Single sign-on.

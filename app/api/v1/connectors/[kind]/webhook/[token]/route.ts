@@ -20,7 +20,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ kind: st
   if (!process.env.DATABASE_URL) return Response.json({ error: "not_configured" }, { status: 503 });
   const sql = db();
   await ensureSeeded(sql);
-  if (!(await webhookTokenOk(sql, kind as CrmKind, token))) return Response.json({ error: "unauthorized", message: "This webhook address isn't valid. Copy it again from the API page." }, { status: 401 });
+  if (!(await webhookTokenOk(sql, kind as CrmKind, token))) return Response.json({ error: "unauthorized", message: "This webhook address isn't valid. Copy it again from Developers → Connectors." }, { status: 401 });
   const raw = await req.text();
   let body: unknown = null;
   try { body = JSON.parse(raw); } catch { /* not JSON */ }

@@ -59,12 +59,12 @@ export default function TryWidget() {
           </select>
         </label>
         {note && <span role="status">{note}</span>}
-        {w?.live && !w.secretLast4 && <span>To try a signed-in visitor, create the signing secret on the API page first.</span>}
+        {w?.live && !w.secretLast4 && <span>To try a signed-in visitor, create the signing secret in Developers → Channels first.</span>}
       </div>
       {w && (!w.set || !w.live) && (
         <div className="try-off" role="status">
-          {w.set ? "The website chat is paused. Go live on the API page (Channels → Website chat) to see it here." : "Set up the website chat on the API page first (Channels → Website chat)."}
-          <a className="btn" href="/developers">Open the API page</a>
+          {w.set ? "The website chat is paused. Go live in Developers → Channels (Website chat) to see it here." : "Set up the website chat in Developers → Channels first (Website chat)."}
+          <a className="btn" href="/developers/channels">Open Channels</a>
         </div>
       )}
       <header className="try-site-head"><span className="try-logo">Sample Bank</span><nav><span>Business</span><span>Personal</span><span>Help</span><span>Sign in</span></nav></header>

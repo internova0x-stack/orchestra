@@ -244,7 +244,7 @@ export async function handleCrmWebhook(sql: Sql, kind: CrmKind, body: unknown, o
   const c = await connector(sql, kind);
   if (!c) {
     const on = (await connectorSettings(sql)).find((x) => x.kind === kind)!.mode !== "off";
-    return { ok: false, error: "not_connected", message: on ? `${CRM_NAME[kind]}'s stored details can't be used. Use Replace details on the API page.` : `The ${CRM_NAME[kind]} connector is off. Connect it on the API page.`, status: 409 };
+    return { ok: false, error: "not_connected", message: on ? `${CRM_NAME[kind]}'s stored details can't be used. Use Replace details in Developers → Connectors.` : `The ${CRM_NAME[kind]} connector is off. Connect it on the API page.`, status: 409 };
   }
   const id = c.conn.ticketIdFrom(body);
   if (!id) return { ok: false, error: "bad_request", message: "No ticket id in the webhook body.", status: 400 };
@@ -297,7 +297,7 @@ export async function checkConnection(sql: Sql, kind: CrmKind): Promise<{ ok: bo
   } catch (err) {
     const status = (err as { status?: number }).status;
     await noteHealth(sql, kind, false, { message: (err as Error).message, status });
-    return { ok: false, error: status === 401 || status === 403 ? `${CRM_NAME[kind]} refused the stored details. Use Replace details on the API page with a new ${CRM_NAME[kind]} token or key.` : `Couldn't reach ${CRM_NAME[kind]}: ${(err as Error).message.slice(0, 160)}` };
+    return { ok: false, error: status === 401 || status === 403 ? `${CRM_NAME[kind]} refused the stored details. Use Replace details in Developers → Connectors with a new ${CRM_NAME[kind]} token or key.` : `Couldn't reach ${CRM_NAME[kind]}: ${(err as Error).message.slice(0, 160)}` };
   }
 }
 
