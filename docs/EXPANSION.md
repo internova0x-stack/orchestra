@@ -138,4 +138,4 @@ telecoms, e-commerce, ride-hailing and food delivery, and is replaced by this pa
   real client.
 - Whether to use an automatic verification provider, and which (Part B step 4).
 - The order of the use-case packs (Part C step 3): telcos and ISPs first (Tomi, Dec 4, built, with the Demo telco for step 4); insurance second (Tomi, Dec 5,
-  built, with the Demo insurer for step 4); online commerce third (Tomi, Dec 5, built; a Demo shop not yet); gaming still to come.
+  built, with the Demo insurer for step 4); online commerce third (Tomi, Dec 5, built, with the Demo shop for step 4); gaming still to come.

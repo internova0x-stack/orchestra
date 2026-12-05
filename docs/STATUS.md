@@ -1148,3 +1148,13 @@ steps screen).
   on, identity by email, other packs' tools refused; every tool and check); full suite 195 of 195; checked in the browser
   (a sample shop's Rules, Routing and API pages). Not checked here: a live conversation (no AI key in this environment,
   and no sample shop in the customer app until a Demo shop is built).
+
+## Expansion, Part C step 4 for online commerce: the Demo shop (Dec 5; docs/EXPANSION.md)
+- A fourth sample client beside the Demo bank, the Demo telco and the Demo insurer: **Demo shop** (`demo-shop`, live, South
+  Africa, the online commerce pack, its records the simulated shop's). `setUpDemoShop` (lib/seed.ts) creates it on the next
+  upgrade (rules, records, six invented team members at yourshop.example); Reset demo resets it too.
+- Customer app: a "Demo shop · customers" group (Thandi, Pieter, Lerato, and Sipho the marketplace seller) with their
+  identity answers (the email on the account and an order or payout number) and shop quick-taps. Its console says
+  "Demo shop · sample data".
+- Checked in `tests/commerce.test.ts` ("demo shop": set up and reset with the demo, its rules the shop ones only, a
+  conversation for a customer is the Demo shop's and knows who it's with); `tests/backoffice.test.ts` allows rand totals.

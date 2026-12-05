@@ -249,3 +249,42 @@ test("commerce tools: orders and tracking, cancel, return (window, not returnabl
     await tearDown();
   }
 });
+
+// Part C step 4 for online commerce (Dec 5): the Demo shop beside the Demo bank, the Demo telco and the Demo insurer.
+test("demo shop: set up with the demo and reset with it; the customer app plays its customers", { skip }, async () => {
+  const { DEMO_SHOP } = await import("../lib/seed.ts");
+  const { useSampleClient } = await import("../lib/sample.ts");
+  const { tenantId, tenantRequest } = await import("../lib/tenant.ts");
+  const { ruleInUseCase } = await import("../lib/packs/index.ts");
+  await seed(raw!, new Date());
+  forgetSampleCache();
+  const [t] = await raw!`select name, use_case, sample, status, country from tenants where id = ${DEMO_SHOP}`;
+  assert.deepEqual({ ...t }, { name: "Demo shop", use_case: "commerce", sample: true, status: "live", country: "ZA" });
+  const ids = (await raw!`select id from rules where tenant_id = ${DEMO_SHOP}`).map((r) => r.id).sort();
+  assert.deepEqual(ids, RULE_SET.filter((r) => ruleInUseCase(r, "commerce")).map((r) => r.id).sort());
+  assert.equal((await raw!`select count(*)::int as n from com_customers where tenant_id = ${DEMO_SHOP}`)[0].n, 4);
+  assert.deepEqual((await raw!`select role from staff_users where tenant_id = ${DEMO_SHOP} and demo order by role`).map((r) => r.role),
+    ["compliance", "it_admin", "management", "operations_admin", "supervisor", "support_agent"]);
+  assert.equal((await raw!`select count(*)::int as n from rules where tenant_id = 'demo' and id like 'com_%'`)[0].n, 0);
+
+  // A customer picked in the customer app: the conversation is the Demo shop's and knows who it's with.
+  const id = randomUUID();
+  await tenantRequest(async () => {
+    assert.equal(await useSampleClient(sql!, DEMO_SHOP), true);
+    assert.equal(tenantId(), DEMO_SHOP);
+    await createConversation(sql!, id, "SC-4");
+  })();
+  const [c] = await raw!`select tenant_id, customer_name, holder_name from conversations where id = ${id}`;
+  assert.deepEqual({ ...c }, { tenant_id: DEMO_SHOP, customer_name: "Sipho Ndlovu", holder_name: "Ndlovu Crafts" });
+  await raw!`update com_orders set status = 'cancelled' where tenant_id = ${DEMO_SHOP} and id = 'ORD-10433'`;
+
+  // Thandi's identity answers as the customer app shows them (the email on her account and her latest order).
+  await withTenant(DEMO_SHOP, async () => {
+    assert.equal(await checkIdentity(sql!, { full_name: "Thandi Mokoena", date_of_birth: "", email: "thandi.mokoena@example.com", registration_number: "ORD-10433" }), "SC-1");
+  });
+
+  // Reset demo empties its conversations and reloads its records.
+  await seed(raw!, new Date());
+  assert.equal((await raw!`select count(*)::int as n from conversations where tenant_id = ${DEMO_SHOP}`)[0].n, 0);
+  assert.equal((await raw!`select status from com_orders where tenant_id = ${DEMO_SHOP} and id = 'ORD-10433'`)[0].status, "packed");
+});

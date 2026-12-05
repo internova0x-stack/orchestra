@@ -1,6 +1,6 @@
 import { money } from "@/lib/format.ts";
 import { db, dbProblem } from "@/lib/db.ts";
-import { DEMO_INSURER, DEMO_TELCO, ensureSeeded } from "@/lib/seed.ts";
+import { DEMO_INSURER, DEMO_SHOP, DEMO_TELCO, ensureSeeded } from "@/lib/seed.ts";
 import { tenantRequest, withTenant } from "@/lib/tenant.ts";
 import { isCopy, notInCopy } from "@/lib/copy.ts";
 
@@ -93,7 +93,27 @@ async function handleGET() {
     dob: r.dob,
     number: r.policy ?? "",
   }));
-  return Response.json({ users, payers, subscribers: [...subscribers, ...policyholders] }, { headers: { "Cache-Control": "no-store" } });
+  // The Demo shop's customers (Part C step 4 for online commerce): its identity check asks for the email on the account and
+  // an order number (a seller: a payout number) instead of a date of birth.
+  const shoppers = await withTenant(DEMO_SHOP, async () => sql<{ id: string; full_name: string; email: string; kind: string; store_name: string | null; number: string | null; orders: number }[]>`
+    select c.id, c.full_name, c.email, c.kind, c.store_name,
+      coalesce((select o.id from com_orders o where o.tenant_id = c.tenant_id and o.customer_id = c.id and not o.review_hold order by o.placed_at desc limit 1),
+        (select p.id from com_payouts p where p.tenant_id = c.tenant_id and p.seller_id = c.id and not p.review_hold order by p.due_date limit 1)) as number,
+      (select count(*)::int from com_orders o where o.tenant_id = c.tenant_id and o.customer_id = c.id) as orders
+    from com_customers c where c.tenant_id = ${DEMO_SHOP} order by c.id`).catch(() => []);
+  const customers = shoppers.map((r) => ({
+    id: r.id,
+    client: DEMO_SHOP,
+    sector: "commerce" as const,
+    idLabel: r.kind === "seller" ? "Payout number" : "Order number",
+    name: r.full_name,
+    account: r.kind === "seller" ? `${r.store_name} · marketplace seller` : "Shopper",
+    lines: r.kind === "seller" ? "payouts" : `${r.orders} order${r.orders === 1 ? "" : "s"}`,
+    dob: "",
+    email: r.email,
+    number: r.number ?? "",
+  }));
+  return Response.json({ users, payers, subscribers: [...subscribers, ...policyholders, ...customers] }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const GET = tenantRequest(handleGET);
