@@ -13,10 +13,13 @@ export { StatusChip, UrgencyChip } from "./chatParts";
 
 interface PickerUser { id: string; name: string; business: string; role: string; dob: string; registration: string }
 /** Someone who paid a merchant at checkout and has no account (a payment company's customer's customer). */
+/** A subscriber of a sample telco (the Demo telco, Part C step 4): played as that client's customer. */
+interface PickerSubscriber { id: string; client: string; name: string; account: string; lines: string; dob: string; number: string }
 interface PickerPayer { id: string; name: string; scene: string; merchant: string; paid: string; details: string[]; session: string | null }
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 /** The bank's support address in the simulated email channel (an invented domain). */
 const SUPPORT_EMAIL = "support@yourbank.example";
+const TELCO_SUPPORT_EMAIL = "support@yourtelco.example";
 type Channel = "app" | "whatsapp" | "email";
 
 const greeting = (lang = "en"): Msg => ({ id: newId(), role: "alexis", text: GREETINGS[lang] ?? GREETINGS.en, showLabel: true });
@@ -47,6 +50,7 @@ function Outbox({ messages, onOpen }: { messages: OutboxMsg[]; onOpen: (m: Outbo
 export default function Chat() {
   const [users, setUsers] = useState<PickerUser[]>([]);
   const [payers, setPayers] = useState<PickerPayer[]>([]);
+  const [subscribers, setSubscribers] = useState<PickerSubscriber[]>([]);
   const [setupProblem, setSetupProblem] = useState<string | null>(null);
   const [typingUserId, setTypingUserId] = useState<string>("ada");
   const [conversationId, setConversationId] = useState<string>(() => newId());
@@ -72,6 +76,11 @@ export default function Chat() {
   const messagesRef = useRef<HTMLDivElement>(null);
   const convRef = useRef(conversationId);
   convRef.current = conversationId;
+  // A Demo telco subscriber is picked as "sample:<client>:<subscriber id>": the requests then name that sample client.
+  const picked = /^sample:([a-z0-9-]+):(.+)$/.exec(typingUserId);
+  const client = picked?.[1] ?? null;
+  const clientRef = useRef<string | null>(client);
+  clientRef.current = client;
 
   const loadUsers = useCallback(async () => {
     try {
@@ -84,6 +93,7 @@ export default function Chat() {
       setSetupProblem(null);
       setUsers(json.users);
       setPayers(json.payers ?? []);
+      setSubscribers(json.subscribers ?? []);
     } catch {
       setSetupProblem("Couldn't reach the app's server.");
     }
@@ -104,11 +114,11 @@ export default function Chat() {
   }, [typingUserId]);
   // The service status: an outage notice, and whether Alexis is answering.
   useEffect(() => {
-    const load = () => fetch("/api/status", { cache: "no-store" }).then((r) => r.json()).then(setStatus).catch(() => {});
+    const load = () => fetch(client ? `/api/status?client=${client}` : "/api/status", { cache: "no-store" }).then((r) => r.json()).then(setStatus).catch(() => {});
     load();
     const t = setInterval(() => document.visibilityState === "visible" && load(), 15_000);
     return () => clearInterval(t);
-  }, []);
+  }, [client]);
 
   useEffect(() => {
     fetch("/api/samples", { cache: "no-store" }).then((r) => r.json()).then((j) => setSamples(j.samples ?? [])).catch(() => {});
@@ -176,7 +186,7 @@ export default function Chat() {
     polling.current = true;
     const id = convRef.current;
     try {
-      const res = await fetch(`/api/conversation/${id}`, { cache: "no-store" });
+      const res = await fetch(`/api/conversation/${id}${clientRef.current ? `?client=${clientRef.current}` : ""}`, { cache: "no-store" });
       const j = (await res.json()) as TeamView;
       if (id !== convRef.current) return;
       setTakenOverBy((was) => {
@@ -222,7 +232,7 @@ export default function Chat() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ conversationId, typingUserId: typingUserId.startsWith("payer:") ? null : typingUserId, channel, language, ...(appCountry ? { country: appCountry } : {}), ...(channel === "email" && subject.trim() ? { subject: subject.trim() } : {}), ...body }),
+        body: JSON.stringify({ conversationId, typingUserId: typingUserId.startsWith("payer:") ? null : picked ? picked[2] : typingUserId, ...(client ? { client } : {}), channel, language, ...(appCountry ? { country: appCountry } : {}), ...(channel === "email" && subject.trim() ? { subject: subject.trim() } : {}), ...body }),
       });
       if (!res.ok || !res.body) {
         const json = await res.json().catch(() => ({}));
@@ -283,6 +293,8 @@ export default function Chat() {
 
   const selected = users.find((u) => u.id === typingUserId);
   const payer = payers.find((p) => p.id === typingUserId);
+  const subscriber = picked ? subscribers.find((x) => x.client === picked[1] && x.id === picked[2]) : undefined;
+  const supportEmail = client ? TELCO_SUPPORT_EMAIL : SUPPORT_EMAIL;
   const empty = messages.length === 1 && channel !== "email";
   const firstEmail = channel === "email" && !messages.some((m) => m.role === "customer");
   const who = (m: Msg) => (m.staff ? `${m.staff} · Support team` : channel === "email" ? "Alexis, AI support assistant" : "Alexis · AI");
@@ -294,7 +306,9 @@ export default function Chat() {
         <aside className="tester panel" aria-label="Tester controls">
           <div className="panel-head"><span className="panel-title">Playing the customer</span></div>
           <div className="tester-body">
-            <p className="label">This is what a bank's customer sees in their app. Messages arrive in the bank's support console, where the team can watch Alexis and take over.</p>
+            <p className="label">{client
+              ? "This is what a mobile network's subscriber sees in its app. Messages arrive in the Demo telco's support console, where its team can watch Alexis and take over."
+              : "This is what a bank's customer sees in their app. Messages arrive in the bank's support console, where the team can watch Alexis and take over."}</p>
             <label className="tester-field">
               <span className="label">Customer</span>
               <select value={typingUserId} onChange={(e) => { setTypingUserId(e.target.value); startOver(); }} disabled={busy}>
@@ -309,6 +323,11 @@ export default function Chat() {
                     {payers.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.scene}</option>)}
                   </optgroup>
                 )}
+                {subscribers.length > 0 && (
+                  <optgroup label="Demo telco · subscribers">
+                    {subscribers.map((x) => <option key={x.id} value={`sample:${x.client}:${x.id}`}>{x.name} · {x.account} · {x.lines}</option>)}
+                  </optgroup>
+                )}
               </select>
             </label>
             {payer && (
@@ -317,6 +336,14 @@ export default function Chat() {
                 <span>Paid {payer.paid} to {payer.merchant}</span>
                 {payer.details.map((d) => <span key={d}>{d}</span>)}
                 {payer.session && <span>{payer.session}</span>}
+              </div>
+            )}
+            {subscriber && (
+              <div className="tester-id">
+                <span className="label">Answers for the identity check</span>
+                <span>{subscriber.name}</span>
+                <span>Born {subscriber.dob}</span>
+                <span>Mobile number {subscriber.number}</span>
               </div>
             )}
             {selected && (
@@ -380,7 +407,7 @@ export default function Chat() {
             <div>
               <div className="panel-title">{channel === "email" ? "Email to support" : takenOverBy ?? "Alexis"}</div>
               <div className="label">
-                {channel === "email" ? `${SUPPORT_EMAIL}${takenOverBy ? ` · ${takenOverBy} is replying` : ""}`
+                {channel === "email" ? `${supportEmail}${takenOverBy ? ` · ${takenOverBy} is replying` : ""}`
                   : channel === "whatsapp" ? (takenOverBy ? "Support team · WhatsApp" : "AI support assistant · WhatsApp business account")
                   : takenOverBy ? "Support team" : "AI support assistant"}
               </div>
@@ -394,7 +421,7 @@ export default function Chat() {
           const alert = outbox.find((m) => m.conversation_id && m.conversation_id !== conversationId && !dismissed.includes(m.conversation_id) && Date.now() - new Date(m.sent_at).getTime() < 30 * 60_000);
           return alert ? (
             <div className="alert-banner" role="status">
-              <span className="label">Notification from your bank</span>
+              <span className="label">Notification from your {client ? "network" : "bank"}</span>
               <span>{alert.body}</span>
               <span className="dev-row">
                 <button className="btn btn-primary" onClick={() => openAlert(alert)}>Reply</button>
@@ -408,7 +435,7 @@ export default function Chat() {
           {messages.map((m) => (
             m.role === "notice" ? <div key={m.id} className="chat-notice" role="status">{m.text}</div> :
             <div key={m.id} className={`msg msg-${m.role}${m.update ? " update" : ""}${m.staff ? " msg-staff" : ""}`}>
-              {channel === "email" && m.role === "customer" && <div className="msg-meta">From you to {SUPPORT_EMAIL}</div>}
+              {channel === "email" && m.role === "customer" && <div className="msg-meta">From you to {supportEmail}</div>}
               {m.role === "alexis" && m.showLabel && <div className="msg-meta">{who(m)}</div>}
               {m.image && <img className="msg-image" src={m.image} alt="Screenshot sent by the customer" />}
               {m.thinking && !m.text ? (
@@ -450,7 +477,7 @@ export default function Chat() {
               )}
               {m.proof && <ProofCard proof={m.proof} conversationId={conversationId} />}
               {channel !== "app" && (m.identity || m.confirm || m.code) && (
-                <div className="secure-link label">Secure link from the bank: opens this form outside the {channel === "whatsapp" ? "chat" : "email"}</div>
+                <div className="secure-link label">Secure link from the {client ? "network" : "bank"}: opens this form outside the {channel === "whatsapp" ? "chat" : "email"}</div>
               )}
               {m.identity && (
                 <IdentityForm
@@ -470,7 +497,7 @@ export default function Chat() {
           ))}
           {empty && (
             <div className="openers">
-              {openersFor(payer ? "payer" : selected?.role === "Personal" ? "personal" : "business", language).map((o) => (
+              {openersFor(subscriber ? "telco" : payer ? "payer" : selected?.role === "Personal" ? "personal" : "business", language).map((o) => (
                 <button key={o} className="btn" onClick={() => send({ message: o }, o)} disabled={busy}>{o}</button>
               ))}
             </div>
@@ -478,7 +505,7 @@ export default function Chat() {
         </div>
 
         {channel === "email" && messages.length === 0 && (
-          <div className="empty">Write to {SUPPORT_EMAIL}. Alexis replies to each email.</div>
+          <div className="empty">Write to {supportEmail}. Alexis replies to each email.</div>
         )}
         {firstEmail && (
           <div className="email-subject">

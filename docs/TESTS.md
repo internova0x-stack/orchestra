@@ -132,7 +132,7 @@ Keep 2, 3, 5, 7, 9, 10 and 12 ready for questions. Reset demo before the pitch a
 
 ## Telcos and ISPs pack (Dec 4, Part C step 3)
 
-These run against a sample telco client (its records from `lib/telco/seed.ts`; in the demo from Part C step 4). The pass
+These run against the Demo telco (customer app → Demo telco · subscribers; its records from `lib/telco/seed.ts`). The pass
 bar is the same as above. The tools and their checks are covered by `tests/telco.test.ts` without model calls.
 
 Sample subscribers: Wanjiru Kamau (18 April 1992, +254 712 345 678, prepaid mobile), Brian Otieno (2 September 1987,

@@ -5,6 +5,7 @@ import type { StreamEvent } from "@/lib/tools.ts";
 import { CHANNELS, type Channel } from "@/lib/session.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
 import { isCopy, notInCopy } from "@/lib/copy.ts";
+import { useSampleClient } from "@/lib/sample.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,7 @@ async function handlePOST(req: Request) {
     subject?: string;
     language?: string;
     country?: string;
+    client?: string;
   } | null;
   if (!body?.conversationId || !UUID.test(body.conversationId)) {
     return Response.json({ error: "bad_request" }, { status: 400 });
@@ -43,6 +45,8 @@ async function handlePOST(req: Request) {
   }
   const sql = db();
   await ensureSeeded(sql);
+  // The customer app playing a sample client's customer (the Demo telco's subscribers); otherwise the Demo bank's.
+  await useSampleClient(sql, body.client);
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({

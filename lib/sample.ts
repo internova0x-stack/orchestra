@@ -1,5 +1,5 @@
 import type { Sql } from "./db.ts";
-import { acrossClients, tenantId } from "./tenant.ts";
+import { acrossClients, tenantId, useTenant } from "./tenant.ts";
 
 // Sample businesses (tenants.sample, Dec 4): clients whose records are the simulated ones in this app's database, for
 // demos of a use case. A real client is never a sample, so it is never shown invented records.
@@ -17,3 +17,14 @@ export async function isSample(sql: Sql, tenant = tenantId()): Promise<boolean> 
   return Boolean(r?.sample);
 }
 
+
+/**
+ * The customer test app playing a sample business's customer (the Demo telco, Part C step 4): the request runs as that
+ * client. Only a sample client can be named this way; anything else leaves the request as it was.
+ */
+export async function useSampleClient(sql: Sql, id: unknown): Promise<boolean> {
+  if (typeof id !== "string" || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(id) || id === tenantId()) return false;
+  if (!(await isSample(sql, id))) return false;
+  useTenant(id, "customer test app (sample client)");
+  return true;
+}

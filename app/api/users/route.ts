@@ -1,7 +1,7 @@
 import { money } from "@/lib/format.ts";
 import { db, dbProblem } from "@/lib/db.ts";
-import { ensureSeeded } from "@/lib/seed.ts";
-import { tenantRequest } from "@/lib/tenant.ts";
+import { DEMO_TELCO, ensureSeeded } from "@/lib/seed.ts";
+import { tenantRequest, withTenant } from "@/lib/tenant.ts";
 import { isCopy, notInCopy } from "@/lib/copy.ts";
 
 export const runtime = "nodejs";
@@ -56,7 +56,22 @@ async function handleGET() {
     session: p.ref ? `${p.network ?? "Transfer"} reference ${p.ref}` : null,
     order: i,
   }));
-  return Response.json({ users, payers }, { headers: { "Cache-Control": "no-store" } });
+  // The Demo telco's subscribers (Part C step 4): the customer app plays them as that sample client.
+  const subs = await withTenant(DEMO_TELCO, async () => sql<{ id: string; full_name: string; role: string; dob: string; number: string; account: string; business: boolean; scene: string | null }[]>`
+    select s.id, s.full_name, s.role, to_char(s.date_of_birth, 'YYYY-MM-DD') as dob, s.number, a.name as account, a.business,
+      (select string_agg(distinct l.kind, ' and ' order by l.kind) from telco_lines l where l.tenant_id = s.tenant_id and l.account_id = s.account_id) as scene
+    from telco_subscribers s join telco_accounts a on a.tenant_id = s.tenant_id and a.id = s.account_id
+    where s.tenant_id = ${DEMO_TELCO} order by s.id`).catch(() => []);
+  const subscribers = subs.map((r) => ({
+    id: r.id,
+    client: DEMO_TELCO,
+    name: r.full_name,
+    account: r.business ? `${r.account} · ${r.role === "owner" ? "account owner" : "line user"}` : "Personal",
+    lines: (r.scene ?? "").replace("broadband", "home internet"),
+    dob: r.dob,
+    number: r.number.replace(/^\+254(\d{3})(\d{3})(\d{3})$/, "0$1 $2 $3"),
+  }));
+  return Response.json({ users, payers, subscribers }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const GET = tenantRequest(handleGET);

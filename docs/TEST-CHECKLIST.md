@@ -254,7 +254,21 @@ Sign in to a telco client's console (its first admin's invite from the back offi
 - [ ] **API** shows a **Telco Connector** tile (not Bank Connector); opening it explains how the telco connects and the
       Download the OpenAPI file button gives `telco-connector-v1.yaml`. The API reference at the bottom has a Telco
       Connector API section.
-- [ ] Talking to Alexis as a telco's subscriber comes with the sample telco in the demo (Part C step 4).
+
+## 16f. The Demo telco (customer app and its console)
+
+- [ ] Back office → Clients lists **Demo telco** (live, Telcos and ISPs pack). No "live without a connector" issue for it.
+- [ ] To open its console: on its page, **Create the invite link** with your name and an email you don't already use in
+      Orkestra (for example yourname+telco@...), open the link, choose a password. The console says "Demo telco · sample
+      data" and shows only telco rules and routing. Team lists its sample team (Amina, Kevin, Faith, Joseph, Mercy, Peter).
+- [ ] Customer app: the Customer list has a **Demo telco · subscribers** group (Wanjiru, Brian, Grace, David). Pick one:
+      the side panel says it's a mobile network's subscriber and shows the identity answers (name, born, mobile number);
+      the suggested openers are telco ones.
+- [ ] As Brian, write "My home internet is down": Alexis asks for the identity check (the third field asks for the mobile
+      or home internet account number), checks for outages, checks the line and offers a router restart. The conversation
+      appears in the Demo telco's Messages, not the Demo bank's.
+- [ ] Try the telco tests in docs/TESTS.md (T1–T7, TS1–TS6).
+- [ ] **Reset demo** (from the Demo bank's console) also empties the Demo telco's conversations and reloads its records.
 
 ## 17. Landing page and legal pages
 
@@ -272,5 +286,5 @@ Sign in to a telco client's console (its first admin's invite from the back offi
 
 - What Alexis can do by country (Part A step 3) and the packs for insurance, online commerce and gaming (Part C step 3):
   payments and banking and telcos have packs; Alexis is off for any other use case.
-- A sample telco in the demo and the customer app's picker (Part C step 4).
+- Sample businesses for insurance, online commerce and gaming (each comes with its pack).
 - Sample data for a signed-up company to explore; the one-click helpdesk connectors; single sign-on; two-factor sign-in.

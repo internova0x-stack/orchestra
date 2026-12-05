@@ -251,3 +251,50 @@ test("telco tools: airtime and data (send again, refund, cap, limit, hold, role)
     await tearDown();
   }
 });
+
+// Part C step 4 (Dec 4): the Demo telco beside the Demo bank.
+test("demo telco: set up with the demo and reset with it; the customer app can play only a sample client's customer", { skip }, async () => {
+  const { DEMO_TELCO } = await import("../lib/seed.ts");
+  const { useSampleClient } = await import("../lib/sample.ts");
+  const { tenantId, tenantRequest } = await import("../lib/tenant.ts");
+  const { ruleInUseCase } = await import("../lib/packs/index.ts");
+  await seed(raw!, new Date());
+  forgetSampleCache();
+  const [t] = await raw!`select name, use_case, sample, status, country from tenants where id = ${DEMO_TELCO}`;
+  assert.deepEqual({ ...t }, { name: "Demo telco", use_case: "telco", sample: true, status: "live", country: "KE" });
+  // Its rules are the engine's and the telco pack's; its records the simulated telco's; a sample team like the bank's.
+  const ids = (await raw!`select id from rules where tenant_id = ${DEMO_TELCO}`).map((r) => r.id).sort();
+  assert.deepEqual(ids, RULE_SET.filter((r) => ruleInUseCase(r, "telco")).map((r) => r.id).sort());
+  assert.equal((await raw!`select count(*)::int as n from telco_subscribers where tenant_id = ${DEMO_TELCO}`)[0].n, 4);
+  assert.deepEqual((await raw!`select role from staff_users where tenant_id = ${DEMO_TELCO} and demo order by role`).map((r) => r.role),
+    ["compliance", "it_admin", "management", "operations_admin", "supervisor", "support_agent"]);
+  // The demo bank's records stay the demo bank's: no telco rule there, no banking rule here.
+  assert.equal((await raw!`select count(*)::int as n from rules where tenant_id = 'demo' and id like 'telco_%'`)[0].n, 0);
+  assert.equal((await raw!`select count(*)::int as n from rules where tenant_id = ${DEMO_TELCO} and id = 'settle_faster_payments'`)[0].n, 0);
+
+  // A subscriber picked in the customer app: the conversation is the Demo telco's and knows who it's with.
+  const id = randomUUID();
+  await tenantRequest(async () => {
+    assert.equal(await useSampleClient(sql!, DEMO_TELCO), true);
+    assert.equal(tenantId(), DEMO_TELCO);
+    await createConversation(sql!, id, "SUB-2");
+  })();
+  const [c] = await raw!`select tenant_id, customer_name from conversations where id = ${id}`;
+  assert.deepEqual({ ...c }, { tenant_id: DEMO_TELCO, customer_name: "Brian Otieno" });
+  await raw!`update telco_lines set status = 'suspended' where tenant_id = ${DEMO_TELCO} and id = 'LN-1001'`;
+
+  // Only a sample client can be named: a real client (or nonsense) leaves the request as the Demo bank's.
+  await setUp();
+  await raw!`update tenants set sample = false where id = ${T}`;
+  forgetSampleCache();
+  await tenantRequest(async () => {
+    for (const x of [T, "nobody-here", "../demo", 42, null]) assert.equal(await useSampleClient(sql!, x), false);
+    assert.equal(tenantId(), "demo");
+  })();
+  await tearDown();
+
+  // Reset demo empties its conversations and reloads its records.
+  await seed(raw!, new Date());
+  assert.equal((await raw!`select count(*)::int as n from conversations where tenant_id = ${DEMO_TELCO}`)[0].n, 0);
+  assert.equal((await raw!`select status from telco_lines where tenant_id = ${DEMO_TELCO} and id = 'LN-1001'`)[0].status, "active");
+});
