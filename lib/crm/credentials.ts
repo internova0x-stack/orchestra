@@ -26,9 +26,9 @@ export const FIELDS: Record<CrmKind, Field[]> = {
     { id: "clientId", label: "Consumer key", placeholder: "From the connected app" },
     { id: "clientSecret", label: "Consumer secret", placeholder: "From the connected app", secret: true, hint: "In Salesforce Setup: App Manager → New Connected App with the client credentials flow enabled and a run-as user." },
   ],
-  hubspot: [
-    { id: "accessToken", label: "Private app token", placeholder: "pat-…", secret: true, hint: "In HubSpot: Development → Legacy apps → your private app → Auth → access token (tickets and contacts scopes). HubSpot stopped new private apps on Oct 26, 2026, so this only works with one you already have." },
-  ],
+  // HubSpot has nothing to type either: the admin signs in with HubSpot (lib/crm/hubspotAuth.ts). HubSpot stopped new
+  // private apps on Oct 26, 2026; a private app's token is kept only for the Orkestra team's test account (HUBSPOT_ACCESS_TOKEN).
+  hubspot: [],
 };
 
 export type Creds = Record<string, string>;
@@ -57,12 +57,15 @@ export function connectorFor(kind: CrmKind, c: Creds, fetcher: Fetch = fetch): C
   if (kind === "zendesk") return zendesk({ subdomain: c.subdomain, email: c.email, token: c.token }, fetcher);
   if (kind === "freshdesk") return freshdesk({ domain: c.domain, apiKey: c.apiKey }, fetcher);
   if (kind === "salesforce") return salesforce({ instanceUrl: c.instanceUrl, clientId: c.clientId, clientSecret: c.clientSecret }, fetcher);
-  return hubspot({ accessToken: c.accessToken }, fetcher);
+  return c.refreshToken
+    ? hubspot({ refreshToken: c.refreshToken, clientId: process.env.HUBSPOT_CLIENT_ID ?? "", clientSecret: process.env.HUBSPOT_CLIENT_SECRET ?? "" }, fetcher)
+    : hubspot({ accessToken: c.accessToken }, fetcher);
 }
 
 /** What the screen may show: which account, and the end of the secret. */
 export function describeCreds(kind: CrmKind, c: Creds): { account: string; last4: string } {
   if (kind === "zoho") return { account: `${c.portal || "Zoho Desk"} (${ZOHO_DATA_CENTRES[c.accountsServer]?.name ?? "Zoho"} data centre)`, last4: (c.refreshToken ?? "").slice(-4) };
+  if (kind === "hubspot") return { account: `${c.hubDomain || "HubSpot"} (HubSpot account ${c.hubId ?? "?"})`, last4: (c.refreshToken ?? c.accessToken ?? "").slice(-4) };
   const secret = FIELDS[kind].find((f) => f.secret)!;
   const account = kind === "zendesk" ? `${c.subdomain}.zendesk.com as ${c.email}` : kind === "freshdesk" ? `${c.domain}.freshdesk.com`
     : kind === "salesforce" ? c.instanceUrl.replace(/^https:\/\//, "") : "your HubSpot account";

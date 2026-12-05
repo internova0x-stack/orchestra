@@ -200,15 +200,61 @@ export function salesforce(cfg: { instanceUrl: string; accessToken?: string; cli
 }
 
 // ---------------------------------------------------------------- HubSpot Service Hub (CRM API v3)
-// Auth: a private app's access token, Bearer. A workflow's "Send a webhook" action sends the ticket's {"objectId": ...}.
-// The thread lives in HubSpot's inbox, so listen mode reads the ticket's description; notes are engagement notes.
+// Auth: Sign in with HubSpot (Tomi, Dec 5: the second helpdesk; lib/crm/hubspotAuth.ts): Orkestra's app on HubSpot's
+// developer platform, a refresh token per account, 30-minute access tokens from /oauth/v3/token (form body). A private
+// app's token (the Orkestra team's own test account, HUBSPOT_ACCESS_TOKEN) still works. New tickets reach Orkestra
+// through the app's own webhook subscription (object.creation for tickets, one address for every account, signed with
+// the app's secret: app/api/v1/hubspot/events); a workflow's "Send a webhook" ({"objectId": ...}) also works.
+// The ticket's text is its description plus the emails logged on it (the customer's incoming ones and the team's);
+// replies to the customer go out from HubSpot's inbox, so a reply written in Orkestra becomes a note for the team to send.
 
 const HS_PRIORITY = { normal: "MEDIUM", high: "HIGH", urgent: "URGENT" } as const;
 /** HubSpot's default association type id for a note on a ticket. */
 const NOTE_TO_TICKET = 228;
+const HS_API = "https://api.hubapi.com";
+// Access tokens last 30 minutes: keep each until just before it ends (per refresh token).
+const hubspotTokens = new Map<string, { token: string; until: number }>();
 
-export function hubspot(cfg: { accessToken: string }, fetcher: Fetch = fetch): CrmConnector {
-  const req = client("https://api.hubapi.com", { Authorization: `Bearer ${cfg.accessToken}` }, fetcher);
+export interface HubSpotConfig {
+  /** A private app's or test account's fixed token. */
+  accessToken?: string;
+  /** Sign in with HubSpot: the account's refresh token and Orkestra's app credentials. */
+  refreshToken?: string;
+  clientId?: string;
+  clientSecret?: string;
+}
+
+/** HubSpot's token endpoint (v3: everything in a form body, never in the address). */
+export async function hubspotTokenCall(params: Record<string, string>, fetcher: Fetch = fetch, path = "/oauth/v3/token"): Promise<Record<string, unknown>> {
+  // HubSpot's v3 token documentation names api.hubspot.com for these calls.
+  const res = await fetcher(`https://api.hubspot.com${path}`, {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams(params).toString(), signal: AbortSignal.timeout(10_000),
+  }).catch((err: Error) => { throw new CrmError(0, `HubSpot sign-in: ${err.message}`); });
+  const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok || j.error) throw new CrmError(res.status >= 500 ? res.status : 401, `HubSpot sign-in: ${String(j.error ?? res.status)}`);
+  return j;
+}
+
+async function hubspotToken(cfg: HubSpotConfig, fetcher: Fetch): Promise<string> {
+  if (cfg.accessToken) return cfg.accessToken;
+  if (!cfg.clientId || !cfg.clientSecret) throw new CrmError(401, "Sign in with HubSpot isn't set up on this Orkestra yet (HUBSPOT_CLIENT_ID and HUBSPOT_CLIENT_SECRET).");
+  if (!cfg.refreshToken) throw new CrmError(401, "HubSpot isn't signed in.");
+  const key = createHash("sha256").update(`${cfg.clientId} ${cfg.refreshToken}`).digest("base64");
+  const kept = hubspotTokens.get(key);
+  if (kept && kept.until > Date.now()) return kept.token;
+  const j = await hubspotTokenCall({ grant_type: "refresh_token", client_id: cfg.clientId, client_secret: cfg.clientSecret, refresh_token: cfg.refreshToken }, fetcher);
+  const token = String(j.access_token ?? "");
+  if (!token) throw new CrmError(401, "HubSpot sign-in: no access token");
+  hubspotTokens.set(key, { token, until: Date.now() + Math.max(60, Number(j.expires_in ?? 1800) - 120) * 1000 });
+  return token;
+}
+
+const stripHtml = (s: string) => s.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/[ \t]+/g, " ").trim();
+
+export function hubspot(cfg: HubSpotConfig, fetcher: Fetch = fetch): CrmConnector {
+  const req = async <T>(method: string, path: string, body?: unknown): Promise<T> =>
+    client(HS_API, { Authorization: `Bearer ${await hubspotToken(cfg, fetcher)}` }, fetcher)<T>(method, path, body);
   const note = (id: string, body: string) => req("POST", "/crm/v3/objects/notes", {
     properties: { hs_note_body: body.replace(/\n/g, "<br>"), hs_timestamp: new Date().toISOString() },
     associations: [{ to: { id }, types: [{ associationCategory: "HUBSPOT_DEFINED", associationTypeId: NOTE_TO_TICKET }] }],
@@ -216,17 +262,33 @@ export function hubspot(cfg: { accessToken: string }, fetcher: Fetch = fetch): C
   return {
     kind: "hubspot",
     ping: async () => { await req("GET", "/crm/v3/objects/tickets?limit=1"); },
-    ticketIdFrom: (b) => firstId(obj(b).objectId, obj(Array.isArray(b) ? b[0] : null).objectId, obj(b).hs_object_id, obj(b).id),
+    // The app's webhook (an array of events; a ticket's object.creation, objectTypeId 0-5) or a workflow's call.
+    ticketIdFrom(b) {
+      const events = (Array.isArray(b) ? b : [b]).map(obj);
+      const app = events.find((e) => e.subscriptionType === "object.creation" && (e.objectTypeId === "0-5" || e.objectTypeId === "ticket"));
+      if (app) return firstId(app.objectId);
+      if (events.some((e) => typeof e.subscriptionType === "string" && e.subscriptionType.startsWith("object."))) return null;
+      return firstId(events[0]?.objectId, events[0]?.hs_object_id, events[0]?.id);
+    },
     async fetchTicket(id) {
-      const t = await req<{ id: string; createdAt: string; properties: { subject: string | null; content: string | null }; associations?: { contacts?: { results: { id: string }[] } } }>(
-        "GET", `/crm/v3/objects/tickets/${enc(id)}?properties=subject,content&associations=contacts`);
+      const t = await req<{ id: string; createdAt: string; properties: { subject: string | null; content: string | null }; associations?: { contacts?: { results: { id: string }[] }; emails?: { results: { id: string }[] } } }>(
+        "GET", `/crm/v3/objects/tickets/${enc(id)}?properties=subject,content&associations=contacts,emails`);
       const cid = t.associations?.contacts?.results[0]?.id;
       const contact = cid ? await req<{ properties: { email: string | null; phone: string | null; firstname: string | null; lastname: string | null } }>("GET", `/crm/v3/objects/contacts/${enc(cid)}?properties=email,phone,firstname,lastname`) : null;
       const p = contact?.properties;
+      // The emails logged on the ticket (the latest ten): the customer's incoming ones and the team's replies.
+      const emailIds = (t.associations?.emails?.results ?? []).map((e) => e.id).slice(-10);
+      const emails = emailIds.length ? (await req<{ results?: { id: string; properties: { hs_email_text?: string | null; hs_email_html?: string | null; hs_email_direction?: string | null; hs_timestamp?: string | null } }[] }>(
+        "POST", "/crm/v3/objects/emails/batch/read", { properties: ["hs_email_text", "hs_email_html", "hs_email_direction", "hs_timestamp"], inputs: emailIds.map((x) => ({ id: x })) })).results ?? [] : [];
+      const messages: InteractionIn["messages"] = t.properties.content ? [{ id: "content", from: "customer", text: stripHtml(t.properties.content), at: t.createdAt }] : [];
+      for (const e of emails.sort((a, b) => String(a.properties.hs_timestamp).localeCompare(String(b.properties.hs_timestamp)))) {
+        const text = (e.properties.hs_email_text ?? stripHtml(e.properties.hs_email_html ?? "")).trim();
+        if (text && !messages.some((m) => m.text === text)) messages.push({ id: e.id, from: e.properties.hs_email_direction === "INCOMING_EMAIL" ? "customer" : "agent", text, at: e.properties.hs_timestamp ?? null });
+      }
       return {
         source: "hubspot", external_id: t.id, subject: t.properties.subject,
         customer: { name: p ? [p.firstname, p.lastname].filter(Boolean).join(" ") || null : null, email: p?.email ?? null, phone: p?.phone ?? null },
-        messages: t.properties.content ? [{ id: "content", from: "customer" as const, text: t.properties.content, at: t.createdAt }] : [],
+        messages,
       } satisfies InteractionIn;
     },
     async writeBack(id, w) {
@@ -234,8 +296,8 @@ export function hubspot(cfg: { accessToken: string }, fetcher: Fetch = fetch): C
       await note(id, `${w.note}\nTags: ${w.tags.join(", ")}`);
     },
     async reply(id, text, author) {
-      // Replies to the customer go through HubSpot's conversations inbox, which this connector doesn't send to;
-      // the reply is recorded on the ticket as a note for the agent to send.
+      // Replies to the customer go through HubSpot's inbox, which this connector doesn't send to;
+      // the reply is recorded on the ticket as a note for the team to send.
       await note(id, `Reply to send (from ${author}, via Orkestra):\n${text}`);
       return { public: false };
     },

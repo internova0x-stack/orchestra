@@ -1,0 +1,26 @@
+{
+  "uid": "orkestra_helpdesk",
+  "type": "app",
+  "config": {
+    "name": "Orkestra",
+    "description": "Orkestra's AI reads each new ticket, sorts it (category, urgency, team), looks up the customer's records and writes its findings back as a priority, an owner and an internal note.",
+    "distribution": "marketplace",
+    "auth": {
+      "type": "oauth",
+      "redirectUrls": ["https://console.orkestra.africa/api/admin/connectors/hubspot/callback"],
+      "requiredScopes": ["oauth", "crm.objects.tickets.read", "crm.objects.tickets.write", "crm.objects.contacts.read", "sales-email-read"],
+      "optionalScopes": [],
+      "conditionallyRequiredScopes": []
+    },
+    "permittedUrls": {
+      "fetch": [],
+      "iframe": [],
+      "img": []
+    },
+    "support": {
+      "supportEmail": "support@orkestra.africa",
+      "documentationUrl": "https://www.orkestra.africa",
+      "supportUrl": "https://www.orkestra.africa"
+    }
+  }
+}

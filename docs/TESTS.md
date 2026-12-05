@@ -255,3 +255,11 @@ Covered by `tests/zoho.test.ts` without model calls (a stand-in Zoho answers eac
 - Z2 Sign in with Zoho (a real Zoho Desk): connected, the webhook added for the bank; an email to the help desk arrives in
   Messages; the team's own reply doesn't come back as a new conversation; Disconnect removes the webhook and the sign-in.
 
+## HubSpot connector (Dec 5, helpdesk 2 of 3)
+
+Covered by `tests/hubspot.test.ts` without model calls (a stand-in HubSpot answers each call). In the browser, with the demo:
+- H1 Send a sample ticket: the ticket is read, sorted, and written back as HubSpot takes it: priority and owner (PATCH) and
+  an internal note on the ticket that says the customer was matched by contact details only.
+- H2 Sign in with HubSpot (a real HubSpot account): connected; a new ticket arrives in Messages through the app's webhook;
+  the same account can't be connected by a second client; Disconnect deletes the sign-in.
+

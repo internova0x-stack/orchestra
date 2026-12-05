@@ -39,7 +39,7 @@ interface Staff { id: string; name: string; role: string }
 const ALL = "all";
 const LANGUAGE_NAME: Record<string, string> = { en: "English", fr: "French", pcm: "Pidgin" };
 const CHANNEL_NAME = { app: "App chat", web: "Website chat", whatsapp: "WhatsApp", email: "Email", helpdesk: "Helpdesk" } as const;
-const SOURCE_NAME: Record<string, string> = { zendesk: "Zendesk", freshdesk: "Freshdesk", salesforce: "Salesforce", hubspot: "HubSpot", email: "Support mailbox", other: "Helpdesk" };
+const SOURCE_NAME: Record<string, string> = { zoho: "Zoho Desk", zendesk: "Zendesk", freshdesk: "Freshdesk", salesforce: "Salesforce", hubspot: "HubSpot", email: "Support mailbox", other: "Helpdesk" };
 
 /** Where the customer wrote from, as a small labelled chip. */
 function ChannelChip({ channel }: { channel: keyof typeof CHANNEL_NAME }) {

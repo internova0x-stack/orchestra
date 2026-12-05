@@ -1,11 +1,12 @@
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { readState, signState } from "./oauthState.ts";
 import type { Sql } from "../db.ts";
 import { tenantId } from "../tenant.ts";
 import { CrmError } from "./contract.ts";
 import { ZOHO_DATA_CENTRES, zohoAdmin, type Fetch } from "./connectors.ts";
 import { describeCreds, openCreds, type Creds } from "./credentials.ts";
 import { storeConnection, webhookToken } from "./service.ts";
-import type { ZohoProblem } from "./zohoMessages.ts";
+import type { ZohoProblem } from "./signInMessages.ts";
 
 // "Sign in with Zoho" (Tomi, Dec 5: Zoho Desk is the first helpdesk). The bank's admin presses Connect on the API page
 // and signs in to Zoho in the same window; Zoho sends them back with a one-use code that Orkestra swaps for a refresh
@@ -23,27 +24,9 @@ export const zohoAppReady = () => Boolean(process.env.ZOHO_CLIENT_ID?.trim() && 
 /** Where Zoho sends the admin back: must be listed exactly in the app's Authorized Redirect URIs. */
 export const zohoRedirectUri = (origin: string) => `${origin.replace(/\/+$/, "")}/api/admin/connectors/zoho/callback`;
 
-const stateKey = () => createHash("sha256").update(`orchestra-zoho-state:${process.env.CREDENTIALS_KEY?.trim() || process.env.DATABASE_URL || "local"}`).digest();
-const sign = (s: string) => createHmac("sha256", stateKey()).update(s).digest("base64url");
-
-/** The signed state: which client and which signed-in person started it, valid for 10 minutes. */
-export function zohoState(staffId: string, now = Date.now()): string {
-  const body = Buffer.from(JSON.stringify({ t: tenantId(), s: staffId, e: now + 10 * 60_000, n: randomBytes(9).toString("base64url") })).toString("base64url");
-  return `${body}.${sign(body)}`;
-}
-
-export function readZohoState(state: string, staffId: string, now = Date.now()): boolean {
-  const [body, mac] = String(state ?? "").split(".");
-  if (!body || !mac) return false;
-  const a = Buffer.from(sign(body)), b = Buffer.from(mac);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
-  try {
-    const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as { t: string; s: string; e: number };
-    return p.t === tenantId() && p.s === staffId && p.e > now;
-  } catch {
-    return false;
-  }
-}
+/** The signed state (lib/crm/oauthState.ts): for one person at one client, ten minutes. */
+export const zohoState = (staffId: string, now = Date.now()) => signState("zoho", staffId, now);
+export const readZohoState = (state: string, staffId: string, now = Date.now()) => readState("zoho", state, staffId, now);
 
 /** The address of Zoho's sign-in page. Zoho finds the admin's data centre itself and says which one on the way back. */
 export function zohoSignInUrl(origin: string, staffId: string): string {

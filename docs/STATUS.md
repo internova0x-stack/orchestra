@@ -1214,7 +1214,7 @@ steps screen).
   verification, a client outside Nigeria is refused); full suite 202 of 202.
 
 ## Helpdesk connectors, 1 of 3: Zoho Desk (Dec 5, Tomi: "Zoho, Hubspot, then Zendesk")
-- Zoho Desk is the helpdesk offered (`OFFERED_KINDS = ["zoho"]`); the other four stay built but not offered. Written from
+- Zoho Desk was the first helpdesk offered (`OFFERED_KINDS = ["zoho"]` then; HubSpot added below); the others stay built but not offered. Written from
   Zoho's published documentation (Desk REST API v1, webhooks, OAuth 2.0 for server-based apps with multi-DC), read Dec 5.
 - Connector (`zoho()` in `lib/crm/connectors.ts`): a ticket and its public threads (plain text, oldest first; private ones
   never read); write-back as priority and team (PATCH), tags (associateTag) and an internal comment; a team reply sent as
@@ -1238,3 +1238,30 @@ steps screen).
   page's Zoho Desk panel, the demo's sample ticket). Not checked here: a real Zoho Desk account (needs Orkestra's Zoho app
   registered, and a Zoho Desk to sign in to). Not built: checking Zoho's signed webhook header (X-ZDesk-JWT); the secret in
   the address is the check, as for the other connectors.
+
+## Helpdesk connectors, 2 of 3: HubSpot (Dec 5, Tomi: "continue with Hubspot")
+- HubSpot is offered after Zoho Desk (`OFFERED_KINDS = ["zoho", "hubspot"]`). Written from HubSpot's published documentation
+  for its developer platform (2026.03: OAuth, the app's webhook subscriptions, signature v3, CRM v3 objects), read Dec 5.
+  HubSpot stopped new legacy private apps on Oct 26, 2026, and an app used by several HubSpot accounts must use OAuth.
+- Orkestra's HubSpot app: `integrations/hubspot-app/` (a HubSpot CLI project: the app with its scopes and redirect
+  address, and its webhook subscription for new tickets), uploaded once by the Orkestra team; its Client ID and secret go
+  in `HUBSPOT_CLIENT_ID` and `HUBSPOT_CLIENT_SECRET`. Until it is listed in HubSpot's Marketplace, up to 25 HubSpot
+  accounts can install it. A test keeps its scopes and the code's `HUBSPOT_SCOPES` the same.
+- Sign in with HubSpot (`lib/crm/hubspotAuth.ts`, `/api/admin/connectors/hubspot/start` and `/callback`, operations and IT
+  admins): the signed state shared with Zoho (`lib/crm/oauthState.ts`, per product, person and client, ten minutes); the
+  code swapped for a refresh token (`/oauth/v3/token`, form body), the account's id and web address, a check that tickets
+  can be read, then kept encrypted and switched live. One HubSpot account belongs to one client
+  (`crm_connectors.external_account`, unique per product): a second client signing in with it is told so. Disconnect
+  deletes the refresh token at HubSpot and forgets the details; the API page says how to uninstall the app in HubSpot.
+- New tickets: the app's one webhook address for every account, `/api/v1/hubspot/events` (outside the site password),
+  checks HubSpot's signature (v3, the app's secret, five minutes), finds the client by the account's id, answers at once
+  and reads, sorts and writes back after the answer. A ticket Orkestra opened itself (data entry) is skipped.
+- Connector (`hubspot()`): the ticket's description and the emails logged on it (the customer's incoming ones as the
+  customer), its contact; write-back as priority and owner plus an internal note; a team reply becomes a note for the team
+  to send from HubSpot's inbox. 30-minute access tokens kept in memory.
+- API page: HubSpot under Connectors with Sign in with HubSpot (asks for a Super Admin), Try a demo, "Sign in again"; no
+  webhook address to copy.
+- Checked in `tests/hubspot.test.ts` (7 tests: the app's scopes and addresses, webhook events, reading a ticket, writes,
+  the signature, the sign-in address, the sign-in end to end with one account per client and Disconnect, the demo); full
+  suite 218 of 218; checked in the browser (the API page's HubSpot panel, the demo). Not checked here: a real HubSpot
+  account (needs Orkestra's HubSpot app uploaded, and a HubSpot account with Service Hub to install it in).
