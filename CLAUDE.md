@@ -108,6 +108,8 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   merchant's country for a payer, else the country the app, website or Channel API passed when the chat opened
   (`stated_country`, source 'app': `country` on `/api/chat`, `POST /api/v1/conversations`, the widget's `data-country`)
   or the customer said (`set_customer_country`, source 'customer', general answers only, refused once records decide).
+  Tools by market (Dec 5, Part A step 3): `pack.toolMarkets` (banking: Nigeria's bill, airtime and USSD tools); offered only to a client in one of
+  those markets (`toolsFor(pack, mode, markets)`, `clientMarkets`) and refused in `runTool` for a conversation in another market.
   Rules by market (Nov 30): `RULE_MARKETS` in `lib/ruleSet.ts` (Nigeria's own rules and naira caps; `limits_standard`
   elsewhere) → `rules.markets` (set on every upgrade); the Rules screen with a market chosen leaves out other markets' rules
   and empty categories (`hidden` count); Alexis's tools still read every rule.

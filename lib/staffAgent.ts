@@ -11,7 +11,7 @@ import { loadConversation, verifiedUser, type Conversation } from "./session.ts"
 import { dateTime, longDate } from "./time.ts";
 import { runTool, toolDefinitions, type StreamEvent, type ToolResult } from "./tools.ts";
 import { tenantId } from "./tenant.ts";
-import { clientPack } from "./packs/index.ts";
+import { clientMarkets, clientPack } from "./packs/index.ts";
 
 // Use case 19: staff mode. The same Alexis, used by a signed-in staff member on one case: it
 // investigates with the lookup tools, summarises, drafts replies and case notes. No actions on the
@@ -83,7 +83,7 @@ export async function runStaffTurn(
         system: [
           { type: "text", text: staffPrompt(), cache_control: { type: "ephemeral" } },
         ],
-        tools: toolDefinitions("staff", await clientPack(sql)),
+        tools: toolDefinitions("staff", await clientPack(sql), await clientMarkets(sql)),
         messages,
       });
       let broke = false;

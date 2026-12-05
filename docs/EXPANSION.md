@@ -41,6 +41,10 @@ is in (`lib/market.ts`), and a client's `markets` in `tenants`.
    M-Pesa reversals in Kenya, PayShap in South Africa) switch on by market, the same way rules do (`RULE_MARKETS`), and
    are refused elsewhere with a plain reason. This is built together with each use-case pack (Part C), since what Alexis
    can do depends on both. Tests: a tool for one market is refused in another.
+   Built Dec 5: a pack lists its market-only tools (`pack.toolMarkets`); today these are Nigeria's bill payments and
+   airtime and USSD and agent banking. No tool for M-Pesa reversals or PayShap was built: in every pack built so far those
+   go through the client's own connector (the transfer status check names the network), so a separate tool would be new
+   work for Tomi to ask for.
 4. **Where data is stored.** Each client records its data region (`tenants.data_region`: where its conversations and
    activity log are kept), shown on its back-office page and in its console's settings. The shared platform keeps one
    region; a client whose law or regulator requires in-country storage gets a **dedicated copy** hosted in that country or

@@ -1,3 +1,4 @@
+import type { Market } from "../rules.ts";
 // What a use case's pack holds (Dec 4, docs/EXPANSION.md Part C step 2). See lib/packs/index.ts.
 
 export interface DataKind { rule: string; label: string; tools: string[] }
@@ -33,4 +34,6 @@ export interface Pack {
   dataKinds: DataKind[];
   /** The client's system Alexis reads and acts through. */
   connector: string;
+  /** Tools that only make sense in some markets (docs/EXPANSION.md Part A step 3); a tool not listed works in every market. */
+  toolMarkets?: Record<string, Market[]>;
 }

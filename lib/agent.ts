@@ -19,7 +19,7 @@ import { answerStaffAction, answerStaffCode } from "./staffActions.ts";
 import { emitEvent } from "./api/webhooks.ts";
 import { tenantId } from "./tenant.ts";
 import { plainText } from "./plainText.ts";
-import { clientPack } from "./packs/index.ts";
+import { clientMarkets, clientPack } from "./packs/index.ts";
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
@@ -475,7 +475,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
   };
 
   const pack = await clientPack(sql);
-  const tools = toolDefinitions("customer", pack);
+  const tools = toolDefinitions("customer", pack, await clientMarkets(sql));
   const instructions = (pack?.prompts ?? []).map(promptFile);
   let wroteText = false;
 
