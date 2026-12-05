@@ -1447,5 +1447,10 @@ button on each card". On how a customer confirms, Tomi chose "Both" (buttons and
   the Dashboard and Messages in the browser. The 12 scripted conversations were run twice against the live model, each round from Reset demo
   (Dec 5): 12 of 12 passed both times (pass bar 11). The question showed after answers in tests 1, 3, 5, 8, 9, 10 and 12, and
   not while Alexis asked for details (tests 3, 6, 7), waited for a yes (4) or had handed off (2, 4, 6, 11). Seen, not yet
-  fixed: in test 7 Alexis twice opened a reply with a stray line of her own date working ("Monday was 30 November 2026."). Conversations from before this change have no confirmation, so they show as
+  fixed then: in test 7 Alexis twice opened a reply with a stray line of her own date working ("Monday was 30 November 2026.").
+- Fixed (Dec 5, Tomi: "fix the stray line"): each turn's session context lists the past week's dates (`pastWeek` in lib/agent.ts)
+  and says everything she writes is shown to the customer. Test 7 ran four times and a full round of all 12 passed with no stray
+  line; in test 6 she now finds the payment from "last Friday" straight away and asks the customer to confirm it.
+- Dashboard (Dec 5, Tomi: "remove staff cost saved"): the Staff cost saved card and the staff-hour cost in the note under the
+  cards are gone; Staff time saved stays. The cost still shows on Plan and usage and in the back office. Conversations from before this change have no confirmation, so they show as
   "Ended, not confirmed" and the resolved share starts at 0% until new conversations come in.

@@ -20,7 +20,7 @@ import { MARKETS, marketOf } from "../lib/rules.ts";
 import { conversationMarket, marketLine } from "../lib/market.ts";
 import { openConversation } from "../lib/api/channel.ts";
 import { appendTurn, forModel, takeOver, handBack, staffReply, customerView } from "../lib/takeover.ts";
-import { runTurn, operations } from "../lib/agent.ts";
+import { runTurn, operations, pastWeek } from "../lib/agent.ts";
 import { staffUser } from "../lib/staff.ts";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -1216,6 +1216,11 @@ test("sorted: the app asks after a reply that looked something up, the answer is
   await call(m, "escalate_to_human", { request: "Payout late", checked: "PO-77310", did: "None", needed: "Chase", told: "The team will pick it up", trigger: "payout_past_window", urgency: "high" });
   await call(m, "get_transfer_status", { recipient: "Lumen Print" });
   assert.equal(await maybeAskSorted(sql!, m.conv.id, "The team will pick it up.", start, () => {}), false);
+});
+
+test("the past week's dates go to Alexis, so she never works out which day 'Monday' was", () => {
+  const week = pastWeek(new Date("2026-12-05T11:00:00Z"));
+  assert.match(week, /^Friday 4 December, Thursday 3 December, .*Monday 30 November, Sunday 29 November, Saturday 28 November$/);
 });
 
 // ---------------------------------------------------------------- the console: taking a conversation over
