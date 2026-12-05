@@ -455,7 +455,9 @@ client → create the first admin's invite).
       (Not sent yet, With Orkestra, More needed, Approved). The count moves when you save details or upload a document.
 - [ ] **Finish later** opens the console; the purple note says "Finish registering your company. N of M given" with
       **Continue registration**.
-- [ ] After sending for review, the note says Orkestra is reviewing it.
+- [ ] After sending for review, an orange bar under the header on every console page says **Your submission is under
+      review**, with **View more** opening Company checks (no button on Company checks itself). It goes once approved;
+      if Orkestra asks for more, the purple note comes back.
 - [ ] Demo bank and approved companies: no Company checks in the sidebar; Settings → Organisation gives its status.
 
 ## Not yet built (don't test)

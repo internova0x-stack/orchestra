@@ -144,7 +144,8 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   Part of registration (Dec 5, Tomi: "By the time users are in, we should have that information"): after the confirm link and
   sign-in, `/get-started/company` (step 3 of 3, `RegSteps` in AuthShell) asks for it before the console, with Finish later;
   `companyChecks().progress` (each item given, missing or seen by Orkestra) drives the count and bar (`CheckProgress`) there,
-  on `/company` and in the console's note (`registration` from `/api/staff/users`); the sidebar shows Company checks only
+  on `/company` and in the console's note (`registration` from `/api/staff/users`); once sent, an orange `.under-review` bar under the header
+  (Dec 5, Tomi) with View more to `/company`, until approved; the sidebar shows Company checks only
   while a signed-up company's checks are pending or refused; its status is on Settings → Organisation.
 - Use cases (Dec 4, `docs/EXPANSION.md` Part C step 1): `tenants.use_case` required (`USE_CASES` in `lib/companyDocuments.ts`);
   bank/fintech/payment company are kinds within payments and banking, any other use case is kind 'other' (`cleanUseCase`,
