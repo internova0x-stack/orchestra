@@ -1464,3 +1464,18 @@ button on each card". On how a customer confirms, Tomi chose "Both" (buttons and
   API page → Recent API calls (All / Errors, the last 24 hours' count, cards on a phone). Back office issues: "none of its calls has
   worked yet" (warning), refused calls in the last 24 hours (a note, a warning at 10 or more), "went quiet" (calls stopped 3 days ago).
   Checked with real calls on a local server (one worked, four refused) and in the browser; three new tests (233 pass).
+
+## Back-office two-factor sign-in (Dec 5, Tomi: "build the back office 2FA")
+- Built: `lib/backoffice/twoFactor.ts`, the same authenticator-app codes and one-use recovery codes as the console, on the
+  Orkestra team's own accounts. Required for everyone and can't be turned off: after the password, someone without it sees only
+  the set-up screen (every back-office route answers `set_up_two_factor`). Sign-in asks for the code after the password (or a
+  recovery code). Team page: "Two-factor not set up" tag and Reset two-factor (Owners and Admins; only an Owner resets an Owner's;
+  never your own). Your account (`/back-office/account`, the name in the header): status and New recovery codes. An Owner's reset
+  from the console clears it too. Every step is in the access log.
+- Checked: `tests/backoffice.test.ts` (234 pass); in the browser, set up with a QR key, recovery codes shown, signed out, signed
+  back in with a code, Your account shows it on with 10 codes left.
+
+## Folded console sidebar (Dec 5)
+- Folded, the sidebar shows only the logo mark, the toggle and the icons (labels hidden, a thin line between sections); below
+  900px wide it's a bar across the top and doesn't fold. Checked at 1280 and 960 px, dark and light: nothing spills over.
+

@@ -65,7 +65,6 @@ checked, is in `docs/STATUS.md`; the PRD's full detail is in `docs/source/`. Not
 
 ## Security and records
 
-- **Two-factor sign-in for the back office**: the console has it (`lib/twoFactor.ts`); the back office's sign-in doesn't yet.
 - **API calls with a key nobody has**: calls whose key Orkestra doesn't recognise at all can't be linked to a client, so they
   aren't recorded (`lib/api/requestLog.ts`). A platform-wide count in the back office would show them.
 
