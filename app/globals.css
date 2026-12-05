@@ -1120,3 +1120,9 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .reg-card .dev-body, .reg-card > div:not(.reg-done) { padding: 0; max-width: none; }
 .reg-card .cp { padding: var(--space-4); max-width: none; }
 .reg-done { display: grid; gap: var(--space-4); }
+
+/* Under review (Dec 5): right under the header while Orkestra checks a company's registration. */
+.review-bar { flex: none; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-6); background: var(--info-bg); border-bottom: 1px solid var(--info-line); color: var(--text-1); font-size: var(--size-sm); }
+.review-bar svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--info); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.review-bar b { color: var(--info); }
+.review-bar .btn { margin-left: auto; flex: none; }

@@ -185,7 +185,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
         </div>
       )}
       {checksPending === "rejected" && <div className="banner" role="note"><span>Orkestra couldn&apos;t approve your company, so Alexis, your website chat, support email and API keys stay switched off. The reason is on the <a href="/company">Company checks</a> page.</span></div>}
-      {checksPending === "pending" && (
+      {checksPending === "pending" && !registration?.sent && (
         <div className="banner banner-action" role="note">
           {registration?.sent
             ? <span>Orkestra is reviewing your company. Until it&apos;s approved, Alexis doesn&apos;t answer your customers, and your website chat, support email and API keys don&apos;t work.</span>
@@ -266,6 +266,14 @@ export default function Frame({ children }: { children: React.ReactNode }) {
               )}
             </div>
           </header>
+          {checksPending === "pending" && registration?.sent && (
+            // Registration sent and waiting for Orkestra's approval (Tomi, Dec 5): a notice right under the header.
+            <div className="review-bar" role="status">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+              <span><b>Your submission is under review.</b> Orkestra is checking your company&apos;s details and documents and will email you when it&apos;s approved. Until then, Alexis doesn&apos;t answer your customers.</span>
+              {path !== "/company" && <a className="btn" href="/company">View more</a>}
+            </div>
+          )}
           {(!service.alexisOn || service.outage) && (
             <div className="service-bar" role="status">
               {service.paused ? <span><b>Orkestra has paused this institution.</b> Alexis isn&apos;t answering: every customer message waits for the team in Messages. Contact the Orkestra team to resume.</span>
