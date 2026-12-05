@@ -248,7 +248,8 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   implementation; `public/openapi/bank-connector-v1.yaml` is the contract (a test keeps it in step with the server).
   Developers (Dec 5, Tomi: sidebar items, not tabs): API `/developers` (API keys, Orkestra API reference), Connectors
   `/developers/connectors` (Bank or pack connector, helpdesks, connector reference), Channels `/developers/channels`, Webhooks
-  `/developers/webhooks`; one `Integrations only=…` component, the references in `app/developers/Reference.tsx`.
+  `/developers/webhooks`, Resources `/developers/resources` (Dec 5: one explainer per piece, what it is, who sets it up, steps, a link to
+  its setting; the connector is the client's use case's, the Events API only for payments and banking); one `Integrations only=…` component, the references in `app/developers/Reference.tsx`.
 - API names carry no brand (Tomi, Dec 3: before the first client integrates), so a rename never breaks a bank's integration: webhook
   and copy-report header `Webhook-Signature`, `Copy-Id`; API keys `ak_…` (old `orc_…` keys still accepted); widget global `SupportChat`;
   email headers `X-Conversation-Id`, `X-Case-Reference`; CRM tags `ai-agent`, `ai_*`. Keep new API names brand-free.

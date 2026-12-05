@@ -21,6 +21,7 @@ const ICONS: Record<string, React.ReactNode> = {
   chat: <><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></>,
   webhook: <><circle cx="6" cy="17" r="3" /><circle cx="18" cy="17" r="3" /><circle cx="12" cy="6" r="3" /><path d="M9 17h6M10.5 8.6 7.5 14.4M13.5 8.6l3 5.8" /></>,
   signout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>,
+  book: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z" /><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" /></>,
   external: <><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></>,
 };
 const Icon = ({ name }: { name: string }) => <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>;
@@ -35,14 +36,15 @@ const TABS = [
   { href: "/billing", label: "Plan and usage", icon: "receipt", perm: "billing_view" },
   { href: "/company", label: "Company checks", icon: "shield", perm: "company_checks" },
 ];
-// Developers (Tomi, Dec 5: API, Connectors, Channels and Webhooks in the sidebar rather than tabs on one page).
+// Developers (Tomi, Dec 5: API, Connectors, Channels and Webhooks in the sidebar rather than tabs on one page; Resources, the explainers).
 const DEV = [
   { href: "/developers", label: "API", icon: "code" },
   { href: "/developers/connectors", label: "Connectors", icon: "plug" },
   { href: "/developers/channels", label: "Channels", icon: "chat" },
   { href: "/developers/webhooks", label: "Webhooks", icon: "webhook" },
+  { href: "/developers/resources", label: "Resources", icon: "book" },
 ];
-const PAGE_PERM: Record<string, string> = { ...Object.fromEntries(TABS.map((t) => [t.href, t.perm])), "/": "", "/developers": "api_view", "/developers/connectors": "api_view", "/developers/channels": "api_view", "/developers/webhooks": "api_view", "/try-your-chat": "api_view", "/account": "", "/settings": "", "/settings/organisation": "", "/settings/team": "team_view", "/settings/notifications": "rules_view" };
+const PAGE_PERM: Record<string, string> = { ...Object.fromEntries(TABS.map((t) => [t.href, t.perm])), "/": "", "/developers": "api_view", "/developers/connectors": "api_view", "/developers/channels": "api_view", "/developers/webhooks": "api_view", "/developers/resources": "api_view", "/try-your-chat": "api_view", "/account": "", "/settings": "", "/settings/organisation": "", "/settings/team": "team_view", "/settings/notifications": "rules_view" };
 interface Me { id: string; name: string; email: string | null; role: string; roleName: string; must_change: boolean }
 
 import { announceReset } from "./events";

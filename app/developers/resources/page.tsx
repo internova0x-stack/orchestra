@@ -1,0 +1,237 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+
+// Developers → Resources (Tomi, Dec 5: "a resource page, where there are explainers for all the different components needed
+// to integrate"; in the console, next to API). One explainer per piece: what it is, who sets it up, the steps, and a link to
+// its setting. The connector is the company's own use case's (Bank, Telco, Insurance, Commerce or Gaming Connector), read
+// from /api/admin/bank, so a company sees only the pieces it uses.
+
+interface Connector { name: string; party: string; openapi: string; example: string }
+
+/** Who builds the connector, in words, for each kind of company. */
+const PARTY: Record<string, string> = {
+  bank: "your bank or payment company",
+  telco: "your mobile network or internet service",
+  insurer: "your insurance company",
+  shop: "your online shop",
+  operator: "your gaming or prediction-market platform",
+};
+
+interface Explainer {
+  id: string;
+  group: "systems" | "customers" | "step";
+  title: string;
+  summary: string;
+  what: React.ReactNode;
+  who: string;
+  steps: React.ReactNode[];
+  link: { href: string; label: string };
+  extra?: { href: string; label: string; download?: boolean };
+}
+
+const GROUPS: { id: Explainer["group"]; title: string; intro: string }[] = [
+  { id: "systems", title: "Connect your systems", intro: "What Alexis reads and acts on, and where your team already works." },
+  { id: "customers", title: "Reach your customers", intro: "The ways customers talk to Alexis. Use one or several." },
+  { id: "step", title: "Keep your systems in step", intro: "Keys, status updates and notifications between your systems and Orkestra." },
+];
+
+function explainers(c: Connector): Explainer[] {
+  const party = PARTY[c.party] ?? "your company";
+  const list: Explainer[] = [
+    {
+      id: "connector", group: "systems", title: c.name,
+      summary: `How Alexis looks up a customer's records at ${party} and takes the actions you allow.`,
+      what: <>
+        <p>One published contract that {party} builds once on its own servers. Alexis asks it for the records she needs for each
+          request (only what the request needs{c.party === "bank" ? ", with account and card numbers cut to their last 4 digits" : ""}) and asks it to act when
+          a rule allows. Every check stays in Orkestra: identity first, whether the record belongs to the customer, review holds,
+          caps, confirmation by the customer, and the audit log.</p>
+        <p>Until it is connected, a sample company plays with invented records, and a live company&apos;s Alexis can&apos;t look anything up.</p>
+      </>,
+      who: "Your technical team builds it. An operations admin or IT admin connects it in the console.",
+      steps: [
+        <>Download the {c.name} contract (the OpenAPI file below) and give it to your technical team.</>,
+        <>They build it on your servers and give you its base address (for example <span className="ref">{c.example}</span>) and an API key for it.</>,
+        <>In <b>Developers → Connectors</b>, open {c.name}, paste both and press <b>Check and connect</b>. Orkestra checks them with one harmless lookup before saving; the key is stored encrypted and never shown again.</>,
+        <>Connecting removes the sample data, if your company still has it.</>,
+      ],
+      link: { href: "/developers/connectors", label: `Open ${c.name}` },
+      extra: { href: c.openapi, label: "Download the contract", download: true },
+    },
+    {
+      id: "helpdesk", group: "systems", title: "Helpdesks",
+      summary: "Connect Zoho Desk, HubSpot or Zendesk so the tickets your team already handles reach Orkestra.",
+      what: <>
+        <p>If your team works in a helpdesk, Orkestra reads its new tickets: each one appears in Messages with its category and
+          urgency, and the case notes and resolutions are written back to the ticket. Alexis doesn&apos;t reply in the helpdesk:
+          your team keeps answering there.</p>
+      </>,
+      who: "An operations admin or IT admin, with an admin sign-in for the helpdesk.",
+      steps: [
+        <>In <b>Developers → Connectors</b>, press <b>Connect</b> beside your helpdesk.</>,
+        <>Sign in to the helpdesk and allow Orkestra. For Zendesk, type your Zendesk address first.</>,
+        <>Orkestra adds its webhook in the helpdesk for you. If your helpdesk plan doesn&apos;t allow that, the page shows the address to add by hand.</>,
+        <><b>Disconnect</b> removes the webhook and Orkestra&apos;s sign-in.</>,
+      ],
+      link: { href: "/developers/connectors", label: "Open Connectors" },
+    },
+    {
+      id: "widget", group: "customers", title: "Website chat",
+      summary: "A chat button on your website or your app's web pages. Alexis answers; your team takes over in Messages.",
+      what: <>
+        <p>One line of code adds the button. It only appears on the websites you list. Customers who are signed in to your website
+          can arrive already verified, with a short-lived token your server signs, so Alexis doesn&apos;t ask them to prove who they are again.</p>
+      </>,
+      who: "An operations admin or IT admin sets it up; your web developer pastes the code.",
+      steps: [
+        <>In <b>Developers → Channels</b>, open <b>Website chat</b>: choose its title and colour, and list your websites.</>,
+        <>Copy the code shown there and give it to your web developer to paste into your pages.</>,
+        <>Optional: create the signing secret, so your server can sign tokens for signed-in customers.</>,
+        <>Switch it on (Go live) when you are ready. <Link href="/try-widget">Try it on a sample website</Link> first.</>,
+      ],
+      link: { href: "/developers/channels", label: "Open Channels" },
+    },
+    {
+      id: "email", group: "customers", title: "Support email",
+      summary: "Customers keep emailing your usual address. Alexis reads each email and replies from that address.",
+      what: <>
+        <p>Your support mailbox forwards a copy of each email to Orkestra. Start with drafts (Alexis writes, your team checks and
+          sends) and move to replies when you are confident. Automatic replies and mail loops are ignored. Forms Alexis needs,
+          such as the identity check, go as a one-use link.</p>
+      </>,
+      who: "An operations admin or IT admin, with whoever manages your mail service (Google Workspace, Microsoft 365 or other).",
+      steps: [
+        <><b>Receive</b>: in <b>Developers → Channels</b>, open <b>Support email</b> and type your support address. Add a forwarding rule in your mail service to the address shown.</>,
+        <><b>Reply</b>: add the two DNS records shown (they let Orkestra send from your address without landing in spam).</>,
+        <><b>Go live</b>: choose drafts or replies.</>,
+      ],
+      link: { href: "/developers/channels", label: "Open Channels" },
+    },
+    {
+      id: "channel-api", group: "customers", title: "Your own chat (Channel API)",
+      summary: "Keep the chat you already have in your app. Your server passes each message to Alexis and shows her reply.",
+      what: <>
+        <p>For a company with its own app chat or WhatsApp connection. Your server opens a conversation when a customer starts
+          chatting (passing their id if your app has signed them in), sends each message, and shows Alexis&apos;s reply and any
+          buttons or forms in your own design. When your team takes over, their replies reach your server by webhook.</p>
+      </>,
+      who: "Your developers, with an API key from an operations admin or IT admin.",
+      steps: [
+        <>Create an API key in <b>Developers → API</b> and keep it on your server only.</>,
+        <>Open a conversation, then send each customer message; show the reply and anything Alexis asks for (Yes/Cancel, a code, the identity form).</>,
+        <>Add a webhook for <span className="ref">message.created</span> so your team&apos;s replies reach the customer.</>,
+        <><Link href="/try-your-chat">Test it as a customer</Link>: the test page shows each request and answer.</>,
+      ],
+      link: { href: "/developers/channels", label: "Open Channels" },
+      extra: { href: "/openapi/api-v1.yaml", label: "Download the API reference", download: true },
+    },
+    {
+      id: "keys", group: "step", title: "API keys",
+      summary: "What your servers use to call Orkestra: the Channel API and the Events API.",
+      what: <>
+        <p>A key is shown once when it is created and kept only as a fingerprint. Revoke it and create a new one if it may have
+          leaked: it stops working at once. Keep keys on your servers, never in an app or web page.</p>
+      </>,
+      who: "An operations admin or IT admin creates and revokes keys.",
+      steps: [
+        <>In <b>Developers → API</b>, press <b>Create an API key</b> and name it after what will use it.</>,
+        <>Copy it straight away into your server&apos;s settings.</>,
+        <>Your server sends it as <span className="ref">Authorization: Bearer …</span> on each call.</>,
+      ],
+      link: { href: "/developers", label: "Open API" },
+    },
+    // The Events API's events (recalls, reversals, disputes, verification) are payments and banking ones: shown only there.
+    {
+      id: "events", group: "step", title: "Events API",
+      summary: "Tell Orkestra when something changes on your side, so Alexis can update the customer.",
+      what: <>
+        <p>When a recall, reversal, dispute or verification changes status in your systems, your server reports it, and Alexis
+          can then tell the customer. The same event sent twice is applied once.</p>
+      </>,
+      who: "Your developers, with an API key.",
+      steps: [
+        <>Create an API key in <b>Developers → API</b>.</>,
+        <>Your server sends <span className="ref">POST /api/v1/events</span> with its own id for the event, the type (for example <span className="ref">reversal.updated</span>), and the case reference with its new status.</>,
+        <>A reference Orkestra doesn&apos;t know is refused, so you can see a mistake straight away.</>,
+      ],
+      link: { href: "/developers", label: "Open API" },
+      extra: { href: "/openapi/api-v1.yaml", label: "Download the API reference", download: true },
+    },
+    {
+      id: "webhooks", group: "step", title: "Webhooks",
+      summary: "Orkestra tells your systems when something happens: a case opens or changes, a message is sent.",
+      what: <>
+        <p>You choose the events an address receives. Each delivery is signed with that endpoint&apos;s secret (header
+          <span className="ref"> Webhook-Signature</span>), so your server can check it came from Orkestra. Failed deliveries are
+          retried and shown beside the endpoint.</p>
+      </>,
+      who: "An operations admin or IT admin adds the endpoint; your developers build the address that receives it.",
+      steps: [
+        <>In <b>Developers → Webhooks</b>, press <b>Add a webhook</b>, paste your address and tick the events.</>,
+        <>Copy the signing secret shown once into your server, and check the signature on each delivery.</>,
+        <>Watch the deliveries list beside the endpoint for failures.</>,
+      ],
+      link: { href: "/developers/webhooks", label: "Open Webhooks" },
+    },
+  ];
+  return list.filter((e) => e.id !== "events" || c.party === "bank");
+}
+
+export default function ResourcesPage() {
+  const [connector, setConnector] = useState<Connector | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    fetch("/api/admin/bank", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (j?.connector) setConnector(j.connector);
+      else if (j) setConnector({ name: "Bank Connector", party: "bank", openapi: "/openapi/bank-connector-v1.yaml", example: "https://bank.example/support-connector/v1" });
+      else setFailed(true);
+    }).catch(() => setFailed(true));
+  }, []);
+
+  if (failed) return <div className="empty">The resources didn&apos;t load. Refresh the page to try again.</div>;
+  if (!connector) return <div className="empty">Loading…</div>;
+  const all = explainers(connector);
+  return (
+    <div className="res">
+      <p className="res-intro">
+        Everything that connects Orkestra to your company, in plain words: what each piece is, who sets it up and the steps.
+        You need the {connector.name} and at least one way for customers to reach Alexis; the rest is optional.
+      </p>
+      <nav className="res-index" aria-label="On this page">
+        {all.map((e) => <a key={e.id} href={`#${e.id}`}>{e.title}</a>)}
+      </nav>
+      {GROUPS.map((g) => (
+        <section key={g.id} aria-labelledby={`g-${g.id}`}>
+          <h2 id={`g-${g.id}`} className="int-ref-h">{g.title}</h2>
+          <p className="label res-group-intro">{g.intro}</p>
+          {all.filter((e) => e.group === g.id).map((e) => (
+            <article key={e.id} id={e.id} className="panel res-card">
+              <header className="res-head">
+                <h3 className="panel-title">{e.title}</h3>
+                <p className="label">{e.summary}</p>
+              </header>
+              <div className="res-body">
+                <div>
+                  <h4 className="res-h">What it is</h4>
+                  {e.what}
+                  <h4 className="res-h">Who sets it up</h4>
+                  <p>{e.who}</p>
+                </div>
+                <div>
+                  <h4 className="res-h">Steps</h4>
+                  <ol className="dev-list">{e.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+                  <div className="int-actions">
+                    <Link className="btn btn-primary" href={e.link.href}>{e.link.label}</Link>
+                    {e.extra && <a className="btn" href={e.extra.href} download={e.extra.download || undefined}>{e.extra.label}</a>}
+                  </div>
+                </div>
+              </div>
+            </article>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}

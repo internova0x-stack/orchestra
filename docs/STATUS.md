@@ -1353,3 +1353,11 @@ steps screen).
 - The top bar's right-hand corner has the organisation (initials tile and name); it opens a menu with the organisation,
   Settings, the signed-in person (name and role, opens Your account) and Sign out. Settings and the name left the sidebar.
 - Checked: full suite 227 of 227; in the browser, dark and light themes.
+
+## Resources page (Dec 5, Tomi: "a resource page, where there are explainers for all the different components needed to integrate"; in the console)
+
+- Developers → Resources: one explainer per piece in three groups (connect your systems, reach your customers, keep your
+  systems in step): the company's own connector, helpdesks, website chat, support email, your own chat (Channel API), API
+  keys, the Events API (payments and banking only: its events are recalls, reversals, disputes and verification) and
+  webhooks. Each: what it is, who sets it up, the steps, a button to its setting and, where there is one, the contract.
+- Checked: full suite; in the browser as the Demo bank and as a signed-up telco.
