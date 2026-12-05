@@ -758,7 +758,7 @@ function BankPanel({ b, canManage, busy, act }: { b: Bank; canManage: boolean; b
   return (
     <div>
       <PanelHead letter={c.name[0]} tile={5} name={c.name} sub={b.mode === "live" ? `Live · your ${c.party} at ${b.host}` : b.mode === "none" ? "Not connected yet" : `The simulated ${c.party} (invented data)`} />
-      <p className="label">How Orkestra reads the {c.party}&apos;s records and asks it to act: one published contract the {c.party} implements once. Every check (identity, ownership, review holds, caps, approvals, confirmation) stays in Orkestra.</p>
+      <p className="label">How Orkestra reads the {c.party}&apos;s records and asks it to act: a contract Orkestra publishes (the questions Alexis may ask and the answers she expects), which the {c.party}&apos;s technical team follows once in a small service on its own servers. Every check (identity, ownership, review holds, caps, approvals, confirmation) stays in Orkestra.</p>
       <dl className="summary">
         <div><dt>Talking to</dt><dd>{talking}</dd></div>
         {b.own && <div><dt>API key</dt><dd>ending {b.own.keyLast4}, stored encrypted</dd></div>}
