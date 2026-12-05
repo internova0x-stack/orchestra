@@ -43,6 +43,11 @@ function promptFile(name: string): string {
  * Facts about this session that the app knows and the customer didn't type. Kept apart from the
  * core instructions (which stay exactly as written and cached).
  */
+/** "Friday 4 December, Thursday 3 December, …" back to the same weekday last week (Lagos dates). */
+export function pastWeek(now: Date): string {
+  return Array.from({ length: 7 }, (_, i) => longDate(new Date(now.getTime() - (i + 1) * 86_400_000)).replace(/ \d{4}$/, "")).join(", ");
+}
+
 async function sessionContext(sql: Sql, now: Date, user: VerifiedUser | null, conv: Conversation): Promise<string> {
   const pack = await clientPack(sql);
   // A pack with its own role words (telcos, insurance): the identity form and roles are described its way.
@@ -50,6 +55,10 @@ async function sessionContext(sql: Sql, now: Date, user: VerifiedUser | null, co
   const lines = [
     "Session context (from the app, not from the customer):",
     `- It is ${longDate(now)}, ${dateTime(now).split(", ")[1]} Lagos time.`,
+    // The past week's dates, so a "Monday" or "last Friday" needs no working out (Dec 5: Alexis wrote her date working
+    // into a reply, "Monday was 30 November 2026.").
+    `- The past week: ${pastWeek(now)}. Use these for "yesterday", "Monday" or "last Friday" without working them out.`,
+    "- Everything you write is shown to the customer: never write your own working out or notes to yourself.",
     conv.proactive
       ? `- You started this conversation: the bank's failure alert sent the customer this message (to the phone on file and their app), and they are replying to it: "${conv.proactive.text}" Do not introduce yourself again. It named the payment but they are not verified by receiving it: check identity before sharing anything else or acting, and if they say it wasn't them, treat it as possible fraud (freeze the card after their yes, then hand off urgently).`
       : `- The chat opened with your greeting, already shown to the customer: "${GREETING}" Do not introduce yourself again.`,

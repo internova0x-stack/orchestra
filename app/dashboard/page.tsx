@@ -6,7 +6,6 @@ import { RESET_EVENT } from "../components/events";
 import type { Dashboard } from "@/lib/dashboard";
 
 const hours = (m: number) => (m < 60 ? `${m} min` : `${(m / 60).toFixed(m % 60 ? 1 : 0)} h`);
-const money = (n: number, unit: string) => `${unit}${n.toLocaleString("en-GB", { maximumFractionDigits: 2 })}`;
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
 /** Hours saved: the team's handling time Alexis takes on, from real conversations and sample handling times. */
@@ -39,9 +38,9 @@ export default function DashboardPage() {
 
   return (
     <div className="dash">
-      <div className="stat-row stat-row-5" aria-label="Time saved">
+      <div className="stat-row stat-row-4" aria-label="Time saved">
         <Stat value={hours(t.minutesSaved)} label="Staff time saved" info={`An estimate of the handling time Alexis took off your team. A conversation the customer confirmed Alexis sorted counts its category's whole handling time; one handed to a person counts ${d.assumptions.handoffMinutes} minutes, because they start from Alexis's summary instead of from scratch. One that ended without the customer confirming counts nothing. The handling times are on the Rules screen, under Time saved.`} />
-        <Stat value={money(t.costSaved, t.costUnit)} label="Staff cost saved" info={`Staff time saved, multiplied by the cost of a staff hour (${money(d.assumptions.costPerHour, d.assumptions.costUnit)}), set on the Rules screen under Time saved.`} />
+        {/* Tomi, Dec 5: "remove staff cost saved". */}
         {/* Tomi, Dec 5: one tile, not two ("Resolved without a person" was the same figure as a share). */}
         <Stat value={t.resolutionRate == null ? "–" : `${t.resolutionRate}%`} label="Resolved by Alexis"
           note={finished ? `${t.resolvedByAlexis} of ${finished} finished conversations` : "No finished conversations yet"}
@@ -62,8 +61,7 @@ export default function DashboardPage() {
       <p className="dash-note label" role="note">
         Sample handling times, not measured ones. A conversation the customer confirms Alexis sorted saves its category&apos;s
         handling time; one handed to a person saves {d.assumptions.handoffMinutes} minutes (the summary means nobody starts
-        from scratch); a staff hour costs {money(d.assumptions.costPerHour, d.assumptions.costUnit)}. Change them
-        on the <Link href="/rules?category=Time%20saved">Rules screen, Time saved</Link>.
+        from scratch). Change them on the <Link href="/rules?category=Time%20saved">Rules screen, Time saved</Link>.
       </p>
 
       <div className="dash-grid">

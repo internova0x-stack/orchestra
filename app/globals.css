@@ -356,7 +356,7 @@ a { color: var(--brand-accent); }
 /* ---------- Cases screen: every conversation ---------- */
 .cases-page { display: flex; flex-direction: column; gap: var(--space-4); height: 100%; min-height: 0; }
 .stat-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); }
-.stat-row-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.stat-row-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .stat:has(.stat-info-btn) { position: relative; padding-right: var(--space-8, 32px); }
 .stat-info-btn { position: absolute; top: var(--space-2); right: var(--space-2); width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border-strong); background: transparent; color: var(--text-2); font: 600 12px/1 var(--font-sans); font-style: italic; cursor: pointer; display: grid; place-items: center; }
 .stat-info-btn:hover, .stat-info-btn[aria-expanded="true"] { color: var(--brand-accent); border-color: var(--brand-accent); background: color-mix(in srgb, var(--brand-600) 12%, transparent); }
@@ -1092,21 +1092,38 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 @media (max-width: 700px) { .acct-org { display: none; } }
 
 /* Developers → Resources (Dec 5): one explainer per piece of the integration. */
-.res { max-width: 1100px; }
-.res-intro { margin: 0 0 var(--space-4); color: var(--text-2); max-width: 760px; }
-.res-index { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
-.res-index a { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--edge); color: var(--text-1); text-decoration: none; font-size: var(--size-sm); }
-.res-index a:hover { background: var(--surface-sunk); }
+/* Developers → Resources (Dec 5, Tomi): each explainer folds to its title and summary; "On this page" beside it on wide screens. */
+.res { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: var(--space-8, 32px); max-width: 1180px; align-items: start; }
+.res-top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); margin-bottom: var(--space-2); }
+.res-top .btn { flex: none; }
+.res-intro { margin: 0; color: var(--text-2); max-width: 760px; }
+.res-group { scroll-margin-top: var(--space-6); }
 .res-group-intro { margin: 0 0 var(--space-3); }
-.res-card { margin-bottom: var(--space-4); scroll-margin-top: var(--space-6); }
-.res-head { padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--edge); }
-.res-head .panel-title { margin: 0 0 var(--space-1); }
-.res-head .label { margin: 0; }
-.res-body { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); padding: var(--space-4) var(--space-6) var(--space-6); }
+.res-list { padding: 0; overflow: hidden; margin-bottom: var(--space-4); }
+.res-item { scroll-margin-top: var(--space-6); }
+.res-item + .res-item { border-top: 1px solid var(--edge); }
+.res-item-h { margin: 0; font: inherit; }
+.res-toggle { width: 100%; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-6); background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.res-toggle:hover { background: var(--surface-sunk); }
+.res-toggle:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: -2px; }
+.res-icon { flex: none; width: 36px; height: 36px; border-radius: var(--radius-md); display: grid; place-items: center; color: var(--brand-accent); background: color-mix(in srgb, var(--brand-600) 14%, transparent); border: 1px solid color-mix(in srgb, var(--brand-600) 30%, transparent); }
+.res-item-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.res-item-title { font-weight: 600; color: var(--text-1); }
+.res-chev { flex: none; color: var(--text-2); transition: transform .15s ease; }
+.res-item.open .res-chev { transform: rotate(90deg); }
+.res-body { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); padding: var(--space-2) var(--space-6) var(--space-6); }
 .res-body p { margin: 0 0 var(--space-2); }
 .res-h { margin: var(--space-3) 0 var(--space-2); font-size: var(--size-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-2); }
 .res-body > div > .res-h:first-child { margin-top: 0; }
+.res-toc { position: sticky; top: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); font-size: var(--size-sm); }
+.res-toc div { display: flex; flex-direction: column; gap: 4px; }
+.res-toc-h { margin: 0; font-size: var(--size-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-2); }
+.res-toc a { color: var(--text-2); text-decoration: none; padding-left: var(--space-3); }
+.res-toc a.res-toc-group { color: var(--text-1); font-weight: 500; padding-left: 0; }
+.res-toc a:hover { color: var(--text-1); }
+@media (max-width: 1099px) { .res { grid-template-columns: minmax(0, 1fr); } .res-toc { display: none; } }
 @media (max-width: 899px) { .res-body { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .res-top { flex-direction: column; } .res-toggle { padding: var(--space-3) var(--space-4); } .res-body { padding: var(--space-2) var(--space-4) var(--space-4); } }
 
 /* Registration progress (Dec 5, Tomi: a count and bar, each piece of information and its status). */
 .cp { padding: var(--space-4) var(--space-6); margin-bottom: var(--space-4); max-width: 860px; }
