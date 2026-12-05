@@ -28,6 +28,9 @@
   --success-700: #1f7a4d; --success-200: #cdebd9; --success-050: #f2faf5;
   --warning-700: #8a5a00; --warning-200: #f3e0b5; --warning-050: #fdf8ec;
   --info-700: #2254b5; --info-200: #d3e0f6; --info-050: #f3f7fd;
+  /* A solid orange for notices that must stand out (the under-review bar); white text on it passes 4.5:1.
+     The same in both themes. */
+  --warning-600: #c2410c;
   /* Brand-coloured text (links, labels): brand-600 on white; a lighter indigo on black for contrast. */
   --brand-text: var(--brand-600);
   /* The page behind the panels: white in the light theme, black in the dark one. */
@@ -1122,7 +1125,6 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .reg-done { display: grid; gap: var(--space-4); }
 
 /* Under review (Dec 5): right under the header while Orkestra checks a company's registration. */
-.review-bar { flex: none; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-6); background: var(--info-bg); border-bottom: 1px solid var(--info-line); color: var(--text-1); font-size: var(--size-sm); }
-.review-bar svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--info); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.review-bar b { color: var(--info); }
-.review-bar .btn { margin-left: auto; flex: none; }
+.under-review { flex: none; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-6); background: var(--warning-600); color: var(--on-brand); font-size: var(--size-sm); }
+.under-review svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.under-review .btn { margin-left: auto; flex: none; background: var(--on-brand); color: var(--warning-600); border-color: var(--on-brand); font-weight: 600; }

@@ -268,7 +268,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
           </header>
           {checksPending === "pending" && registration?.sent && (
             // Registration sent and waiting for Orkestra's approval (Tomi, Dec 5): a notice right under the header.
-            <div className="review-bar" role="status">
+            <div className="under-review" role="status">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
               <span><b>Your submission is under review.</b> Orkestra is checking your company&apos;s details and documents and will email you when it&apos;s approved. Until then, Alexis doesn&apos;t answer your customers.</span>
               {path !== "/company" && <a className="btn" href="/company">View more</a>}
