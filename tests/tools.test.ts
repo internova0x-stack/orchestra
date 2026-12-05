@@ -1301,7 +1301,6 @@ test("dashboard: every category has a handling time, and time saved follows the 
   const row = (status: string, category: string, references: string[] = []) => ({ id: randomUUID(), customer: null, business: null, verified: true, category, status, urgency: null, references, takenOverBy: null, started: MONDAY.toISOString(), lastActivity: MONDAY.toISOString(), messages: 2, firstMessage: null }) as never;
   const d = buildDashboard([row("Resolved by Alexis", "Payouts"), row("Resolved by Alexis", "Payouts"), row("Handed off", "Complaint", ["CMP-1"]), row("In progress", "Cards")], rules, MONDAY);
   assert.equal(d.totals.minutesSaved, 12 + 12 + 5, "two payouts resolved (12 each) and one handoff summary (5)");
-  assert.equal(d.totals.costSaved, Math.round((29 / 60) * 15 * 100) / 100);
   assert.equal(d.totals.resolutionRate, 67);
   const unconfirmed = buildDashboard([row("Resolved by Alexis", "Payouts"), row("Ended, not confirmed", "Payouts"), row("Handed off", "Complaint", ["CMP-1"]), row("Listening", "Payouts"), row("In progress", "Cards")], rules, MONDAY);
   assert.equal(unconfirmed.totals.minutesSaved, 12 + 5, "an unconfirmed ending saves nothing");

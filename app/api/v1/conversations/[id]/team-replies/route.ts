@@ -3,6 +3,7 @@ import { ensureSeeded } from "@/lib/seed.ts";
 import { requireKey, UUID } from "@/lib/api/auth.ts";
 import { teamReply } from "@/lib/api/teamReply.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { logged } from "@/lib/api/requestLog.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,4 +23,4 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ id: stri
   return Response.json(out);
 }
 
-export const POST = tenantRequest(handlePOST);
+export const POST = tenantRequest(logged(handlePOST));

@@ -878,7 +878,7 @@ function Onboarding({ c, canManage, onLive }: { c: Client; canManage: boolean; o
 
 interface Act {
   id: string; name: string; status: string; useCase?: string | null; conversations: number; thisMonth: number; lastMonth: number; resolvedByAlexis: number; handedOff: number;
-  resolutionRate: number | null; casesOpen: number; casesOverdue: number; minutesSaved: number; costSaved: number; costUnit: string;
+  resolutionRate: number | null; casesOpen: number; casesOverdue: number; minutesSaved: number;
   days: { day: string; conversations: number; minutesSaved: number }[]; lastActivity: string | null;
 }
 interface Overview {
@@ -941,7 +941,7 @@ function ClientFigures({ a }: { a: Act }) {
         <div><dt>Conversations</dt><dd>{a.thisMonth} this month · {a.lastMonth} last month · {a.conversations} in all</dd></div>
         <div><dt>Resolved by Alexis</dt><dd>{pct(a.resolutionRate)} ({a.resolvedByAlexis} resolved, {a.handedOff} handed to their team)</dd></div>
         <div><dt>Cases</dt><dd>{a.casesOpen} open · {a.casesOverdue} overdue</dd></div>
-        <div><dt>Time saved</dt><dd>{hours(a.minutesSaved)} (about {a.costUnit}{a.costSaved.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} at their staff cost)</dd></div>
+        <div><dt>Time saved</dt><dd>{hours(a.minutesSaved)}</dd></div>
         <div><dt>Last 7 days</dt><dd>{a.days.map((d) => `${dayName(d.day)} ${d.conversations}`).join(" · ")}</dd></div>
       </dl>
     </div>

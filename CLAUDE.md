@@ -268,7 +268,9 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   and copy-report header `Webhook-Signature`, `Copy-Id`; API keys `ak_…` (old `orc_…` keys still accepted); widget global `SupportChat`;
   email headers `X-Conversation-Id`, `X-Case-Reference`; CRM tags `ai-agent`, `ai_*`. Keep new API names brand-free.
 - Orchestra API (`lib/api/`, `/api/v1`, `public/openapi/api-v1.yaml`): Channel API (`channel.ts`), Events API
-  (`events.ts`), signed webhooks (`webhooks.ts`: `emitEvent` never throws or blocks; add a new event to
+  (`events.ts`), the record of every call (Dec 5, Tomi: "build all three": `lib/api/requestLog.ts`, `api_requests`, 30 days; each keyed route is
+  `tenantRequest(logged(handle…))`; a refused key with a known id is recorded for its client with the reason, never told to the caller; no contents,
+  never the key; API page → Recent API calls, `/api/admin/requests`; back-office issues `api_never`, `api_refused`, `api_quiet`), signed webhooks (`webhooks.ts`: `emitEvent` never throws or blocks; add a new event to
   `WEBHOOK_EVENTS` and the OpenAPI file, a test checks both), API keys (`keys.ts`, hashed). Operations admins and IT admins
   (permission `api_manage`) manage keys and endpoints on the API page (`/api/admin/*`). `/api/v1` and `/api/bank/v1` sit outside the site password.
 - `npm run dev`, `npm run build`, `npm run typecheck`.

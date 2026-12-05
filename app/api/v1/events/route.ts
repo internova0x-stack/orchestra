@@ -3,6 +3,7 @@ import { ensureSeeded } from "@/lib/seed.ts";
 import { requireKey } from "@/lib/api/auth.ts";
 import { receiveEvent } from "@/lib/api/events.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { logged } from "@/lib/api/requestLog.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,4 +20,4 @@ async function handlePOST(req: Request) {
   return Response.json(out, { status: out.ok ? (out.duplicate ? 200 : 202) : out.error === "not_found" ? 404 : 400 });
 }
 
-export const POST = tenantRequest(handlePOST);
+export const POST = tenantRequest(logged(handlePOST));

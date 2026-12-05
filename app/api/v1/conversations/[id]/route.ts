@@ -2,6 +2,7 @@ import { db } from "@/lib/db.ts";
 import { requireKey, UUID } from "@/lib/api/auth.ts";
 import { conversationMessages } from "@/lib/api/channel.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { logged } from "@/lib/api/requestLog.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,4 +18,4 @@ async function handleGET(req: Request, { params }: { params: Promise<{ id: strin
   return out ? Response.json(out) : Response.json({ error: "not_found" }, { status: 404 });
 }
 
-export const GET = tenantRequest(handleGET);
+export const GET = tenantRequest(logged(handleGET));

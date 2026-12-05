@@ -50,12 +50,10 @@ export default function BillingPage() {
         <span className="label">Sample plan: agree the real one with each institution and set it on the <Link href="/rules?category=Billing">Rules screen, Billing</Link>.</span>
       </div>
 
-      <div className="stat-row" aria-label="This month">
+      <div className="stat-row stat-row-3" aria-label="This month">
         <Stat value={fmt(b.invoice.total, c)} label={`Bill for ${monthName(b.month)}`} />
         <Stat value={b.usage.resolvedByAlexis} label="Resolved by Alexis" />
         <Stat value={b.usage.handedOff} label="Handed to the team" />
-        <Stat value={fmt(b.value.staffCostSaved, c)} label="Staff cost saved" />
-        <Stat value={b.value.returnMultiple == null ? "–" : `${b.value.returnMultiple}×`} label="Saved for each unit paid" />
       </div>
 
       <div className="dash-grid">

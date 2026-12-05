@@ -181,7 +181,7 @@ test("dedicated clients in the back office: figures, issues and checklist from t
     const month = new Date().toISOString().slice(0, 7);
     const report = {
       version: "abc1234", client: { id: T, name: "North Bank", status: "onboarding", team: 4, bank: "own", lastActivity: new Date().toISOString() },
-      activity: { conversations: 12, thisMonth: 9, lastMonth: 3, resolvedByAlexis: 8, handedOff: 2, resolutionRate: 80, casesOpen: 2, casesOverdue: 1, minutesSaved: 90, costSaved: 22.5, costUnit: "£", days: [] },
+      activity: { conversations: 12, thisMonth: 9, lastMonth: 3, resolvedByAlexis: 8, handedOff: 2, resolutionRate: 80, casesOpen: 2, casesOverdue: 1, minutesSaved: 90, days: [] },
       issues: [{ client: T, clientName: "North Bank", kind: "overdue", severity: "warn", text: "1 open case is overdue", since: new Date().toISOString() }],
       billing: { month, currency: "£", usage: { conversations: 9, resolvedByAlexis: 8, handedOff: 2, listened: 0 }, invoice: { platformFee: 1000, resolvedCharge: 0, handoffCharge: 0.4, listenCharge: 0, total: 1000.4 }, ai: { calls: 30, cost: 2.5 }, plan: { bankPaysAi: false } },
       checklist: { items: ob.ITEMS.map((i) => ({ ...i, done: true, detail: null })), ready: true, invite: null },
@@ -194,7 +194,7 @@ test("dedicated clients in the back office: figures, issues and checklist from t
     const c = await north();
     assert.deepEqual([c.team, c.bank, Boolean(c.report_at)], [4, "own", true]);
     const a = await act.activityFor(sql!, c);
-    assert.deepEqual([a.conversations, a.thisMonth, a.casesOverdue, a.costUnit, Boolean(a.reportAt)], [12, 9, 1, "£", true]);
+    assert.deepEqual([a.conversations, a.thisMonth, a.casesOverdue, Boolean(a.reportAt)], [12, 9, 1, true]);
     assert.deepEqual((await is.issuesFor(sql!, c)).map((i) => i.text), ["1 open case is overdue"]);
     assert.equal((await ob.checklist(sql!, T)).ready, true);
     // Go live works from the reported checklist.

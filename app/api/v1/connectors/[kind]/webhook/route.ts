@@ -4,6 +4,7 @@ import { requireKey } from "@/lib/api/auth.ts";
 import { offered, type CrmKind } from "@/lib/crm/contract.ts";
 import { handleCrmWebhook } from "@/lib/crm/service.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { logged } from "@/lib/api/requestLog.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,4 +28,4 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ kind: st
   return Response.json(out, { status: out.ok ? 200 : out.status });
 }
 
-export const POST = tenantRequest(handlePOST);
+export const POST = tenantRequest(logged(handlePOST));

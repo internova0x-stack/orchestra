@@ -242,7 +242,7 @@ Plan and usage (`lib/billing.ts`, `/billing`): platform fee plus usage. A monthl
 included, resolved by Alexis or handed to the team counted the same (Dec 3), then one price per conversation beyond
 them (Rules screen, "Billing", sample values: $1,500, 500 included, $0.80). AI usage is recorded on every model call (`ai_usage`: Alexis, staff
 mode, drafts, translations, policy uploads) and priced with sample per-token prices; the page shows the bill, the
-staff cost saved against it, AI usage and cost per conversation, and (folded) Orchestra's margin. "The institution
+AI usage and cost per conversation, and (folded) Orchestra's margin. "The institution
 pays its AI provider directly" moves the AI cost off Orchestra's side. Three new tests.
 
 ## Staff actions (Nov 23, Tomi: "build it now")
@@ -1452,5 +1452,15 @@ button on each card". On how a customer confirms, Tomi chose "Both" (buttons and
   and says everything she writes is shown to the customer. Test 7 ran four times and a full round of all 12 passed with no stray
   line; in test 6 she now finds the payment from "last Friday" straight away and asks the customer to confirm it.
 - Dashboard (Dec 5, Tomi: "remove staff cost saved"): the Staff cost saved card and the staff-hour cost in the note under the
-  cards are gone; Staff time saved stays. The cost still shows on Plan and usage and in the back office. Conversations from before this change have no confirmation, so they show as
+  cards are gone; Staff time saved stays. Then everywhere (Tomi: "remove staff cost saved everywhere"): Plan and usage lost Staff cost
+  saved and "Saved for each unit paid" (worked out from it), the back office's client page shows the time saved alone, and the
+  rule "Cost of an hour of a support agent's time" is retired (removed from existing databases on the next upgrade). Conversations from before this change have no confirmation, so they show as
   "Ended, not confirmed" and the resolved share starts at 0% until new conversations come in.
+- Recent API calls (Dec 5, Tomi: "How would I know if a potential user runs into a problem with endpoints", then "build all three"):
+  every call to the Orkestra API made with a key is recorded for that key's client (`api_requests`, kept 30 days): when, the address
+  (ids shown as {id}), the status, the error and message the caller got, the key's name, how long. Never what was sent, never the key.
+  A refused key whose id is known is recorded with the reason (secret copied wrong, revoked, company checks not approved, sample data
+  on) for the client's own team only; the caller still just gets 401. A key nobody has isn't recorded (no client to link it to).
+  API page → Recent API calls (All / Errors, the last 24 hours' count, cards on a phone). Back office issues: "none of its calls has
+  worked yet" (warning), refused calls in the last 24 hours (a note, a warning at 10 or more), "went quiet" (calls stopped 3 days ago).
+  Checked with real calls on a local server (one worked, four refused) and in the browser; three new tests (233 pass).

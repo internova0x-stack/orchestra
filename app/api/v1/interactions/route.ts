@@ -3,6 +3,7 @@ import { ensureSeeded } from "@/lib/seed.ts";
 import { requireKey } from "@/lib/api/auth.ts";
 import { ingestInteraction, type InteractionIn } from "@/lib/listen.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
+import { logged } from "@/lib/api/requestLog.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,4 +26,4 @@ async function handlePOST(req: Request) {
   return Response.json(out, { status: 202 });
 }
 
-export const POST = tenantRequest(handlePOST);
+export const POST = tenantRequest(logged(handlePOST));

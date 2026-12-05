@@ -1275,6 +1275,22 @@ create table if not exists gam_actions (
 create unique index if not exists gam_actions_once on gam_actions (tenant_id, kind, record_id) where kind in ('retry','break');
 create index if not exists gam_actions_player on gam_actions (tenant_id, player_id, kind, created_at);
 create sequence if not exists gam_action_seq start 80001;
+-- Every call to the Orkestra API with an API key (Dec 5, lib/api/requestLog.ts): when, which address, the answer's status
+-- and error, which key (never the key), how long. No contents. Kept 30 days.
+create table if not exists api_requests (
+  id bigserial primary key,
+  tenant_id text not null default 'demo' references tenants(id) on delete cascade,
+  at timestamptz not null default now(),
+  method text not null,
+  endpoint text not null,
+  status int not null,
+  error text,
+  message text,
+  key_id text,
+  key_name text,
+  ms int not null default 0
+);
+create index if not exists api_requests_tenant_at on api_requests (tenant_id, at desc);
 do $$ declare t record; begin
   if not exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then return; end if;
   grant usage on schema public to orchestra_tenant;
