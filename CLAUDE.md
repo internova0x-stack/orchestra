@@ -72,7 +72,9 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   Vercel project with Root Directory `landing`) at www.orkestra.africa, the bare domain redirecting to www (`landing/vercel.json`).
 - Whole-site password: `proxy.ts` + `SITE_PASSWORD` (off when unset). Dashboard: `/dashboard`, `lib/dashboard.ts`.
 - Sign-in and roles: `lib/auth.ts` (roles, `PERMISSIONS`, `requirePermission(sql, req, perm)` in every console route,
-  sessions in `staff_sessions`, `login_attempts`); `/signin`, `/account`, `/team`; `/api/staff/users` is "who am I".
+  sessions in `staff_sessions`, `login_attempts`); `/signin`; `/api/staff/users` is "who am I". Settings (Dec 5, Tomi: "One home for all"): `/settings` (Your account), `/settings/organisation`,
+  `/settings/team` (Team and security), `/settings/notifications` (case email switches, `/api/settings/notifications`); sections in
+  `app/settings/layout.tsx`; old `/account` and `/team` redirect. The signed-in person's name shows once, at the foot of the sidebar.
   Never take a staff id from the request body: the signed-in person comes from the session.
 - Two-factor sign-in (Dec 5, Tomi chose it before single sign-on): `lib/twoFactor.ts` (authenticator-app codes, RFC 6238; secret sealed,
   10 one-use recovery codes hashed, a code used once; `sign_in_challenges` one-use 5-minute tickets); `signIn` returns `twoFactor` + `ticket`

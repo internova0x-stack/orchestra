@@ -65,7 +65,7 @@ export async function notifyCase(sql: Sql, reference: string, kind: CaseEmailKin
       "",
       `Open it: ${consoleUrl()}/cases?case=${encodeURIComponent(reference)}`,
       "",
-      `${client?.name ?? "Your institution"} · sent by Orkestra. The case's details are in the console only. Change who gets these on the Team page (teams) and the Routing page (shared inbox), and when they're sent on the Cases screen ("How cases are handled").`,
+      `${client?.name ?? "Your institution"} · sent by Orkestra. The case's details are in the console only. Change who gets these in Settings → Team and security (teams) and on the Routing page (shared inbox), and when they're sent in Settings → Notifications.`,
     ].join("\n");
     const practice = !notifyReady();
     // Once per case and kind: whoever claims the row sends it.

@@ -710,10 +710,6 @@ a { color: var(--brand-accent); }
 .dev-doc > summary::-webkit-details-marker { display: none; }
 .dev-doc[open] > summary { border-bottom: 1px solid var(--edge); }
 /* Who is signed in, in the top bar (Nov 23) */
-.topbar-me { display: inline-flex; align-items: center; gap: var(--space-2); text-decoration: none; color: var(--text-1); font-size: var(--size-sm); font-weight: 500; margin-right: var(--space-2); }
-.topbar-avatar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--info-bg); color: var(--info); font-weight: 700; }
-.topbar-role { padding: 2px 10px; border-radius: 999px; font-size: var(--size-xs); background: var(--info-bg); color: var(--info); border: 1px solid var(--info-line); }
-@media (max-width: 700px) { .topbar-me span:not(.topbar-avatar) { display: none; } }
 /* A collapsible sidebar (Nov 23): icons only when folded, the choice kept on the device */
 .sidebar { display: flex; flex-direction: column; transition: width .15s ease; }
 .workspace { position: relative; }
@@ -735,7 +731,6 @@ a { color: var(--brand-accent); }
 /* Top bar order (Nov 23): Reset demo, the theme icon, then who is signed in at the far right */
 .theme-toggle { width: 36px; padding: 0; display: inline-grid; place-items: center; }
 .theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.topbar-me { margin-right: 0; margin-left: var(--space-2); }
 
 /* Headers in SF Pro (Tomi, Nov 23). Apple's licence doesn't allow SF Pro as a web font, so headers use the
    device's system font: SF Pro on Apple devices, Inter (the body font) elsewhere. */
@@ -1066,3 +1061,8 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .tf-qr svg { display: block; width: 100%; height: 100%; }
 .tf-key { font-family: var(--font-mono); letter-spacing: 0.04em; word-break: break-all; }
 .tf-codes { display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 24px; font-family: var(--font-mono); }
+/* Settings (Dec 5): its sections as a segmented row of links above each section. */
+.settings-nav { padding: var(--space-4) var(--space-6) 0; max-width: 100%; overflow-x: auto; }
+.int-seg a { color: var(--text-2); padding: 6px 12px; border-radius: calc(var(--radius-md) - 2px); font-size: var(--size-sm); text-decoration: none; white-space: nowrap; }
+.int-seg a.on { background: var(--surface-panel); color: var(--text-1); box-shadow: var(--shadow-panel); }
+@media (max-width: 720px) { .settings-nav { padding: var(--space-4) var(--space-4) 0; } }

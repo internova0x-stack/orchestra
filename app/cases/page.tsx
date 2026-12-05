@@ -28,13 +28,6 @@ interface CaseDetail {
 }
 
 type SwitchId = "route_auto_assign" | "route_overdue_raise" | "notify_case_urgent" | "notify_case_high" | "notify_case_normal" | "notify_case_overdue";
-// Case emails (Dec 1): when the routed team is emailed (lib/caseEmails.ts).
-const EMAIL_SWITCHES: [SwitchId, string][] = [
-  ["notify_case_urgent", "an urgent case opens"],
-  ["notify_case_high", "a high-urgency case opens"],
-  ["notify_case_normal", "a normal case opens"],
-  ["notify_case_overdue", "a case passes its response target with nobody on it"],
-];
 
 interface Staff { id: string; name: string; role: string }
 interface AssistMsg { id: string; who: "staff" | "alexis"; text: string; thinking?: boolean }
@@ -314,13 +307,7 @@ export default function StaffPage() {
               <input type="checkbox" checked={switches.route_overdue_raise} disabled={!perms.includes("rules_propose")} onChange={(e) => setSwitch("route_overdue_raise", e.target.checked)} />
               <span><b>Raise a case&apos;s urgency</b> one step when it passes its response target with nobody on it.</span>
             </label>
-            <span className="label">Email the team it&apos;s routed to (its members on the Team page, and its shared inbox on the Routing page) when:</span>
-            {EMAIL_SWITCHES.map(([id, when]) => (
-              <label key={id} className="cases-switch">
-                <input type="checkbox" checked={Boolean(switches[id])} disabled={!perms.includes("rules_propose")} onChange={(e) => setSwitch(id, e.target.checked)} />
-                <span>{when}</span>
-              </label>
-            ))}
+            <span className="label">Case emails to the team are in <a className="case-link" href="/settings/notifications">Settings → Notifications</a>.</span>
             {switchNote && <span className="label" role="status">{switchNote}</span>}
           </details>
         )}

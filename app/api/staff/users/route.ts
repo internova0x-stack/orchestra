@@ -7,6 +7,7 @@ import { DEMO_TENANT, acrossClients, tenantRequest } from "@/lib/tenant.ts";
 import { copyMode } from "@/lib/copy.ts";
 import { clientRegion } from "@/lib/dataRegion.ts";
 import { USE_CASES } from "@/lib/companyDocuments.ts";
+import { MARKETS } from "@/lib/rules.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,13 +29,16 @@ async function handleGET(req: Request) {
   // Where the organisation's conversations and activity log are kept (Dec 4, lib/dataRegion.ts): shown on the Account page.
   const region = await clientRegion(sql, me.tenant ?? DEMO_TENANT);
   // A company that signed itself up and isn't approved yet (lib/signup.ts): the console says what doesn't work yet.
-  const [t] = await acrossClients(async () => sql<{ checks: string | null; name: string; use_case: string }[]>`select checks, name, use_case from tenants where id = ${me.tenant ?? DEMO_TENANT}`);
+  const [t] = await acrossClients(async () => sql<{ checks: string | null; name: string; use_case: string; country: string | null; markets: string[]; status: string }[]>`select checks, name, use_case, country, markets, status from tenants where id = ${me.tenant ?? DEMO_TENANT}`);
   // What the organisation does (Part C step 1): shown on the Account page.
   // A sample client (the Demo telco, Part C step 4) runs on simulated records too: its console says so, with its name.
   const sampleNote = demo ? "Demo bank · sample data" : !copyMode() && (await simulatedRecords(sql, me.tenant ?? DEMO_TENANT)) ? `${t?.name ?? "Sample client"} · sample data` : null;
   // A signed-up company exploring with sample data (lib/sampleData.ts): its console offers Remove sample data.
   const sampleData = !demo && !copyMode() && (await hasSampleData(sql));
-  const organisation = t ? { name: t.name, useCase: USE_CASES.find((u) => u.id === t.use_case)?.name ?? t.use_case } : null;
+  // Settings → Organisation (Dec 5): where it is, its markets and whether it is live.
+  const marketName = (id: string | null) => MARKETS.find((m) => m.id === id)?.name ?? id;
+  const organisation = t ? { name: t.name, useCase: USE_CASES.find((u) => u.id === t.use_case)?.name ?? t.use_case,
+    country: marketName(t.country), markets: t.markets.map(marketName), status: t.status } : null;
   return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions, demo, sampleNote, sampleData, dataRegion: { name: region.name, hosting: region.hosting }, checks: t?.checks ?? null, organisation }, { headers: { "Cache-Control": "no-store" } });
 }
 

@@ -13,6 +13,7 @@ const ICONS: Record<string, React.ReactNode> = {
   people: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>,
   route: <><circle cx="6" cy="19" r="2" /><circle cx="18" cy="5" r="2" /><path d="M8 19h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16" /></>,
   sliders: <><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" /></>,
+  gear: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>,
   code: <><path d="m16 18 6-6-6-6" /><path d="m8 6-6 6 6 6" /></>,
   team: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
   shield: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></>,
@@ -28,10 +29,9 @@ const TABS = [
   { href: "/rules", label: "Rules", icon: "sliders", perm: "rules_view" },
   { href: "/routing", label: "Routing", icon: "route", perm: "rules_view" },
   { href: "/billing", label: "Plan and usage", icon: "receipt", perm: "billing_view" },
-  { href: "/team", label: "Team", icon: "team", perm: "team_view" },
   { href: "/company", label: "Company checks", icon: "shield", perm: "company_checks" },
 ];
-const PAGE_PERM: Record<string, string> = { ...Object.fromEntries(TABS.map((t) => [t.href, t.perm])), "/": "", "/developers": "api_view", "/try-your-chat": "api_view", "/account": "" };
+const PAGE_PERM: Record<string, string> = { ...Object.fromEntries(TABS.map((t) => [t.href, t.perm])), "/": "", "/developers": "api_view", "/try-your-chat": "api_view", "/account": "", "/settings": "", "/settings/organisation": "", "/settings/team": "team_view", "/settings/notifications": "rules_view" };
 interface Me { id: string; name: string; email: string | null; role: string; roleName: string; must_change: boolean }
 
 import { announceReset } from "./events";
@@ -67,14 +67,14 @@ export default function Frame({ children }: { children: React.ReactNode }) {
       setDemo(typeof j.sampleNote === "string" ? j.sampleNote : null);
       setSampleData(j.sampleData === true);
       setChecksPending(j.checks === "pending" || j.checks === "rejected" ? j.checks : null);
-      if (j.me?.must_change && path !== "/account") window.location.assign("/account?first=1");
-      else if (j.me?.must_two_factor && path !== "/account") window.location.assign("/account?twofactor=1");
+      if (j.me?.must_change && path !== "/settings") window.location.assign("/settings?first=1");
+      else if (j.me?.must_two_factor && path !== "/settings") window.location.assign("/settings?twofactor=1");
       // The console's address starts each person on their first screen: the Dashboard (Tomi, Nov 23), or the first
       // one their role has. An old conversation link (/?c=…) goes to Messages.
       const p: string[] = j.permissions ?? [];
       if (path === "/") {
         const c = new URLSearchParams(window.location.search).get("c");
-        window.location.replace(c && p.includes("inbox_view") ? `/messages?c=${encodeURIComponent(c)}` : TABS.find((t) => p.includes(t.perm))?.href ?? (p.includes("api_view") ? "/developers" : "/account"));
+        window.location.replace(c && p.includes("inbox_view") ? `/messages?c=${encodeURIComponent(c)}` : TABS.find((t) => p.includes(t.perm))?.href ?? (p.includes("api_view") ? "/developers" : "/settings"));
       }
     }).catch(() => {});
   }, [path, outside]);
@@ -138,9 +138,9 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   // The customer app has its own look: no console tabs or buttons.
   if (outside) return <>{children}</>;
   const allowed = (href: string) => { const p = PAGE_PERM[href]; return p === undefined || p === "" || perms.includes(p); };
-  const home = TABS.find((t) => perms.includes(t.perm))?.href ?? "/account";
+  const home = TABS.find((t) => perms.includes(t.perm))?.href ?? "/settings";
 
-  const current = TABS.find((x) => x.href === path)?.label ?? (path === "/developers" ? "API" : path === "/try-your-chat" ? "API · Test your own chat" : path === "/account" ? "Your account" : "Support console");
+  const current = TABS.find((x) => x.href === path)?.label ?? (path === "/developers" ? "API" : path === "/try-your-chat" ? "API · Test your own chat" : path.startsWith("/settings") ? "Settings" : "Support console");
 
   return (
     <div className={`app${collapsed ? " sidebar-collapsed" : ""}`}>
@@ -177,6 +177,9 @@ export default function Frame({ children }: { children: React.ReactNode }) {
                 <li><Link href="/developers" className="tab" title={collapsed ? "API" : undefined} aria-current={path === "/developers" ? "page" : undefined}><Icon name="code" /><span className="tab-label">API</span></Link></li>
               </ul>
             </>}
+            <ul className="nav">
+              <li><Link href="/settings" className="tab" title={collapsed ? "Settings" : undefined} aria-current={path.startsWith("/settings") ? "page" : undefined}><Icon name="gear" /><span className="tab-label">Settings</span></Link></li>
+            </ul>
             {!service.copy && <>
               <p className="nav-label">Testing</p>
               <ul className="nav">
@@ -186,8 +189,8 @@ export default function Frame({ children }: { children: React.ReactNode }) {
           </nav>
           {me && (
             <div className="me">
-              <Link href="/account" className="me-avatar" title={`${me.name} · ${me.roleName}`} aria-hidden={!collapsed}>{me.name.charAt(0)}</Link>
-              <Link href="/account" className="me-name">{me.name}</Link>
+              <Link href="/settings" className="me-avatar" title={`${me.name} · ${me.roleName}`} aria-hidden={!collapsed}>{me.name.charAt(0)}</Link>
+              <Link href="/settings" className="me-name">{me.name}</Link>
               <span className="label">{me.roleName}</span>
               <button className="btn btn-link" onClick={signOut}>Sign out</button>
             </div>
@@ -209,13 +212,6 @@ export default function Frame({ children }: { children: React.ReactNode }) {
                     : <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />}
                 </svg>
               </button>
-              {me && (
-                <Link href="/account" className="topbar-me" title="Your account">
-                  <span className="topbar-avatar" aria-hidden="true">{me.name.charAt(0)}</span>
-                  <span>{me.name}</span>
-                  <span className="topbar-role">{me.roleName}</span>
-                </Link>
-              )}
             </div>
           </header>
           {(!service.alexisOn || service.outage) && (

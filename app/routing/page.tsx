@@ -134,7 +134,7 @@ export default function RoutingPage() {
                   )}
                 </td>
                 <td className={r.members.length ? "" : "label"}>
-                  {r.members.length ? r.members.join(", ") : <>No one yet · <a className="case-link" href="/team">add people on the Team page</a></>}
+                  {r.members.length ? r.members.join(", ") : <>No one yet · <a className="case-link" href="/settings/team">add people in Settings → Team and security</a></>}
                 </td>
               </tr>
             ))}
