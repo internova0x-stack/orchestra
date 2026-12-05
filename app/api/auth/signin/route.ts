@@ -25,6 +25,8 @@ async function handlePOST(req: Request) {
   const body = (await req.json().catch(() => null)) as { email?: unknown; password?: unknown } | null;
   const out = await signIn(sql, body?.email, body?.password, req.headers.get("user-agent"));
   if (!out.ok) return Response.json(out, { status: 401 });
+  // Two-factor on (lib/twoFactor.ts): no session yet; the code comes next, with this one-use ticket.
+  if (out.twoFactor) return Response.json({ ok: true, twoFactor: true, ticket: out.ticket }, { headers: { "Cache-Control": "no-store" } });
   return Response.json({ ok: true }, { headers: { "Set-Cookie": sessionCookie(out.token, req) } });
 }
 

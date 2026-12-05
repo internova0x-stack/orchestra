@@ -1311,3 +1311,22 @@ steps screen).
   the sample records, conversations and cases are deleted; the audit log is kept and the removal is logged.
 - Checked in `tests/sampleData.test.ts` (2 tests) and the sign-up test; full suite 225 of 225; checked in the browser (a
   signed-up telco's console banner, its sample subscribers in the customer app, the conversation in its own Messages).
+
+## Two-factor sign-in (Dec 5, Tomi chose two-factor before single sign-on)
+
+- Each person turns it on from their Account page: scan the QR code with an authenticator app (Google Authenticator,
+  Microsoft Authenticator, 1Password or similar), type the first code, and keep the 10 one-use recovery codes shown once
+  (`lib/twoFactor.ts`; time-based codes as RFC 6238 sets them out; the secret kept encrypted, recovery codes only as hashes;
+  each code accepted once).
+- Signing in: after the right password, "Enter your code" (a one-use ticket valid 5 minutes, 5 wrong codes end it; wrong codes
+  also count towards the 15-minute pause). A recovery code works instead; the Account page then says how many are left. A
+  password reset by email doesn't skip the code.
+- Team page (operations and IT admins): **Require two-factor sign-in for everyone**. Anyone without it signs in but sees only
+  their Account page until they set it up (every other route refuses them). Each person's row shows "Two-factor on"; the
+  ··· menu has **Reset two-factor** for someone who lost their phone (signs them out; not for yourself). Every change is in
+  the activity log.
+- Not covered: the back office's own sign-in (the Orkestra team), and single sign-on.
+- Favicons: the console keeps the black logo for now; the back office has its own icon (`app/back-office/icon.png`, the
+  black-ground logo, as Tomi asked). The console's purple-gradient icon waits for the image file.
+- Checked in `tests/twoFactor.test.ts` (2 tests: the standard's own example codes; the whole flow); checked in the browser
+  (set-up with a QR code, recovery codes, the code step at sign-in, the Team page switch).

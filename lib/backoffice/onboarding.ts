@@ -151,7 +151,7 @@ export async function acceptInvite(sql: Sql, token: string, password: unknown, u
   if (!made) return { ok: false as const, error: "This invite can't be used any more. Ask the Orkestra team for a new one." };
   await logAccess(sql, { id: null, name: i.name }, "first admin accepted the invite", { tenant: i.tenant_id, detail: i.email });
   const s = await signIn(sql, i.email, password, ua);
-  return s.ok ? { ok: true as const, token: s.token } : { ok: true as const, token: null };
+  return s.ok && s.token ? { ok: true as const, token: s.token } : { ok: true as const, token: null };
 }
 
 /** Go live: every checklist item done, then the client's status becomes live. */

@@ -21,7 +21,8 @@ async function handleGET(req: Request) {
   await ensureSeeded(sql);
   const me = await currentStaff(sql, req);
   if (!me) return Response.json({ staff: [], me: null }, { status: 401 });
-  const permissions = (Object.keys(PERMISSIONS) as Permission[]).filter((p) => canFor(me, p));
+  // Required two-factor not set up yet (lib/twoFactor.ts): nothing but their Account page until they have.
+  const permissions = me.must_two_factor ? [] : (Object.keys(PERMISSIONS) as Permission[]).filter((p) => canFor(me, p));
   // The Demo bank runs on the simulated bank: the console says so; a real client sees no such note (Tomi, Dec 3).
   const demo = !copyMode() && (me.tenant ?? DEMO_TENANT) === DEMO_TENANT;
   // Where the organisation's conversations and activity log are kept (Dec 4, lib/dataRegion.ts): shown on the Account page.

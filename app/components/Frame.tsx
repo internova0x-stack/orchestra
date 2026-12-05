@@ -68,6 +68,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
       setSampleData(j.sampleData === true);
       setChecksPending(j.checks === "pending" || j.checks === "rejected" ? j.checks : null);
       if (j.me?.must_change && path !== "/account") window.location.assign("/account?first=1");
+      else if (j.me?.must_two_factor && path !== "/account") window.location.assign("/account?twofactor=1");
       // The console's address starts each person on their first screen: the Dashboard (Tomi, Nov 23), or the first
       // one their role has. An old conversation link (/?c=…) goes to Messages.
       const p: string[] = j.permissions ?? [];

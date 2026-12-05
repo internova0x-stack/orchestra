@@ -382,6 +382,18 @@ client → create the first admin's invite).
 - [ ] Press **Remove sample data** and confirm: the note goes, Messages is empty, the activity log still has the earlier rows.
 - [ ] (Instead of the button) Connecting the company's own Connector on the API page removes the sample data by itself.
 
+## 16p. Two-factor sign-in (Account page and Team page)
+
+- [ ] Account page → **Set up two-factor**: scan the QR code with an authenticator app on your phone, type the 6-digit
+      code, **Turn on**. Save the 10 recovery codes shown (they aren't shown again).
+- [ ] Sign out and sign in: after your password, "Enter your code". Type the code from the app: you're in.
+- [ ] Sign in again and type one of your recovery codes instead: you're in, and the Account page says how many are left.
+      The same recovery code doesn't work twice.
+- [ ] Team page → **Require two-factor sign-in for everyone**. Sign in as someone without it: only the Account page opens
+      until they set it up.
+- [ ] Team page → ··· beside that person → **Reset two-factor**: they're signed out and set it up again.
+- [ ] The browser tab shows a different icon in the back office from the console.
+
 ## 16f. The Demo telco (customer app and its console)
 
 - [ ] Back office → Clients lists **Demo telco** (live, Telcos and ISPs pack). No "live without a connector" issue for it.

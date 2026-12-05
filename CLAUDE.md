@@ -74,6 +74,12 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
 - Sign-in and roles: `lib/auth.ts` (roles, `PERMISSIONS`, `requirePermission(sql, req, perm)` in every console route,
   sessions in `staff_sessions`, `login_attempts`); `/signin`, `/account`, `/team`; `/api/staff/users` is "who am I".
   Never take a staff id from the request body: the signed-in person comes from the session.
+- Two-factor sign-in (Dec 5, Tomi chose it before single sign-on): `lib/twoFactor.ts` (authenticator-app codes, RFC 6238; secret sealed,
+  10 one-use recovery codes hashed, a code used once; `sign_in_challenges` one-use 5-minute tickets); `signIn` returns `twoFactor` + `ticket`
+  instead of a session, `finishSignIn` (`/api/auth/two-factor`) the session; Account page sets it up (`/api/account/two-factor`); Team page
+  requires it for everyone (`tenants.require_two_factor`, `PATCH /api/team`) and resets it (`resetTwoFactor`); `must_two_factor` on the
+  session refuses every permission until set up. The back office's sign-in has none yet. Favicons: `app/icon.png` (console),
+  `app/back-office/icon.png` (back office, black-ground logo).
 - Console password reset (Dec 4, Tomi: clients get a traditional recovery flow): `lib/passwordReset.ts`; Forgot your password on
   `/signin` emails a one-use link valid for an hour to `/reset/{token}` (outside the site password), the same answer whether or not the
   email has an account, at most 3 an hour, never for the sample team; sent through Postmark from `ORCHESTRA_NOTIFY_FROM`, else practice

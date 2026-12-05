@@ -857,6 +857,22 @@ alter table staff_sessions add column if not exists tenant_id text not null defa
 create index if not exists staff_sessions_tenant on staff_sessions (tenant_id);
 alter table login_attempts add column if not exists tenant_id text not null default 'demo' references tenants(id);
 create index if not exists login_attempts_tenant on login_attempts (tenant_id);
+-- Two-factor sign-in (Dec 5, lib/twoFactor.ts): an authenticator app's codes (the secret kept encrypted), one-use recovery
+-- codes (hashed), and whether a company requires it for everyone.
+alter table staff_users add column if not exists totp_sealed text;
+alter table staff_users add column if not exists totp_pending_sealed text;
+alter table staff_users add column if not exists totp_on_at timestamptz;
+alter table staff_users add column if not exists totp_last_step bigint;
+alter table staff_users add column if not exists recovery_hashes text[] not null default '{}';
+alter table tenants add column if not exists require_two_factor boolean not null default false;
+-- After the right password, the second step: a short-lived, one-use ticket (kept only as a hash).
+create table if not exists sign_in_challenges (
+  token_hash text primary key,
+  tenant_id text not null references tenants(id),
+  staff_id text not null references staff_users(id) on delete cascade,
+  expires_at timestamptz not null,
+  wrong int not null default 0
+);
 alter table audit_log add column if not exists tenant_id text not null default 'demo' references tenants(id);
 create index if not exists audit_log_tenant on audit_log (tenant_id);
 -- Step 3, rules (Dec 1): a rule is one client's. Its key becomes client + rule, and a market value points at its client's
