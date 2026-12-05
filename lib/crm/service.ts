@@ -100,6 +100,7 @@ async function liveConnector(sql: Sql, kind: CrmKind): Promise<CrmConnector | nu
 export async function connectWithCredentials(sql: Sql, kind: CrmKind, input: Record<string, unknown>, by: string, fetcher: typeof fetch = fetch) {
   // Zoho Desk is connected by signing in with Zoho (lib/crm/zohoAuth.ts), never by typing details.
   if (kind === "zoho") return { ok: false as const, error: "Use Sign in with Zoho to connect Zoho Desk." };
+  if (kind === "hubspot") return { ok: false as const, error: "Use Sign in with HubSpot to connect HubSpot." };
   const clean = cleanCreds(kind, input);
   if (!clean.ok) return { ok: false as const, error: clean.error };
   try {
@@ -117,8 +118,10 @@ export async function connectWithCredentials(sql: Sql, kind: CrmKind, input: Rec
 }
 
 /** Keep a connector's checked details, encrypted, switch it live and make its webhook address (typed details or a sign-in). */
-export async function storeConnection(sql: Sql, kind: CrmKind, creds: Creds, account: string, last4: string, by: string, opts: { quiet?: boolean } = {}) {
+export async function storeConnection(sql: Sql, kind: CrmKind, creds: Creds, account: string, last4: string, by: string, opts: { quiet?: boolean; external?: string } = {}) {
   await sql`insert into crm_connectors (tenant_id, kind) values (${tenantId()}, ${kind}) on conflict (tenant_id, kind) do nothing`;
+  // The product's own account id (a HubSpot portal), unique across clients: the index refuses a second client.
+  if (opts.external) await sql`update crm_connectors set external_account = ${opts.external} where tenant_id = ${tenantId()} and kind = ${kind}`;
   if (opts.quiet) {
     await sql`update crm_connectors set credentials = ${sealCreds(creds)} where tenant_id = ${tenantId()} and kind = ${kind}`;
     return;
@@ -139,7 +142,12 @@ export async function disconnect(sql: Sql, kind: CrmKind, by: string, fetcher: t
     const { forgetZoho } = await import("./zohoAuth.ts");
     await forgetZoho(row?.credentials ?? null, fetcher);
   }
-  await sql`update crm_connectors set mode = 'off', credentials = null, account = null, secret_last4 = null, updated_by = ${by}, updated_at = now() where tenant_id = ${tenantId()} and kind = ${kind}`;
+  if (kind === "hubspot") {
+    // Delete the refresh token at HubSpot (the app stays installed until the account's admin uninstalls it there).
+    const { forgetHubSpot } = await import("./hubspotAuth.ts");
+    await forgetHubSpot(await storedCreds(sql, "hubspot"), fetcher);
+  }
+  await sql`update crm_connectors set mode = 'off', credentials = null, account = null, secret_last4 = null, external_account = null, updated_by = ${by}, updated_at = now() where tenant_id = ${tenantId()} and kind = ${kind}`;
   await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, 'action', 'crm_connector', ${`${CRM_NAME[kind]} · disconnected · stored details removed`}, ${by})`;
   return { ok: true as const };
 }

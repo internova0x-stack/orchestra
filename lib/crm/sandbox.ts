@@ -93,5 +93,5 @@ export const SAMPLE_WEBHOOK: Record<CrmKind, unknown> = {
   zendesk: { ticket_id: SANDBOX_TICKETS.zendesk.id },
   freshdesk: { freshdesk_webhook: { ticket_id: Number(SANDBOX_TICKETS.freshdesk.id) } },
   salesforce: { caseId: SANDBOX_TICKETS.salesforce.id },
-  hubspot: [{ objectId: Number(SANDBOX_TICKETS.hubspot.id), subscriptionType: "ticket.creation" }],
+  hubspot: [{ objectId: Number(SANDBOX_TICKETS.hubspot.id), subscriptionType: "object.creation", objectTypeId: "0-5", portalId: 990001, occurredAt: 0, attemptNumber: 0 }],
 };

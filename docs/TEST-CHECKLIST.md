@@ -327,7 +327,7 @@ client → create the first admin's invite).
 
 ## 16l. Zoho Desk (API page → Connectors)
 
-- [ ] As an operations or IT admin (Zainab or Dayo in the Demo bank): API page → Connectors lists **Zoho Desk** only.
+- [ ] As an operations or IT admin (Zainab or Dayo in the Demo bank): API page → Connectors lists **Zoho Desk** and **HubSpot**.
       Its panel has **Sign in with Zoho** (greyed out with "isn't set up on this Orkestra yet" until Orkestra's Zoho app
       is registered) and **Try a demo instead**.
 - [ ] Try a demo → **Send a sample ticket**: David Park's "Transfer to our supplier hasn't arrived" appears in Messages as a
@@ -342,6 +342,20 @@ client → create the first admin's invite).
       Zoho doesn't create a second conversation.
 - [ ] Disconnect: in Zoho Desk the Orkestra webhook is gone, and in Zoho (accounts.zoho.com → Connected apps) Orkestra is
       no longer listed.
+
+## 16m. HubSpot (API page → Connectors)
+
+- [ ] As an operations or IT admin: API page → Connectors → **HubSpot**. Its panel has **Sign in with HubSpot** (greyed out
+      with "isn't set up on this Orkestra yet" until Orkestra's HubSpot app is uploaded) and **Try a demo instead**.
+- [ ] Try a demo → **Send a sample ticket**: Amara Nwosu's "Airtime not delivered" appears in Messages as a helpdesk
+      conversation, sorted. "What Orkestra wrote into the pretend HubSpot" lists PATCH (priority, owner) and POST notes (an
+      internal note). End the demo.
+- [ ] Once the HubSpot app is uploaded (see the report): Sign in with HubSpot as a Super Admin of a HubSpot account with
+      Service Hub (a free developer test account works), choose the account, allow Orkestra. You come back with
+      "Connected to HubSpot". There is no webhook address to copy.
+- [ ] Create a ticket in HubSpot (Service → Tickets → Create ticket, with a contact and a description): within a minute it
+      appears in Orkestra's Messages, and in HubSpot the ticket gets a priority and a note from Orkestra.
+- [ ] Disconnect: the API page says how to uninstall Orkestra in HubSpot (Settings → Integrations → Connected apps).
 
 ## 16f. The Demo telco (customer app and its console)
 
@@ -372,4 +386,4 @@ client → create the first admin's invite).
 
 ## Not yet built (don't test)
 
-- Sample data for a signed-up company to explore; the HubSpot and Zendesk connectors; single sign-on; two-factor sign-in.
+- Sample data for a signed-up company to explore; the Zendesk connector; single sign-on; two-factor sign-in.

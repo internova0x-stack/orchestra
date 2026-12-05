@@ -1,0 +1,15 @@
+{
+  "uid": "orkestra_new_tickets",
+  "type": "webhooks",
+  "config": {
+    "settings": {
+      "targetUrl": "https://console.orkestra.africa/api/v1/hubspot/events",
+      "maxConcurrentRequests": 10
+    },
+    "subscriptions": {
+      "crmObjects": [
+        { "subscriptionType": "object.creation", "objectType": "ticket", "active": true }
+      ]
+    }
+  }
+}

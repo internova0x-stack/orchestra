@@ -11,7 +11,7 @@ Everything after the 2-day demo (`docs/DEMO-SPEC.md`), in the PRD's phase order.
   details already on file, never to a number or address given in chat; the agent never asks the
   customer to read back a code the bank didn't just send for this purpose. Left out of the first demo
   (owner, Nov 23); the demo runs `initiate_recall` on the standard check plus payment rights.
-- **"Sign in with Zendesk / HubSpot" (OAuth) for the CRM connectors** (owner, Nov 23): needed before
+- **"Sign in with Zendesk" (OAuth) for the CRM connectors** (owner, Nov 23; Sign in with HubSpot built Dec 5): needed before
   Orchestra is offered to more than one bank. Zendesk's Developer Terms require a global OAuth client
   for an app used by several Zendesk customers (customers may not share API tokens with a vendor, and
   API tokens are marked deprecated); HubSpot stopped new legacy private apps on Oct 26, 2026, so new
@@ -32,13 +32,13 @@ Everything after the 2-day demo (`docs/DEMO-SPEC.md`), in the PRD's phase order.
 - **App chat, ready-made** (owner, Nov 23): a chat widget or mobile SDK a bank drops into its app
   instead of building the screen on the Channel API: sign-in handed over from the app, forms shown
   natively, push notifications for replies.
-- **The other CRM connectors: HubSpot, Zendesk, Freshdesk, Salesforce** (owner, Nov 23: Freshdesk and
+- **The other CRM connectors: Zendesk, Freshdesk, Salesforce** (owner, Nov 23: Freshdesk and
   Salesforce moved to the backlog, then Zendesk and HubSpot too; Tomi, Dec 5: Zoho Desk first (built, with
-  Sign in with Zoho), then HubSpot, then Zendesk). Zendesk and HubSpot come back with
+  Sign in with Zoho), then HubSpot (built, with Sign in with HubSpot), then Zendesk). Zendesk comes back with
   "Sign in with…" above; the typed-details connect, step 2's webhook address and the demos are built and
   tested, ready for when one is offered again. The code stays
   (`lib/crm/connectors.ts`, tested against the stand-in) but they aren't offered: `OFFERED_KINDS` in
-  `lib/crm/contract.ts` lists only Zoho Desk, so the API page doesn't show them, their webhooks
+  `lib/crm/contract.ts` lists only Zoho Desk and HubSpot, so the API page doesn't show them, their webhooks
   answer 404 and data entry skips them. To bring one back: add it to `OFFERED_KINDS` after checking it.
   Freshdesk: its API key sign-in and where the key is were confirmed in its docs (Nov 23); its docs also
   list OAuth scopes, so "Sign in with Freshdesk" through Freshworks' developer platform is possible;

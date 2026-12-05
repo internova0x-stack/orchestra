@@ -916,6 +916,10 @@ do $$ begin
   end if;
 end $$;
 create unique index if not exists crm_connectors_webhook_token on crm_connectors (webhook_token);
+-- Sign in with HubSpot (Dec 5): the HubSpot account (portal) a client connected. The app's one webhook address names the
+-- portal, which finds the client; one portal belongs to one client.
+alter table crm_connectors add column if not exists external_account text;
+create unique index if not exists crm_connectors_external on crm_connectors (kind, external_account) where external_account is not null;
 -- Step 4, each client's own Bank Connector (Dec 1): its address and key (sealed, lib/bank/clientBank.ts).
 create table if not exists bank_connectors (
   tenant_id text primary key references tenants(id),

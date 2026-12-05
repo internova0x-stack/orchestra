@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ZOHO_PROBLEMS } from "@/lib/crm/zohoMessages.ts";
+import { HUBSPOT_PROBLEMS, ZOHO_PROBLEMS } from "@/lib/crm/signInMessages.ts";
 
 // The API page (Tomi, Nov 23: "use it for the whole api page"): every connection in one list, grouped like an app's
 // plugin list: Needs attention, Active, Not active. A row shows what it is and its state in one line, a fix button when
@@ -14,7 +14,7 @@ interface Health { state: "attention" | "active" | "off" | "demo"; label: string
 interface Conn {
   kind: string; name: string; mode: "off" | "sandbox" | "live"; write_back: boolean; data_entry: boolean; groups: Record<string, string>;
   envReady: boolean; envNeeded: string[]; fromTeam: boolean; fields: Field[]; webhookPath: string | null; account: string | null; secret_last4: string | null; sample: unknown; health: Health; ticketsWeek: number; last_error: string | null; last_received_at: string | null;
-  /** Zoho Desk: connected by signing in with Zoho. ready: Orkestra's Zoho app is set up; autoHook: Orkestra added its webhook. */
+  /** Zoho Desk and HubSpot: connected by signing in. ready: Orkestra's app there is set up; autoHook: new tickets come without an address to add. */
   signIn?: { ready: boolean; autoHook: boolean } | null;
   activity: { id: number; kind: string; summary: string; created_at: string }[]; writes: { id: number; method: string; path: string; body: unknown; at: string }[];
 }
@@ -102,6 +102,15 @@ export default function Integrations() {
     setNote(z === "connected" ? { text: "✓ Connected to Zoho Desk, and Orkestra added its webhook there. New tickets will appear in Messages.", tone: "ok" }
       : z === "connected_no_webhook" ? { text: "✓ Connected to Zoho Desk. One step left: add Orkestra's webhook in Zoho Desk (below).", tone: "ok" }
       : { text: ZOHO_PROBLEMS[z as keyof typeof ZOHO_PROBLEMS] ?? "Zoho sign-in didn't finish. Press Connect again.", tone: "stop" });
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+  useEffect(() => {
+    // Back from "Sign in with HubSpot" (?hubspot=…).
+    const h = new URLSearchParams(window.location.search).get("hubspot");
+    if (!h) return;
+    setSelected("crm:hubspot");
+    setNote(h === "connected" ? { text: "✓ Connected to HubSpot. New tickets will appear in Messages.", tone: "ok" }
+      : { text: HUBSPOT_PROBLEMS[h as keyof typeof HUBSPOT_PROBLEMS] ?? "HubSpot sign-in didn't finish. Press Connect again.", tone: "stop" });
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
   useEffect(() => {
@@ -216,7 +225,7 @@ export default function Integrations() {
           : h.fix === "reconnect" ? { label: "Reconnect", run: () => crm(c.kind, { action: "reconnect" }, () => `${c.name} is working again.`) }
           : h.fix === "errors" ? { label: "See errors", run: () => open(`crm:${c.kind}`) }
           : c.mode === "off" ? { label: "Connect", run: () => open(`crm:${c.kind}`) }
-          : waiting ? { label: "Finish setup", run: () => open(`crm:${c.kind}`) }
+          : waiting ? { label: c.signIn?.autoHook ? "Open" : "Finish setup", run: () => open(`crm:${c.kind}`) }
           : { label: demo ? "End demo" : "Disconnect", run: () => crm(c.kind, { action: "disconnect", mode: "off" }, () => demo ? "Demo ended." : `${c.name} is disconnected and its stored details removed.`) },
         menu: [
           { label: c.mode === "off" ? "Connect" : "Settings", run: () => open(`crm:${c.kind}`) },
@@ -421,19 +430,22 @@ function ConnectForm({ c, busy, onConnect, onDemo, replacing, onCancel }: {
   const [error, setError] = useState<string | null>(null);
   const ready = c.fields.every((f) => (values[f.id] ?? "").trim());
   const name = SHORT[c.kind] ?? c.name;
-  if (c.signIn) return (
-    <div className="int-form">
-      <p className="label">You sign in to Zoho and allow Orkestra to read and update your Zoho Desk tickets. Your Zoho password never comes to Orkestra: Orkestra keeps only an encrypted sign-in token, and Disconnect cancels it.</p>
-      <div className="int-actions">
-        {c.signIn.ready && !busy ? <a className="btn btn-primary" href="/api/admin/connectors/zoho/start">{replacing ? "Sign in with Zoho again" : "Sign in with Zoho"}</a>
-          : <button type="button" className="btn btn-primary" disabled>Sign in with Zoho</button>}
-        {onCancel && <button type="button" className="copy" onClick={onCancel}>Cancel</button>}
+  if (c.signIn) {
+    const brand = c.kind === "hubspot" ? "HubSpot" : "Zoho";
+    return (
+      <div className="int-form">
+        <p className="label">You sign in to {brand} and allow Orkestra to read and update your {name} tickets. Your {brand} password never comes to Orkestra: Orkestra keeps only an encrypted sign-in token, and Disconnect cancels it.</p>
+        <div className="int-actions">
+          {c.signIn.ready && !busy ? <a className="btn btn-primary" href={`/api/admin/connectors/${c.kind}/start`}>{replacing ? `Sign in with ${brand} again` : `Sign in with ${brand}`}</a>
+            : <button type="button" className="btn btn-primary" disabled>Sign in with {brand}</button>}
+          {onCancel && <button type="button" className="copy" onClick={onCancel}>Cancel</button>}
+        </div>
+        {!c.signIn.ready && <p className="label">Sign in with {brand} isn&apos;t set up on this Orkestra yet. Contact Orkestra support.</p>}
+        <p className="label">{c.kind === "hubspot" ? "Sign in as a Super Admin of your HubSpot account, so you can install Orkestra's HubSpot app. New tickets then reach Orkestra by themselves." : "Sign in as a Zoho Desk administrator, so Orkestra can also add its webhook for you."}</p>
+        {onDemo && <p className="label int-demo-line">No {name} account? <button type="button" className="copy" onClick={onDemo}>Try a demo instead</button>: a pretend {name} with sample tickets. Nothing real is connected.</p>}
       </div>
-      {!c.signIn.ready && <p className="label">Sign in with Zoho isn&apos;t set up on this Orkestra yet. Contact Orkestra support.</p>}
-      <p className="label">Sign in as a Zoho Desk administrator, so Orkestra can also add its webhook for you.</p>
-      {onDemo && <p className="label int-demo-line">No {name} account? <button type="button" className="copy" onClick={onDemo}>Try a demo instead</button>: a pretend {name} with sample tickets. Nothing real is connected.</p>}
-    </div>
-  );
+    );
+  }
   return (
     <form className="int-form" onSubmit={async (e) => { e.preventDefault(); setError(null); const err = await onConnect(values); if (err) setError(err); }}>
       {c.fields.map((f) => (
@@ -499,7 +511,7 @@ function CrmPanel({ c, canManage, busy, act, onReload, onConnect }: {
   // Not connected: the form.
   if (c.mode === "off") return (
     <div>
-      <PanelHead letter={c.name[0]} tile={TILE[c.kind] ?? 5} name={`Connect ${c.name}`} sub="Orkestra reads new tickets, sorts them and writes its findings back as tags and an internal note." />
+      <PanelHead letter={c.name[0]} tile={TILE[c.kind] ?? 5} name={`Connect ${c.name}`} sub={c.kind === "hubspot" ? "Orkestra reads new tickets, sorts them and writes its findings back as a priority, an owner and an internal note." : "Orkestra reads new tickets, sorts them and writes its findings back as tags and an internal note."} />
       <div className="int-stepper"><span className="on">1 · Your account</span><span>2 · New tickets</span></div>
       {canManage ? <ConnectForm c={c} busy={busy} onConnect={connect} onDemo={() => act({ mode: "sandbox" }, () => `${c.name} demo is on: a pretend ${name} with sample tickets.`)} />
         : <p className="label">An operations or IT admin connects {name}.</p>}
@@ -538,7 +550,8 @@ function CrmPanel({ c, canManage, busy, act, onReload, onConnect }: {
       {waiting ? (
         <>
           <div className="int-stepper"><span className="done">✓ Your account</span><span className="on">2 · New tickets</span></div>
-          {c.signIn?.autoHook ? <p>Orkestra added its webhook in your {name}, so each new ticket and customer reply comes here. Nothing else to do.</p>
+          {c.kind === "hubspot" && c.signIn?.autoHook ? <p>Orkestra&apos;s HubSpot app tells Orkestra about each new ticket. Nothing else to do.</p>
+            : c.signIn?.autoHook ? <p>Orkestra added its webhook in your {name}, so each new ticket and customer reply comes here. Nothing else to do.</p>
             : <><p>So Orkestra hears about each new ticket, add this address in {name}:</p>{hookBox}</>}
           <div className="int-actions"><button className="btn" onClick={onReload}>Check for the first ticket</button><span className="label">It turns green when one arrives.</span></div>
           <hr className="int-hr" />
@@ -549,8 +562,10 @@ function CrmPanel({ c, canManage, busy, act, onReload, onConnect }: {
       {canManage && (
         <div className="int-actions">
           {!c.fromTeam && <button className="btn" onClick={() => setReplace((v) => !v)} aria-expanded={replace}>{c.signIn ? "Sign in again" : "Replace details"}</button>}
-          {!waiting && <button className="btn" onClick={() => setShowHook((v) => !v)} aria-expanded={showHook}>Webhook address</button>}
-          <button className="btn int-danger" disabled={busy} onClick={() => act({ action: "disconnect" }, () => `${c.name} is disconnected and its stored details removed.`)}>Disconnect</button>
+          {!waiting && c.kind !== "hubspot" && <button className="btn" onClick={() => setShowHook((v) => !v)} aria-expanded={showHook}>Webhook address</button>}
+          <button className="btn int-danger" disabled={busy} onClick={() => act({ action: "disconnect" }, () => c.kind === "hubspot" && c.mode === "live"
+            ? `${c.name} is disconnected and its stored details removed. To remove Orkestra's app too, in HubSpot open Settings → Integrations → Connected apps and uninstall Orkestra.`
+            : `${c.name} is disconnected and its stored details removed.`)}>Disconnect</button>
         </div>
       )}
       {replace && <ConnectForm c={c} busy={busy} replacing onConnect={async (f) => { const e = await connect(f); if (!e) setReplace(false); return e; }} onCancel={() => setReplace(false)} />}
