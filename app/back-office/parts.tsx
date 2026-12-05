@@ -99,7 +99,7 @@ function Outside({ needsSetup, consoleAdmin, owners = [], changePassword, onDone
           owners.length ? (
             <p className="auth-lead">You&apos;re signed in to the console as {consoleAdmin}. Choose a new password for your Owner account; its other sessions end and you&apos;re signed in.</p>
           ) : (
-            <p className="auth-lead">You&apos;re signed in to the console as {consoleAdmin}, but no back-office Owner has the same email. Only the Owner with your console email can be reset here; anyone else is reset by an Owner on the Team page.</p>
+            <p className="auth-lead">You&apos;re signed in to the console as {consoleAdmin}, but no back-office Owner has the same email. Only the Owner with your console email can be reset here; anyone else is reset by an Owner on the back office's Team page.</p>
           )
         ) : null}
         {needsSetup && consoleAdmin && (

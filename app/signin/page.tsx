@@ -64,7 +64,7 @@ function SignIn() {
       }
       const next = safe(params.get("next"));
       // Signed in with a recovery code: say how many are left on the Account page.
-      window.location.assign(typeof json.recoveryLeft === "number" ? `/account?recovery=${json.recoveryLeft}` : next);
+      window.location.assign(typeof json.recoveryLeft === "number" ? `/settings?recovery=${json.recoveryLeft}` : next);
     } catch {
       setError("Couldn't reach the app's server. Try again.");
     } finally {

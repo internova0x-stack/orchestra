@@ -382,16 +382,16 @@ client → create the first admin's invite).
 - [ ] Press **Remove sample data** and confirm: the note goes, Messages is empty, the activity log still has the earlier rows.
 - [ ] (Instead of the button) Connecting the company's own Connector on the API page removes the sample data by itself.
 
-## 16p. Two-factor sign-in (Account page and Team page)
+## 16p. Two-factor sign-in (Settings → Your account and Settings → Team and security)
 
-- [ ] Account page → **Set up two-factor**: scan the QR code with an authenticator app on your phone, type the 6-digit
+- [ ] Settings → Your account → **Set up two-factor**: scan the QR code with an authenticator app on your phone, type the 6-digit
       code, **Turn on**. Save the 10 recovery codes shown (they aren't shown again).
 - [ ] Sign out and sign in: after your password, "Enter your code". Type the code from the app: you're in.
-- [ ] Sign in again and type one of your recovery codes instead: you're in, and the Account page says how many are left.
+- [ ] Sign in again and type one of your recovery codes instead: you're in, and Settings → Your account says how many are left.
       The same recovery code doesn't work twice.
-- [ ] Team page → **Require two-factor sign-in for everyone**. Sign in as someone without it: only the Account page opens
+- [ ] Settings → Team and security → **Require two-factor sign-in for everyone**. Sign in as someone without it: only Settings → Your account opens
       until they set it up.
-- [ ] Team page → ··· beside that person → **Reset two-factor**: they're signed out and set it up again.
+- [ ] Settings → Team and security → ··· beside that person → **Reset two-factor**: they're signed out and set it up again.
 - [ ] The browser tab shows a different icon in the back office from the console.
 
 ## 16f. The Demo telco (customer app and its console)
@@ -421,6 +421,17 @@ client → create the first admin's invite).
 - [ ] One client's team never sees another client's conversations, cases, rules or keys (sign in as the new client from
       section 16 and check Messages, Cases and Rules show only its own).
 
+## 16q. Settings (one home for account, organisation, team and notifications)
+
+- [ ] The sidebar has **Settings** (gear icon) under the main screens. It opens on **Your account**: name, email, role,
+      change password, two-factor.
+- [ ] **Organisation**: name, use case, home country, markets, status, where your data is stored, plan link; for a signed-up
+      company with sample data, **Remove sample data**.
+- [ ] **Team and security** (operations and IT admins; supervisors read-only): add people, roles, teams, the two-factor switch.
+- [ ] **Notifications**: the four case email switches (no longer on the Cases screen); a change is in the Rules history.
+- [ ] Old links still work: `/account` opens Settings → Your account, `/team` opens Team and security.
+- [ ] Your name shows once, at the foot of the sidebar (not in the top bar too).
+
 ## Not yet built (don't test)
 
-- Sample data for a signed-up company to explore; single sign-on; two-factor sign-in.
+- Single sign-on.

@@ -282,8 +282,8 @@ Covered by `tests/sampleData.test.ts` without model calls. In the browser:
 ## Two-factor sign-in (Dec 5)
 
 Covered by `tests/twoFactor.test.ts`. In the browser:
-- TF1 Account page → Set up two-factor, scan with an authenticator app, type the code: on, with recovery codes shown once.
+- TF1 Settings → Your account → Set up two-factor, scan with an authenticator app, type the code: on, with recovery codes shown once.
   Sign out and in: after the password, the code is asked; the newest code signs in, a recovery code works once.
-- TF2 Team page → Require two-factor for everyone: someone without it sees only their Account page until they set it up.
+- TF2 Settings → Team and security → Require two-factor for everyone: someone without it sees only Settings → Your account until they set it up.
   ··· → Reset two-factor signs that person out; they set it up again.
 

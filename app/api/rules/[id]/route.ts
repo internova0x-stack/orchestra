@@ -32,7 +32,7 @@ async function handlePATCH(req: Request, { params }: { params: Promise<{ id: str
   if (staff instanceof Response) return staff;
   const market = MARKETS.some((m) => m.id === body.market) ? (body.market as Market) : null;
   // Changes made on the Routing page or the Cases screen say so in the history (Nov 30).
-  const source = body.source === "Routing page" || body.source === "Cases screen" ? body.source : undefined;
+  const source = body.source === "Routing page" || body.source === "Cases screen" || body.source === "Settings" ? body.source : undefined;
   const out = await proposeChange(sql, { ruleId: id, market, value: body.value as string | null, staff, source });
   return Response.json(out, { status: out.ok ? 200 : 400 });
 }

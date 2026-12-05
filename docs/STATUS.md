@@ -1330,3 +1330,13 @@ steps screen).
   black-ground logo, as Tomi asked). The console's purple-gradient icon waits for the image file.
 - Checked in `tests/twoFactor.test.ts` (2 tests: the standard's own example codes; the whole flow); checked in the browser
   (set-up with a QR code, recovery codes, the code step at sign-in, the Team page switch).
+
+## Settings page (Dec 5, Tomi: "We need a settings page"; "One home for all")
+
+- **Settings** in the sidebar, four sections: Your account (password, two-factor; was the Account page), Organisation
+  (details, markets, data region, plan, sample data), Team and security (was the Team page), Notifications (the case email
+  switches, moved from the Cases screen; a change goes through the rules' change history, source "Settings").
+- `/account` and `/team` redirect, so old links and emails keep working. Someone who must change a password or set up
+  two-factor lands on Settings → Your account.
+- Tomi: the name showed twice (top right and foot of the sidebar); the top bar no longer shows it.
+- Checked: full suite 227 of 227; in the browser, all four sections and both redirects.
