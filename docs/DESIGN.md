@@ -13,7 +13,9 @@
 > - **Primary buttons are indigo** (brand-600), one per view, as the system says; everything else is outlined.
 > - **Our additions, flagged:** success, warning and info badge colours (`--success-*`, `--warning-*`,
 >   `--info-*`) in the danger badge's quiet style, to be replaced from screenshots that show them;
->   `--brand-text` (brand-600 on white, a lighter indigo on black for contrast); `--surface-page`.
+>   `--brand-text` (brand-600 on white, a lighter indigo on black for contrast); `--surface-page`;
+>   `--warning-500` / `--warning-600`, orange for notices that must stand out (the under-review bar, Dec 5:
+>   a see-through tint of 500 with a 500 edge and icon, the heading in 600; Tomi: "transparent and orangeish").
 > - The app's own class names stay; `app/globals.css` maps them onto the system's tokens and specs
 >   (buttons = ds-btn, status chips = ds-badge, panels = ds-card, nav rows = ds-nav-item, panel tabs =
 >   ds-tabs, inputs = ds-input, selects = ds-select, tables = ds-table, tags = ds-tag). Never a raw colour:

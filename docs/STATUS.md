@@ -1372,3 +1372,19 @@ steps screen).
 - Company checks leaves the sidebar for the Demo bank, companies the Orkestra team set up and approved companies; Settings →
   Organisation says where it stands.
 - Checked: `tests/companyChecks.test.ts` (progress); full suite 227 of 227; in the browser as a signed-up telco.
+
+## Under-review bar (Dec 5, Tomi: "a banner right under the header with a 'Your submission is under review' type of notice"; "Use an orange banner so it stands out"; "Usually it is transparent and orangeish")
+
+- Once a signed-up company has sent its checks and is waiting, every console page shows a soft orange bar right under the
+  header (`Frame.tsx`, `.under-review`, tokens `--warning-500`/`--warning-600`: a see-through orange tint, orange edge and icon): "Your submission is under review", what happens next, and
+  View more to Company checks (hidden on that page). It goes once approved; if Orkestra asks for more, the purple
+  "Finish registering" note returns.
+- Checked: previews approved by Tomi in dark and light; typecheck and full suite.
+
+## Company checks moved into Settings → Organisation (Dec 5, Tomi: "Remove company checks and put it in profile, and let view more connect to it")
+
+- Company checks left the sidebar. A signed-up company's operations admins find them in Settings → Organisation, below the
+  summary (`#checks`, `CompanyForm embedded`), with the same progress bar and items; old `/company` links (the review emails
+  now link here too) redirect there. View more on the under-review bar, Continue registration and the refused note all open it.
+- Checked: in the browser as a signed-up telco (View more lands scrolled to the checks; /company redirects); typecheck and full suite.
+

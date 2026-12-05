@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CompanyForm } from "../../components/CompanyForm";
 
 // Settings → Organisation (Dec 5): who the organisation is, where its data is kept, its plan and company checks, and its
-// sample data. Read here; each thing is changed where it lives (the back office sets markets and the data region).
+// sample data. Company checks live here too (Dec 5, Tomi: "Remove company checks and put it in profile"): a signed-up
+// company's operations admins fill them in and see their progress below the summary (#checks). Read here; each thing is changed where it lives (the back office sets markets and the data region).
 
 interface Who {
   permissions: string[];
@@ -32,6 +34,8 @@ export default function OrganisationSettings() {
   const [removing, setRemoving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { fetch("/api/staff/users", { cache: "no-store" }).then((r) => r.json()).then(setWho).catch(() => {}); }, []);
+  // View more and old /company links arrive with #checks; the section appears only once loaded, so scroll to it then.
+  useEffect(() => { if (who && window.location.hash === "#checks") setTimeout(() => document.getElementById("checks")?.scrollIntoView({ block: "start" }), 300); }, [who]);
   if (!who) return <div className="empty">Loading…</div>;
   const o = who.organisation;
   const can = (p: string) => who.permissions.includes(p);
@@ -53,9 +57,15 @@ export default function OrganisationSettings() {
         {o && o.markets.length > 0 && <div><dt>Markets</dt><dd>{o.markets.join(", ")}<span className="label"> · where your customers are; Orkestra adds markets</span></dd></div>}
         {o && <div><dt>Status</dt><dd>{STATUS[o.status] ?? o.status}</dd></div>}
         {who.dataRegion && <div><dt>Your data is stored in</dt><dd>{who.dataRegion.name ?? "Not recorded yet: ask Orkestra"}<span className="label"> · {who.dataRegion.hosting === "dedicated" ? "your own dedicated copy" : "Orkestra's shared platform"}. Your customers' conversations and the activity log are kept there.</span></dd></div>}
-        <div><dt>Company checks</dt><dd>{checksText(who)}{who.checks && can("company_checks") && <> · <a className="case-link" href="/company">Open</a></>}</dd></div>
+        <div><dt>Company checks</dt><dd>{checksText(who)}{who.checks && can("company_checks") && <> · <a className="case-link" href="#checks">See below</a></>}</dd></div>
         {can("billing_view") && <div><dt>Plan and usage</dt><dd><a className="case-link" href="/billing">Open plan and usage</a></dd></div>}
       </dl>
+      {who.checks && can("company_checks") && (
+        <section id="checks" className="checks-section">
+          <h3 className="dev-h">Company checks</h3>
+          <CompanyForm api="/api/company" embedded />
+        </section>
+      )}
       {who.sampleData && (
         <>
           <h3 className="dev-h">Sample data</h3>

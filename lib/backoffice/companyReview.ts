@@ -47,7 +47,7 @@ async function emailAdmins(sql: Sql, client: string, company: string, decision: 
     where tenant_id = ${client} and active and role = 'operations_admin' and email is not null order by name`);
   if (!to.length) return { emailed: 0, practice: !notifyReady() };
   if (!notifyReady()) return { emailed: to.length, practice: true };
-  const link = `${consoleUrl()}/company`;
+  const link = `${consoleUrl()}/settings/organisation#checks`;
   const lines = decision === "approved" ? [
     `${company}'s company checks have been approved.`, "",
     "Your website chat, support email and API keys now work. When your onboarding is done, Orkestra will switch Alexis on for your customers.",
