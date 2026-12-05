@@ -90,6 +90,11 @@ export async function storedCreds(sql: Sql, kind: CrmKind): Promise<string | nul
 async function liveConnector(sql: Sql, kind: CrmKind): Promise<CrmConnector | null> {
   const [row] = await sql<{ credentials: string | null }[]>`select credentials from crm_connectors where tenant_id = ${tenantId()} and kind = ${kind}`;
   const creds = openCreds(row?.credentials ?? null);
+  if (kind === "zendesk" && creds?.refreshToken) {
+    // Signed in with Zendesk: the token is renewed (and the new one saved) through the database, one renewal at a time.
+    const { zendeskBearer } = await import("./zendeskAuth.ts");
+    return zendesk({ subdomain: creds.subdomain, bearer: zendeskBearer(sql) });
+  }
   return creds ? connectorFor(kind, creds) : fromEnv(kind);
 }
 
@@ -101,6 +106,7 @@ export async function connectWithCredentials(sql: Sql, kind: CrmKind, input: Rec
   // Zoho Desk is connected by signing in with Zoho (lib/crm/zohoAuth.ts), never by typing details.
   if (kind === "zoho") return { ok: false as const, error: "Use Sign in with Zoho to connect Zoho Desk." };
   if (kind === "hubspot") return { ok: false as const, error: "Use Sign in with HubSpot to connect HubSpot." };
+  if (kind === "zendesk") return { ok: false as const, error: "Use Sign in with Zendesk to connect Zendesk." };
   const clean = cleanCreds(kind, input);
   if (!clean.ok) return { ok: false as const, error: clean.error };
   try {
@@ -108,7 +114,7 @@ export async function connectWithCredentials(sql: Sql, kind: CrmKind, input: Rec
   } catch (err) {
     const status = (err as { status?: number }).status;
     return { ok: false as const, error: status === 401 || status === 403
-      ? `${CRM_NAME[kind]} turned these details down. Check the ${kind === "zendesk" ? "token was copied in full and belongs to that email" : "key or token was copied in full"}.`
+      ? `${CRM_NAME[kind]} turned these details down. Check the key or token was copied in full.`
       : status === 404 ? `${CRM_NAME[kind]} couldn't find that address. Check it's your account's address.`
       : `Couldn't reach ${CRM_NAME[kind]} with that address. Check it and try again.` };
   }
@@ -146,6 +152,11 @@ export async function disconnect(sql: Sql, kind: CrmKind, by: string, fetcher: t
     // Delete the refresh token at HubSpot (the app stays installed until the account's admin uninstalls it there).
     const { forgetHubSpot } = await import("./hubspotAuth.ts");
     await forgetHubSpot(await storedCreds(sql, "hubspot"), fetcher);
+  }
+  if (kind === "zendesk") {
+    // Take Orkestra's webhook out of Zendesk and revoke the sign-in, before the details are forgotten.
+    const { forgetZendesk } = await import("./zendeskAuth.ts");
+    await forgetZendesk(sql, fetcher);
   }
   await sql`update crm_connectors set mode = 'off', credentials = null, account = null, secret_last4 = null, external_account = null, updated_by = ${by}, updated_at = now() where tenant_id = ${tenantId()} and kind = ${kind}`;
   await sql`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${tenantId()}, 'action', 'crm_connector', ${`${CRM_NAME[kind]} · disconnected · stored details removed`}, ${by})`;

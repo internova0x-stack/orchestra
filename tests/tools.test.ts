@@ -2005,12 +2005,8 @@ test("CRM connectors: each of the four reads its ticket, and writes tags, priori
   assert.equal(hubspot({ accessToken: "t" }).ticketIdFrom([{ objectId: 9 }]), "9");
 });
 
-test("data entry: a handoff opens a CRM ticket with its case notes; later steps are added; a resolved conversation is recorded once", { skip }, async (t) => {
+test("data entry: a handoff opens a CRM ticket with its case notes; later steps are added; a resolved conversation is recorded once", { skip }, async () => {
   const { saveConnector } = await import("../lib/crm/service.ts");
-  // The connectors are in the backlog (none offered); this test offers Zendesk while it runs.
-  const { OFFERED_KINDS } = await import("../lib/crm/contract.ts");
-  OFFERED_KINDS.push("zendesk");
-  t.after(() => { OFFERED_KINDS.splice(OFFERED_KINDS.indexOf("zendesk"), 1); });
   const { dataEntryOnEvent, recordResolved } = await import("../lib/crm/dataEntry.ts");
   await seed(sql!, MONDAY);
   await saveConnector(sql!, "zendesk", { mode: "sandbox", data_entry: true, groups: { "Payments team": "360001" } }, "Bayo");
@@ -2132,52 +2128,51 @@ test("connector health: a failing call puts a connector in Needs attention; Reco
 test("connecting a bank's own helpdesk: checked with the product, stored encrypted, never sent back; Disconnect forgets it", { skip }, async () => {
   const svc = await import("../lib/crm/service.ts");
   const { cleanCreds, sealCreds, openCreds } = await import("../lib/crm/credentials.ts");
-  // Typed details are tidied: a pasted address keeps only the first part.
-  assert.deepEqual(cleanCreds("zendesk", { subdomain: "https://YourBank.zendesk.com/agent", email: "it@yourbank.com", token: "abc" }), { ok: true, creds: { subdomain: "YourBank", email: "it@yourbank.com", token: "abc" } });
-  assert.deepEqual(cleanCreds("zendesk", { subdomain: "yourbank", email: "it@yourbank.com", token: "" }), { ok: false, error: "API token is missing." });
+  // Typed details are tidied: a pasted address keeps only the first part. (Zendesk, Zoho Desk and HubSpot connect by
+  // signing in; Freshdesk still takes typed details.)
+  assert.deepEqual(cleanCreds("freshdesk", { domain: "https://YourBank.freshdesk.com/a/tickets", apiKey: "abc" }), { ok: true, creds: { domain: "YourBank", apiKey: "abc" } });
+  assert.deepEqual(cleanCreds("freshdesk", { domain: "yourbank", apiKey: "" }), { ok: false, error: "API key is missing." });
   const sealed = sealCreds({ token: "secret-123" });
   assert.ok(!sealed.includes("secret-123"), "encrypted");
   assert.deepEqual(openCreds(sealed), { token: "secret-123" });
   assert.equal(openCreds(sealed.slice(0, -4) + "AAAA"), null, "tampering is refused");
+  assert.deepEqual(await svc.connectWithCredentials(sql!, "zendesk", { subdomain: "x", email: "e@x.example", token: "t" }, "Zainab Bello"), { ok: false, error: "Use Sign in with Zendesk to connect Zendesk." });
 
-  // Zendesk turns the token down: nothing is stored, the connector stays off.
+  // Freshdesk turns the key down: nothing is stored, the connector stays off.
   const calls: string[] = [];
   const fake = (status: number) => (async (url: string | URL | Request, init?: RequestInit) => {
     calls.push(`${init?.method ?? "GET"} ${String(url)}`);
-    return new Response(JSON.stringify(status === 200 ? { user: { id: 1, role: "admin" } } : status === 299 ? { user: { id: null, role: "end-user", name: "Anonymous user" } } : { error: "Couldn't authenticate you" }), { status: status === 299 ? 200 : status, headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify(status === 200 ? { id: 1, contact: { name: "IT" } } : { code: "invalid_credentials" }), { status, headers: { "content-type": "application/json" } });
   }) as typeof fetch;
-  const typed = { subdomain: "yourbank", email: "it@yourbank.com", token: "tok-ending-3f9a" };
-  const bad = await svc.connectWithCredentials(sql!, "zendesk", typed, "Zainab Bello", fake(401));
+  const typed = { domain: "yourbank", apiKey: "key-ending-3f9a" };
+  const bad = await svc.connectWithCredentials(sql!, "freshdesk", typed, "Zainab Bello", fake(401));
   assert.equal(bad.ok, false);
   assert.match((bad as { error: string }).error, /turned these details down/);
-  assert.equal((await svc.connectorSettings(sql!)).find((c) => c.kind === "zendesk")!.mode, "off");
-  // Zendesk answers a wrong token as an anonymous visitor (200, no id): that is not a connection either.
-  const anon = await svc.connectWithCredentials(sql!, "zendesk", typed, "Zainab Bello", fake(299));
-  assert.equal(anon.ok, false, "an anonymous answer isn't accepted");
+  assert.equal((await svc.connectorSettings(sql!)).find((c) => c.kind === "freshdesk")!.mode, "off");
 
   // Accepted: stored encrypted, live, with the account and the last 4 for the screen, and a webhook address.
-  const ok = await svc.connectWithCredentials(sql!, "zendesk", typed, "Zainab Bello", fake(200));
-  assert.deepEqual(ok, { ok: true, account: "yourbank.zendesk.com as it@yourbank.com" });
-  assert.ok(calls.some((c) => c === "GET https://yourbank.zendesk.com/api/v2/users/me.json"), "checked with Zendesk first");
-  const [row] = await sql!`select credentials, account, secret_last4, webhook_token from crm_connectors where kind = 'zendesk'`;
-  assert.ok(!String(row.credentials).includes("tok-ending-3f9a"), "the token isn't stored readable");
+  const ok = await svc.connectWithCredentials(sql!, "freshdesk", typed, "Zainab Bello", fake(200));
+  assert.deepEqual(ok, { ok: true, account: "yourbank.freshdesk.com" });
+  assert.ok(calls.some((c) => c === "GET https://yourbank.freshdesk.com/api/v2/agents/me"), "checked with Freshdesk first");
+  const [row] = await sql!`select credentials, account, secret_last4, webhook_token from crm_connectors where kind = 'freshdesk'`;
+  assert.ok(!String(row.credentials).includes("key-ending-3f9a"), "the key isn't stored readable");
   assert.equal(row.secret_last4, "3f9a");
-  const z = (await svc.connectorSettings(sql!)).find((c) => c.kind === "zendesk")!;
+  const z = (await svc.connectorSettings(sql!)).find((c) => c.kind === "freshdesk")!;
   assert.equal(z.mode, "live");
   assert.ok(z.envReady && !z.fromTeam);
-  assert.ok(!JSON.stringify(z).includes("tok-ending-3f9a"), "settings never carry the secret");
+  assert.ok(!JSON.stringify(z).includes("key-ending-3f9a"), "settings never carry the secret");
   assert.equal(svc.healthOf(z).state, "active");
 
   // The webhook address's secret part.
-  assert.equal(await svc.webhookTokenOk(sql!, "zendesk", row.webhook_token as string), true);
-  assert.equal(await svc.webhookTokenOk(sql!, "zendesk", "guess"), false);
-  assert.equal(await svc.webhookTokenOk(sql!, "freshdesk", row.webhook_token as string), false, "each connector has its own");
+  assert.equal(await svc.webhookTokenOk(sql!, "freshdesk", row.webhook_token as string), true);
+  assert.equal(await svc.webhookTokenOk(sql!, "freshdesk", "guess"), false);
+  assert.equal(await svc.webhookTokenOk(sql!, "zendesk", row.webhook_token as string), false, "each connector has its own");
 
   // Disconnect: off, and the stored details are gone.
-  await svc.disconnect(sql!, "zendesk", "Zainab Bello");
-  const [after] = await sql!`select mode, credentials, account from crm_connectors where kind = 'zendesk'`;
+  await svc.disconnect(sql!, "freshdesk", "Zainab Bello");
+  const [after] = await sql!`select mode, credentials, account from crm_connectors where kind = 'freshdesk'`;
   assert.deepEqual([after.mode, after.credentials, after.account], ["off", null, null]);
-  assert.ok((await sql!`select summary from audit_log where tool = 'crm_connector' and summary like 'Zendesk · connected to%'`).length === 1);
+  assert.ok((await sql!`select summary from audit_log where tool = 'crm_connector' and summary like 'Freshdesk · connected to%'`).length === 1);
 });
 
 

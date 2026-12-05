@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { HUBSPOT_PROBLEMS, ZOHO_PROBLEMS } from "@/lib/crm/signInMessages.ts";
+import { HUBSPOT_PROBLEMS, ZENDESK_PROBLEMS, ZOHO_PROBLEMS } from "@/lib/crm/signInMessages.ts";
 
 // The API page (Tomi, Nov 23: "use it for the whole api page"): every connection in one list, grouped like an app's
 // plugin list: Needs attention, Active, Not active. A row shows what it is and its state in one line, a fix button when
@@ -102,6 +102,16 @@ export default function Integrations() {
     setNote(z === "connected" ? { text: "✓ Connected to Zoho Desk, and Orkestra added its webhook there. New tickets will appear in Messages.", tone: "ok" }
       : z === "connected_no_webhook" ? { text: "✓ Connected to Zoho Desk. One step left: add Orkestra's webhook in Zoho Desk (below).", tone: "ok" }
       : { text: ZOHO_PROBLEMS[z as keyof typeof ZOHO_PROBLEMS] ?? "Zoho sign-in didn't finish. Press Connect again.", tone: "stop" });
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+  useEffect(() => {
+    // Back from "Sign in with Zendesk" (?zendesk=…).
+    const z = new URLSearchParams(window.location.search).get("zendesk");
+    if (!z) return;
+    setSelected("crm:zendesk");
+    setNote(z === "connected" ? { text: "✓ Connected to Zendesk, and Orkestra added its webhook there. New tickets will appear in Messages.", tone: "ok" }
+      : z === "connected_no_webhook" ? { text: "✓ Connected to Zendesk. One step left: add Orkestra's webhook in Zendesk (below).", tone: "ok" }
+      : { text: ZENDESK_PROBLEMS[z as keyof typeof ZENDESK_PROBLEMS] ?? "Zendesk sign-in didn't finish. Press Connect again.", tone: "stop" });
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
   useEffect(() => {
@@ -402,9 +412,9 @@ const HOOK_STEPS: Record<string, string[]> = {
     "Save. Zoho Desk checks the address straight away. Webhooks need Zoho Desk Professional or above, and a profile with the Webhook permission.",
   ],
   zendesk: [
-    "Admin Center → Apps and integrations → Webhooks → Create webhook: choose Trigger or automation, paste the address, method POST, format JSON.",
-    "Objects and rules → Triggers → Add trigger: when a ticket is created (and when the requester replies), action Notify webhook, this webhook.",
-    "Use this as the trigger's body: {\"ticket_id\": \"{{ticket.id}}\"}",
+    "In Zendesk: Admin Center → Apps and integrations → Webhooks → Create webhook → Zendesk events.",
+    "Choose the events Ticket created and Comment created, then paste the address above, method POST, format JSON.",
+    "Create it. Webhooks are added by a Zendesk administrator.",
   ],
   freshdesk: [
     "Admin → Automations → Ticket creation → New rule.",
@@ -430,6 +440,27 @@ function ConnectForm({ c, busy, onConnect, onDemo, replacing, onCancel }: {
   const [error, setError] = useState<string | null>(null);
   const ready = c.fields.every((f) => (values[f.id] ?? "").trim());
   const name = SHORT[c.kind] ?? c.name;
+  if (c.signIn && c.kind === "zendesk") return (
+    // Every Zendesk account has its own address: the admin names it, then signs in there.
+    <form className="int-form" method="get" action="/api/admin/connectors/zendesk/start">
+      <p className="label">You sign in to your Zendesk and allow Orkestra to read and update its tickets. Your Zendesk password never comes to Orkestra: Orkestra keeps only an encrypted sign-in token, and Disconnect cancels it.</p>
+      <label className="int-field">
+        <span>Your Zendesk address</span>
+        <span className="int-input">
+          <input name="subdomain" type="text" autoComplete="off" spellCheck={false} placeholder="yourbank" required value={values.subdomain ?? ""}
+            onChange={(e) => setValues((v) => ({ ...v, subdomain: e.target.value }))} />
+          <span className="int-suffix">.zendesk.com</span>
+        </span>
+      </label>
+      <div className="int-actions">
+        <button className="btn btn-primary" type="submit" disabled={!c.signIn.ready || busy || !(values.subdomain ?? "").trim()}>{replacing ? "Sign in with Zendesk again" : "Sign in with Zendesk"}</button>
+        {onCancel && <button type="button" className="copy" onClick={onCancel}>Cancel</button>}
+      </div>
+      {!c.signIn.ready && <p className="label">Sign in with Zendesk isn&apos;t set up on this Orkestra yet. Contact Orkestra support.</p>}
+      <p className="label">Sign in as a Zendesk administrator, so Orkestra can also add its webhook for you.</p>
+      {onDemo && <p className="label int-demo-line">No {name} account? <button type="button" className="copy" onClick={onDemo}>Try a demo instead</button>: a pretend {name} with sample tickets. Nothing real is connected.</p>}
+    </form>
+  );
   if (c.signIn) {
     const brand = c.kind === "hubspot" ? "HubSpot" : "Zoho";
     return (

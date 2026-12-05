@@ -1265,3 +1265,31 @@ steps screen).
   the signature, the sign-in address, the sign-in end to end with one account per client and Disconnect, the demo); full
   suite 218 of 218; checked in the browser (the API page's HubSpot panel, the demo). Not checked here: a real HubSpot
   account (needs Orkestra's HubSpot app uploaded, and a HubSpot account with Service Hub to install it in).
+
+## Helpdesk connectors, 3 of 3: Zendesk (Dec 5, Tomi: "continue with Zendesk")
+- Zendesk is offered after Zoho Desk and HubSpot (`OFFERED_KINDS = ["zoho", "hubspot", "zendesk"]`). Written from Zendesk's
+  published documentation (global OAuth clients, the refresh token flow, the Webhooks API, ticket events, verifying
+  webhook signatures), read Dec 5.
+- Why sign-in replaces the typed API token: Zendesk's Developer Terms forbid its customers from sharing API tokens with a
+  vendor; an app used by several Zendesk accounts must use a global OAuth client, which Zendesk approves on request
+  (from a `d3v-` developer account, client identifier starting `zdg-`). Its id and secret go in `ZENDESK_CLIENT_ID` and
+  `ZENDESK_CLIENT_SECRET`. The typed token stays only for the Orkestra team's own test account (`ZENDESK_API_TOKEN`).
+- Sign in with Zendesk (`lib/crm/zendeskAuth.ts`, `/api/admin/connectors/zendesk/start?subdomain=` and `/callback`,
+  operations and IT admins): the admin types their Zendesk address (tidied, `zendeskSubdomain`) and signs in on that
+  account's own Zendesk; the address travels in the signed state (`readStateExtra`). Only a Zendesk administrator is
+  accepted (`not_admin` otherwise). One Zendesk account belongs to one client (`external_account`).
+- Tokens: access tokens last 30 minutes; refresh tokens 90 days (the longest Zendesk allows) and Zendesk replaces the
+  refresh token on every renewal. `zendeskBearer` renews inside a transaction that locks the connector's row and saves
+  the new pair before it is used, so two calls at once never spend the same refresh token. If no call is made for 90 days
+  the sign-in lapses and the API page asks to sign in again.
+- Webhook: added at sign-in through the Webhooks API, subscribed to Zendesk's ticket events (ticket created, comment
+  added); its signing secret is kept and every call is checked (`verifyZendeskSignature`, at most an hour old) on top of the
+  secret in the address. A customer's public reply counts; the team's replies and internal notes (Orkestra's included)
+  don't. Answered at once, worked after the answer; a ticket Orkestra opened itself (data entry) is skipped. If the webhook
+  can't be added, the API page shows how to add it by hand (Zendesk events, the two event types).
+- Disconnect removes the webhook and revokes the token in Zendesk, then forgets the details.
+- The earlier typed-details test now uses Freshdesk (still typed, not offered).
+- Checked in `tests/zendesk.test.ts` (5 tests: events, the address and sign-in address, the signature, the sign-in end to
+  end with admins only, one account per client, renewals one at a time and Disconnect, the demo); full suite FULL of FULL;
+  checked in the browser (the API page's Zendesk panel, the demo). Not checked here: a real Zendesk account (needs
+  Zendesk to approve Orkestra's global OAuth client).

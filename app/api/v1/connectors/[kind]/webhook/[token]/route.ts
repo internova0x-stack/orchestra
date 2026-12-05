@@ -21,8 +21,30 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ kind: st
   const sql = db();
   await ensureSeeded(sql);
   if (!(await webhookTokenOk(sql, kind as CrmKind, token))) return Response.json({ error: "unauthorized", message: "This webhook address isn't valid. Copy it again from the API page." }, { status: 401 });
-  const body = await req.json().catch(() => null);
+  const raw = await req.text();
+  let body: unknown = null;
+  try { body = JSON.parse(raw); } catch { /* not JSON */ }
   const consoleBase = new URL(req.url).origin;
+  if (kind === "zendesk") {
+    // The webhook Orkestra added at sign-in is signed with its own secret: when Orkestra holds that secret, an unsigned
+    // or wrongly signed call is refused even with the right address. Answered at once; the work happens after.
+    const { verifyZendeskSignature, zendeskSigningSecret } = await import("@/lib/crm/zendeskAuth.ts");
+    const secret = await zendeskSigningSecret(sql);
+    if (secret && !verifyZendeskSignature({ body: raw, signature: req.headers.get("x-zendesk-webhook-signature"), timestamp: req.headers.get("x-zendesk-webhook-signature-timestamp") }, secret)) {
+      return Response.json({ error: "unauthorized", message: "The signature doesn't match." }, { status: 401 });
+    }
+    const { zendesk } = await import("@/lib/crm/connectors.ts");
+    const id = zendesk({ subdomain: "x", email: "", token: "" }).ticketIdFrom(body);
+    if (!id) return Response.json({ ok: true, ignored: true });
+    const { ownTicket } = await import("@/lib/crm/hubspotAuth.ts");
+    await later(async () => {
+      // A ticket Orkestra opened itself (data entry) is reported as new too: give that a moment to be recorded, then skip it.
+      await new Promise((r) => setTimeout(r, 3000));
+      if (await ownTicket(sql, id, "zendesk")) return;
+      await handleCrmWebhook(sql, "zendesk", body, { consoleBase });
+    });
+    return Response.json({ ok: true, accepted: true });
+  }
   if (kind === "zoho") {
     // Zoho Desk wants a 200 within 5 seconds (or it counts the delivery as failed): reading, sorting and writing back
     // the ticket happens after the answer. Events without a ticket (Zoho's check when the webhook is added, a reply

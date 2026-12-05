@@ -7,6 +7,7 @@ import { checkConnection, connectWithCredentials, connectorActivity, connectorSe
 import { FIELDS, openCreds } from "@/lib/crm/credentials.ts";
 import { zohoAppReady } from "@/lib/crm/zohoAuth.ts";
 import { hubspotAppReady } from "@/lib/crm/hubspotAuth.ts";
+import { zendeskAppReady } from "@/lib/crm/zendeskAuth.ts";
 import { can } from "@/lib/auth.ts";
 import { SAMPLE_WEBHOOK } from "@/lib/crm/sandbox.ts";
 import { tenantId, tenantRequest } from "@/lib/tenant.ts";
@@ -35,7 +36,8 @@ async function handleGET(req: Request) {
     // Zoho Desk: connected by signing in with Zoho; whether Orkestra's app is set up, and whether the webhook was added for them.
     signIn: c.kind === "zoho" ? { ready: zohoAppReady(), autoHook: c.mode === "live" && Boolean(openCreds(await storedCreds(sql, c.kind))?.webhookId) }
       // HubSpot: the new-ticket webhook is part of Orkestra's HubSpot app, so there is never an address to add.
-      : c.kind === "hubspot" ? { ready: hubspotAppReady(), autoHook: c.mode === "live" } : null,
+      : c.kind === "hubspot" ? { ready: hubspotAppReady(), autoHook: c.mode === "live" }
+      : c.kind === "zendesk" ? { ready: zendeskAppReady(), autoHook: c.mode === "live" && Boolean(openCreds(await storedCreds(sql, c.kind))?.webhookId) } : null,
   })));
   return Response.json({ connectors }, { headers: { "Cache-Control": "no-store" } });
 }
