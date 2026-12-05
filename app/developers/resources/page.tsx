@@ -184,6 +184,8 @@ function explainers(c: Connector): Explainer[] {
 export default function ResourcesPage() {
   const [connector, setConnector] = useState<Connector | null>(null);
   const [failed, setFailed] = useState(false);
+  // Dec 5, Tomi: the same explainers, but each one folded to its title and summary until it is opened.
+  const [open, setOpen] = useState<Set<string>>(new Set());
   useEffect(() => {
     fetch("/api/admin/bank", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (j?.connector) setConnector(j.connector);
@@ -191,49 +193,83 @@ export default function ResourcesPage() {
       else setFailed(true);
     }).catch(() => setFailed(true));
   }, []);
+  // A link to #widget (from "On this page" or elsewhere) opens that explainer.
+  useEffect(() => {
+    const fromHash = () => { const id = window.location.hash.slice(1); if (id) setOpen((o) => new Set(o).add(id)); };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
+  }, []);
 
   if (failed) return <div className="empty">The resources didn&apos;t load. Refresh the page to try again.</div>;
   if (!connector) return <div className="empty">Loading…</div>;
   const all = explainers(connector);
+  const allOpen = all.every((e) => open.has(e.id));
+  const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return (
     <div className="res">
-      <p className="res-intro">
-        Everything that connects Orkestra to your company, in plain words: what each piece is, who sets it up and the steps.
-        You need the {connector.name} and at least one way for customers to reach Alexis; the rest is optional.
-      </p>
-      <nav className="res-index" aria-label="On this page">
-        {all.map((e) => <a key={e.id} href={`#${e.id}`}>{e.title}</a>)}
+      <div className="res-main">
+        <div className="res-top">
+          <p className="res-intro">
+            Everything that connects Orkestra to your company, in plain words: what each piece is, who sets it up and the steps.
+            You need the {connector.name} and at least one way for customers to reach Alexis; the rest is optional.
+          </p>
+          <button className="btn" onClick={() => setOpen(allOpen ? new Set() : new Set(all.map((e) => e.id)))}>
+            {allOpen ? "Collapse all" : "Expand all"}
+          </button>
+        </div>
+        {GROUPS.map((g) => (
+          <section key={g.id} aria-labelledby={`g-${g.id}`} className="res-group">
+            <h2 id={`g-${g.id}`} className="int-ref-h">{g.title}</h2>
+            <p className="label res-group-intro">{g.intro}</p>
+            <div className="panel res-list">
+              {all.filter((e) => e.group === g.id).map((e) => {
+                const isOpen = open.has(e.id);
+                return (
+                  <article key={e.id} id={e.id} className={`res-item${isOpen ? " open" : ""}`}>
+                    <h3 className="res-item-h">
+                      <button className="res-toggle" aria-expanded={isOpen} aria-controls={`${e.id}-body`} onClick={() => toggle(e.id)}>
+                        <span className="res-item-text">
+                          <span className="res-item-title">{e.title}</span>
+                          <span className="label">{e.summary}</span>
+                        </span>
+                        <svg className="res-chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                      </button>
+                    </h3>
+                    {isOpen && (
+                      <div id={`${e.id}-body`} className="res-body">
+                        <div>
+                          <h4 className="res-h">What it is</h4>
+                          {e.what}
+                          <h4 className="res-h">Who sets it up</h4>
+                          <p>{e.who}</p>
+                        </div>
+                        <div>
+                          <h4 className="res-h">Steps</h4>
+                          <ol className="dev-list">{e.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+                          <div className="int-actions">
+                            <Link className="btn btn-primary" href={e.link.href}>{e.link.label}</Link>
+                            {e.extra && <a className="btn" href={e.extra.href} download={e.extra.download || undefined}>{e.extra.label}</a>}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+      <nav className="res-toc" aria-label="On this page">
+        <p className="res-toc-h">On this page</p>
+        {GROUPS.map((g) => (
+          <div key={g.id}>
+            <a className="res-toc-group" href={`#g-${g.id}`}>{g.title}</a>
+            {all.filter((e) => e.group === g.id).map((e) => <a key={e.id} href={`#${e.id}`}>{e.title}</a>)}
+          </div>
+        ))}
       </nav>
-      {GROUPS.map((g) => (
-        <section key={g.id} aria-labelledby={`g-${g.id}`}>
-          <h2 id={`g-${g.id}`} className="int-ref-h">{g.title}</h2>
-          <p className="label res-group-intro">{g.intro}</p>
-          {all.filter((e) => e.group === g.id).map((e) => (
-            <article key={e.id} id={e.id} className="panel res-card">
-              <header className="res-head">
-                <h3 className="panel-title">{e.title}</h3>
-                <p className="label">{e.summary}</p>
-              </header>
-              <div className="res-body">
-                <div>
-                  <h4 className="res-h">What it is</h4>
-                  {e.what}
-                  <h4 className="res-h">Who sets it up</h4>
-                  <p>{e.who}</p>
-                </div>
-                <div>
-                  <h4 className="res-h">Steps</h4>
-                  <ol className="dev-list">{e.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
-                  <div className="int-actions">
-                    <Link className="btn btn-primary" href={e.link.href}>{e.link.label}</Link>
-                    {e.extra && <a className="btn" href={e.extra.href} download={e.extra.download || undefined}>{e.extra.label}</a>}
-                  </div>
-                </div>
-              </div>
-            </article>
-          ))}
-        </section>
-      ))}
     </div>
   );
 }
