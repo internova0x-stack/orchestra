@@ -1,7 +1,8 @@
+import { createHash } from "node:crypto";
 import type { InteractionIn } from "../listen.ts";
 import { CrmError, type CrmConnector, type CrmKind, type NewTicket, type WriteBack } from "./contract.ts";
 
-// The four connectors, each to its product's published REST API. Every call goes through `req`, with a 10-second
+// The connectors, each to its product's published REST API. Every call goes through `req`, with a 10-second
 // timeout and the product's own authentication; tests and the console's sandbox pass a stand-in `fetch`.
 // Before going live with a real account, check each mapping against the product's current API reference: these
 // are written from the published documentation, and products change field names and limits.
@@ -251,6 +252,163 @@ export function hubspot(cfg: { accessToken: string }, fetcher: Fetch = fetch): C
   };
 }
 
+// ---------------------------------------------------------------- Zoho Desk (REST API v1)
+// Auth: OAuth 2.0. The bank's admin signs in with Zoho on the API page (lib/crm/zohoAuth.ts); Orkestra keeps the
+// refresh token and asks Zoho's accounts server for a 1-hour access token when it needs one ("Zoho-oauthtoken").
+// Zoho runs separate data centres: the accounts server the sign-in came back from decides the Desk address. Every
+// call names the help desk's organisation (orgId) and carries the sourceId the webhook ignores, so Orkestra's own
+// writes don't come back to it as new events. The webhook sends an array of events: Ticket_Add (payload.id) and
+// Ticket_Thread_Add (payload.ticketId; only a customer's incoming thread counts).
+
+/** Zoho's accounts servers (one per data centre) and each one's Zoho Desk address. Nothing else is called. */
+export const ZOHO_DATA_CENTRES: Record<string, { desk: string; name: string }> = {
+  "https://accounts.zoho.com": { desk: "https://desk.zoho.com", name: "United States" },
+  "https://accounts.zoho.eu": { desk: "https://desk.zoho.eu", name: "Europe" },
+  "https://accounts.zoho.in": { desk: "https://desk.zoho.in", name: "India" },
+  "https://accounts.zoho.com.au": { desk: "https://desk.zoho.com.au", name: "Australia" },
+  "https://accounts.zoho.jp": { desk: "https://desk.zoho.jp", name: "Japan" },
+  "https://accounts.zohocloud.ca": { desk: "https://desk.zohocloud.ca", name: "Canada" },
+  "https://accounts.zoho.sa": { desk: "https://desk.zoho.sa", name: "Saudi Arabia" },
+  // Zoho lists this accounts server; its Desk address follows the same pattern but isn't in Desk's own list yet.
+  "https://accounts.zoho.uk": { desk: "https://desk.zoho.uk", name: "United Kingdom" },
+};
+
+export interface ZohoConfig {
+  accountsServer: string;
+  clientId: string;
+  clientSecret: string;
+  refreshToken: string;
+  orgId: string;
+  /** The department new tickets go into (data entry); found at sign-in. */
+  departmentId?: string | null;
+  /** Sent on every call as the sourceId header; the webhook ignores events it causes. */
+  sourceId?: string | null;
+}
+
+const ZOHO_PRIORITY = { normal: "Medium", high: "High", urgent: "High" } as const;
+// Access tokens last an hour and Zoho allows ten per refresh token in ten minutes: keep each until just before it ends.
+const zohoTokens = new Map<string, { token: string; until: number }>();
+
+/** A refresh token's access token, from the accounts server (Zoho answers a refused one with 200 and an error field). */
+export async function zohoToken(cfg: Pick<ZohoConfig, "accountsServer" | "clientId" | "clientSecret" | "refreshToken">, fetcher: Fetch = fetch): Promise<string> {
+  if (!ZOHO_DATA_CENTRES[cfg.accountsServer]) throw new CrmError(400, "That Zoho data centre isn't one Orkestra knows.");
+  if (!cfg.clientId || !cfg.clientSecret) throw new CrmError(401, "Sign in with Zoho isn't set up on this Orkestra yet (ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET).");
+  const key = createHash("sha256").update(`${cfg.accountsServer} ${cfg.clientId} ${cfg.refreshToken}`).digest("base64");
+  const kept = zohoTokens.get(key);
+  if (kept && kept.until > Date.now()) return kept.token;
+  const q = new URLSearchParams({ refresh_token: cfg.refreshToken, client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: "refresh_token" });
+  const res = await fetcher(`${cfg.accountsServer}/oauth/v2/token?${q}`, { method: "POST", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10_000) })
+    .catch((err: Error) => { throw new CrmError(0, `Zoho sign-in: ${err.message}`); });
+  const j = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string };
+  if (!res.ok || !j.access_token) throw new CrmError(res.status >= 400 && res.status !== 429 ? res.status : 401, `Zoho sign-in: ${j.error ?? res.status}`);
+  zohoTokens.set(key, { token: j.access_token, until: Date.now() + Math.max(60, (j.expires_in ?? 3600) - 120) * 1000 });
+  return j.access_token;
+}
+
+type ZohoThread = { id: string; visibility?: string; direction?: string; createdTime?: string; author?: { name?: string | null; type?: string; email?: string | null }; to?: string | null; fromEmailAddress?: string | null; channel?: string };
+const firstAddress = (s: string | null | undefined) => (s ?? "").split(",")[0]?.match(/<([^>]+)>/)?.[1] ?? ((s ?? "").split(",")[0]?.trim() || null);
+
+export function zoho(cfg: ZohoConfig, fetcher: Fetch = fetch): CrmConnector {
+  const dc = ZOHO_DATA_CENTRES[cfg.accountsServer];
+  const req = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+    if (!dc) throw new CrmError(400, "That Zoho data centre isn't one Orkestra knows.");
+    const token = await zohoToken(cfg, fetcher);
+    return client(`${dc.desk}/api/v1`, { Authorization: `Zoho-oauthtoken ${token}`, orgId: cfg.orgId, ...(cfg.sourceId ? { sourceId: cfg.sourceId } : {}) }, fetcher)<T>(method, path, body);
+  };
+  const comment = (id: string, text: string) => req("POST", `/tickets/${enc(id)}/comments`, { content: text, isPublic: false, contentType: "plainText" });
+  const threads = async (id: string) => (await req<{ data?: ZohoThread[] }>("GET", `/tickets/${enc(id)}/threads?limit=50`)).data ?? [];
+  let department = cfg.departmentId ?? null;
+  return {
+    kind: "zoho",
+    ticketIdFrom(b) {
+      const events = Array.isArray(b) ? b : [b];
+      for (const e of events.map(obj)) {
+        const p = obj(e.payload);
+        if (e.eventType === "Ticket_Add") return firstId(p.id);
+        // A reply the team sent (direction out) is not news to Orkestra.
+        if (e.eventType === "Ticket_Thread_Add" && p.direction !== "out") return firstId(p.ticketId);
+        if (!e.eventType) { const id = firstId(e.ticketId, e.ticket_id); if (id) return id; }
+      }
+      return null;
+    },
+    // The organisation's departments: needs a valid token for this organisation (a wrong orgId is refused).
+    ping: async () => { await req("GET", "/departments?limit=1"); },
+    async fetchTicket(id) {
+      const t = await req<{ id: string; subject?: string | null; email?: string | null; phone?: string | null; description?: string | null; createdTime?: string; contact?: { firstName?: string | null; lastName?: string | null; email?: string | null; phone?: string | null; mobile?: string | null } | null }>(
+        "GET", `/tickets/${enc(id)}?include=contacts`);
+      // The list carries no text: read each public thread (the latest ten) for its plain text.
+      const list = (await threads(id)).filter((x) => x.visibility !== "private").sort((a, b) => String(a.createdTime).localeCompare(String(b.createdTime))).slice(-10);
+      const messages: InteractionIn["messages"] = [];
+      for (const th of list) {
+        const full = await req<{ plainText?: string | null; content?: string | null; summary?: string | null }>("GET", `/tickets/${enc(id)}/threads/${enc(th.id)}?include=plainText`);
+        const text = (full.plainText ?? full.summary ?? "").trim();
+        if (text) messages.push({ id: th.id, from: th.author?.type === "END_USER" || (!th.author?.type && th.direction === "in") ? "customer" : "agent", name: th.author?.name ?? null, text, at: th.createdTime ?? null });
+      }
+      if (!messages.length && t.description) messages.push({ id: "description", from: "customer", text: t.description.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), at: t.createdTime ?? null });
+      const c = t.contact ?? {};
+      return {
+        source: "zoho", external_id: String(t.id), subject: t.subject ?? null,
+        customer: { name: [c.firstName, c.lastName].filter(Boolean).join(" ") || null, email: c.email ?? t.email ?? null, phone: c.phone ?? c.mobile ?? t.phone ?? null },
+        messages,
+      } satisfies InteractionIn;
+    },
+    async writeBack(id, w) {
+      await req("PATCH", `/tickets/${enc(id)}`, { priority: ZOHO_PRIORITY[w.priority], ...(w.groupId ? { teamId: w.groupId } : {}) });
+      if (w.tags.length) await req("POST", `/tickets/${enc(id)}/associateTag`, { tags: w.tags });
+      await comment(id, w.note);
+    },
+    async reply(id, text, author) {
+      // An email ticket gets a real reply from the support address the customer wrote to; any other channel (chat,
+      // social) is answered in Zoho itself, so the reply is left as an internal comment for the team to send.
+      const t = await req<{ channel?: string; email?: string | null }>("GET", `/tickets/${enc(id)}`);
+      const all = t.channel === "EMAIL" ? await threads(id) : [];
+      const from = firstAddress([...all].reverse().find((x) => x.direction === "out" && x.fromEmailAddress)?.fromEmailAddress)
+        ?? firstAddress([...all].reverse().find((x) => x.direction === "in" && x.to)?.to);
+      if (t.channel !== "EMAIL" || !from || !t.email) {
+        await comment(id, `Reply to send (from ${author}, via Orkestra):\n${text}`);
+        return { public: false };
+      }
+      await req("POST", `/tickets/${enc(id)}/sendReply`, { channel: "EMAIL", fromEmailAddress: from, to: t.email, content: text, contentType: "plainText" });
+      return { public: true };
+    },
+    async addNote(id, text, opts) {
+      await comment(id, text);
+      if (opts?.solve) await req("PATCH", `/tickets/${enc(id)}`, { status: "Closed" });
+    },
+    async createTicket(t) {
+      if (!department) department = (await req<{ data?: { id: string; isEnabled?: boolean }[] }>("GET", "/departments?limit=10")).data?.find((d) => d.isEnabled !== false)?.id ?? null;
+      if (!department) throw new CrmError(400, "Zoho Desk has no department to put the ticket in.");
+      const [first, ...rest] = (t.requester.name ?? "").trim().split(/\s+/);
+      const created = await req<{ id: string }>("POST", "/tickets", {
+        subject: t.subject, departmentId: department, priority: ZOHO_PRIORITY[t.priority], status: t.status === "solved" ? "Closed" : "Open",
+        contact: { ...(rest.length ? { firstName: first, lastName: rest.join(" ") } : { lastName: first || "Customer" }), ...(t.requester.email ? { email: t.requester.email } : {}), ...(t.requester.phone ? { phone: t.requester.phone } : {}) },
+        ...(t.requester.email ? { email: t.requester.email } : {}), ...(t.groupId ? { teamId: t.groupId } : {}),
+      });
+      const tid = String(created.id);
+      if (t.tags.length) await req("POST", `/tickets/${enc(tid)}/associateTag`, { tags: t.tags });
+      await comment(tid, t.note);
+      return tid;
+    },
+  };
+}
+
+/** Zoho Desk calls made once, at sign-in and disconnect: the organisation, its departments, and the webhook. */
+export function zohoAdmin(cfg: ZohoConfig, fetcher: Fetch = fetch) {
+  const dc = ZOHO_DATA_CENTRES[cfg.accountsServer];
+  const req = async <T>(method: string, path: string, body?: unknown, org = true): Promise<T> =>
+    client(`${dc.desk}/api/v1`, { Authorization: `Zoho-oauthtoken ${await zohoToken(cfg, fetcher)}`, ...(org ? { orgId: cfg.orgId } : {}) }, fetcher)<T>(method, path, body);
+  return {
+    organisations: async () => (await req<{ data?: { id: string | number; companyName?: string; portalName?: string; isDefault?: boolean }[] }>("GET", "/organizations", undefined, false)).data ?? [],
+    departments: async () => (await req<{ data?: { id: string; name?: string; isEnabled?: boolean; isDefault?: boolean }[] }>("GET", "/departments?limit=50")).data ?? [],
+    /** Ticket_Add, and a customer's incoming thread; events from Orkestra's own calls (sourceId) are ignored. */
+    createWebhook: async (url: string) => (await req<{ id: string }>("POST", "/webhooks", {
+      name: "Orkestra", description: "New tickets and customer replies, for Orkestra to sort and write back.", url,
+      subscriptions: { Ticket_Add: null, Ticket_Thread_Add: { direction: "in" } }, ...(cfg.sourceId ? { ignoreSourceId: cfg.sourceId } : {}),
+    })).id,
+    deleteWebhook: async (id: string) => { await req("DELETE", `/webhooks/${enc(id)}`); },
+  };
+}
+
 /** The connector for a kind from its environment variables, or null when they aren't set. */
 export function fromEnv(kind: CrmKind, fetcher: Fetch = fetch): CrmConnector | null {
   const e = process.env;
@@ -260,6 +418,9 @@ export function fromEnv(kind: CrmKind, fetcher: Fetch = fetch): CrmConnector | n
     return salesforce({ instanceUrl: e.SALESFORCE_INSTANCE_URL, accessToken: e.SALESFORCE_ACCESS_TOKEN, clientId: e.SALESFORCE_CLIENT_ID, clientSecret: e.SALESFORCE_CLIENT_SECRET }, fetcher);
   }
   if (kind === "hubspot" && e.HUBSPOT_ACCESS_TOKEN) return hubspot({ accessToken: e.HUBSPOT_ACCESS_TOKEN }, fetcher);
+  if (kind === "zoho" && e.ZOHO_CLIENT_ID && e.ZOHO_CLIENT_SECRET && e.ZOHO_REFRESH_TOKEN && e.ZOHO_ORG_ID) {
+    return zoho({ accountsServer: e.ZOHO_ACCOUNTS_SERVER?.trim() || "https://accounts.zoho.com", clientId: e.ZOHO_CLIENT_ID, clientSecret: e.ZOHO_CLIENT_SECRET, refreshToken: e.ZOHO_REFRESH_TOKEN, orgId: e.ZOHO_ORG_ID, departmentId: e.ZOHO_DEPARTMENT_ID ?? null }, fetcher);
+  }
   return null;
 }
 
@@ -268,6 +429,7 @@ export const ENV_NEEDED: Record<CrmKind, string[]> = {
   freshdesk: ["FRESHDESK_DOMAIN", "FRESHDESK_API_KEY"],
   salesforce: ["SALESFORCE_INSTANCE_URL", "SALESFORCE_CLIENT_ID", "SALESFORCE_CLIENT_SECRET"],
   hubspot: ["HUBSPOT_ACCESS_TOKEN"],
+  zoho: ["ZOHO_CLIENT_ID", "ZOHO_CLIENT_SECRET", "ZOHO_REFRESH_TOKEN", "ZOHO_ORG_ID"],
 };
 
 export type { CrmKind };

@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ZOHO_PROBLEMS } from "@/lib/crm/zohoMessages.ts";
 
 // The API page (Tomi, Nov 23: "use it for the whole api page"): every connection in one list, grouped like an app's
 // plugin list: Needs attention, Active, Not active. A row shows what it is and its state in one line, a fix button when
 // something's wrong, and a ··· menu; selecting it opens its settings beside the list. Connections: the bank (Bank
-// Connector API), the four CRM connectors, webhook endpoints and API keys. Operations and IT admins change them;
+// Connector API), the helpdesk connectors (Zoho Desk first, Dec 5), webhook endpoints and API keys. Operations and IT admins change them;
 // supervisors and compliance can look.
 
 interface Field { id: string; label: string; placeholder: string; secret?: boolean; suffix?: string; hint?: string }
@@ -13,6 +14,8 @@ interface Health { state: "attention" | "active" | "off" | "demo"; label: string
 interface Conn {
   kind: string; name: string; mode: "off" | "sandbox" | "live"; write_back: boolean; data_entry: boolean; groups: Record<string, string>;
   envReady: boolean; envNeeded: string[]; fromTeam: boolean; fields: Field[]; webhookPath: string | null; account: string | null; secret_last4: string | null; sample: unknown; health: Health; ticketsWeek: number; last_error: string | null; last_received_at: string | null;
+  /** Zoho Desk: connected by signing in with Zoho. ready: Orkestra's Zoho app is set up; autoHook: Orkestra added its webhook. */
+  signIn?: { ready: boolean; autoHook: boolean } | null;
   activity: { id: number; kind: string; summary: string; created_at: string }[]; writes: { id: number; method: string; path: string; body: unknown; at: string }[];
 }
 interface Key { id: string; name: string; prefix: string; created_by: string; created_at: string; last_used_at: string | null; revoked_at: string | null }
@@ -42,7 +45,7 @@ const ago = (iso: string) => {
 };
 const toLines = (g: Record<string, string>) => Object.entries(g).map(([t, id]) => `${t} = ${id}`).join("\n");
 const fromLines = (s: string) => Object.fromEntries(s.split("\n").map((l) => l.split("=").map((x) => x.trim())).filter((p) => p.length === 2 && p[0] && p[1]));
-const TILE: Record<string, 1 | 2 | 3 | 4 | 5> = { zendesk: 1, freshdesk: 2, salesforce: 3, hubspot: 4 };
+const TILE: Record<string, 1 | 2 | 3 | 4 | 5> = { zoho: 2, zendesk: 1, freshdesk: 2, salesforce: 3, hubspot: 4 };
 
 export default function Integrations() {
   const [conns, setConns] = useState<Conn[]>([]);
@@ -91,6 +94,16 @@ export default function Integrations() {
     const t = setInterval(() => document.visibilityState === "visible" && load(), 15_000);
     return () => clearInterval(t);
   }, [load]);
+  useEffect(() => {
+    // Back from "Sign in with Zoho" (?zoho=…): say how it went, open Zoho Desk, and tidy the address.
+    const z = new URLSearchParams(window.location.search).get("zoho");
+    if (!z) return;
+    setSelected("crm:zoho");
+    setNote(z === "connected" ? { text: "✓ Connected to Zoho Desk, and Orkestra added its webhook there. New tickets will appear in Messages.", tone: "ok" }
+      : z === "connected_no_webhook" ? { text: "✓ Connected to Zoho Desk. One step left: add Orkestra's webhook in Zoho Desk (below).", tone: "ok" }
+      : { text: ZOHO_PROBLEMS[z as keyof typeof ZOHO_PROBLEMS] ?? "Zoho sign-in didn't finish. Press Connect again.", tone: "stop" });
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
   useEffect(() => {
     const close = () => setMenuFor(null);
     window.addEventListener("click", close);
@@ -190,7 +203,7 @@ export default function Integrations() {
     });
     for (const c of conns) {
       const h = c.health;
-      const short = c.name.split(" ")[0];
+      const short = SHORT[c.kind] ?? c.name.split(" ")[0];
       const live = c.mode === "live", demo = c.mode === "sandbox", waiting = live && !c.last_received_at;
       out.push({
         id: `crm:${c.kind}`, tab: "connectors", name: c.name, letter: c.name[0], tile: TILE[c.kind] ?? 5,
@@ -198,7 +211,7 @@ export default function Integrations() {
           : demo ? `Demo · a pretend ${short} with sample tickets · nothing real connected`
           : `Helpdesk · ${c.fromTeam ? "the Orkestra team's test account" : c.account ?? short} · ${waiting ? "waiting for the first ticket" : `${c.ticketsWeek} ticket${c.ticketsWeek === 1 ? "" : "s"} this week · last ${ago(c.last_received_at!)} ago`}`,
         state: h.state,
-        chip: h.state === "attention" ? { text: h.label!, tone: "warn" } : demo ? { text: "Demo", tone: "warn" } : waiting ? { text: "Step 2 to do", tone: "warn" } : live ? { text: "✓ Connected", tone: "ok" } : null,
+        chip: h.state === "attention" ? { text: h.label!, tone: "warn" } : demo ? { text: "Demo", tone: "warn" } : waiting ? (c.signIn?.autoHook ? { text: "Waiting for a ticket", tone: "info" } : { text: "Step 2 to do", tone: "warn" }) : live ? { text: "✓ Connected", tone: "ok" } : null,
         primary: !canManage ? null
           : h.fix === "reconnect" ? { label: "Reconnect", run: () => crm(c.kind, { action: "reconnect" }, () => `${c.name} is working again.`) }
           : h.fix === "errors" ? { label: "See errors", run: () => open(`crm:${c.kind}`) }
@@ -370,10 +383,15 @@ function Toggle({ on, label, hint, disabled, onChange }: { on: boolean; label: s
   );
 }
 
-const SHORT: Record<string, string> = { zendesk: "Zendesk", freshdesk: "Freshdesk", salesforce: "Salesforce", hubspot: "HubSpot" };
+const SHORT: Record<string, string> = { zoho: "Zoho Desk", zendesk: "Zendesk", freshdesk: "Freshdesk", salesforce: "Salesforce", hubspot: "HubSpot" };
 
 /** Where to paste the webhook address in each product, and what to send (step 2). */
 const HOOK_STEPS: Record<string, string[]> = {
+  zoho: [
+    "In Zoho Desk: Setup (the gear) → Developer Space → Webhooks → New Webhook.",
+    "Paste the address as the URL. Under events, choose Ticket: Add, and Ticket Thread: Add with direction Incoming.",
+    "Save. Zoho Desk checks the address straight away. Webhooks need Zoho Desk Professional or above, and a profile with the Webhook permission.",
+  ],
   zendesk: [
     "Admin Center → Apps and integrations → Webhooks → Create webhook: choose Trigger or automation, paste the address, method POST, format JSON.",
     "Objects and rules → Triggers → Add trigger: when a ticket is created (and when the requester replies), action Notify webhook, this webhook.",
@@ -403,6 +421,19 @@ function ConnectForm({ c, busy, onConnect, onDemo, replacing, onCancel }: {
   const [error, setError] = useState<string | null>(null);
   const ready = c.fields.every((f) => (values[f.id] ?? "").trim());
   const name = SHORT[c.kind] ?? c.name;
+  if (c.signIn) return (
+    <div className="int-form">
+      <p className="label">You sign in to Zoho and allow Orkestra to read and update your Zoho Desk tickets. Your Zoho password never comes to Orkestra: Orkestra keeps only an encrypted sign-in token, and Disconnect cancels it.</p>
+      <div className="int-actions">
+        {c.signIn.ready && !busy ? <a className="btn btn-primary" href="/api/admin/connectors/zoho/start">{replacing ? "Sign in with Zoho again" : "Sign in with Zoho"}</a>
+          : <button type="button" className="btn btn-primary" disabled>Sign in with Zoho</button>}
+        {onCancel && <button type="button" className="copy" onClick={onCancel}>Cancel</button>}
+      </div>
+      {!c.signIn.ready && <p className="label">Sign in with Zoho isn&apos;t set up on this Orkestra yet. Contact Orkestra support.</p>}
+      <p className="label">Sign in as a Zoho Desk administrator, so Orkestra can also add its webhook for you.</p>
+      {onDemo && <p className="label int-demo-line">No {name} account? <button type="button" className="copy" onClick={onDemo}>Try a demo instead</button>: a pretend {name} with sample tickets. Nothing real is connected.</p>}
+    </div>
+  );
   return (
     <form className="int-form" onSubmit={async (e) => { e.preventDefault(); setError(null); const err = await onConnect(values); if (err) setError(err); }}>
       {c.fields.map((f) => (
@@ -437,7 +468,7 @@ function CrmPanel({ c, canManage, busy, act, onReload, onConnect }: {
   const [copied, setCopied] = useState(false);
   useEffect(() => { setGroups(toLines(c.groups)); }, [c.kind, c.groups]);
   useEffect(() => { setReplace(false); setShowHook(false); }, [c.kind, c.mode]);
-  const unit = c.kind === "salesforce" ? "queues" : c.kind === "hubspot" ? "owners" : "groups";
+  const unit = c.kind === "salesforce" ? "queues" : c.kind === "hubspot" ? "owners" : c.kind === "zoho" ? "teams" : "groups";
   const name = SHORT[c.kind] ?? c.name;
   const address = c.webhookPath ? `${typeof window !== "undefined" ? window.location.origin : ""}${c.webhookPath}` : null;
   const connect = onConnect;
@@ -507,8 +538,8 @@ function CrmPanel({ c, canManage, busy, act, onReload, onConnect }: {
       {waiting ? (
         <>
           <div className="int-stepper"><span className="done">✓ Your account</span><span className="on">2 · New tickets</span></div>
-          <p>So Orkestra hears about each new ticket, add this address in {name}:</p>
-          {hookBox}
+          {c.signIn?.autoHook ? <p>Orkestra added its webhook in your {name}, so each new ticket and customer reply comes here. Nothing else to do.</p>
+            : <><p>So Orkestra hears about each new ticket, add this address in {name}:</p>{hookBox}</>}
           <div className="int-actions"><button className="btn" onClick={onReload}>Check for the first ticket</button><span className="label">It turns green when one arrives.</span></div>
           <hr className="int-hr" />
         </>
@@ -517,7 +548,7 @@ function CrmPanel({ c, canManage, busy, act, onReload, onConnect }: {
       )}
       {canManage && (
         <div className="int-actions">
-          {!c.fromTeam && <button className="btn" onClick={() => setReplace((v) => !v)} aria-expanded={replace}>Replace details</button>}
+          {!c.fromTeam && <button className="btn" onClick={() => setReplace((v) => !v)} aria-expanded={replace}>{c.signIn ? "Sign in again" : "Replace details"}</button>}
           {!waiting && <button className="btn" onClick={() => setShowHook((v) => !v)} aria-expanded={showHook}>Webhook address</button>}
           <button className="btn int-danger" disabled={busy} onClick={() => act({ action: "disconnect" }, () => `${c.name} is disconnected and its stored details removed.`)}>Disconnect</button>
         </div>
@@ -865,7 +896,7 @@ const turn = await fetch(ORCHESTRA + "/conversations/" + conversationId + "/mess
       <div className="int-actions"><a className="btn btn-primary" href="/try-your-chat" target="_blank" rel="noopener">Test it as a customer</a><a className="btn" href="/openapi/api-v1.yaml" download>Download the API reference</a></div>
       <p className="label">The test page shows each request your server would send and the answer it gets back, with the same call as curl.</p>
       <details className="int-details"><summary>Code for your developer (JavaScript)</summary><pre className="dev-code">{code}</pre><CopyButton text={code} /></details>
-      <p className="label">Using a helpdesk&apos;s chat (Intercom, Zendesk and similar)? That needs the helpdesk connectors, which aren&apos;t offered yet.</p>
+      <p className="label">Using a helpdesk&apos;s chat (Intercom, Zendesk and similar)? That isn&apos;t offered yet. Zoho Desk tickets connect under Connectors.</p>
     </div>
   );
 }

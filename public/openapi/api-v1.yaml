@@ -186,7 +186,7 @@ paths:
               type: object
               required: [source, external_id, messages]
               properties:
-                source: { type: string, enum: [zendesk, freshdesk, salesforce, hubspot, email, other] }
+                source: { type: string, enum: [zoho, zendesk, freshdesk, salesforce, hubspot, email, other] }
                 external_id: { type: string, description: "Your ticket or thread id" }
                 subject: { type: string }
                 customer:

@@ -1,7 +1,7 @@
 import type { InteractionIn } from "../listen.ts";
 
-// CRM and helpdesk connectors (Tomi, Nov 23: "can we have 4 different connectors?"). One interface, one
-// implementation per product: Zendesk, Freshdesk, Salesforce Service Cloud and HubSpot Service Hub, each built to
+// CRM and helpdesk connectors (Tomi, Nov 23: "can we have 4 different connectors?"; Dec 5: Zoho Desk). One interface, one
+// implementation per product: Zoho Desk, Zendesk, Freshdesk, Salesforce Service Cloud and HubSpot Service Hub, each built to
 // that product's published REST API. Orkestra uses a connector to:
 // - read a ticket and its thread when the helpdesk says it changed (listen mode);
 // - write back what it worked out: tags, priority, the team (a group or queue), an internal note;
@@ -10,16 +10,16 @@ import type { InteractionIn } from "../listen.ts";
 // Credentials live only in environment variables; the settings that aren't secret (which team is which group,
 // whether to write back) are kept per connector and edited on the API page.
 
-export const CRM_KINDS = ["zendesk", "freshdesk", "salesforce", "hubspot"] as const;
+export const CRM_KINDS = ["zoho", "zendesk", "freshdesk", "salesforce", "hubspot"] as const;
 export type CrmKind = (typeof CRM_KINDS)[number];
 /**
- * The connectors offered to banks: none for now (owner, Nov 23: all four moved to the backlog). The code and its
- * tests stay, but the API page doesn't list them, their webhooks answer 404 and data entry skips them. Tests that
- * exercise one add it here for their duration.
+ * The connectors offered to clients. Tomi, Dec 5: Zoho Desk first, then HubSpot, then Zendesk. The others (owner,
+ * Nov 23: moved to the backlog) keep their code and tests, but the API page doesn't list them, their webhooks answer
+ * 404 and data entry skips them. Tests that exercise one add it here for their duration.
  */
-export const OFFERED_KINDS: CrmKind[] = [];
+export const OFFERED_KINDS: CrmKind[] = ["zoho"];
 export const offered = (kind: string): kind is CrmKind => (OFFERED_KINDS as readonly string[]).includes(kind);
-export const CRM_NAME: Record<CrmKind, string> = { zendesk: "Zendesk", freshdesk: "Freshdesk", salesforce: "Salesforce Service Cloud", hubspot: "HubSpot Service Hub" };
+export const CRM_NAME: Record<CrmKind, string> = { zoho: "Zoho Desk", zendesk: "Zendesk", freshdesk: "Freshdesk", salesforce: "Salesforce Service Cloud", hubspot: "HubSpot Service Hub" };
 
 export interface WriteBack {
   tags: string[];

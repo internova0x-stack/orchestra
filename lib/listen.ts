@@ -31,9 +31,9 @@ import { tenantId } from "./tenant.ts";
 // and prioritise the ticket. It never acts on the account or tells the sender anything from a listened ticket:
 // the sender isn't verified.
 
-export const SOURCES = ["zendesk", "freshdesk", "salesforce", "hubspot", "email", "other"] as const;
+export const SOURCES = ["zoho", "zendesk", "freshdesk", "salesforce", "hubspot", "email", "other"] as const;
 export type Source = (typeof SOURCES)[number];
-export const SOURCE_NAME: Record<Source, string> = { zendesk: "Zendesk", freshdesk: "Freshdesk", salesforce: "Salesforce", hubspot: "HubSpot", email: "Support mailbox", other: "Helpdesk" };
+export const SOURCE_NAME: Record<Source, string> = { zoho: "Zoho Desk", zendesk: "Zendesk", freshdesk: "Freshdesk", salesforce: "Salesforce", hubspot: "HubSpot", email: "Support mailbox", other: "Helpdesk" };
 
 export interface InteractionIn {
   source: Source;

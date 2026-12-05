@@ -1213,3 +1213,28 @@ steps screen).
   only where the client operates; Amara in Nigeria gets her USSD sessions and bill payments, Ada in the UK is refused; before
   verification, a client outside Nigeria is refused); full suite 202 of 202.
 
+## Helpdesk connectors, 1 of 3: Zoho Desk (Dec 5, Tomi: "Zoho, Hubspot, then Zendesk")
+- Zoho Desk is the helpdesk offered (`OFFERED_KINDS = ["zoho"]`); the other four stay built but not offered. Written from
+  Zoho's published documentation (Desk REST API v1, webhooks, OAuth 2.0 for server-based apps with multi-DC), read Dec 5.
+- Connector (`zoho()` in `lib/crm/connectors.ts`): a ticket and its public threads (plain text, oldest first; private ones
+  never read); write-back as priority and team (PATCH), tags (associateTag) and an internal comment; a team reply sent as
+  an email reply from the address the customer wrote to (other channels: left as a comment for the team); notes and
+  closing; new tickets for data entry in the department found at sign-in. Every call names the organisation (orgId) and
+  carries a sourceId that Orkestra's webhook ignores, so its own writes never come back as events.
+- Sign in with Zoho (`lib/crm/zohoAuth.ts`, `/api/admin/connectors/zoho/start` and `/callback`, operations and IT admins):
+  Orkestra's one app in Zoho's API console (`ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET` in Vercel); a signed state for the
+  person and client, ten minutes; the admin's data centre from Zoho's answer, checked against Zoho's list (US, EU, India,
+  Australia, Japan, Canada, Saudi Arabia, UK), nothing else is called; the code swapped for a refresh token, kept
+  encrypted with the organisation, a department and the sourceId; then Orkestra adds its webhook in Zoho Desk (new
+  tickets and customer replies). Zoho Desk Free and Standard have no webhooks: the API page then shows where to add it by
+  hand. Access tokens (an hour) are kept in memory until just before they end. Disconnect removes the webhook and revokes
+  the sign-in, then forgets the details.
+- Webhook address: answers Zoho's check (a GET, or a POST with no ticket) with 200, acknowledges at once and reads, sorts
+  and writes back after the answer (Zoho waits 5 seconds at most); a reply the team sent is ignored.
+- API page: Zoho Desk under Connectors, with Sign in with Zoho, Try a demo (a pretend Zoho Desk with David Park's sample
+  ticket), "Sign in again", and "Orkestra added its webhook" in place of step 2 when it did.
+- Checked in `tests/zoho.test.ts` (8 tests: webhook events, reading a ticket, every write's shape, data centres, the state,
+  the sign-in end to end with the webhook and Disconnect, the demo); full suite 210 of 210; checked in the browser (the API
+  page's Zoho Desk panel, the demo's sample ticket). Not checked here: a real Zoho Desk account (needs Orkestra's Zoho app
+  registered, and a Zoho Desk to sign in to). Not built: checking Zoho's signed webhook header (X-ZDesk-JWT); the secret in
+  the address is the check, as for the other connectors.

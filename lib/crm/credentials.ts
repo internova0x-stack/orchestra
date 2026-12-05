@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { CrmConnector, CrmKind } from "./contract.ts";
-import { freshdesk, hubspot, salesforce, zendesk, type Fetch } from "./connectors.ts";
+import { freshdesk, hubspot, salesforce, zendesk, zoho, ZOHO_DATA_CENTRES, type Fetch } from "./connectors.ts";
 
 // A bank connects its own helpdesk on the API page (Tomi, Nov 23: "the bank doesn't have access to Vercel"): the
 // admin types the details the product gives out, Orkestra checks them with the product, then keeps them encrypted
@@ -10,6 +10,8 @@ import { freshdesk, hubspot, salesforce, zendesk, type Fetch } from "./connector
 export interface Field { id: string; label: string; placeholder: string; secret?: boolean; suffix?: string; hint?: string }
 
 export const FIELDS: Record<CrmKind, Field[]> = {
+  // Zoho Desk has nothing to type: the admin signs in with Zoho (lib/crm/zohoAuth.ts).
+  zoho: [],
   zendesk: [
     { id: "subdomain", label: "Your Zendesk address", placeholder: "yourbank", suffix: ".zendesk.com" },
     { id: "email", label: "Admin email", placeholder: "it-admin@yourbank.com" },
@@ -48,8 +50,10 @@ export function cleanCreds(kind: CrmKind, input: Record<string, unknown>): { ok:
   return { ok: true, creds };
 }
 
-/** The connector for a set of credentials. */
+/** The connector for a set of credentials. Zoho's app credentials (Orkestra's own) come from the environment. */
 export function connectorFor(kind: CrmKind, c: Creds, fetcher: Fetch = fetch): CrmConnector {
+  if (kind === "zoho") return zoho({ accountsServer: c.accountsServer, clientId: process.env.ZOHO_CLIENT_ID ?? "", clientSecret: process.env.ZOHO_CLIENT_SECRET ?? "",
+    refreshToken: c.refreshToken, orgId: c.orgId, departmentId: c.departmentId || null, sourceId: c.sourceId || null }, fetcher);
   if (kind === "zendesk") return zendesk({ subdomain: c.subdomain, email: c.email, token: c.token }, fetcher);
   if (kind === "freshdesk") return freshdesk({ domain: c.domain, apiKey: c.apiKey }, fetcher);
   if (kind === "salesforce") return salesforce({ instanceUrl: c.instanceUrl, clientId: c.clientId, clientSecret: c.clientSecret }, fetcher);
@@ -58,6 +62,7 @@ export function connectorFor(kind: CrmKind, c: Creds, fetcher: Fetch = fetch): C
 
 /** What the screen may show: which account, and the end of the secret. */
 export function describeCreds(kind: CrmKind, c: Creds): { account: string; last4: string } {
+  if (kind === "zoho") return { account: `${c.portal || "Zoho Desk"} (${ZOHO_DATA_CENTRES[c.accountsServer]?.name ?? "Zoho"} data centre)`, last4: (c.refreshToken ?? "").slice(-4) };
   const secret = FIELDS[kind].find((f) => f.secret)!;
   const account = kind === "zendesk" ? `${c.subdomain}.zendesk.com as ${c.email}` : kind === "freshdesk" ? `${c.domain}.freshdesk.com`
     : kind === "salesforce" ? c.instanceUrl.replace(/^https:\/\//, "") : "your HubSpot account";

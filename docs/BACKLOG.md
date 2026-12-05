@@ -32,12 +32,13 @@ Everything after the 2-day demo (`docs/DEMO-SPEC.md`), in the PRD's phase order.
 - **App chat, ready-made** (owner, Nov 23): a chat widget or mobile SDK a bank drops into its app
   instead of building the screen on the Channel API: sign-in handed over from the app, forms shown
   natively, push notifications for replies.
-- **All four CRM connectors: Zendesk, HubSpot, Freshdesk, Salesforce** (owner, Nov 23: Freshdesk and
-  Salesforce moved to the backlog, then Zendesk and HubSpot too). Zendesk and HubSpot come back with
+- **The other CRM connectors: HubSpot, Zendesk, Freshdesk, Salesforce** (owner, Nov 23: Freshdesk and
+  Salesforce moved to the backlog, then Zendesk and HubSpot too; Tomi, Dec 5: Zoho Desk first (built, with
+  Sign in with Zoho), then HubSpot, then Zendesk). Zendesk and HubSpot come back with
   "Sign in with…" above; the typed-details connect, step 2's webhook address and the demos are built and
   tested, ready for when one is offered again. The code stays
   (`lib/crm/connectors.ts`, tested against the stand-in) but they aren't offered: `OFFERED_KINDS` in
-  `lib/crm/contract.ts` is empty, so the API page doesn't show them, their webhooks
+  `lib/crm/contract.ts` lists only Zoho Desk, so the API page doesn't show them, their webhooks
   answer 404 and data entry skips them. To bring one back: add it to `OFFERED_KINDS` after checking it.
   Freshdesk: its API key sign-in and where the key is were confirmed in its docs (Nov 23); its docs also
   list OAuth scopes, so "Sign in with Freshdesk" through Freshworks' developer platform is possible;
