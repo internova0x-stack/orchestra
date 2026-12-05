@@ -85,6 +85,30 @@ The order that follows best from a successful pitch; detail in the phases below.
 8. Operations: outage mode, resuming a case by reference, fallback when the AI service is down, the
    hours-saved dashboard.
 
+## Ready-made connectors for core banking products (Tomi, Dec 5)
+
+Two ways for a bank or payment company to connect, its choice:
+- **Its core banking product is one Orkestra supports**: it enters its system's address and an access key (or signs in) in
+  Developers → Connectors, like the helpdesks. Orkestra's ready-made connector translates between that product's own API and the
+  Bank Connector contract; nothing to build on the bank's side.
+- Used in Africa (checked Dec 5 from analyst tallies, trade press and vendor pages, not regulator data; confirm with target
+  clients):
+  - Nigeria: Oracle Flexcube and Infosys Finacle lead (Finacle at GTBank, Fidelity, First Bank, Stanbic IBTC, Wema), Temenos
+    T24 third; some banks run custom cores (Sterling moved to its own platform in 2024). The CBN must approve a change of
+    core banking system.
+  - Kenya: Temenos T24 the most widely deployed in East Africa, Finacle at several large banks, Flexcube at mid-sized ones
+    (Co-operative Bank of Kenya).
+  - South Africa: Temenos and Finacle at large banks; Mambu at digital banks (TymeBank).
+  - Fintechs and digital lenders: Mambu most often.
+  Suggested order: Finacle, Flexcube, Temenos T24, then Mambu.
+  Sources: dejiolowe.com/2024/10/01/core-banking-software-in-nigeria-as-of-2024/,
+  techcabal.com/2024/10/23/nigerias-biggest-banks-on-core-banking-software/,
+  www.creodata.com/blog/automate-aml-reporting-east-africa/, finhive.africa/top-10-digital-banking-software-providers-in-africa/.
+- **Its core banking is custom, or not yet supported**: its technical team builds the small service that follows the Bank
+  Connector contract, as today.
+Each supported product needs a vendor test account, and banks often customise these systems, so every product is a separate
+piece of work. Not built; decide which products first.
+
 ## Phases (PRD)
 
 1. **Core retail use cases 1-4**: cards (`get_card`, `freeze_card`, `order_replacement`), transactions

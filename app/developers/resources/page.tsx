@@ -44,16 +44,18 @@ function explainers(c: Connector): Explainer[] {
       id: "connector", group: "systems", title: c.name,
       summary: `How Alexis looks up a customer's records at ${party} and takes the actions you allow.`,
       what: <>
-        <p>One published contract that {party} builds once on its own servers. Alexis asks it for the records she needs for each
+        <p>A small service your technical team builds on your own servers, following Orkestra&apos;s published contract: a
+          specification, written by Orkestra, of the questions Alexis may ask and the answers she expects. Your team only links it
+          to your own systems, because only they can reach them. Alexis asks it for the records she needs for each
           request (only what the request needs{c.party === "bank" ? ", with account and card numbers cut to their last 4 digits" : ""}) and asks it to act when
           a rule allows. Every check stays in Orkestra: identity first, whether the record belongs to the customer, review holds,
           caps, confirmation by the customer, and the audit log.</p>
         <p>Until it is connected, a sample company plays with invented records, and a live company&apos;s Alexis can&apos;t look anything up.</p>
       </>,
-      who: "Your technical team builds it. An operations admin or IT admin connects it in the console.",
+      who: "Orkestra writes the contract. Your technical team builds the service that follows it. An operations admin or IT admin connects it in the console.",
       steps: [
         <>Download the {c.name} contract (the OpenAPI file below) and give it to your technical team.</>,
-        <>They build it on your servers and give you its base address (for example <span className="ref">{c.example}</span>) and an API key for it.</>,
+        <>They build a service on your servers that follows it, reading the answers from your own systems, and give you its base address (for example <span className="ref">{c.example}</span>) and an API key for it.</>,
         <>In <b>Developers → Connectors</b>, open {c.name}, paste both and press <b>Check and connect</b>. Orkestra checks them with one harmless lookup before saving; the key is stored encrypted and never shown again.</>,
         <>Connecting removes the sample data, if your company still has it.</>,
       ],
