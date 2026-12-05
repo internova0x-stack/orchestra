@@ -1,6 +1,7 @@
 import type { Sql } from "../db.ts";
 import { acrossClients, tenantId } from "../tenant.ts";
 import type { DataKind, Pack } from "./types.ts";
+import type { Market } from "../rules.ts";
 import { BANKING_PACK } from "./banking.ts";
 import { TELCO_PACK } from "./telco.ts";
 import { INSURANCE_PACK } from "./insurance.ts";
@@ -67,9 +68,24 @@ export async function clientPack(sql: Sql, tenant = tenantId()): Promise<Pack | 
   return packFor(await clientUseCase(sql, tenant));
 }
 
-/** The tools Alexis has for this pack (null: no pack, only the engine's). */
-export function toolsFor(pack: Pack | null, mode: "customer" | "staff"): Set<string> {
-  return mode === "staff" ? new Set([...ENGINE_STAFF_TOOLS, ...(pack?.staffTools ?? [])]) : new Set([...ENGINE_TOOLS, ...(pack?.tools ?? [])]);
+/**
+ * The tools Alexis has for this pack (null: no pack, only the engine's). With the client's markets, a tool that only makes
+ * sense in other markets (`pack.toolMarkets`, Part A step 3) is left out: a UK-only bank is never offered Nigeria's USSD tool.
+ */
+export function toolsFor(pack: Pack | null, mode: "customer" | "staff", markets?: readonly string[] | null): Set<string> {
+  const all = mode === "staff" ? [...ENGINE_STAFF_TOOLS, ...(pack?.staffTools ?? [])] : [...ENGINE_TOOLS, ...(pack?.tools ?? [])];
+  return new Set(markets ? all.filter((n) => toolMarketsOf(pack, n)?.some((m) => markets.includes(m)) ?? true) : all);
+}
+
+/** The markets a tool works in, or null for every market. */
+export function toolMarketsOf(pack: Pack | null, name: string): Market[] | null {
+  return pack?.toolMarkets?.[name] ?? null;
+}
+
+/** The current client's markets (tenants.markets). */
+export async function clientMarkets(sql: Sql, tenant = tenantId()): Promise<string[]> {
+  const [t] = await acrossClients(async () => sql<{ markets: string[] | null }[]>`select markets from tenants where id = ${tenant}`);
+  return t?.markets ?? [];
 }
 
 /** Whether a rule belongs to a use case: the engine's always; a pack's only for its use case. */

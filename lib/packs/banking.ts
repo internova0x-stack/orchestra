@@ -122,4 +122,6 @@ export const BANKING_PACK: Pack = {
   categoryExamples: CATEGORY_EXAMPLES,
   dataKinds: DATA_KINDS,
   connector: "Bank Connector (public/openapi/bank-connector-v1.yaml, lib/bank/)",
+  // Nigeria's own services (Part A step 3): bill payments and airtime through the bank, USSD codes and agent banking.
+  toolMarkets: { get_bill_payment_status: ["NG"], refund_bill_payment: ["NG"], get_ussd_session: ["NG"] },
 };

@@ -1201,3 +1201,15 @@ steps screen).
   customer app's picker and quick-taps, the back office's client page, its Team page). Not checked here: a live conversation
   with Alexis (no AI key in this environment).
 
+## Expansion, Part A step 3: what Alexis can do by country (Dec 5; docs/EXPANSION.md)
+- A pack lists the tools that only make sense in some markets (`toolMarkets` in `lib/packs/types.ts`); the payments and
+  banking pack lists Nigeria's three: `get_bill_payment_status`, `refund_bill_payment`, `get_ussd_session`.
+- Offered: Alexis (and Draft with Alexis) is only given such a tool when the client operates in one of its markets
+  (`toolsFor(pack, mode, markets)`, `clientMarkets`): a UK-only bank never sees Nigeria's USSD tool.
+- Run: `runTool` checks the conversation's market first (the customer's records once verified, else the country passed or
+  stated; before any is known, the client's markets). Elsewhere it is refused before the bank is asked, with a plain reason
+  for Alexis ("only available for customers in Nigeria") and "only in NG" in the activity panel. Staff actions are checked too.
+- No new screen. Checked in `tests/toolMarkets.test.ts` (each market-only tool belongs to its pack and real markets; offered
+  only where the client operates; Amara in Nigeria gets her USSD sessions and bill payments, Ada in the UK is refused; before
+  verification, a client outside Nigeria is refused); full suite 202 of 202.
+

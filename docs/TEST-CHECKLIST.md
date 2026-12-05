@@ -354,5 +354,4 @@ client → create the first admin's invite).
 
 ## Not yet built (don't test)
 
-- What Alexis can do by country (Part A step 3).
 - Sample data for a signed-up company to explore; the one-click helpdesk connectors; single sign-on; two-factor sign-in.

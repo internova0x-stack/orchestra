@@ -25,7 +25,7 @@ import { findCase } from "./tools/resume.ts";
 import { draftClaimPack } from "./tools/claims.ts";
 import { draftCaseNotes, draftReply, summariseCase } from "./tools/staffmode.ts";
 import { getBillPaymentStatus, getUssdSession, refundBillPayment } from "./tools/nigeria.ts";
-import { conversationMarket } from "./market.ts";
+import { conversationMarket, marketName } from "./market.ts";
 import { dataKindOf } from "./dataAccess.ts";
 import { setCustomerCountry } from "./tools/country.ts";
 import { checkPaymentEvidence, checkTransferStatus, getCheckoutPayment, refundCheckoutPayment, resendMerchantNotification } from "./tools/checkout.ts";
@@ -60,7 +60,7 @@ import {
 } from "./toolkit.ts";
 import { tenantId } from "./tenant.ts";
 import { BANKING_PACK } from "./packs/banking.ts";
-import { clientPack, toolsFor, type Pack } from "./packs/index.ts";
+import { clientMarkets, clientPack, toolMarketsOf, toolsFor, type Pack } from "./packs/index.ts";
 
 export { AWAITING_CODE, AWAITING_IDENTITY, audit, type PayoutCard, type ProofDoc, type StreamEvent, type Tier, type ToolCtx, type ToolResult };
 
@@ -919,8 +919,8 @@ const TOOLS: ToolDef<any>[] = [verifyIdentity, searchKnowledgeBase, escalateToHu
 
 /** Tool definitions for the model: the engine's and the client's pack's (lib/packs/), for the customer or for the team (staff
  * mode: lookups and drafts only, never actions on the account). Order is fixed so the prompt cache holds. */
-export function toolDefinitions(mode: "customer" | "staff" = "customer", pack: Pack | null = BANKING_PACK): Anthropic.Beta.BetaToolUnion[] {
-  const allowed = toolsFor(pack, mode);
+export function toolDefinitions(mode: "customer" | "staff" = "customer", pack: Pack | null = BANKING_PACK, markets?: readonly string[] | null): Anthropic.Beta.BetaToolUnion[] {
+  const allowed = toolsFor(pack, mode, markets);
   return TOOLS.filter((t) => allowed.has(t.name)).map((t) => ({
     name: t.name,
     description: t.description,
@@ -936,6 +936,7 @@ export const TOOL_NAMES = TOOLS.map((t) => t.name);
 export async function runTool(name: string, rawInput: unknown, ctx: ToolCtx, mode: "customer" | "staff" = "customer"): Promise<ToolResult | typeof AWAITING_IDENTITY | typeof AWAITING_CODE> {
   // Only the engine's tools and the client's pack's: a use case without a pack has the engine's alone.
   const pack = await clientPack(ctx.sql);
+  const clientMarketsList = await clientMarkets(ctx.sql);
   const allowed = toolsFor(pack, mode).has(name);
   const tool = allowed ? TOOLS.find((t) => t.name === name) : undefined;
   if (!tool) {
@@ -949,7 +950,15 @@ export async function runTool(name: string, rawInput: unknown, ctx: ToolCtx, mod
     return { ok: false, reason: `INVALID_INPUT: ${parsed.error.message}` };
   }
   // Fresh every call: a Rules screen edit applies at once, with the customer's market's own values.
-  const rules = await Rules.load(ctx.sql, (await conversationMarket(ctx.sql, ctx.conv, ctx.user)).market);
+  const where = await conversationMarket(ctx.sql, ctx.conv, ctx.user);
+  const rules = await Rules.load(ctx.sql, where.market);
+  // Check 0: a tool that only makes sense in some markets (Part A step 3: Nigeria's USSD and bill payments) runs only for a
+  // conversation in one of them; before the market is known, only for a client that operates in one.
+  const onlyIn = toolMarketsOf(pack, name);
+  if (onlyIn && !(where.market ? onlyIn.includes(where.market) : onlyIn.some((m) => clientMarketsList.includes(m)))) {
+    const places = onlyIn.map((m) => marketName(m)).join(", ");
+    return refuse(ctx, name, parsed.data, `This is only available for customers in ${places}, and ${where.name ? `this customer's market is ${where.name}` : "this institution doesn't operate there"}. Explain plainly that it isn't offered where they are, without guessing at another way, and offer a member of the team.`, `only in ${onlyIn.join(", ")}`);
+  }
   // Check 1: an action with a switch on the Rules screen is refused while it's off.
   // (These switches are for Alexis; the team's own actions have their own rules, lib/staffActions.ts.)
   const sw = rules.get(`action_${name}`);
