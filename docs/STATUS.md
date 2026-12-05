@@ -1143,7 +1143,7 @@ steps screen).
   Seller support teams), time saved. Alexis's instructions: `prompts/commerce.md` (same guardrails; never promises a
   delivery or that a return will be accepted, never changes an address).
 - API page: a Commerce Connector API reference. The Rules screen now puts R and KSh in front of amounts as it does $, £ and
-  ₦ (it showed "5000 R"). `tests/packs.test.ts` now uses gaming for "no pack yet".
+  ₦ (it showed "5000 R"). `tests/packs.test.ts` used gaming for "no pack yet" (until the gaming pack).
 - Checked in `tests/commerce.test.ts` (contract matches the OpenAPI file and the reference server; a shop's rules, Alexis
   on, identity by email, other packs' tools refused; every tool and check); full suite 195 of 195; checked in the browser
   (a sample shop's Rules, Routing and API pages). Not checked here: a live conversation (no AI key in this environment,
@@ -1158,3 +1158,33 @@ steps screen).
   "Demo shop · sample data".
 - Checked in `tests/commerce.test.ts` ("demo shop": set up and reset with the demo, its rules the shop ones only, a
   conversation for a customer is the Demo shop's and knows who it's with); `tests/backoffice.test.ts` allows rand totals.
+
+## Expansion, Part C step 3: the gaming and prediction markets pack (Dec 5; docs/EXPANSION.md; the last pack)
+- The Gaming Connector: `public/openapi/gaming-connector-v1.yaml` (identity, the player's account, deposits and withdrawals,
+  send a failed withdrawal again, bets with how each market stands, bonuses, lower a deposit limit, start a break),
+  `lib/gaming/` (`contract.ts`, `http.ts`, `serve.ts` the reference server, `simulated.ts`, `seed.ts`). A client's own
+  connector is kept in the same place as a bank's (API page → Gaming Connector); a sample client uses the simulated operator.
+- Sample player records (`gam_*` tables, Kenyan samples, shillings): Brian Otieno (a withdrawal M-Pesa refused, a bet waiting
+  for its result, a free bet half wagered), Wanjiru Kamau (a withdrawal 30 hours late, a deposit M-Pesa took but not
+  credited, a void bet, an expired bonus), Kevin Mwangi (not verified yet), Achieng Odhiambo (a KSh 75,000 withdrawal above
+  the cap, one on a review hold, a cooling-off break she chose).
+- Tools (`lib/tools/gaming.ts`): `verify_player`, `get_player_account`, `get_player_transactions` (late past
+  `gam_withdrawal_hours` or a deposit taken and not credited goes to the team), `retry_withdrawal` (verified accounts only),
+  `get_bets` (never a tip), `get_bonuses`, `set_deposit_limit` (only lowers; raising goes to the team), `start_break`
+  (cooling off up to `gam_cooling_off_max_days`, self-exclusion from `gam_self_exclusion_min_days`). The withdrawal cap per
+  currency and retries per player in 30 days are internal limits. A lower limit and a break are protective, so they still run
+  in a turn whose message tried to override the rules (`PROTECTIVE_ACTIONS`). Handoff reasons: withdrawal_problem,
+  deposit_problem, settlement_query, bonus_query, player_verification, limit_increase_requested, responsible_play (high).
+- Rules (`lib/packs/gamingRules.ts`, all sample): Deposits and withdrawals, Limits and approvals, Bets, Bonuses, Account and
+  verification, Responsible play (the support line, break bounds, the limit and break switches), three "What Alexis can see"
+  switches, routing (Payments, Trading, Customer support, Verification, Safer gambling teams), time saved. Alexis's
+  instructions: `prompts/gaming.md` (same guardrails; never a tip or encouragement to play; responsible-play requests acted on
+  at once and never argued with; the minimum age).
+- Every use case now has a pack; the "stay off" path for a use case without one stays, and `tests/packs.test.ts` checks it by
+  taking the gaming pack away for that test. Decision recorded (Tomi, Dec 5): no automatic company verification provider for
+  now; the manual review stays.
+- API page: a Gaming Connector API reference.
+- Checked in `tests/gaming.test.ts` (contract matches the OpenAPI file and the reference server; a gaming client's rules, Alexis
+  on, identity, other packs' tools refused; every tool and check); checked in the browser (a sample gaming client's Rules,
+  Routing and API pages). Not checked here: a live conversation (no AI key in this environment, and no gaming players in the
+  customer app until the Demo gaming company is built).

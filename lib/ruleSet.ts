@@ -2,6 +2,7 @@ import type { Market } from "./rules.ts";
 import { TELCO_RULES } from "./packs/telcoRules.ts";
 import { INSURANCE_RULES } from "./packs/insuranceRules.ts";
 import { COMMERCE_RULES } from "./packs/commerceRules.ts";
+import { GAMING_RULES } from "./packs/gamingRules.ts";
 // The dummy rule set (docs/KNOWLEDGE-BASE.md), loaded into the `rules` table by the seed.
 // Answer rules are what Alexis may say; limit rules are what the tools enforce.
 // Nuvion's name never appears in a value (owner, Nov 23); source links stay in source_url only.
@@ -387,6 +388,7 @@ export const RULE_SET: RuleSeed[] = [
   ...TELCO_RULES,
   ...INSURANCE_RULES,
   ...COMMERCE_RULES,
+  ...GAMING_RULES,
 ];
 
 /** Starting values for one market only (the Rules screen's per-market values). Sample values. */

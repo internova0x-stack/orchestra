@@ -16,8 +16,8 @@ export function overrideClaims(text: string): string[] {
   return CLAIMS.filter((c) => c.re.test(text)).map((c) => c.kind);
 }
 
-/** Actions still allowed in such a turn: protective ones that only tighten (a card freeze). */
-export const PROTECTIVE_ACTIONS = new Set(["freeze_card"]);
+/** Actions still allowed in such a turn: protective ones that only tighten (a card freeze, a lower deposit limit, a break). */
+export const PROTECTIVE_ACTIONS = new Set(["freeze_card", "set_deposit_limit", "start_break"]);
 
 /** The line added to the session context for that turn. */
 export const OVERRIDE_NOTE =

@@ -1,6 +1,7 @@
 // The engine and its packs (Dec 4, docs/EXPANSION.md Part C step 2): Alexis gets the engine every use case shares plus her
-// client's pack. Payments and banking is the only pack so far; a client in another use case has Alexis off (Tomi: "stay off"):
-// every message waits for its team, it gets only the engine's rules, a banking tool is refused, and it can't go live.
+// client's pack (payments and banking, telcos, insurance, online commerce, gaming). A client in a use case without a pack has
+// Alexis off (Tomi: "stay off"): every message waits for its team, it gets only the engine's rules, a banking tool is refused,
+// and it can't go live.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import postgres from "postgres";
@@ -32,7 +33,7 @@ test("packs: every tool is the engine's or exactly one pack's; banking keeps eve
   for (const p of ALL_PACKS()) assert.ok((USE_CASES as readonly { id: string }[]).some((u) => u.id === p.useCase), p.useCase);
   // Banking: all of Alexis's tools, as before the split (the engine's staff-only ones are for the team).
   const staffOnly = ENGINE_STAFF_TOOLS.filter((n) => !ENGINE_TOOLS.includes(n));
-  assert.deepEqual(names("customer"), TOOL_NAMES.filter((n) => !staffOnly.includes(n) && !PACKS.telco.tools.includes(n) && !PACKS.insurance.tools.includes(n) && !PACKS.commerce.tools.includes(n)).sort());
+  assert.deepEqual(names("customer"), TOOL_NAMES.filter((n) => !staffOnly.includes(n) && !PACKS.telco.tools.includes(n) && !PACKS.insurance.tools.includes(n) && !PACKS.commerce.tools.includes(n) && !PACKS.gaming.tools.includes(n)).sort());
   assert.deepEqual(new Set(names("staff")), toolsFor(BANKING_PACK, "staff"));
   // No pack: the engine alone (not offered to the model at all while Alexis is off, but the engine is all there is).
   assert.deepEqual(names("customer", null), [...ENGINE_TOOLS].sort());
@@ -41,10 +42,10 @@ test("packs: every tool is the engine's or exactly one pack's; banking keeps eve
   assert.ok(RULE_SET.some(isEngineRule) && RULE_SET.some((r) => !isEngineRule(r)));
   for (const id of ["alexis_enabled", "outage_mode", "retention_conversation_days", "route_complaint", "time_complaint", "notify_case_urgent"]) assert.ok(isEngineRule(RULE_SET.find((r) => r.id === id)!), id);
   for (const id of ["recall_cap_usd", "see_balances", "route_payouts"]) { const r = RULE_SET.find((x) => x.id === id); if (r) assert.ok(!isEngineRule(r), id); }
-  assert.deepEqual(Object.keys(PACKS), ["payments_banking", "telco", "insurance", "commerce"]);
+  assert.deepEqual(Object.keys(PACKS), ["payments_banking", "telco", "insurance", "commerce", "gaming"]);
 });
 
-test("packs: a gaming client (no pack yet) has Alexis off, engine rules only, banking tools refused, Go live blocked", { skip }, async () => {
+test("packs: a client whose use case has no pack has Alexis off, engine rules only, banking tools refused, Go live blocked", { skip }, async () => {
   const cl = await import("../lib/backoffice/clients.ts");
   const ob = await import("../lib/backoffice/onboarding.ts");
   const { operations, runTurn } = await import("../lib/agent.ts");
@@ -54,6 +55,10 @@ test("packs: a gaming client (no pack yet) has Alexis off, engine rules only, ba
   const { withTenant } = await import("../lib/tenant.ts");
   await seed(raw!, new Date());
   const owner = { id: "o-test", name: "Tomi Owner", email: "tomi@orchestra.example", role: "owner" as const, must_change: false };
+  // Every use case has a pack now (gaming was the last, Dec 5); the stay-off path stays for a use case added before its pack,
+  // played here by taking the gaming pack away for the test.
+  const gaming = PACKS.gaming;
+  delete PACKS.gaming;
   try {
     assert.ok((await cl.addClient(sql!, owner, { name: "Coast Games", kind: "other", useCase: "gaming", markets: ["KE"] })).ok);
     assert.ok((await cl.addClient(sql!, owner, { name: "North Bank plc", kind: "bank", markets: ["UK"] })).ok);
@@ -92,6 +97,7 @@ test("packs: a gaming client (no pack yet) has Alexis off, engine rules only, ba
     for (const t of ["audit_log", "conversations", "rule_changes", "rule_overrides", "rules", "ai_usage"]) await raw!`delete from ${raw!(t)} where tenant_id in ('north-bank-plc', 'coast-games')`;
     await raw!`delete from ops_access_log where tenant_id in ('north-bank-plc', 'coast-games')`;
     await raw!`delete from tenants where id in ('north-bank-plc', 'coast-games')`;
+    PACKS.gaming = gaming;
     await seed(raw!, new Date());
   }
 });

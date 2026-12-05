@@ -101,6 +101,17 @@ const COMMERCE_ENDPOINTS: [string, string, string][] = [
   ["GET", "/customers/{customerId}/payouts", "A marketplace seller's payouts: amount, what it pays for, status and date; a review hold is a flag with no reason"],
 ];
 
+const GAMING_ENDPOINTS: [string, string, string][] = [
+  ["POST", "/identity/verify", "Check a player's identity (full name, date of birth, their account number); returns the player it identifies"],
+  ["GET", "/players/{playerId}", "A verified player's account: balance and bonus balance, verification and what is still needed, deposit limits, any break they chose; a review hold is a flag with no reason"],
+  ["GET", "/players/{playerId}/transactions", "Deposits and withdrawals: amount, how (in words), status, when, why one failed, whether a deposit was taken but not credited"],
+  ["POST", "/players/{playerId}/withdrawals/{transactionId}/retry", "Send a failed withdrawal again, to the same payment method in the player's name"],
+  ["GET", "/players/{playerId}/bets", "Bets and predictions: market, selection, stake, odds, status, how the market stands and any payout"],
+  ["GET", "/players/{playerId}/bonuses", "Bonuses: amount, wagering required and done, expiry, status"],
+  ["POST", "/players/{playerId}/deposit-limit", "Lower (or set) a daily, weekly or monthly deposit limit, at once; a higher amount is refused"],
+  ["POST", "/players/{playerId}/breaks", "Start a cooling-off break or self-exclusion; a longer break already in place stays"],
+];
+
 export default function DevelopersPage() {
   return (
     <div className="dev">
@@ -236,6 +247,34 @@ export default function DevelopersPage() {
               <thead><tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">What it returns or does</th></tr></thead>
               <tbody>
                 {COMMERCE_ENDPOINTS.map(([m, p, d]) => (
+                  <tr key={p}><td><span className={`tag ${m === "POST" ? "tag-market" : ""}`}>{m}</span></td><td><span className="ref">{p}</span></td><td className="dev-desc">{d}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="label">Actions carry an Idempotency-Key: the same key twice returns the first result and never acts twice.</p>
+        </div>
+      </details>
+
+      <details className="panel dev-section dev-doc">
+        <summary className="panel-head"><span className="panel-title">Gaming Connector API: what a gaming or prediction-market operator implements</span></summary>
+        <div className="dev-body">
+          <p>
+            For a client using Alexis for sports betting, gaming or prediction markets, Orkestra reads player records and requests
+            actions through the <b>Gaming Connector API</b>. The operator implements it once and connects it on the Gaming Connector
+            tile above. The same checks stay inside Orkestra, and card, account and wallet numbers never appear. Raising or removing
+            a deposit limit, ending a break early, refunding a deposit and deciding a disputed settlement stay with the operator&apos;s team.
+          </p>
+          <div className="dev-row">
+            <a className="btn btn-primary" href="/openapi/gaming-connector-v1.yaml" download>Download the OpenAPI file</a>
+            <span className="label">OpenAPI 3.1 · version 1</span>
+          </div>
+          <h3 className="dev-h">Endpoints the operator implements</h3>
+          <div className="table-wrap">
+            <table className="dash-table dev-table">
+              <thead><tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">What it returns or does</th></tr></thead>
+              <tbody>
+                {GAMING_ENDPOINTS.map(([m, p, d]) => (
                   <tr key={p}><td><span className={`tag ${m === "POST" ? "tag-market" : ""}`}>{m}</span></td><td><span className="ref">{p}</span></td><td className="dev-desc">{d}</td></tr>
                 ))}
               </tbody>

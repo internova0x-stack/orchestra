@@ -1,0 +1,308 @@
+openapi: 3.1.0
+info:
+  title: Orkestra Gaming Connector API
+  version: "1.0.0"
+  summary: The contract a gaming or prediction-market operator implements so Orkestra's AI support agent can read its player records and request actions.
+  description: |
+    An operator (or its middleware) implements these endpoints once. Orkestra calls them over HTTPS to answer players: it
+    never stores the operator's records, only what each conversation needed, in its audit log.
+
+    **Rules of the contract**
+    - Every record belongs to a player. Orkestra always passes the verified player's id and the operator returns only that
+      player's records.
+    - Card, account and wallet numbers never appear in full; a payment method is described in words ("M-Pesa ending 412").
+    - Amounts are decimal strings in the currency's major unit ("8000.00"); currencies are ISO 4217 codes. Times are ISO 8601
+      with a time zone.
+    - A review hold comes back as a flag only (`review_hold: true`). The operator never sends Orkestra the reason, so the
+      agent can't reveal it.
+    - Actions carry an `Idempotency-Key` header. The same key twice must return the first result, never act twice.
+    - A record that doesn't exist, or doesn't belong to the player, is a 404.
+    - An action the operator won't take answers 200 with `accepted: false` and a `status` saying why.
+
+    **Version 1 covers** the identity check, the player (balances, verification, deposit limits, any break), deposits and
+    withdrawals, sending a failed withdrawal again, bets and how each market settled, bonuses, lowering a deposit limit, and
+    starting a break (cooling off or self-exclusion). Raising or removing a limit, ending a break early, refunding a deposit
+    and deciding a disputed settlement are never done through it.
+
+    Orkestra keeps its own record of the actions it asked for and its audit log; the operator only answers for its own records.
+servers:
+  - url: https://operator.example/support-connector/v1
+    description: Your implementation (example address)
+security:
+  - bearer: []
+tags:
+  - name: Identity
+  - name: Deposits and withdrawals
+  - name: Bets and bonuses
+  - name: Responsible play
+  - name: Actions
+
+paths:
+  /identity/verify:
+    post:
+      tags: [Identity]
+      summary: Check a player's identity
+      description: |
+        Full name, date of birth and their account number (spaces, dashes and case ignored). Returns the player it identifies,
+        or null. Never say which answer was wrong.
+      operationId: verifyIdentity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlayerCheck" }
+            example: { full_name: "Brian Otieno", date_of_birth: "1994-06-21", account_number: "PL-1001" }
+      responses:
+        "200":
+          description: The player identified, or null
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [player_id]
+                properties:
+                  player_id: { type: [string, "null"] }
+              example: { player_id: "PL-1001" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /players/{playerId}:
+    get:
+      tags: [Identity]
+      summary: A verified player's account
+      description: Balances, verification, deposit limits and any break. An account on a review hold sets `review_hold` with no reason.
+      operationId: getPlayer
+      parameters:
+        - { $ref: "#/components/parameters/PlayerId" }
+      responses:
+        "200": { description: The player, content: { application/json: { schema: { $ref: "#/components/schemas/Player" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /players/{playerId}/transactions:
+    get:
+      tags: [Deposits and withdrawals]
+      summary: The player's deposits and withdrawals
+      operationId: listTransactions
+      parameters:
+        - { $ref: "#/components/parameters/PlayerId" }
+        - { name: id, in: query, description: One transaction only, schema: { type: string } }
+      responses:
+        "200": { description: The transactions, newest first, content: { application/json: { schema: { $ref: "#/components/schemas/TransactionList" } } } }
+
+  /players/{playerId}/withdrawals/{transactionId}/retry:
+    post:
+      tags: [Actions]
+      summary: Send a failed withdrawal again
+      description: |
+        To the same payment method in the player's name; the account must be verified. `status` is `processing` or
+        `already_retried` (with the first reference), or why not (`not_found`, `review_hold`, `verification_needed`, or the
+        withdrawal's status).
+      operationId: retryWithdrawal
+      parameters:
+        - { $ref: "#/components/parameters/PlayerId" }
+        - { name: transactionId, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody: { $ref: "#/components/requestBodies/Action" }
+      responses:
+        "200": { description: The result, content: { application/json: { schema: { $ref: "#/components/schemas/ActionResult" } } } }
+
+  /players/{playerId}/bets:
+    get:
+      tags: [Bets and bonuses]
+      summary: The player's bets and predictions, with how each market stands
+      operationId: listBets
+      parameters:
+        - { $ref: "#/components/parameters/PlayerId" }
+        - { name: id, in: query, description: One bet only, schema: { type: string } }
+      responses:
+        "200": { description: The bets, newest first, content: { application/json: { schema: { $ref: "#/components/schemas/BetList" } } } }
+
+  /players/{playerId}/bonuses:
+    get:
+      tags: [Bets and bonuses]
+      summary: The player's bonuses and their wagering
+      operationId: listBonuses
+      parameters:
+        - { $ref: "#/components/parameters/PlayerId" }
+      responses:
+        "200": { description: The bonuses, content: { application/json: { schema: { $ref: "#/components/schemas/BonusList" } } } }
+
+  /players/{playerId}/deposit-limit:
+    post:
+      tags: [Responsible play, Actions]
+      summary: Lower (or set) a deposit limit
+      description: |
+        Applies at once. A higher amount than the current limit, or a removal, is refused with `increase_not_allowed`:
+        increases have a delay and are handled by the operator's own team. `status` is `applied`, or why not (`already_set`,
+        `increase_not_allowed`, `not_found`).
+      operationId: setDepositLimit
+      parameters:
+        - { $ref: "#/components/parameters/PlayerId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/ActionRequest" }
+                - type: object
+                  required: [period, amount]
+                  properties:
+                    period: { type: string, enum: [daily, weekly, monthly] }
+                    amount: { type: string }
+      responses:
+        "200": { description: The result, content: { application/json: { schema: { $ref: "#/components/schemas/ActionResult" } } } }
+
+  /players/{playerId}/breaks:
+    post:
+      tags: [Responsible play, Actions]
+      summary: Start a cooling-off break or self-exclusion
+      description: |
+        Closes play and deposits until `until`; withdrawals stay open. It can't be ended early through this contract. A
+        player already on a longer break keeps it (`longer_break_already`). `status` is `started`, or why not.
+      operationId: startBreak
+      parameters:
+        - { $ref: "#/components/parameters/PlayerId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/ActionRequest" }
+                - type: object
+                  required: [kind, days]
+                  properties:
+                    kind: { type: string, enum: [cooling_off, self_exclusion] }
+                    days: { type: integer, minimum: 1, maximum: 3650 }
+      responses:
+        "200":
+          description: The result
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/ActionResult" }
+                  - type: object
+                    properties: { until: { type: [string, "null"], format: date-time } }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  parameters:
+    PlayerId: { name: playerId, in: path, required: true, schema: { type: string } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+  requestBodies:
+    Action:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ActionRequest" }
+  responses:
+    Unauthorized: { description: The API key is missing or wrong }
+    NotFound: { description: No such record for this player }
+  schemas:
+    PlayerCheck:
+      type: object
+      required: [full_name, date_of_birth, account_number]
+      properties:
+        full_name: { type: string }
+        date_of_birth: { type: string, format: date }
+        account_number: { type: string, description: "The player's account number (player id)" }
+    Player:
+      type: object
+      required: [id, full_name, first_name, country, currency, balance, bonus_balance, verification, verification_needed, deposit_limits, pending_increase, break, review_hold]
+      properties:
+        id: { type: string }
+        full_name: { type: string }
+        first_name: { type: string }
+        country: { type: string, description: ISO 3166 country code }
+        currency: { type: string }
+        balance: { type: string }
+        bonus_balance: { type: string }
+        verification: { type: string, enum: [incomplete, pending, approved, failed, blocked] }
+        verification_needed: { type: [string, "null"], description: What is still needed, in words }
+        deposit_limits:
+          type: object
+          required: [daily, weekly, monthly]
+          properties:
+            daily: { type: [string, "null"] }
+            weekly: { type: [string, "null"] }
+            monthly: { type: [string, "null"] }
+        pending_increase:
+          type: [object, "null"]
+          description: A limit increase waiting out its delay
+          properties:
+            period: { type: string, enum: [daily, weekly, monthly] }
+            amount: { type: string }
+            effective_at: { type: string, format: date-time }
+        break:
+          type: [object, "null"]
+          description: A break the player chose, while it lasts
+          properties:
+            kind: { type: string, enum: [cooling_off, self_exclusion] }
+            until: { type: string, format: date-time }
+        review_hold: { type: boolean }
+    Transaction:
+      type: object
+      required: [id, kind, amount, currency, method, status, created_at, completed_at, failure, money_taken, review_hold, retry_reference]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [deposit, withdrawal] }
+        amount: { type: string }
+        currency: { type: string }
+        method: { type: string, description: "In words: \"M-Pesa ending 412\", \"card ending 4417\"" }
+        status: { type: string, enum: [pending, processing, successful, failed, reversed] }
+        created_at: { type: string, format: date-time }
+        completed_at: { type: [string, "null"], format: date-time }
+        failure: { type: [string, "null"], description: Why it failed, in plain words }
+        money_taken: { type: boolean, description: "A deposit the payment provider took but the balance wasn't credited" }
+        review_hold: { type: boolean }
+        retry_reference: { type: [string, "null"] }
+    TransactionList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Transaction" } } } }
+    Bet:
+      type: object
+      required: [id, placed_at, market, selection, stake, odds, potential_return, currency, status, market_status, result_expected, settled_at, payout]
+      properties:
+        id: { type: string }
+        placed_at: { type: string, format: date-time }
+        market: { type: string, description: The event or prediction market, in words }
+        selection: { type: string }
+        stake: { type: string }
+        odds: { type: string }
+        potential_return: { type: string }
+        currency: { type: string }
+        status: { type: string, enum: [open, won, lost, void, cashed_out] }
+        market_status: { type: string, enum: [open, awaiting_result, settled, void] }
+        result_expected: { type: [string, "null"], format: date-time }
+        settled_at: { type: [string, "null"], format: date-time }
+        payout: { type: [string, "null"] }
+    BetList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Bet" } } } }
+    Bonus:
+      type: object
+      required: [id, name, amount, currency, wagering_required, wagered, expires, status]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        amount: { type: string }
+        currency: { type: string }
+        wagering_required: { type: string }
+        wagered: { type: string }
+        expires: { type: [string, "null"], format: date }
+        status: { type: string, enum: [active, completed, expired, forfeited] }
+    BonusList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Bonus" } } } }
+    ActionRequest:
+      type: object
+      required: [reference, requested_by]
+      properties:
+        reference: { type: string, description: Orkestra's own reference for the action }
+        requested_by: { type: string, description: "Alexis, or the name of the team member" }
+        reason: { type: [string, "null"] }
+    ActionResult:
+      type: object
+      required: [accepted, status]
+      properties:
+        accepted: { type: boolean }
+        operator_reference: { type: [string, "null"] }
+        status: { type: string }

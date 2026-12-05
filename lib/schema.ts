@@ -1209,6 +1209,44 @@ create unique index if not exists com_actions_once on com_actions (tenant_id, ki
 create index if not exists com_actions_customer on com_actions (tenant_id, customer_id, kind, created_at);
 create sequence if not exists com_action_seq start 70001;
 create sequence if not exists com_return_seq start 501;
+-- The gaming and prediction markets pack (Dec 5, docs/EXPANSION.md Part C step 3): the simulated operator's records for
+-- sample clients (lib/gaming/seed.ts), and Orkestra's own record of the actions it asked an operator to take (gam_actions).
+create table if not exists gam_players (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, full_name text not null, first_name text not null,
+  date_of_birth date not null, country text not null, currency text not null, balance numeric(14,2) not null default 0,
+  bonus_balance numeric(14,2) not null default 0,
+  verification text not null check (verification in ('incomplete','pending','approved','failed','blocked')), verification_needed text,
+  limit_daily numeric(14,2), limit_weekly numeric(14,2), limit_monthly numeric(14,2), pending_increase jsonb,
+  break_kind text check (break_kind in ('cooling_off','self_exclusion')), break_until timestamptz,
+  review_hold boolean not null default false, primary key (tenant_id, id)
+);
+create table if not exists gam_transactions (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, player_id text not null,
+  kind text not null check (kind in ('deposit','withdrawal')), amount numeric(14,2) not null, currency text not null, method text not null,
+  status text not null check (status in ('pending','processing','successful','failed','reversed')), created_at timestamptz not null,
+  completed_at timestamptz, failure text, money_taken boolean not null default false, review_hold boolean not null default false,
+  retry_reference text, primary key (tenant_id, id)
+);
+create table if not exists gam_bets (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, player_id text not null, placed_at timestamptz not null,
+  market text not null, selection text not null, stake numeric(14,2) not null, odds numeric(8,2) not null, currency text not null,
+  status text not null check (status in ('open','won','lost','void','cashed_out')),
+  market_status text not null check (market_status in ('open','awaiting_result','settled','void')),
+  result_expected timestamptz, settled_at timestamptz, payout numeric(14,2), primary key (tenant_id, id)
+);
+create table if not exists gam_bonuses (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, player_id text not null, name text not null,
+  amount numeric(14,2) not null, currency text not null, wagering_required numeric(14,2) not null, wagered numeric(14,2) not null default 0,
+  expires date, status text not null check (status in ('active','completed','expired','forfeited')), primary key (tenant_id, id)
+);
+create table if not exists gam_actions (
+  tenant_id text not null references tenants(id) on delete cascade, reference text not null, kind text not null,
+  record_id text not null, player_id text not null, conversation_id uuid, created_at timestamptz not null default now(),
+  primary key (tenant_id, reference)
+);
+create unique index if not exists gam_actions_once on gam_actions (tenant_id, kind, record_id) where kind in ('retry','break');
+create index if not exists gam_actions_player on gam_actions (tenant_id, player_id, kind, created_at);
+create sequence if not exists gam_action_seq start 80001;
 do $$ declare t record; begin
   if not exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then return; end if;
   grant usage on schema public to orchestra_tenant;

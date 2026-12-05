@@ -31,6 +31,7 @@ import { setCustomerCountry } from "./tools/country.ts";
 import { checkPaymentEvidence, checkTransferStatus, getCheckoutPayment, refundCheckoutPayment, resendMerchantNotification } from "./tools/checkout.ts";
 import { changePlan, checkLine, checkNetworkStatus, getBills, getLines, getPlans, getPurchases, refundPurchase, resendPurchase, restartRouter, verifySubscriber } from "./tools/telco.ts";
 import { cancelOrder, getOrders, getReturns, getSellerPayouts, getVouchers, refundPayment, startReturn, verifyShopper } from "./tools/commerce.ts";
+import { getBets, getBonuses, getPlayerAccount, getPlayerTransactions, retryWithdrawal, setDepositLimit, startBreak, verifyPlayer } from "./tools/gaming.ts";
 import { getClaims, getPolicies, getPolicyDocuments, getPolicyWording, getPremiums, retryPremium, sendPolicyDocument, setAutoRenew, startClaim, verifyPolicyholder } from "./tools/insurance.ts";
 import { freezeCard, getCard, orderReplacement, unfreezeCard, changeCardSettings } from "./tools/cards.ts";
 import { autoAssign, routeCase } from "./routing.ts";
@@ -190,6 +191,14 @@ const TRIGGERS = {
   payment_problem: { urgency: "normal", label: "A charge the shop's records don't show, or a refund over the cap" },
   voucher_problem: { urgency: "normal", label: "A voucher that didn't apply, or an expired one the customer wants honoured" },
   payout_problem: { urgency: "normal", label: "A marketplace seller's payout that failed, is late or is on hold" },
+  // The gaming and prediction markets pack (Dec 5).
+  withdrawal_problem: { urgency: "normal", label: "A withdrawal taking longer than usual, failed again, or over the cap" },
+  deposit_problem: { urgency: "normal", label: "A deposit the payment provider took but the balance wasn't credited" },
+  settlement_query: { urgency: "normal", label: "A bet or market settlement the player disputes" },
+  bonus_query: { urgency: "normal", label: "A bonus that didn't apply, or an expired one the player wants back" },
+  player_verification: { urgency: "normal", label: "Account verification: documents sent, refused, or a check that needs a person" },
+  limit_increase_requested: { urgency: "normal", label: "A request to raise or remove a deposit limit, or end a break early" },
+  responsible_play: { urgency: "high", label: "Responsible play: a break or limit started, signs of harm, or a request the safer gambling team must handle" },
 } as const;
 
 type Trigger = keyof typeof TRIGGERS;
@@ -905,7 +914,8 @@ const TOOLS: ToolDef<any>[] = [verifyIdentity, searchKnowledgeBase, escalateToHu
   checkPaymentEvidence, getCheckoutPayment, checkTransferStatus, resendMerchantNotification, refundCheckoutPayment, setCustomerCountry,
   verifySubscriber, getLines, getPlans, changePlan, getPurchases, resendPurchase, refundPurchase, getBills, checkNetworkStatus, checkLine, restartRouter,
   verifyPolicyholder, getPolicies, getPolicyWording, getPolicyDocuments, sendPolicyDocument, getPremiums, retryPremium, setAutoRenew, startClaim, getClaims,
-  verifyShopper, getOrders, cancelOrder, startReturn, refundPayment, getReturns, getVouchers, getSellerPayouts];
+  verifyShopper, getOrders, cancelOrder, startReturn, refundPayment, getReturns, getVouchers, getSellerPayouts,
+  verifyPlayer, getPlayerAccount, getPlayerTransactions, retryWithdrawal, getBets, getBonuses, setDepositLimit, startBreak];
 
 /** Tool definitions for the model: the engine's and the client's pack's (lib/packs/), for the customer or for the team (staff
  * mode: lookups and drafts only, never actions on the account). Order is fixed so the prompt cache holds. */
