@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // The bank's support console. The customer side is a separate app at /customer, without this frame.
 // 16px outline icons, 1.5px stroke, round joins (design system: Icons).
@@ -20,6 +20,7 @@ const ICONS: Record<string, React.ReactNode> = {
   plug: <><path d="M9 2v6M15 2v6" /><path d="M6 8h12v4a6 6 0 0 1-12 0V8z" /><path d="M12 18v4" /></>,
   chat: <><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></>,
   webhook: <><circle cx="6" cy="17" r="3" /><circle cx="18" cy="17" r="3" /><circle cx="12" cy="6" r="3" /><path d="M9 17h6M10.5 8.6 7.5 14.4M13.5 8.6l3 5.8" /></>,
+  signout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>,
   external: <><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></>,
 };
 const Icon = ({ name }: { name: string }) => <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>;
@@ -47,6 +48,9 @@ interface Me { id: string; name: string; email: string | null; role: string; rol
 import { announceReset } from "./events";
 import { LogoMark } from "./Logo";
 
+/** Two letters for a name: "Demo bank" → "DB". */
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
+
 /** The console's frame on every screen: prototype banner, top bar with tabs, theme switch and Reset demo. */
 export default function Frame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -55,6 +59,9 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   const [resetting, setResetting] = useState(false);
   const [service, setService] = useState<{ alexisOn: boolean; outage: string | null; paused?: boolean; copy?: boolean }>({ alexisOn: true, outage: null });
   const [me, setMe] = useState<Me | null>(null);
+  const [org, setOrg] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   // The sidebar folds to its icons; the choice is kept on this device.
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => { try { setCollapsed(localStorage.getItem("orchestra-sidebar") === "collapsed"); } catch {} }, []);
@@ -73,6 +80,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
       if (r.status === 401) { window.location.assign(`/signin?next=${encodeURIComponent(path)}`); return; }
       const j = await r.json();
       setMe(j.me ?? null);
+      setOrg(typeof j.organisation?.name === "string" ? j.organisation.name : null);
       setPerms(j.permissions ?? []);
       setDemo(typeof j.sampleNote === "string" ? j.sampleNote : null);
       setSampleData(j.sampleData === true);
@@ -96,6 +104,17 @@ export default function Frame({ children }: { children: React.ReactNode }) {
     const r = await fetch("/api/sample-data", { method: "POST" }).catch(() => null);
     if (r?.ok) window.location.reload(); else { setRemoving(false); window.alert("The sample data couldn't be removed. Please try again."); }
   }
+
+  // The account menu (top right, Tomi Dec 5): closes on a click outside it or Escape, and on moving to another page.
+  useEffect(() => { setMenuOpen(false); }, [path]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const click = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    window.addEventListener("mousedown", click);
+    window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("mousedown", click); window.removeEventListener("keydown", key); };
+  }, [menuOpen]);
 
   async function signOut() {
     await fetch("/api/auth/signout", { method: "POST" }).catch(() => {});
@@ -189,9 +208,6 @@ export default function Frame({ children }: { children: React.ReactNode }) {
                 ))}
               </ul>
             </>}
-            <ul className="nav">
-              <li><Link href="/settings" className="tab" title={collapsed ? "Settings" : undefined} aria-current={path.startsWith("/settings") ? "page" : undefined}><Icon name="gear" /><span className="tab-label">Settings</span></Link></li>
-            </ul>
             {!service.copy && <>
               <p className="nav-label">Testing</p>
               <ul className="nav">
@@ -199,14 +215,6 @@ export default function Frame({ children }: { children: React.ReactNode }) {
               </ul>
             </>}
           </nav>
-          {me && (
-            <div className="me">
-              <Link href="/settings" className="me-avatar" title={`${me.name} · ${me.roleName}`} aria-hidden={!collapsed}>{me.name.charAt(0)}</Link>
-              <Link href="/settings" className="me-name">{me.name}</Link>
-              <span className="label">{me.roleName}</span>
-              <button className="btn btn-link" onClick={signOut}>Sign out</button>
-            </div>
-          )}
         </aside>
         <div className="main">
           <header className="topbar">
@@ -224,6 +232,27 @@ export default function Frame({ children }: { children: React.ReactNode }) {
                     : <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />}
                 </svg>
               </button>
+              {me && (
+                <div className="acct" ref={menuRef}>
+                  <button type="button" className="acct-btn" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
+                    <span className="acct-tile" aria-hidden="true">{initials(org ?? me.name)}</span>
+                    <span className="acct-org">{org ?? "Your organisation"}</span>
+                    <svg className="acct-chev" viewBox="0 0 24 24" aria-hidden="true"><path d={menuOpen ? "m18 15-6-6-6 6" : "m6 9 6 6 6-6"} /></svg>
+                  </button>
+                  {menuOpen && (
+                    <div className="acct-menu" role="menu">
+                      <div className="acct-head">
+                        <span className="acct-tile acct-tile-lg" aria-hidden="true">{initials(org ?? me.name)}</span>
+                        <b>{org ?? "Your organisation"}</b>
+                      </div>
+                      <Link role="menuitem" href="/settings/organisation" className="acct-item" onClick={() => setMenuOpen(false)}><Icon name="gear" />Settings</Link>
+                      <hr className="acct-rule" />
+                      <Link role="menuitem" href="/settings" className="acct-item" onClick={() => setMenuOpen(false)}><Icon name="team" /><span className="acct-who">{me.name}<small>{me.roleName}</small></span></Link>
+                      <button role="menuitem" type="button" className="acct-item" onClick={signOut}><Icon name="signout" />Sign out</button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </header>
           {(!service.alexisOn || service.outage) && (
