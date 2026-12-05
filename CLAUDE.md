@@ -141,6 +141,11 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   Review (Part B step 3): back office `/back-office/checks`, `lib/backoffice/companyReview.ts` `decideChecks` (approve only when
   nothing is missing; ask for more or reject with a note; logged, client's admins emailed), fill in on a client's behalf and
   `markSeen` (`company_checks_decide`); the form is shared, `app/components/CompanyForm.tsx`.
+  Part of registration (Dec 5, Tomi: "By the time users are in, we should have that information"): after the confirm link and
+  sign-in, `/get-started/company` (step 3 of 3, `RegSteps` in AuthShell) asks for it before the console, with Finish later;
+  `companyChecks().progress` (each item given, missing or seen by Orkestra) drives the count and bar (`CheckProgress`) there,
+  on `/company` and in the console's note (`registration` from `/api/staff/users`); the sidebar shows Company checks only
+  while a signed-up company's checks are pending or refused; its status is on Settings → Organisation.
 - Use cases (Dec 4, `docs/EXPANSION.md` Part C step 1): `tenants.use_case` required (`USE_CASES` in `lib/companyDocuments.ts`);
   bank/fintech/payment company are kinds within payments and banking, any other use case is kind 'other' (`cleanUseCase`,
   `lib/backoffice/clients.ts`); shown in the back office and on the console's Account page.

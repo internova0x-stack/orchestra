@@ -8,6 +8,7 @@ import { copyMode } from "@/lib/copy.ts";
 import { clientRegion } from "@/lib/dataRegion.ts";
 import { USE_CASES } from "@/lib/companyDocuments.ts";
 import { MARKETS } from "@/lib/rules.ts";
+import { companyChecks } from "@/lib/companyChecks.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,7 +40,13 @@ async function handleGET(req: Request) {
   const marketName = (id: string | null) => MARKETS.find((m) => m.id === id)?.name ?? id;
   const organisation = t ? { name: t.name, useCase: USE_CASES.find((u) => u.id === t.use_case)?.name ?? t.use_case,
     country: marketName(t.country), markets: t.markets.map(marketName), status: t.status } : null;
-  return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions, demo, sampleNote, sampleData, dataRegion: { name: region.name, hosting: region.hosting }, checks: t?.checks ?? null, organisation }, { headers: { "Cache-Control": "no-store" } });
+  // Registration still to finish or under review (Dec 5): the count the console's note and the Company checks link show.
+  let registration: { given: number; total: number; sent: boolean; more: boolean } | null = null;
+  if (t?.checks === "pending" && me.tenant) {
+    const c = await companyChecks(sql, me.tenant);
+    registration = { given: c.progress.given, total: c.progress.total, sent: c.status === "submitted", more: c.decision === "more" && c.status === "draft" };
+  }
+  return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions, demo, sampleNote, sampleData, dataRegion: { name: region.name, hosting: region.hosting }, checks: t?.checks ?? null, registration, organisation }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const GET = tenantRequest(handleGET);
