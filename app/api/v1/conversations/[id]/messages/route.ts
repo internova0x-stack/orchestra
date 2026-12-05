@@ -2,6 +2,7 @@ import { db } from "@/lib/db.ts";
 import { readAnswers } from "@/lib/identity.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { requireKey, UUID } from "@/lib/api/auth.ts";
+import { logged } from "@/lib/api/requestLog.ts";
 import { sendToAlexis } from "@/lib/api/channel.ts";
 import { tenantId, tenantRequest } from "@/lib/tenant.ts";
 
@@ -36,4 +37,4 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ id: stri
   return Response.json(out);
 }
 
-export const POST = tenantRequest(handlePOST);
+export const POST = tenantRequest(logged(handlePOST));

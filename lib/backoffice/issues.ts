@@ -18,6 +18,9 @@ export type Severity = "stop" | "warn" | "info";
 export interface Issue { client: string | null; clientName: string | null; kind: string; severity: Severity; text: string; since: Date | null }
 
 const WINDOW_HOURS = 24;
+/** Refused API calls in the window that make it a warning, and days without any call that count as gone quiet. */
+const QUIET_REFUSED = 10;
+const QUIET_DAYS = 3;
 
 /** One client's issues. */
 export async function issuesFor(sql: Sql, c: Pick<ClientRow, "id" | "name" | "status"> & { hosting?: string }): Promise<Issue[]> {
@@ -49,7 +52,16 @@ export async function issuesFor(sql: Sql, c: Pick<ClientRow, "id" | "name" | "st
         errors: number; last_error: string | null; last_error_at: Date | null; waiting_ai: number;
         bank_set: boolean; bank_err: string | null; bank_err_at: Date | null;
         hooks_failed: number; hooks_retrying: number; hook_err_at: Date | null; overdue: number; oldest_overdue: Date | null;
+        api_refused: number; api_last_refused: string | null; api_last_refused_at: Date | null; api_calls_30d: number; api_ok_30d: number;
+        api_first_at: Date | null; api_last_at: Date | null;
       }[]>`select
+        (select count(*)::int from api_requests where tenant_id = ${t} and status >= 400 and at > now() - make_interval(hours => ${WINDOW_HOURS})) as api_refused,
+        (select method || ' ' || endpoint || ' → ' || status || coalesce(': ' || coalesce(message, error), '') from api_requests where tenant_id = ${t} and status >= 400 order by at desc, id desc limit 1) as api_last_refused,
+        (select max(at) from api_requests where tenant_id = ${t} and status >= 400) as api_last_refused_at,
+        (select count(*)::int from api_requests where tenant_id = ${t}) as api_calls_30d,
+        (select count(*)::int from api_requests where tenant_id = ${t} and status < 400) as api_ok_30d,
+        (select min(at) from api_requests where tenant_id = ${t}) as api_first_at,
+        (select max(at) from api_requests where tenant_id = ${t}) as api_last_at,
         (select count(*)::int from audit_log where tenant_id = ${t} and kind = 'error' and created_at > now() - make_interval(hours => ${WINDOW_HOURS})) as errors,
         (select summary from audit_log where tenant_id = ${t} and kind = 'error' order by id desc limit 1) as last_error,
         (select max(created_at) from audit_log where tenant_id = ${t} and kind = 'error') as last_error_at,
@@ -72,6 +84,12 @@ export async function issuesFor(sql: Sql, c: Pick<ClientRow, "id" | "name" | "st
     else if (!f.bank_set && !ops.noPack && c.id !== DEMO_TENANT && c.status === "live" && !(await isSample(sql, c.id))) add("bank", "stop", "Live without a Bank Connector: Alexis can't look anything up");
     if (f.hooks_failed) add("webhooks", "warn", `${f.hooks_failed} webhook deliver${f.hooks_failed === 1 ? "y" : "ies"} failed for good in the last 7 days`, f.hook_err_at);
     else if (f.hooks_retrying) add("webhooks", "warn", `${f.hooks_retrying} webhook deliver${f.hooks_retrying === 1 ? "y is" : "ies are"} failing and being retried`, f.hook_err_at);
+    // Calls to the Orkestra API (lib/api/requestLog.ts, kept 30 days): refused calls, a client whose calls have never
+    // worked, and one that was calling and went quiet (Tomi, Dec 5).
+    const days = (d: Date | null) => (d ? Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000) : 0);
+    if (f.api_calls_30d && !f.api_ok_30d) add("api_never", "warn", `Trying to use the Orkestra API, but none of its ${f.api_calls_30d} call${f.api_calls_30d === 1 ? "" : "s"} has worked yet (latest: ${(f.api_last_refused ?? "").slice(0, 140)})`, f.api_first_at);
+    else if (f.api_refused) add("api_refused", f.api_refused >= QUIET_REFUSED ? "warn" : "info", `${f.api_refused} Orkestra API call${f.api_refused === 1 ? "" : "s"} refused in the last ${WINDOW_HOURS} hours (latest: ${(f.api_last_refused ?? "").slice(0, 140)})`, f.api_last_refused_at);
+    if (f.api_ok_30d && days(f.api_last_at) >= QUIET_DAYS) add("api_quiet", "info", `Was calling the Orkestra API, then stopped: no calls for ${days(f.api_last_at)} days`, f.api_last_at);
     if (ops.paused) add("paused", "info", "Paused by Orkestra: Alexis isn't answering");
     else if (ops.noPack) add("no_pack", "info", "No Alexis pack yet for its use case: Alexis doesn't answer, every message waits for its team, and it can't go live");
     else if (!ops.alexisOn) add("alexis_off", c.status === "live" ? "warn" : "info", "Alexis is switched off by their team: every message waits for them");

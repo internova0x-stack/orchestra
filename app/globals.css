@@ -1182,3 +1182,30 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .topbar-right .btn, .acct-btn { border-color: var(--border-strong); }
 .topbar-right .btn:hover:not(:disabled), .acct-btn:hover { border-color: var(--ink-500); }
 
+
+/* API page → Recent API calls (Dec 5). */
+.api-act-seg { margin-left: auto; }
+.api-act { max-width: none; }
+.api-act-sum { color: var(--text-2); }
+.api-act-sum b { color: var(--text-1); }
+.api-act-sum b.api-act-bad { color: var(--danger-700); }
+.api-act-table code { font: 400 13px/20px var(--font-mono); white-space: nowrap; }
+.api-act-when { white-space: nowrap; color: var(--text-2); }
+.api-act-status { display: inline-block; padding: 1px 8px; border-radius: 999px; font: 600 12px/18px var(--font-mono); border: 1px solid; }
+.api-act-status.good { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-line); }
+.api-act-status.bad { color: var(--danger-700); background: var(--danger-050); border-color: var(--danger-200); }
+@media (max-width: 720px) {
+  /* On a phone each call is a small card: time and result, the call, what happened, the key and how long. */
+  .api-act .table-wrap { overflow: visible; }
+  .api-act-table thead { display: none; }
+  .api-act-table, .api-act-table tbody { display: block; }
+  .api-act-table tr { display: grid; grid-template-columns: 1fr auto; gap: 4px var(--space-2); padding: var(--space-3) 0; border-bottom: 1px solid var(--edge); }
+  .api-act-table td { display: block; padding: 0 !important; border: 0 !important; height: auto; }
+  .api-act-table td:nth-child(1) { grid-area: 1 / 1; }
+  .api-act-table td:nth-child(3) { grid-area: 1 / 2; }
+  .api-act-table td:nth-child(2) { grid-area: 2 / 1 / 3 / 3; }
+  .api-act-table td:nth-child(4) { grid-area: 3 / 1 / 4 / 3; }
+  .api-act-table td:nth-child(5) { grid-area: 4 / 1; color: var(--text-2); }
+  .api-act-table td:nth-child(6) { grid-area: 4 / 2; color: var(--text-2); }
+  .api-act-table code { white-space: normal; word-break: break-all; }
+}
