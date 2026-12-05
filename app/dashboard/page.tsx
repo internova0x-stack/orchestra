@@ -38,11 +38,12 @@ export default function DashboardPage() {
 
   return (
     <div className="dash">
-      <div className="stat-row" aria-label="Time saved">
+      <div className="stat-row stat-row-5" aria-label="Time saved">
         <Stat value={hours(t.minutesSaved)} label="Staff time saved" />
         <Stat value={money(t.costSaved, t.costUnit)} label="Staff cost saved" />
-        <Stat value={t.resolutionRate == null ? "–" : `${t.resolutionRate}%`} label="Resolved without a person" />
-        <Stat value={t.resolvedByAlexis} label="Resolved by Alexis" />
+        {/* Tomi, Dec 5: one tile, not two ("Resolved without a person" was the same figure as a share). */}
+        <Stat value={t.resolutionRate == null ? "–" : `${t.resolutionRate}%`} label="Resolved by Alexis"
+          note={t.resolvedByAlexis + t.handedOff ? `${t.resolvedByAlexis} of ${t.resolvedByAlexis + t.handedOff} finished conversations` : "No finished conversations yet"} />
         <Stat value={t.handedOff} label="Handed to a person" />
         <Stat value={t.conversations} label="Conversations" />
       </div>
@@ -104,11 +105,12 @@ export default function DashboardPage() {
   );
 }
 
-function Stat({ value, label }: { value: number | string; label: string }) {
+function Stat({ value, label, note }: { value: number | string; label: string; note?: string }) {
   return (
     <div className="stat">
       <span className="stat-value">{value}</span>
       <span className="label">{label}</span>
+      {note && <span className="stat-note">{note}</span>}
     </div>
   );
 }

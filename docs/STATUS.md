@@ -1414,3 +1414,10 @@ steps screen).
   email are filled, Change password until both fields are ("The add button should be grey till the relevant fields are filled").
 - Checked: in the browser (dark and light); typecheck and full suite.
 
+
+## Dashboard: one "Resolved by Alexis" tile (Dec 5, Tomi asked the difference between "Resolved without a person" and "Resolved by Alexis")
+
+- They were the same figure twice (a share and a count). Now one tile: the share as the big number, "Resolved by Alexis", and
+  under it "3 of 7 finished conversations" (resolved by Alexis out of resolved by Alexis plus handed to a person; open ones
+  aren't counted). The top row has five tiles.
+- Checked: in the browser; typecheck.
