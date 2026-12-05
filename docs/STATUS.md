@@ -1388,3 +1388,12 @@ steps screen).
   now link here too) redirect there. View more on the under-review bar, Continue registration and the refused note all open it.
 - Checked: in the browser as a signed-up telco (View more lands scrolled to the checks; /company redirects); typecheck and full suite.
 
+## API page lists the whole Orkestra API (Dec 5, Tomi: "These are the only apis listed in the api section. Why is that?")
+
+- The API reference (Developers → API) now lists every endpoint in `public/openapi/api-v1.yaml`: `/interactions` (listen
+  mode) was missing, and its `interaction.analyzed` webhook. The Events API (`/events`) and `customer.notified` are shown
+  only to payments and banking clients (`ApiReferenceForClient`, the same check as Resources); the wording says "your app",
+  not "the bank's".
+- A test (tests/tools.test.ts) fails if the page leaves out an endpoint or webhook event that the OpenAPI file has.
+- Checked: in the browser as a signed-up telco (no /events) and the Demo bank (all six); typecheck and full suite.
+

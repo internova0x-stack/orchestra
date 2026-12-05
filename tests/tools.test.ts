@@ -1679,6 +1679,16 @@ test("Orkestra API: the OpenAPI file's paths and webhook events match the routes
   assert.deepEqual(events, [...WEBHOOK_EVENTS].sort(), "every event Orkestra sends is documented");
 });
 
+test("the API page lists every endpoint and webhook event in the Orkestra API's OpenAPI file", async () => {
+  const fs = await import("node:fs");
+  const { WEBHOOK_EVENTS } = await import("../lib/api/webhooks.ts");
+  const yaml = fs.readFileSync(new URL("../public/openapi/api-v1.yaml", import.meta.url), "utf8");
+  const page = fs.readFileSync(new URL("../app/developers/Reference.tsx", import.meta.url), "utf8");
+  const paths = [...yaml.split(/^webhooks:$/m)[0].matchAll(/^  (\/[^:]+):$/gm)].map((m) => m[1].replace("{conversationId}", "{id}"));
+  for (const p of paths) assert.ok(page.includes(`"${p}"`) || page.includes(`"${p.replace(/\/\{id\}$/, "/{id}")}"`), `the API page lists ${p}`);
+  for (const e of WEBHOOK_EVENTS) assert.ok(page.includes(e) || page.includes(e.replace("conversation.handed_back", "handed_back")), `the API page lists the ${e} webhook`);
+});
+
 // ---------------------------------------------------------------- smart routing and drafted replies (Nov 23)
 
 test("routing: a handoff goes to the team its category is routed to; picking up, moving and overdue cases", { skip }, async () => {

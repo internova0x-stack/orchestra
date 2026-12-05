@@ -461,6 +461,12 @@ client → create the first admin's invite).
 - [ ] No Company checks in the sidebar for anyone; Settings → Organisation gives its status (and, for a signed-up company,
       the checks themselves).
 
+## 16u. API reference (Developers → API)
+
+- [ ] Open **API reference**: the endpoints are /conversations, /conversations/{id}/messages, /conversations/{id},
+      /conversations/{id}/team-replies and /interactions, plus /events for a payments or banking client only.
+- [ ] Webhook events include interaction.analyzed; customer.notified shows only for payments and banking.
+
 ## Not yet built (don't test)
 
 - Single sign-on.
