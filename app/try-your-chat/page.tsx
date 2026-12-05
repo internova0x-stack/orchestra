@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 // bank's chat; on the right, every request its server would send to Orkestra and the answer it would get back.
 // The calls run through /api/admin/channel-test (the same functions as /api/v1, for the signed-in person, never a key).
 
-interface Need { type: "identity" | "confirm" | "code"; action?: string; consequence?: string; sent_to?: string }
+interface Need { type: "identity" | "confirm" | "code"; action?: string; consequence?: string; sent_to?: string; label?: string; second?: "email" }
 interface Reply {
   conversation_id: string; reply: string | null; handled_by: string | null; needs: Need[];
   handoff: { reference: string; urgency: string; respond: string } | null; notices: string[];
@@ -158,7 +158,7 @@ export default function TryYourChat() {
 /** What `needs` asks your chat to show: Yes/Cancel, a code box, or the identity form (or a link to your own). */
 function NeedView({ need, disabled, onAnswer }: { need: Need; disabled: boolean; onAnswer: (req: object, shown: string) => void }) {
   const [code, setCode] = useState("");
-  const [f, setF] = useState({ full_name: "", date_of_birth: "", registration_number: "" });
+  const [f, setF] = useState({ full_name: "", date_of_birth: "", email: "", registration_number: "" });
   if (need.type === "confirm") return (
     <div className="confirm">
       <div className="confirm-action">{need.action}</div>
@@ -177,13 +177,17 @@ function NeedView({ need, disabled, onAnswer }: { need: Need; disabled: boolean;
       <div className="label">needs: code → send {"{ \"code\": \"…\" }"}</div>
     </form>
   );
+  const byEmail = need.second === "email";
+  const identity = byEmail ? { full_name: f.full_name, email: f.email, registration_number: f.registration_number } : { full_name: f.full_name, date_of_birth: f.date_of_birth, registration_number: f.registration_number };
   return (
-    <form className="form" autoComplete="off" onSubmit={(e) => { e.preventDefault(); onAnswer({ identity: f }, "Identity details submitted"); }}>
+    <form className="form" autoComplete="off" onSubmit={(e) => { e.preventDefault(); onAnswer({ identity }, "Identity details submitted"); }}>
       <label>Full name<input value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} disabled={disabled} required /></label>
-      <label>Date of birth<input type="date" value={f.date_of_birth} onChange={(e) => setF({ ...f, date_of_birth: e.target.value })} disabled={disabled} required /></label>
-      <label>Registration number, or a personal account&apos;s last 4 digits<input value={f.registration_number} onChange={(e) => setF({ ...f, registration_number: e.target.value })} disabled={disabled} required /></label>
+      {byEmail
+        ? <label>Email address on your account<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} disabled={disabled} required /></label>
+        : <label>Date of birth<input type="date" value={f.date_of_birth} onChange={(e) => setF({ ...f, date_of_birth: e.target.value })} disabled={disabled} required /></label>}
+      <label>{need.label ?? "Registration number, or a personal account\u2019s last 4 digits"}<input value={f.registration_number} onChange={(e) => setF({ ...f, registration_number: e.target.value })} disabled={disabled} required /></label>
       <button className="btn btn-primary" disabled={disabled}>Confirm</button>
-      <div className="label">needs: identity → send {"{ \"identity\": { full_name, date_of_birth, registration_number } }"}</div>
+      <div className="label">needs: identity → send {byEmail ? "{ \"identity\": { full_name, email, registration_number } }" : "{ \"identity\": { full_name, date_of_birth, registration_number } }"}</div>
     </form>
   );
 }

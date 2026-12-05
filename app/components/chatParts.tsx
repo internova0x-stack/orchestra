@@ -22,6 +22,8 @@ export interface Msg {
   identity?: "open" | "sent";
   /** What the identity form's third question asks (each use case asks for its own account fact). */
   identityLabel?: string;
+  /** The form's second question asks for the email on the account instead of the date of birth (a shop). */
+  identitySecond?: "email";
   handoff?: Handoff;
   proof?: Proof;
   confirm?: { action: string; consequence: string; state: "open" | "answered" };
@@ -176,7 +178,9 @@ export function CodeForm({ disabled, retry, onSubmit }: { disabled: boolean; ret
   );
 }
 
-export function IdentityForm({ disabled, label, onSubmit }: { disabled: boolean; label?: string; onSubmit: (a: { full_name: string; date_of_birth: string; registration_number: string }) => void }) {
+export type IdentityFormAnswers = { full_name: string; date_of_birth: string; registration_number: string; email?: string };
+
+export function IdentityForm({ disabled, label, second, onSubmit }: { disabled: boolean; label?: string; second?: "email"; onSubmit: (a: IdentityFormAnswers) => void }) {
   const [full_name, setName] = useState("");
   const [date_of_birth, setDob] = useState("");
   const [registration_number, setReg] = useState("");
@@ -186,12 +190,14 @@ export function IdentityForm({ disabled, label, onSubmit }: { disabled: boolean;
       autoComplete="off"
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit({ full_name, date_of_birth, registration_number });
+        onSubmit(second === "email" ? { full_name, date_of_birth: "", registration_number, email: date_of_birth } : { full_name, date_of_birth, registration_number });
         setName(""); setDob(""); setReg("");
       }}
     >
       <label>Full name<input value={full_name} onChange={(e) => setName(e.target.value)} required disabled={disabled} /></label>
-      <label>Date of birth<input type="date" value={date_of_birth} onChange={(e) => setDob(e.target.value)} required disabled={disabled} /></label>
+      {second === "email"
+        ? <label>Email address on your account<input type="email" value={date_of_birth} onChange={(e) => setDob(e.target.value)} required disabled={disabled} /></label>
+        : <label>Date of birth<input type="date" value={date_of_birth} onChange={(e) => setDob(e.target.value)} required disabled={disabled} /></label>}
       <label>{label ?? "Business registration number, or for a personal account the last 4 digits of the account number"}<input value={registration_number} onChange={(e) => setReg(e.target.value)} required disabled={disabled} /></label>
       <button className="btn btn-primary" type="submit" disabled={disabled}>Confirm</button>
     </form>
@@ -226,7 +232,7 @@ export function applyEvent(ms: Msg[], e: TurnEvent): Msg[] {
     // A member of the team is handling the chat: no reply from Alexis; theirs arrives by the team check.
     case "taken_over": return dropThinking(ms);
     case "card": return patch((m) => (m.proof ? m : { ...m, cards: e.cards }));
-    case "identity_form": return patch((m) => ({ ...m, identity: "open", ...(e.label ? { identityLabel: e.label } : {}) }));
+    case "identity_form": return patch((m) => ({ ...m, identity: "open", ...(e.label ? { identityLabel: e.label } : {}), ...(e.second ? { identitySecond: e.second } : {}) }));
     case "masked": {
       // Show the customer that the secret was removed, as it was in the stored transcript.
       const i = ms.map((x) => x.role).lastIndexOf("customer");

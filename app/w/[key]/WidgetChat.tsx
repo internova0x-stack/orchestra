@@ -6,7 +6,7 @@ import { readImage, type Attachment } from "../../components/screenshots";
 import { plainText } from "@/lib/plainText";
 import {
   ChoiceCard, CodeForm, IdentityForm, PaymentCard, ProofCard, UrgencyChip,
-  applyEvent, closeForms, mergeView, newId, readTurn, takeoverNotice, type Msg, type TeamView,
+  applyEvent, closeForms, mergeView, newId, readTurn, takeoverNotice, type IdentityFormAnswers, type Msg, type TeamView,
 } from "../../components/chatParts";
 
 // The website chat widget's conversation (lib/widget.ts). It runs in a frame on the bank's page; the page talks to it
@@ -146,7 +146,7 @@ export default function WidgetChat({ widgetKey, title, colour, origins }: Props)
     return copy;
   });
 
-  async function send(body: { message?: string; confirm?: boolean; code?: string; image?: { media_type: string; data: string }; identity?: { full_name: string; date_of_birth: string; registration_number: string } }, shown: string, imagePreview?: string) {
+  async function send(body: { message?: string; confirm?: boolean; code?: string; image?: { media_type: string; data: string }; identity?: IdentityFormAnswers }, shown: string, imagePreview?: string) {
     if (busy || !conversationId) return;
     setBusy(true);
     setMessages((ms) => [...closeForms(ms), { id: newId(), role: "customer", text: shown, image: imagePreview }, { id: newId(), role: "alexis", text: "", thinking: true, showLabel: true }]);
@@ -241,7 +241,7 @@ export default function WidgetChat({ widgetKey, title, colour, origins }: Props)
               </div>
             )}
             {m.proof && conversationId && <ProofCard proof={m.proof} conversationId={conversationId} href={`${api}/proof?ref=${m.proof.reference}&conversation=${conversationId}`} />}
-            {m.identity && <IdentityForm disabled={m.identity === "sent" || busy} label={m.identityLabel} onSubmit={(a) => send({ identity: a }, "Identity details submitted")} />}
+            {m.identity && <IdentityForm disabled={m.identity === "sent" || busy} label={m.identityLabel} second={m.identitySecond} onSubmit={(a) => send({ identity: a }, "Identity details submitted")} />}
             {m.handoff && (
               <div className="handoff">
                 <strong>Passed to the team</strong>

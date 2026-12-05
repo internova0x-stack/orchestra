@@ -89,6 +89,18 @@ const INSURANCE_ENDPOINTS: [string, string, string][] = [
   ["GET", "/policyholders/{holderId}/claims", "Claims: status, documents still needed, the claims team's next step, any amount settled"],
 ];
 
+const COMMERCE_ENDPOINTS: [string, string, string][] = [
+  ["POST", "/identity/verify", "Check a customer's identity (full name, the email on their account, one of their order numbers or, for a seller, a payout number); returns the customer it identifies"],
+  ["GET", "/customers/{customerId}", "A verified customer's profile: name, shopper or marketplace seller, store name, country, store credit"],
+  ["GET", "/customers/{customerId}/orders", "Orders: items (and whether each can be returned), total, how it was paid (in words), payment status, the courier's estimate and tracking events; a review hold is a flag with no reason"],
+  ["POST", "/customers/{customerId}/orders/{orderId}/cancel", "Cancel an order that hasn't shipped; the full amount goes back the way it was paid"],
+  ["POST", "/customers/{customerId}/orders/{orderId}/returns", "Start a return for items from a delivered order; the return label goes to the email on the account"],
+  ["POST", "/customers/{customerId}/orders/{orderId}/refund", "Refund a duplicate charge, or a failed order's payment"],
+  ["GET", "/customers/{customerId}/returns", "Returns: items, status (label sent, received, refunded, not accepted) and the refund"],
+  ["GET", "/customers/{customerId}/vouchers", "Vouchers (value, minimum spend, expiry, status) and store credit"],
+  ["GET", "/customers/{customerId}/payouts", "A marketplace seller's payouts: amount, what it pays for, status and date; a review hold is a flag with no reason"],
+];
+
 export default function DevelopersPage() {
   return (
     <div className="dev">
@@ -196,6 +208,34 @@ export default function DevelopersPage() {
               <thead><tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">What it returns or does</th></tr></thead>
               <tbody>
                 {INSURANCE_ENDPOINTS.map(([m, p, d]) => (
+                  <tr key={p}><td><span className={`tag ${m === "POST" ? "tag-market" : ""}`}>{m}</span></td><td><span className="ref">{p}</span></td><td className="dev-desc">{d}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="label">Actions carry an Idempotency-Key: the same key twice returns the first result and never acts twice.</p>
+        </div>
+      </details>
+
+      <details className="panel dev-section dev-doc">
+        <summary className="panel-head"><span className="panel-title">Commerce Connector API: what an online shop implements</span></summary>
+        <div className="dev-body">
+          <p>
+            For a client using Alexis for an online shop or marketplace, Orkestra reads order records and requests actions through the
+            <b> Commerce Connector API</b>. The shop implements it once and connects it on the Commerce Connector tile above. The
+            same checks stay inside Orkestra, and card and account numbers never appear. Changing a delivery address, a refund outside
+            a cancellation, a return or a payment problem, and lifting a payout hold stay with the shop&apos;s team.
+          </p>
+          <div className="dev-row">
+            <a className="btn btn-primary" href="/openapi/commerce-connector-v1.yaml" download>Download the OpenAPI file</a>
+            <span className="label">OpenAPI 3.1 · version 1</span>
+          </div>
+          <h3 className="dev-h">Endpoints the shop implements</h3>
+          <div className="table-wrap">
+            <table className="dash-table dev-table">
+              <thead><tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">What it returns or does</th></tr></thead>
+              <tbody>
+                {COMMERCE_ENDPOINTS.map(([m, p, d]) => (
                   <tr key={p}><td><span className={`tag ${m === "POST" ? "tag-market" : ""}`}>{m}</span></td><td><span className="ref">{p}</span></td><td className="dev-desc">{d}</td></tr>
                 ))}
               </tbody>

@@ -1,0 +1,326 @@
+openapi: 3.1.0
+info:
+  title: Orkestra Commerce Connector API
+  version: "1.0.0"
+  summary: The contract an online shop or marketplace implements so Orkestra's AI support agent can read its order records and request actions.
+  description: |
+    A shop (or its middleware) implements these endpoints once. Orkestra calls them over HTTPS to answer shoppers and
+    marketplace sellers: it never stores the shop's records, only what each conversation needed, in its audit log.
+
+    **Rules of the contract**
+    - Every record belongs to a customer (a shopper, or a seller on the marketplace). Orkestra always passes the verified
+      customer's id and the shop returns only that customer's records.
+    - Card and account numbers never appear; a payment method is described in words ("card ending 4417" at most). An email
+      address the shop sends to comes back masked ("t•••@example.com").
+    - Amounts are decimal strings in the currency's major unit ("1799.00"); currencies are ISO 4217 codes. Times are ISO 8601
+      with a time zone.
+    - A review hold comes back as a flag only (`review_hold: true`). The shop never sends Orkestra the reason, so the agent
+      can't reveal it.
+    - Actions carry an `Idempotency-Key` header. The same key twice must return the first result, never act twice.
+    - A record that doesn't exist, or doesn't belong to the customer, is a 404.
+    - An action the shop won't take answers 200 with `accepted: false` and a `status` saying why.
+
+    **Version 1 covers** the identity check, the customer, their orders with delivery tracking, cancelling an order before it
+    ships, starting a return, refunding a duplicate charge or a failed order's payment, returns, vouchers and store credit, and
+    a marketplace seller's payouts. Changing a delivery address, a refund outside these cases and lifting a payout hold are
+    never done through it.
+
+    Orkestra keeps its own record of the actions it asked for and its audit log; the shop only answers for its own records.
+servers:
+  - url: https://shop.example/support-connector/v1
+    description: Your implementation (example address)
+security:
+  - bearer: []
+tags:
+  - name: Identity
+  - name: Orders
+  - name: Returns and vouchers
+  - name: Seller payouts
+  - name: Actions
+
+paths:
+  /identity/verify:
+    post:
+      tags: [Identity]
+      summary: Check a customer's identity
+      description: |
+        The identity check: full name, the email address on the account, and one of their order numbers (for a seller, one of
+        their payout numbers; spaces, dashes and case ignored). Returns the customer it identifies, or null. Never say which
+        answer was wrong.
+      operationId: verifyIdentity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerCheck" }
+            example: { full_name: "Thandi Mokoena", email: "thandi.mokoena@example.com", order_number: "ORD-10421" }
+      responses:
+        "200":
+          description: The customer identified, or null
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [customer_id]
+                properties:
+                  customer_id: { type: [string, "null"] }
+              example: { customer_id: "SC-1" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /customers/{customerId}:
+    get:
+      tags: [Identity]
+      summary: Get a verified customer's profile
+      operationId: getCustomer
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+      responses:
+        "200":
+          description: The customer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /customers/{customerId}/orders:
+    get:
+      tags: [Orders]
+      summary: The customer's orders, with delivery tracking
+      operationId: listOrders
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { name: id, in: query, description: One order only, schema: { type: string } }
+      responses:
+        "200": { description: The orders, newest first, content: { application/json: { schema: { $ref: "#/components/schemas/OrderList" } } } }
+
+  /customers/{customerId}/orders/{orderId}/cancel:
+    post:
+      tags: [Actions]
+      summary: Cancel an order that hasn't shipped
+      description: |
+        Orders still `placed` or `packed` only; the full amount goes back the way it was paid. `status` is `cancelled` or
+        `already_cancelled` (with the first reference), or why not (`not_found`, or the order's status, such as `shipped`).
+      operationId: cancelOrder
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/OrderId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody: { $ref: "#/components/requestBodies/Action" }
+      responses:
+        "200": { description: The result, content: { application/json: { schema: { $ref: "#/components/schemas/ActionResult" } } } }
+
+  /customers/{customerId}/orders/{orderId}/returns:
+    post:
+      tags: [Actions]
+      summary: Start a return
+      description: |
+        Delivered orders only, for the items named (by name, as on the order). The return label goes to the email on the
+        account; `label_sent_to` is that address masked. `status` is `label_sent`, or why not (`not_found`, `no_such_item`,
+        `not_returnable`, or the order's status). Orkestra checks the return window itself before asking.
+      operationId: startReturn
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/OrderId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/ActionRequest" }
+                - type: object
+                  required: [items, reason]
+                  properties:
+                    items: { type: array, items: { type: string } }
+                    reason: { type: string, description: "Why, in the customer's words (\"too small\")" }
+      responses:
+        "200":
+          description: The result
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/ActionResult" }
+                  - type: object
+                    properties:
+                      return_id: { type: [string, "null"] }
+                      label_sent_to: { type: [string, "null"] }
+
+  /customers/{customerId}/orders/{orderId}/refund:
+    post:
+      tags: [Actions]
+      summary: Refund a duplicate charge or a failed order's payment
+      description: |
+        Only when the order's `payment_status` is `charged_twice` or `failed`. `status` is `refunded` or `already_refunded`
+        (with the first reference), or why not (`not_found`, or the payment status, such as `paid`).
+      operationId: refundPayment
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/OrderId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody: { $ref: "#/components/requestBodies/Action" }
+      responses:
+        "200": { description: The result, content: { application/json: { schema: { $ref: "#/components/schemas/ActionResult" } } } }
+
+  /customers/{customerId}/returns:
+    get:
+      tags: [Returns and vouchers]
+      summary: The customer's returns
+      operationId: listReturns
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+      responses:
+        "200": { description: The returns, newest first, content: { application/json: { schema: { $ref: "#/components/schemas/ReturnList" } } } }
+
+  /customers/{customerId}/vouchers:
+    get:
+      tags: [Returns and vouchers]
+      summary: The customer's vouchers and store credit
+      operationId: listVouchers
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+      responses:
+        "200":
+          description: The vouchers and store credit
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [store_credit, currency, vouchers]
+                properties:
+                  store_credit: { type: string }
+                  currency: { type: string }
+                  vouchers: { type: array, items: { $ref: "#/components/schemas/Voucher" } }
+
+  /customers/{customerId}/payouts:
+    get:
+      tags: [Seller payouts]
+      summary: A marketplace seller's payouts
+      description: Empty for a shopper.
+      operationId: listPayouts
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+      responses:
+        "200": { description: The payouts, newest first, content: { application/json: { schema: { $ref: "#/components/schemas/PayoutList" } } } }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  parameters:
+    CustomerId: { name: customerId, in: path, required: true, schema: { type: string } }
+    OrderId: { name: orderId, in: path, required: true, schema: { type: string } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+  requestBodies:
+    Action:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ActionRequest" }
+  responses:
+    Unauthorized: { description: The API key is missing or wrong }
+    NotFound: { description: No such record for this customer }
+  schemas:
+    CustomerCheck:
+      type: object
+      required: [full_name, email, order_number]
+      properties:
+        full_name: { type: string }
+        email: { type: string, description: The email address on their account }
+        order_number: { type: string, description: "One of their order numbers (for a seller, one of their payout numbers)" }
+    Customer:
+      type: object
+      required: [id, full_name, first_name, kind, store_name, country, store_credit, currency]
+      properties:
+        id: { type: string }
+        full_name: { type: string }
+        first_name: { type: string }
+        kind: { type: string, enum: [shopper, seller], description: "shopper buys from the shop; seller sells through the marketplace and is paid out" }
+        store_name: { type: [string, "null"], description: "A seller's store name" }
+        country: { type: string, description: ISO 3166 country code }
+        store_credit: { type: string }
+        currency: { type: string }
+    OrderItem:
+      type: object
+      required: [name, quantity, price, returnable]
+      properties:
+        name: { type: string }
+        quantity: { type: integer }
+        price: { type: string }
+        returnable: { type: boolean }
+    Order:
+      type: object
+      required: [id, placed_at, status, total, currency, paid_with, payment_status, seller, items, carrier, tracking, estimate, delivered_at, events, review_hold, refund_reference, cancel_reference]
+      properties:
+        id: { type: string }
+        placed_at: { type: string, format: date-time }
+        status: { type: string, enum: [placed, packed, shipped, delivered, cancelled, returned] }
+        total: { type: string }
+        currency: { type: string }
+        paid_with: { type: string, description: "In words: \"card ending 4417\", \"EFT\", \"store credit\"" }
+        payment_status: { type: string, enum: [paid, charged_twice, refunded, failed], description: "charged_twice is a duplicate charge to refund; failed means the order failed but the payment was taken" }
+        seller: { type: [string, "null"], description: "The marketplace seller, or null for the shop's own stock" }
+        items: { type: array, items: { $ref: "#/components/schemas/OrderItem" } }
+        carrier: { type: [string, "null"] }
+        tracking: { type: [string, "null"] }
+        estimate: { type: [string, "null"], format: date, description: "The carrier's delivery estimate, never a promise" }
+        delivered_at: { type: [string, "null"], format: date-time }
+        events:
+          type: array
+          description: Tracking events, newest first
+          items: { type: object, required: [at, text], properties: { at: { type: string, format: date-time }, text: { type: string } } }
+        review_hold: { type: boolean }
+        refund_reference: { type: [string, "null"] }
+        cancel_reference: { type: [string, "null"] }
+    OrderList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Order" } } } }
+    Return:
+      type: object
+      required: [id, order_id, status, created_at, items, refund_amount, currency]
+      properties:
+        id: { type: string }
+        order_id: { type: string }
+        status: { type: string, enum: [requested, label_sent, received, refunded, rejected] }
+        created_at: { type: string, format: date-time }
+        items: { type: array, items: { type: string } }
+        refund_amount: { type: [string, "null"] }
+        currency: { type: string }
+    ReturnList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Return" } } } }
+    Voucher:
+      type: object
+      required: [code, kind, value, currency, min_spend, expires, status]
+      properties:
+        code: { type: string }
+        kind: { type: string, enum: [amount, percent] }
+        value: { type: string }
+        currency: { type: [string, "null"] }
+        min_spend: { type: [string, "null"] }
+        expires: { type: [string, "null"], format: date }
+        status: { type: string, enum: [active, used, expired] }
+    Payout:
+      type: object
+      required: [id, amount, currency, period, status, due_date, paid_at, failure, review_hold]
+      properties:
+        id: { type: string }
+        amount: { type: string }
+        currency: { type: string }
+        period: { type: string, description: "The sales it pays for, in words (\"Sales 1 to 7 December\")" }
+        status: { type: string, enum: [scheduled, processing, paid, failed] }
+        due_date: { type: string, format: date }
+        paid_at: { type: [string, "null"], format: date-time }
+        failure: { type: [string, "null"], description: Why a payout failed, in plain words }
+        review_hold: { type: boolean }
+    PayoutList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Payout" } } } }
+    ActionRequest:
+      type: object
+      required: [reference, requested_by]
+      properties:
+        reference: { type: string, description: Orkestra's own reference for the action }
+        requested_by: { type: string, description: "Alexis, or the name of the team member" }
+        reason: { type: [string, "null"] }
+    ActionResult:
+      type: object
+      required: [accepted, status]
+      properties:
+        accepted: { type: boolean }
+        shop_reference: { type: [string, "null"] }
+        status: { type: string }

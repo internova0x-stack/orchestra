@@ -30,6 +30,7 @@ import { dataKindOf } from "./dataAccess.ts";
 import { setCustomerCountry } from "./tools/country.ts";
 import { checkPaymentEvidence, checkTransferStatus, getCheckoutPayment, refundCheckoutPayment, resendMerchantNotification } from "./tools/checkout.ts";
 import { changePlan, checkLine, checkNetworkStatus, getBills, getLines, getPlans, getPurchases, refundPurchase, resendPurchase, restartRouter, verifySubscriber } from "./tools/telco.ts";
+import { cancelOrder, getOrders, getReturns, getSellerPayouts, getVouchers, refundPayment, startReturn, verifyShopper } from "./tools/commerce.ts";
 import { getClaims, getPolicies, getPolicyDocuments, getPolicyWording, getPremiums, retryPremium, sendPolicyDocument, setAutoRenew, startClaim, verifyPolicyholder } from "./tools/insurance.ts";
 import { freezeCard, getCard, orderReplacement, unfreezeCard, changeCardSettings } from "./tools/cards.ts";
 import { autoAssign, routeCase } from "./routing.ts";
@@ -182,6 +183,13 @@ const TRIGGERS = {
   cover_question: { urgency: "normal", label: "Whether something is covered: the claims team decides" },
   premium_problem: { urgency: "normal", label: "A premium past the grace period, a lapsed policy, or a collection that failed again" },
   policy_change_requested: { urgency: "normal", label: "A change to a policy (details, drivers, members, cancelling) or its email address" },
+  // The online commerce pack (Dec 5).
+  delivery_problem: { urgency: "normal", label: "An order late past the threshold, lost, or marked delivered but not received" },
+  order_change_requested: { urgency: "normal", label: "A change to an order (delivery address, items) or a cancellation the shop refused" },
+  return_problem: { urgency: "normal", label: "A return past the window, an item not returnable, a faulty item, or a return over the cap" },
+  payment_problem: { urgency: "normal", label: "A charge the shop's records don't show, or a refund over the cap" },
+  voucher_problem: { urgency: "normal", label: "A voucher that didn't apply, or an expired one the customer wants honoured" },
+  payout_problem: { urgency: "normal", label: "A marketplace seller's payout that failed, is late or is on hold" },
 } as const;
 
 type Trigger = keyof typeof TRIGGERS;
@@ -896,7 +904,8 @@ const TOOLS: ToolDef<any>[] = [verifyIdentity, searchKnowledgeBase, escalateToHu
   getBillPaymentStatus, refundBillPayment, getUssdSession,
   checkPaymentEvidence, getCheckoutPayment, checkTransferStatus, resendMerchantNotification, refundCheckoutPayment, setCustomerCountry,
   verifySubscriber, getLines, getPlans, changePlan, getPurchases, resendPurchase, refundPurchase, getBills, checkNetworkStatus, checkLine, restartRouter,
-  verifyPolicyholder, getPolicies, getPolicyWording, getPolicyDocuments, sendPolicyDocument, getPremiums, retryPremium, setAutoRenew, startClaim, getClaims];
+  verifyPolicyholder, getPolicies, getPolicyWording, getPolicyDocuments, sendPolicyDocument, getPremiums, retryPremium, setAutoRenew, startClaim, getClaims,
+  verifyShopper, getOrders, cancelOrder, startReturn, refundPayment, getReturns, getVouchers, getSellerPayouts];
 
 /** Tool definitions for the model: the engine's and the client's pack's (lib/packs/), for the customer or for the team (staff
  * mode: lookups and drafts only, never actions on the account). Order is fixed so the prompt cache holds. */

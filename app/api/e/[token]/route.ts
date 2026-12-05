@@ -1,4 +1,5 @@
 import { db } from "@/lib/db.ts";
+import { readAnswers } from "@/lib/identity.ts";
 import { sendToAlexis } from "@/lib/api/channel.ts";
 import { conversationForLink, deliverAlexisReply } from "@/lib/email/channel.ts";
 import { tenantId, tenantRequest } from "@/lib/tenant.ts";
@@ -23,10 +24,9 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ token: s
   const sql = db();
   const c = await conversationForLink(sql, token);
   if (!c?.need) return Response.json({ error: "expired", message: "Nothing is waiting on this link. Reply to our email if you need anything else." }, { status: 404 });
-  const body = (await req.json().catch(() => ({}))) as { identity?: { full_name?: unknown; date_of_birth?: unknown; registration_number?: unknown }; confirm?: unknown; code?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { identity?: { full_name?: unknown; date_of_birth?: unknown; registration_number?: unknown; email?: unknown }; confirm?: unknown; code?: unknown };
   const id = body.identity;
-  const identity = c.need.type === "identity" && id && typeof id.full_name === "string" && typeof id.date_of_birth === "string" && typeof id.registration_number === "string"
-    ? { full_name: id.full_name.slice(0, 200), date_of_birth: id.date_of_birth.slice(0, 20), registration_number: id.registration_number.slice(0, 40) } : undefined;
+  const identity = c.need.type === "identity" ? readAnswers(body.identity) : undefined;
   const confirm = c.need.type === "confirm" && typeof body.confirm === "boolean" ? body.confirm : undefined;
   const code = c.need.type === "code" && typeof body.code === "string" ? body.code.slice(0, 12) : undefined;
   if (!identity && confirm === undefined && code === undefined) return Response.json({ error: "bad_request", message: "Fill in the form first." }, { status: 400 });

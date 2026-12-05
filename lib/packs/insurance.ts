@@ -48,6 +48,7 @@ export const INSURANCE_PACK: Pack = {
   staffTools: ["get_policies", "get_policy_wording", "get_policy_documents", "get_premiums", "get_claims"],
   prompts: ["insurance.md"],
   identityTool: "verify_policyholder",
+  identityLabel: "A policy number (on your schedule or certificate)",
   roles: { full: "the policyholder", limited: "covered under this policy (information only, no changes)" },
   otherRoute: "call the insurer or visit a branch with their ID",
   rules: INSURANCE_RULES.map((r) => r.id),

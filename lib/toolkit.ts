@@ -26,7 +26,7 @@ export type StreamEvent =
   | { type: "tool_end"; id: string; name: string; ok: boolean }
   | { type: "card"; cards: PayoutCard[] }
   /** label: the form's third question, when the use case asks for something other than the bank's (lib/packs/). */
-  | { type: "identity_form"; label?: string }
+  | { type: "identity_form"; label?: string; second?: "email" }
   | { type: "handoff"; reference: string; urgency: string; respond: string }
   | { type: "proof"; proof: ProofDoc }
   | { type: "masked"; text: string }

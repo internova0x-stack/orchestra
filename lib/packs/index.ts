@@ -4,6 +4,7 @@ import type { DataKind, Pack } from "./types.ts";
 import { BANKING_PACK } from "./banking.ts";
 import { TELCO_PACK } from "./telco.ts";
 import { INSURANCE_PACK } from "./insurance.ts";
+import { COMMERCE_PACK } from "./commerce.ts";
 export type { DataKind, Pack } from "./types.ts";
 
 // The engine and the packs (Dec 4, docs/EXPANSION.md Part C step 2). The engine is what every use case shares: the chat and
@@ -46,7 +47,7 @@ export const ENGINE_CATEGORY_EXAMPLES: Record<string, string> = {
 };
 
 /** Every pack built so far, by use case. */
-export const PACKS: Record<string, Pack> = { [BANKING_PACK.useCase]: BANKING_PACK, [TELCO_PACK.useCase]: TELCO_PACK, [INSURANCE_PACK.useCase]: INSURANCE_PACK };
+export const PACKS: Record<string, Pack> = { [BANKING_PACK.useCase]: BANKING_PACK, [TELCO_PACK.useCase]: TELCO_PACK, [INSURANCE_PACK.useCase]: INSURANCE_PACK, [COMMERCE_PACK.useCase]: COMMERCE_PACK };
 
 export const packFor = (useCase: string | null | undefined): Pack | null => PACKS[useCase ?? ""] ?? null;
 
