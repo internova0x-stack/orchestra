@@ -1,6 +1,6 @@
 import { money } from "@/lib/format.ts";
 import { db, dbProblem } from "@/lib/db.ts";
-import { DEMO_TELCO, ensureSeeded } from "@/lib/seed.ts";
+import { DEMO_INSURER, DEMO_TELCO, ensureSeeded } from "@/lib/seed.ts";
 import { tenantRequest, withTenant } from "@/lib/tenant.ts";
 import { isCopy, notInCopy } from "@/lib/copy.ts";
 
@@ -65,13 +65,35 @@ async function handleGET() {
   const subscribers = subs.map((r) => ({
     id: r.id,
     client: DEMO_TELCO,
+    sector: "telco" as const,
+    idLabel: "Mobile number",
     name: r.full_name,
     account: r.business ? `${r.account} · ${r.role === "owner" ? "account owner" : "line user"}` : "Personal",
     lines: (r.scene ?? "").replace("broadband", "home internet"),
     dob: r.dob,
     number: r.number.replace(/^\+254(\d{3})(\d{3})(\d{3})$/, "0$1 $2 $3"),
   }));
-  return Response.json({ users, payers, subscribers }, { headers: { "Cache-Control": "no-store" } });
+  // The Demo insurer's customers (Part C step 4 for insurance): played the same way, as that sample client.
+  const insured = await withTenant(DEMO_INSURER, async () => sql<{ id: string; full_name: string; role: string; dob: string; holder: string; business: boolean; policy: string; products: string }[]>`
+    select c.id, c.full_name, c.role, to_char(c.date_of_birth, 'YYYY-MM-DD') as dob, h.name as holder, h.business,
+      (select p.id from ins_policies p where p.tenant_id = c.tenant_id and p.holder_id = c.holder_id
+        and (c.role = 'holder' or c.full_name = any(p.members)) order by (p.status = 'active') desc, p.id limit 1) as policy,
+      (select string_agg(lower(p.product), ' and ' order by p.id) from ins_policies p where p.tenant_id = c.tenant_id and p.holder_id = c.holder_id
+        and (c.role = 'holder' or c.full_name = any(p.members))) as products
+    from ins_customers c join ins_holders h on h.tenant_id = c.tenant_id and h.id = c.holder_id
+    where c.tenant_id = ${DEMO_INSURER} order by c.id`).catch(() => []);
+  const policyholders = insured.map((r) => ({
+    id: r.id,
+    client: DEMO_INSURER,
+    sector: "insurance" as const,
+    idLabel: "Policy number",
+    name: r.full_name,
+    account: r.business ? `${r.holder} · policyholder` : r.role === "holder" ? "Policyholder" : `Covered under ${r.holder}'s policy`,
+    lines: r.products ?? "",
+    dob: r.dob,
+    number: r.policy ?? "",
+  }));
+  return Response.json({ users, payers, subscribers: [...subscribers, ...policyholders] }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const GET = tenantRequest(handleGET);

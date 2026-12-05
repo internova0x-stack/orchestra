@@ -259,3 +259,42 @@ test("insurance tools: policies, wording, documents, premiums (collect again, gr
     await tearDown();
   }
 });
+
+// Part C step 4 for insurance (Dec 5): the Demo insurer beside the Demo bank and the Demo telco.
+test("demo insurer: set up with the demo and reset with it; the customer app plays its customers", { skip }, async () => {
+  const { DEMO_INSURER } = await import("../lib/seed.ts");
+  const { useSampleClient } = await import("../lib/sample.ts");
+  const { tenantId, tenantRequest } = await import("../lib/tenant.ts");
+  const { ruleInUseCase } = await import("../lib/packs/index.ts");
+  await seed(raw!, new Date());
+  forgetSampleCache();
+  const [t] = await raw!`select name, use_case, sample, status, country from tenants where id = ${DEMO_INSURER}`;
+  assert.deepEqual({ ...t }, { name: "Demo insurer", use_case: "insurance", sample: true, status: "live", country: "NG" });
+  const ids = (await raw!`select id from rules where tenant_id = ${DEMO_INSURER}`).map((r) => r.id).sort();
+  assert.deepEqual(ids, RULE_SET.filter((r) => ruleInUseCase(r, "insurance")).map((r) => r.id).sort());
+  assert.equal((await raw!`select count(*)::int as n from ins_customers where tenant_id = ${DEMO_INSURER}`)[0].n, 4);
+  assert.deepEqual((await raw!`select role from staff_users where tenant_id = ${DEMO_INSURER} and demo order by role`).map((r) => r.role),
+    ["compliance", "it_admin", "management", "operations_admin", "supervisor", "support_agent"]);
+  assert.equal((await raw!`select count(*)::int as n from rules where tenant_id = 'demo' and id like 'ins_%'`)[0].n, 0);
+
+  // A customer picked in the customer app: the conversation is the Demo insurer's and knows who it's with.
+  const id = randomUUID();
+  await tenantRequest(async () => {
+    assert.equal(await useSampleClient(sql!, DEMO_INSURER), true);
+    assert.equal(tenantId(), DEMO_INSURER);
+    await createConversation(sql!, id, "CU-3");
+  })();
+  const [c] = await raw!`select tenant_id, customer_name, holder_name from conversations where id = ${id}`;
+  assert.deepEqual({ ...c }, { tenant_id: DEMO_INSURER, customer_name: "Tobi Adebayo", holder_name: "Funmi Adebayo" });
+  await raw!`update ins_premiums set status = 'paid' where tenant_id = ${DEMO_INSURER} and id = 'PRM-9001'`;
+
+  // Tobi's identity answers as the customer app shows them (the policy he's covered under).
+  await withTenant(DEMO_INSURER, async () => {
+    assert.equal(await checkIdentity(sql!, { full_name: "Tobi Adebayo", date_of_birth: "1988-11-02", registration_number: "POL-HL-33019" }), "CU-3");
+  });
+
+  // Reset demo empties its conversations and reloads its records.
+  await seed(raw!, new Date());
+  assert.equal((await raw!`select count(*)::int as n from conversations where tenant_id = ${DEMO_INSURER}`)[0].n, 0);
+  assert.equal((await raw!`select status from ins_premiums where tenant_id = ${DEMO_INSURER} and id = 'PRM-9001'`)[0].status, "failed");
+});
