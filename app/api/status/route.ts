@@ -18,7 +18,7 @@ async function handleGET(req: Request) {
   const sql = db();
   await ensureSeeded(sql);
   // The customer app playing a sample client's customer (?client=demo-telco), else the signed-in person's institution.
-  if (!(await useSampleClient(sql, new URL(req.url).searchParams.get("client")))) await currentStaff(sql, req);
+  if (!(await useSampleClient(sql, new URL(req.url).searchParams.get("client"), req))) await currentStaff(sql, req);
   return Response.json({ ...(await operations(sql)), copy: isCopy() }, { headers: { "Cache-Control": "no-store" } });
 }
 

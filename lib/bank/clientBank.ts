@@ -9,7 +9,7 @@ import { httpInsurer } from "../insurance/http.ts";
 import { httpShop } from "../commerce/http.ts";
 import { httpOperator } from "../gaming/http.ts";
 import { clientPack } from "../packs/index.ts";
-import { isSample } from "../sample.ts";
+import { simulatedRecords } from "../sample.ts";
 
 // Each client's own Bank Connector (docs/MULTI-TENANCY.md, step 4). A client's operations or IT admin connects the
 // bank's implementation of the Bank Connector API on the API page: its base address and an API key, checked with one
@@ -67,7 +67,8 @@ export async function resolveBank(sql: Sql, simulated: () => BankConnector, fetc
     if (creds?.key) return { connector: httpBank(row.base_url, creds.key, fetcher), source: "client" };
     return { connector: notConnected(), source: "none" };
   }
-  if (tenant !== DEMO_TENANT) return { connector: notConnected(), source: "none" };
+  // A signed-up bank exploring with sample data (lib/sampleData.ts) uses the simulated bank too: the one shared with the Demo bank.
+  if (tenant !== DEMO_TENANT) return (await simulatedRecords(sql, tenant)) ? { connector: simulated(), source: "simulated" } : { connector: notConnected(), source: "none" };
   const url = process.env.BANK_API_URL?.trim();
   const key = process.env.BANK_API_KEY?.trim();
   if (url && key) return { connector: httpBank(url, key, fetcher), source: "env" };
@@ -120,7 +121,7 @@ export async function bankView(sql: Sql) {
   const envUrl = telco ? undefined : process.env.BANK_API_URL?.trim();
   const envKey = telco ? false : Boolean(process.env.BANK_API_KEY?.trim());
   let host: string | null = null;
-  const sample = tenant === DEMO_TENANT || (await isSample(sql, tenant));
+  const sample = tenant === DEMO_TENANT || (await simulatedRecords(sql, tenant));
   const source: BankSource = row ? "client" : !sample ? "none" : envUrl && envKey ? "env" : "simulated";
   try { host = row ? new URL(row.base_url).host : source === "env" ? new URL(envUrl!).host : null; } catch { host = "an address that isn't valid"; }
   return {
@@ -161,6 +162,9 @@ export async function connectBank(sql: Sql, by: string, input: { url?: unknown; 
     on conflict (tenant_id) do update set base_url = excluded.base_url, key_sealed = excluded.key_sealed, key_last4 = excluded.key_last4,
       connected_by = excluded.connected_by, connected_at = excluded.connected_at, last_ok_at = excluded.last_ok_at, last_error = null, last_error_at = null`;
   forgetBankCache();
+  // Its own system is connected: the sample data goes (lib/sampleData.ts).
+  const { removeSampleData } = await import("../sampleData.ts");
+  await removeSampleData(sql, by, "their own connector was connected");
   await log(sql, `${kind.name} · connected to ${new URL(url).host} · key checked and stored encrypted (ending ${key.slice(-4)})`, by);
   return { ok: true as const, host: new URL(url).host };
 }

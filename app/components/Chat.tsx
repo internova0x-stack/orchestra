@@ -15,6 +15,8 @@ interface PickerUser { id: string; name: string; business: string; role: string;
 /** Someone who paid a merchant at checkout and has no account (a payment company's customer's customer). */
 /** A customer of a sample client (the Demo telco, the Demo insurer or the Demo shop, Part C step 4): played as that client's customer. */
 interface PickerSubscriber { id: string; client: string; sector: "telco" | "insurance" | "commerce" | "gaming"; idLabel: string; name: string; account: string; lines: string; dob: string; email?: string; number: string }
+/** A signed-up company exploring with sample data (lib/sampleData.ts): its own sample customers, from its own console's sign-in. */
+interface OwnSample { client: string; name: string; bank: boolean; customers: PickerSubscriber[] }
 interface PickerPayer { id: string; name: string; scene: string; merchant: string; paid: string; details: string[]; session: string | null }
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 /** The bank's support address in the simulated email channel (an invented domain). */
@@ -61,6 +63,7 @@ export default function Chat() {
   const [users, setUsers] = useState<PickerUser[]>([]);
   const [payers, setPayers] = useState<PickerPayer[]>([]);
   const [subscribers, setSubscribers] = useState<PickerSubscriber[]>([]);
+  const [own, setOwn] = useState<OwnSample | null>(null);
   const [setupProblem, setSetupProblem] = useState<string | null>(null);
   const [typingUserId, setTypingUserId] = useState<string>("ada");
   const [conversationId, setConversationId] = useState<string>(() => newId());
@@ -89,6 +92,9 @@ export default function Chat() {
   // A Demo telco subscriber is picked as "sample:<client>:<subscriber id>": the requests then name that sample client.
   const picked = /^sample:([a-z0-9-]+):(.+)$/.exec(typingUserId);
   const client = picked?.[1] ?? null;
+  // A signed-up bank's own sample account holders are the simulated bank's, played as that company.
+  const ownBank = Boolean(own?.bank && client === own.client);
+  const userId = ownBank && picked ? picked[2] : typingUserId;
   const clientRef = useRef<string | null>(client);
   clientRef.current = client;
 
@@ -104,6 +110,12 @@ export default function Chat() {
       setUsers(json.users);
       setPayers(json.payers ?? []);
       setSubscribers(json.subscribers ?? []);
+      if (json.own) {
+        setOwn(json.own);
+        // Someone from a company exploring with sample data starts as one of its own customers.
+        const first = json.own.bank ? json.users?.[0]?.id : json.own.customers?.[0]?.id;
+        if (first) setTypingUserId((cur) => (cur.startsWith("sample:") ? cur : `sample:${json.own.client}:${first}`));
+      }
     } catch {
       setSetupProblem("Couldn't reach the app's server.");
     }
@@ -114,14 +126,14 @@ export default function Chat() {
   useEffect(() => {
     let live = true;
     const load = () =>
-      fetch(`/api/outbox?user=${typingUserId}`, { cache: "no-store" })
+      fetch(`/api/outbox?user=${userId}`, { cache: "no-store" })
         .then((r) => r.json())
         .then((j) => { if (live) setOutbox(j.messages ?? []); })
         .catch(() => {});
     load();
     const t = setInterval(() => document.visibilityState === "visible" && load(), 5000);
     return () => { live = false; clearInterval(t); };
-  }, [typingUserId]);
+  }, [userId]);
   // The service status: an outage notice, and whether Alexis is answering.
   useEffect(() => {
     const load = () => fetch(client ? `/api/status?client=${client}` : "/api/status", { cache: "no-store" }).then((r) => r.json()).then(setStatus).catch(() => {});
@@ -301,9 +313,9 @@ export default function Chat() {
     }
   }
 
-  const selected = users.find((u) => u.id === typingUserId);
+  const selected = users.find((u) => u.id === userId);
   const payer = payers.find((p) => p.id === typingUserId);
-  const subscriber = picked ? subscribers.find((x) => x.client === picked[1] && x.id === picked[2]) : undefined;
+  const subscriber = picked ? [...(own?.customers ?? []), ...subscribers].find((x) => x.client === picked[1] && x.id === picked[2]) : undefined;
   const sector = subscriber ? SECTOR[subscriber.sector] : null;
   const supportEmail = sector ? sector.email : SUPPORT_EMAIL;
   const empty = messages.length === 1 && channel !== "email";
@@ -317,13 +329,22 @@ export default function Chat() {
         <aside className="tester panel" aria-label="Tester controls">
           <div className="panel-head"><span className="panel-title">Playing the customer</span></div>
           <div className="tester-body">
-            <p className="label">{sector
+            <p className="label">{own && client === own.client
+              ? `These are ${own.name}'s sample customers, invented for you to explore with. Messages arrive in your support console, where your team can watch Alexis and take over.`
+              : sector
               ? sector.intro
               : "This is what a bank's customer sees in their app. Messages arrive in the bank's support console, where the team can watch Alexis and take over."}</p>
             <label className="tester-field">
               <span className="label">Customer</span>
               <select value={typingUserId} onChange={(e) => { setTypingUserId(e.target.value); startOver(); }} disabled={busy}>
                 {users.length === 0 && <option value="ada">Ada Okafor</option>}
+                {own && (
+                  <optgroup label={`${own.name} · your sample customers`}>
+                    {own.bank
+                      ? users.map((u) => <option key={`own:${u.id}`} value={`sample:${own.client}:${u.id}`}>{u.name} · {u.role === "Personal" ? "Personal account" : `${u.business} · ${u.role}`}</option>)
+                      : own.customers.map((x) => <option key={`own:${x.id}`} value={`sample:${x.client}:${x.id}`}>{x.name} · {x.account} · {x.lines}</option>)}
+                  </optgroup>
+                )}
                 <optgroup label="Account holders">
                   {users.map((u) => (
                     <option key={u.id} value={u.id}>{u.name} · {u.role === "Personal" ? "Personal account" : `${u.business} · ${u.role}`}</option>

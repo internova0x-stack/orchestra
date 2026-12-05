@@ -176,7 +176,7 @@ async function webhookTokenOkAcross(sql: Sql, kind: CrmKind, token: string): Pro
   if (!token) return false;
   // Across clients: the token in the address is how a helpdesk's call finds its client.
   const [row] = await sql<{ webhook_token: string | null; tenant_id: string }[]>`select webhook_token, tenant_id from crm_connectors where kind = ${kind} and webhook_token = ${token}
-    and not exists (select 1 from tenants t where t.id = crm_connectors.tenant_id and t.checks in ('pending', 'rejected'))`; // not before a signed-up company is approved
+    and not exists (select 1 from tenants t where t.id = crm_connectors.tenant_id and (t.checks in ('pending', 'rejected') or t.sample_data))`; // not before a signed-up company is approved
   if (!row?.webhook_token) return false;
   const a = Buffer.from(row.webhook_token), b = Buffer.from(token);
   const ok = a.length === b.length && timingSafeEqual(a, b);

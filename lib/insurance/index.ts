@@ -4,7 +4,7 @@ import { simulatedInsurer } from "./simulated.ts";
 import { httpInsurer } from "./http.ts";
 import { BankApiError } from "../bank/http.ts";
 import { clientConnector } from "../bank/clientBank.ts";
-import { isSample } from "../sample.ts";
+import { simulatedRecords } from "../sample.ts";
 
 export type { InsuranceConnector } from "./contract.ts";
 
@@ -24,7 +24,7 @@ function notConnected(): InsuranceConnector {
 async function resolveInsurer(sql: Sql, fetcher: typeof fetch = fetch): Promise<InsuranceConnector> {
   const own = await clientConnector(sql);
   if (own) return httpInsurer(own.url, own.key, fetcher);
-  if (await isSample(sql)) return simulatedInsurer(sql);
+  if (await simulatedRecords(sql)) return simulatedInsurer(sql);
   return notConnected();
 }
 

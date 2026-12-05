@@ -4,7 +4,7 @@ import { simulatedShop } from "./simulated.ts";
 import { httpShop } from "./http.ts";
 import { BankApiError } from "../bank/http.ts";
 import { clientConnector } from "../bank/clientBank.ts";
-import { isSample } from "../sample.ts";
+import { simulatedRecords } from "../sample.ts";
 
 export type { CommerceConnector } from "./contract.ts";
 
@@ -24,7 +24,7 @@ function notConnected(): CommerceConnector {
 async function resolveShop(sql: Sql, fetcher: typeof fetch = fetch): Promise<CommerceConnector> {
   const own = await clientConnector(sql);
   if (own) return httpShop(own.url, own.key, fetcher);
-  if (await isSample(sql)) return simulatedShop(sql);
+  if (await simulatedRecords(sql)) return simulatedShop(sql);
   return notConnected();
 }
 

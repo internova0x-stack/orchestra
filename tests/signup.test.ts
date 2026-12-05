@@ -78,6 +78,11 @@ test("sign-up: checked, limited, confirmed by email into a client in onboarding 
       for (const d of (await cc.companyChecks(sql!)).required) assert.ok((await cc.markSeen(sql!, "Tomi Owner", d.id, "Seen on the registry's website")).ok);
     });
     assert.equal((await rv.decideChecks(sql!, owner, client, "approved", "")).ok, true);
+    // Still exploring with sample data (lib/sampleData.ts): its real channels stay closed until that goes.
+    assert.equal(await checkApiKey(sql!, `Bearer ${key.key}`), null, "closed while sample data is on");
+    assert.match((await ob.goLive(sql!, owner, client)).error!, /sample data/);
+    const sd = await import("../lib/sampleData.ts");
+    assert.deepEqual(await withTenant(client, () => sd.removeSampleData(sql!, "Wanjiru Kamau")), { ok: true, removed: true });
     assert.ok(await checkApiKey(sql!, `Bearer ${key.key}`));
     assert.equal((await rv.decideChecks(sql!, owner, client, "approved", "")).ok, false, "only once");
 
@@ -110,7 +115,7 @@ test("sign-up: checked, limited, confirmed by email into a client in onboarding 
     const [log] = await raw!`select who from ops_access_log where action = 'created a signed-up company''s account' order by id desc limit 1`;
     assert.equal(log.who, "Tomi Owner");
     await raw!`delete from staff_users where email = 'thabo@proteapay.example'`;
-    for (const tb of ["audit_log", "rule_changes", "rule_overrides", "rules"]) await raw!`delete from ${raw!(tb)} where tenant_id = 'protea-pay'`;
+    for (const tb of ["audit_log", "rule_changes", "rule_overrides", "rules", "ins_actions", "ins_claims", "ins_premiums", "ins_documents", "ins_wording", "ins_policies", "ins_customers", "ins_holders"]) await raw!`delete from ${raw!(tb)} where tenant_id = 'protea-pay'`;
     await raw!`delete from tenants where id = 'protea-pay'`;
   } finally {
     delete process.env.POSTMARK_SERVER_TOKEN;

@@ -1069,6 +1069,9 @@ create index if not exists password_resets_email on password_resets (email, crea
 -- telco below (lib/telco/simulated.ts), one set of records per sample client; a real telco is reached through its own
 -- Telco Connector. telco_actions is Orkestra's own record of what Alexis did (one per record and kind, per client).
 alter table tenants add column if not exists sample boolean not null default false;
+-- Sample data for a signed-up company (Dec 5, lib/sampleData.ts): its records are the simulated ones until it connects its
+-- own system or removes them; its real channels stay closed meanwhile.
+alter table tenants add column if not exists sample_data boolean not null default false;
 create table if not exists telco_accounts (
   tenant_id text not null references tenants(id) on delete cascade, id text not null, name text not null,
   business boolean not null default false, country text not null, primary key (tenant_id, id)

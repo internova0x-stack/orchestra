@@ -138,7 +138,7 @@ async function inboundSecretOkAcross(sql: Sql, secret: string): Promise<boolean>
   if (!secret) return false;
   // Across all clients: the secret in the inbound address is how an email's client is found.
   const [c] = await sql<{ inbound_secret: string; tenant_id: string }[]>`select inbound_secret, tenant_id from email_channel where inbound_secret = ${secret}
-    and not exists (select 1 from tenants t where t.id = email_channel.tenant_id and t.checks in ('pending', 'rejected'))`; // not before a signed-up company is approved
+    and not exists (select 1 from tenants t where t.id = email_channel.tenant_id and (t.checks in ('pending', 'rejected') or t.sample_data))`; // not before a signed-up company is approved
   if (!c) return false;
   const a = Buffer.from(c.inbound_secret), b = Buffer.from(secret);
   const ok = a.length === b.length && timingSafeEqual(a, b);

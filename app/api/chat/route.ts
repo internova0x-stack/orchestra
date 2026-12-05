@@ -47,7 +47,7 @@ async function handlePOST(req: Request) {
   const sql = db();
   await ensureSeeded(sql);
   // The customer app playing a sample client's customer (the Demo telco's subscribers); otherwise the Demo bank's.
-  await useSampleClient(sql, body.client);
+  await useSampleClient(sql, body.client, req);
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
