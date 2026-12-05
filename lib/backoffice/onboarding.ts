@@ -156,8 +156,9 @@ export async function acceptInvite(sql: Sql, token: string, password: unknown, u
 
 /** Go live: every checklist item done, then the client's status becomes live. */
 export async function goLive(sql: Sql, by: OpsUser, tenant: string) {
-  const [t] = await acrossClients(async () => sql<{ checks: string | null }[]>`select checks from tenants where id = ${tenant}`);
+  const [t] = await acrossClients(async () => sql<{ checks: string | null; sample_data: boolean }[]>`select checks, sample_data from tenants where id = ${tenant}`);
   if (t?.checks === "pending" || t?.checks === "rejected") return { ok: false as const, error: "Its company checks must be approved first (it signed up itself)." };
+  if (t?.sample_data) return { ok: false as const, error: "It is still exploring with sample data: it goes when they connect their own system, or press Remove sample data on their Account page." };
   if (!(await clientPack(sql, tenant))) return { ok: false as const, error: "Alexis has no pack for its use case yet, so it can't go live until that pack is built." };
   const c = await checklist(sql, tenant);
   const missing = c.items.filter((i) => !i.done).map((i) => i.name);

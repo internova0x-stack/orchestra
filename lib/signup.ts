@@ -1,3 +1,4 @@
+import { loadSampleData } from "./sampleData.ts";
 import { createHash, randomBytes } from "node:crypto";
 import type { Sql } from "./db.ts";
 import { hashPassword, passwordProblem } from "./auth.ts";
@@ -166,6 +167,8 @@ async function createFrom(sql: Sql, s: SignupRow, how: string): Promise<{ ok: tr
   if (out === "taken") return { ok: false, error: "This email already has an account. Sign in instead." };
   await seedClientRules(sql, out);
   await useCurrencyUnits(sql, out, s.market);
+  // Sample records for its use case, to explore with until it connects its own system (lib/sampleData.ts).
+  await loadSampleData(sql, out, s.use_case);
   await logAccess(sql, { id: null, name: s.name }, "a company signed up", { tenant: out, detail: `${s.company} · ${s.market} · ${useCaseName(s.use_case)} · ${how}` });
   return { ok: true, client: out, email: s.email };
 }

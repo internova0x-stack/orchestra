@@ -37,7 +37,7 @@ async function liveWidgetAcross(sql: Sql, key: string): Promise<Widget | null> {
   if (!/^wk_[A-Za-z0-9_-]{8,64}$/.test(key)) return null;
   // Across all clients: the key is how a widget request's client is found.
   const [w] = await sql<Widget[]>`select key, title, colour, origins, secret_sealed, secret_last4, live, updated_at, tenant_id from chat_widget where key = ${key}
-    and not exists (select 1 from tenants t where t.id = chat_widget.tenant_id and t.checks in ('pending', 'rejected'))`; // not before a signed-up company is approved (lib/signup.ts)
+    and not exists (select 1 from tenants t where t.id = chat_widget.tenant_id and (t.checks in ('pending', 'rejected') or t.sample_data))`; // not before a signed-up company is approved (lib/signup.ts)
   if (!(w && w.live)) return null;
   useTenant(w.tenant_id, "widget key");
   return w;

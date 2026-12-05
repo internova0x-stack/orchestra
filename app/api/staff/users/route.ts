@@ -1,5 +1,6 @@
 import { db } from "@/lib/db.ts";
-import { isSample } from "@/lib/sample.ts";
+import { simulatedRecords } from "@/lib/sample.ts";
+import { hasSampleData } from "@/lib/sampleData.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { currentStaff, PERMISSIONS, ROLE_NAME, canFor, type Permission } from "@/lib/auth.ts";
 import { DEMO_TENANT, acrossClients, tenantRequest } from "@/lib/tenant.ts";
@@ -29,9 +30,11 @@ async function handleGET(req: Request) {
   const [t] = await acrossClients(async () => sql<{ checks: string | null; name: string; use_case: string }[]>`select checks, name, use_case from tenants where id = ${me.tenant ?? DEMO_TENANT}`);
   // What the organisation does (Part C step 1): shown on the Account page.
   // A sample client (the Demo telco, Part C step 4) runs on simulated records too: its console says so, with its name.
-  const sampleNote = demo ? "Demo bank · sample data" : !copyMode() && (await isSample(sql, me.tenant ?? DEMO_TENANT)) ? `${t?.name ?? "Sample client"} · sample data` : null;
+  const sampleNote = demo ? "Demo bank · sample data" : !copyMode() && (await simulatedRecords(sql, me.tenant ?? DEMO_TENANT)) ? `${t?.name ?? "Sample client"} · sample data` : null;
+  // A signed-up company exploring with sample data (lib/sampleData.ts): its console offers Remove sample data.
+  const sampleData = !demo && !copyMode() && (await hasSampleData(sql));
   const organisation = t ? { name: t.name, useCase: USE_CASES.find((u) => u.id === t.use_case)?.name ?? t.use_case } : null;
-  return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions, demo, sampleNote, dataRegion: { name: region.name, hosting: region.hosting }, checks: t?.checks ?? null, organisation }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions, demo, sampleNote, sampleData, dataRegion: { name: region.name, hosting: region.hosting }, checks: t?.checks ?? null, organisation }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const GET = tenantRequest(handleGET);

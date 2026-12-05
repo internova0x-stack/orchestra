@@ -105,7 +105,7 @@ export function verifyHubSpotSignature(r: { method: string; uris: string[]; body
 /** The client a HubSpot account belongs to: the one that signed in with it and is live (looks across clients). */
 async function clientForPortalAcross(sql: Sql, portalId: string): Promise<string | null> {
   const [row] = await sql<{ tenant_id: string }[]>`select tenant_id from crm_connectors where kind = 'hubspot' and external_account = ${portalId} and mode = 'live'
-    and not exists (select 1 from tenants t where t.id = crm_connectors.tenant_id and t.checks in ('pending', 'rejected'))`;
+    and not exists (select 1 from tenants t where t.id = crm_connectors.tenant_id and (t.checks in ('pending', 'rejected') or t.sample_data))`;
   return row?.tenant_id ?? null;
 }
 export const clientForPortal: typeof clientForPortalAcross = (...a) => acrossClients(() => clientForPortalAcross(...a));

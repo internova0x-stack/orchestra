@@ -122,7 +122,10 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
 - Self-serve sign-up (Dec 4, `docs/EXPANSION.md` Part B step 1): `/get-started`, `lib/signup.ts` (`signups`, confirmed by a one-use
   emailed link; limits and blocked free-email domains in `app_meta` 'signup_settings'); a signed-up client has `tenants.checks =
   'pending'` and `use_case`: its API keys, widget, support email and connector webhooks are refused and Go live is blocked until
-  the company checks are approved in the back office (`decideChecks`). `docs/TEST-CHECKLIST.md` lists what to try in the browser.
+  the company checks are approved in the back office (`decideChecks`). `docs/TEST-CHECKLIST.md` lists what to try in the browser. Sample data (Dec 5, Tomi: "in their own console"): a signed-up company starts with sample records for its use case (`lib/sampleData.ts`,
+  `tenants.sample_data`, `simulatedRecords` in lib/sample.ts; banking: the shared simulated bank); its own team plays them in the customer
+  app (`useSampleClient(sql, id, req)` checks the sign-in); its real channels stay closed and Go live is refused while it is on; Remove sample
+  data (`POST /api/sample-data`, `data_erase`) or connecting its own Connector (`connectBank`) deletes the records, conversations and cases, never the audit log.
 - Company checks (Dec 4, `docs/EXPANSION.md` Part B step 2): console `/company` (`lib/companyChecks.ts`, permission `company_checks`):
   details, directors and owners, documents by market and use case (`company_document_types` from `lib/companyDocuments.ts`,
   samples), encrypted with `sealBytes`; draft → submitted (locked); back office opens them (`company_checks_view`, logged).

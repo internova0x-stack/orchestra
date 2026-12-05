@@ -4,7 +4,7 @@ import { simulatedTelco } from "./simulated.ts";
 import { httpTelco } from "./http.ts";
 import { BankApiError } from "../bank/http.ts";
 import { clientConnector } from "../bank/clientBank.ts";
-import { isSample } from "../sample.ts";
+import { simulatedRecords } from "../sample.ts";
 
 export type { TelcoConnector } from "./contract.ts";
 
@@ -24,7 +24,7 @@ function notConnected(): TelcoConnector {
 async function resolveTelco(sql: Sql, fetcher: typeof fetch = fetch): Promise<TelcoConnector> {
   const own = await clientConnector(sql);
   if (own) return httpTelco(own.url, own.key, fetcher);
-  if (await isSample(sql)) return simulatedTelco(sql);
+  if (await simulatedRecords(sql)) return simulatedTelco(sql);
   return notConnected();
 }
 

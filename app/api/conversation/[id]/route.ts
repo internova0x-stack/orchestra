@@ -16,7 +16,7 @@ async function handleGET(req: Request, { params }: { params: Promise<{ id: strin
   const { id } = await params;
   if (!process.env.DATABASE_URL || !/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ takenOverBy: null, staff: [], updates: [] });
   const sql = db();
-  await useSampleClient(sql, new URL(req.url).searchParams.get("client")); // a sample client's customer (Demo telco)
+  await useSampleClient(sql, new URL(req.url).searchParams.get("client"), req); // a sample client's customer (Demo telco)
   return Response.json(await customerView(sql, id), { headers: { "Cache-Control": "no-store" } });
 }
 

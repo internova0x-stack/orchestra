@@ -271,3 +271,11 @@ Covered by `tests/zendesk.test.ts` without model calls (a stand-in Zendesk answe
 - ZD2 Sign in with Zendesk (a real Zendesk, as an administrator): connected, the webhook added; a new ticket and a
   customer's reply arrive in Messages; the team's own reply doesn't; Disconnect removes the webhook and the sign-in.
 
+## Sample data for signed-up companies (Dec 5)
+
+Covered by `tests/sampleData.test.ts` without model calls. In the browser:
+- SD1 Sign up a company (any use case with a pack), sign in to its console: it says "<company> · sample data". In the
+  customer app its sample customers come first; a conversation with one arrives in that company's Messages.
+- SD2 Remove sample data: the sample customers and conversations go, the activity log stays; the customer app no longer
+  lists them; API keys and the other channels can now work once the company checks are approved.
+

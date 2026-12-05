@@ -4,7 +4,7 @@ import { simulatedOperator } from "./simulated.ts";
 import { httpOperator } from "./http.ts";
 import { BankApiError } from "../bank/http.ts";
 import { clientConnector } from "../bank/clientBank.ts";
-import { isSample } from "../sample.ts";
+import { simulatedRecords } from "../sample.ts";
 
 export type { GamingConnector } from "./contract.ts";
 
@@ -24,7 +24,7 @@ function notConnected(): GamingConnector {
 async function resolveOperator(sql: Sql, fetcher: typeof fetch = fetch): Promise<GamingConnector> {
   const own = await clientConnector(sql);
   if (own) return httpOperator(own.url, own.key, fetcher);
-  if (await isSample(sql)) return simulatedOperator(sql);
+  if (await simulatedRecords(sql)) return simulatedOperator(sql);
   return notConnected();
 }
 

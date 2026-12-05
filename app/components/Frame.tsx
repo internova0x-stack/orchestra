@@ -51,6 +51,8 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   const toggleSidebar = () => setCollapsed((c) => { try { localStorage.setItem("orchestra-sidebar", c ? "open" : "collapsed"); } catch {} return !c; });
   const [perms, setPerms] = useState<string[]>([]);
   const [demo, setDemo] = useState<string | null>(null);
+  const [sampleData, setSampleData] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [checksPending, setChecksPending] = useState<string | null>(null);
   const outside = path.startsWith("/customer") || path.startsWith("/back-office") || path.startsWith("/invite/") || path.startsWith("/reset/") || path.startsWith("/get-started") || path.startsWith("/e/") || path.startsWith("/w/") || path === "/try-widget" || path === "/login" || path === "/signin";
 
@@ -63,6 +65,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
       setMe(j.me ?? null);
       setPerms(j.permissions ?? []);
       setDemo(typeof j.sampleNote === "string" ? j.sampleNote : null);
+      setSampleData(j.sampleData === true);
       setChecksPending(j.checks === "pending" || j.checks === "rejected" ? j.checks : null);
       if (j.me?.must_change && path !== "/account") window.location.assign("/account?first=1");
       // The console's address starts each person on their first screen: the Dashboard (Tomi, Nov 23), or the first
@@ -74,6 +77,14 @@ export default function Frame({ children }: { children: React.ReactNode }) {
       }
     }).catch(() => {});
   }, [path, outside]);
+
+  // Remove sample data (lib/sampleData.ts): the sample customers, conversations and cases go; the activity log stays.
+  async function removeSample() {
+    if (!window.confirm("Remove the sample data? The sample customers, conversations and cases are deleted, and your real channels can then be switched on. The activity log is kept.")) return;
+    setRemoving(true);
+    const r = await fetch("/api/sample-data", { method: "POST" }).catch(() => null);
+    if (r?.ok) window.location.reload(); else { setRemoving(false); window.alert("The sample data couldn't be removed. Please try again."); }
+  }
 
   async function signOut() {
     await fetch("/api/auth/signout", { method: "POST" }).catch(() => {});
@@ -132,7 +143,13 @@ export default function Frame({ children }: { children: React.ReactNode }) {
 
   return (
     <div className={`app${collapsed ? " sidebar-collapsed" : ""}`}>
-      {demo && <div className="banner" role="note">{demo}</div>}
+      {demo && !sampleData && <div className="banner" role="note">{demo}</div>}
+      {demo && sampleData && (
+        <div className="banner banner-action" role="note">
+          <span>{demo}: invented customers to explore with. Your website chat, support email, API keys and helpdesk stay off until it goes, by itself when you connect your own system{perms.includes("data_erase") ? ", or now" : ""}.</span>
+          {perms.includes("data_erase") && <button type="button" className="btn" onClick={removeSample} disabled={removing}>{removing ? "Removing…" : "Remove sample data"}</button>}
+        </div>
+      )}
       {checksPending === "rejected" && <div className="banner" role="note"><span>Orkestra couldn&apos;t approve your company, so Alexis, your website chat, support email and API keys stay switched off. The reason is on the <a href="/company">Company checks</a> page.</span></div>}
       {checksPending === "pending" && <div className="banner" role="note"><span>Your company is being checked by Orkestra. Until it&apos;s approved, Alexis doesn&apos;t answer your customers, and your website chat, support email and API keys don&apos;t work. You can set up your rules, team and channels now, and send your company details on the <a href="/company">Company checks</a> page.</span></div>}
       <div className="shell">

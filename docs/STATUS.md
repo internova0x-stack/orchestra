@@ -1293,3 +1293,21 @@ steps screen).
   end with admins only, one account per client, renewals one at a time and Disconnect, the demo); full suite 223 of 223;
   checked in the browser (the API page's Zendesk panel, the demo). Not checked here: a real Zendesk account (needs
   Zendesk to approve Orkestra's global OAuth client).
+
+## Sample data for signed-up companies (Dec 5, Tomi: "in their own console")
+
+- A company that signs itself up starts with sample data for its use case (`lib/sampleData.ts`, `tenants.sample_data`):
+  a telco, insurer, shop or gaming company gets its own copy of that pack's sample records; a bank or payment company uses
+  the simulated bank, the one the Demo bank uses (so actions taken on its sample customers change the Demo bank's
+  simulated records too, as Reset demo puts back).
+- Its team plays its own sample customers in the customer app: they come first in the Customer list ("<company> · your
+  sample customers"). Only someone signed in to that company's console can play them (`useSampleClient` checks the
+  sign-in, never the request alone); conversations arrive in that company's Messages.
+- The console says "<company> · sample data" with **Remove sample data** (operations admins, permission `data_erase`;
+  `POST /api/sample-data`). While it's on, the company's real channels stay closed (API keys, website chat, support email,
+  helpdesk webhooks), even once its checks are approved, and Go live is refused, so no real customer is ever answered from
+  invented records.
+- It goes by itself when the company connects its own system (API page → its Connector, `connectBank`), or with the button:
+  the sample records, conversations and cases are deleted; the audit log is kept and the removal is logged.
+- Checked in `tests/sampleData.test.ts` (2 tests) and the sign-up test; full suite 225 of 225; checked in the browser (a
+  signed-up telco's console banner, its sample subscribers in the customer app, the conversation in its own Messages).

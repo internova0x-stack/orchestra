@@ -371,6 +371,17 @@ client → create the first admin's invite).
       ai-agent tags and an internal note. Reply as the customer: the conversation is updated. A team reply doesn't create anything new.
 - [ ] Disconnect: in Zendesk the Orkestra webhook is gone.
 
+## 16o. Sample data for a signed-up company
+
+- [ ] Sign up a new company at /get-started (for example a telco), confirm, sign in. The top of the console says
+      "<company> · sample data" with a **Remove sample data** button.
+- [ ] Open the customer app from the sidebar: the Customer list starts with "<company> · your sample customers", and the
+      first one is picked. Send a message: it appears in **your** console's Messages, not the Demo bank's.
+- [ ] Signed out, or signed in as someone else, the customer app doesn't list that company's customers.
+- [ ] In the back office, Go live for that company is refused while the sample data is on.
+- [ ] Press **Remove sample data** and confirm: the note goes, Messages is empty, the activity log still has the earlier rows.
+- [ ] (Instead of the button) Connecting the company's own Connector on the API page removes the sample data by itself.
+
 ## 16f. The Demo telco (customer app and its console)
 
 - [ ] Back office → Clients lists **Demo telco** (live, Telcos and ISPs pack). No "live without a connector" issue for it.
