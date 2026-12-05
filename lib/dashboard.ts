@@ -1,17 +1,18 @@
 import type { Sql } from "./db.ts";
-import { listCases, type CaseRow } from "./cases.ts";
+import { listCases, OPEN, type CaseRow } from "./cases.ts";
 import { Rules } from "./rules.ts";
 
 // The hours-saved dashboard: how much handling time Alexis takes off the team, from the conversations
 // themselves and the handling times on the Rules screen ("Time saved", sample values until the bank
 // supplies its own). A conversation Alexis resolved saves the category's whole handling time; one handed
-// to a person saves only what the handoff summary saves.
+// to a person saves only what the handoff summary saves. One that ended without the customer saying it was sorted (Dec 5)
+// saves nothing: nobody can tell it was dealt with.
 
 // The handling-time rule's id comes from the category's name without any bracketed note ("Verification (KYC)").
 export const timeRuleId = (category: string) => `time_${category.replace(/\s*\(.*\)\s*$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}`;
 
 export interface Dashboard {
-  totals: { conversations: number; resolvedByAlexis: number; handedOff: number; open: number; minutesSaved: number; costSaved: number; costUnit: string; resolutionRate: number | null };
+  totals: { conversations: number; resolvedByAlexis: number; endedUnconfirmed: number; handedOff: number; open: number; minutesSaved: number; costSaved: number; costUnit: string; resolutionRate: number | null };
   reviews: { reviewed: number; good: number; needsWork: number; waitingForTeam: number };
   categories: { category: string; conversations: number; resolvedByAlexis: number; handedOff: number; minutesEach: number; minutesSaved: number }[];
   days: { day: string; conversations: number; minutesSaved: number }[];
@@ -43,13 +44,16 @@ export function buildDashboard(rows: CaseRow[], rules: Rules, now = new Date()):
   }
   const minutesSaved = rows.reduce((n, r) => n + saved(r), 0);
   const resolvedByAlexis = rows.filter((r) => r.status === "Resolved by Alexis").length;
+  const endedUnconfirmed = rows.filter((r) => r.status === "Ended, not confirmed").length;
   const handedOff = rows.filter((r) => r.references.length > 0).length;
+  const finished = resolvedByAlexis + endedUnconfirmed + handedOff;
   return {
     totals: {
-      conversations: rows.length, resolvedByAlexis, handedOff,
-      open: rows.filter((r) => !r.status.startsWith("Resolved")).length,
+      conversations: rows.length, resolvedByAlexis, endedUnconfirmed, handedOff,
+      // The same "open" as Messages: helpdesk tickets Orkestra only listens to aren't Alexis's to finish.
+      open: rows.filter((r) => OPEN.includes(r.status)).length,
       minutesSaved, costSaved: Math.round((minutesSaved / 60) * cost * 100) / 100, costUnit,
-      resolutionRate: resolvedByAlexis + handedOff ? Math.round((resolvedByAlexis / (resolvedByAlexis + handedOff)) * 100) : null,
+      resolutionRate: finished ? Math.round((resolvedByAlexis / finished) * 100) : null,
     },
     reviews: {
       reviewed: rows.filter((r) => r.review).length,

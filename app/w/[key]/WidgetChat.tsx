@@ -5,7 +5,7 @@ import { GREETINGS } from "@/lib/greeting";
 import { readImage, type Attachment } from "../../components/screenshots";
 import { plainText } from "@/lib/plainText";
 import {
-  ChoiceCard, CodeForm, IdentityForm, PaymentCard, ProofCard, UrgencyChip,
+  ChoiceCard, CodeForm, IdentityForm, SortedButtons, PaymentCard, ProofCard, UrgencyChip,
   applyEvent, closeForms, mergeView, newId, readTurn, takeoverNotice, type IdentityFormAnswers, type Msg, type TeamView,
 } from "../../components/chatParts";
 
@@ -240,6 +240,7 @@ export default function WidgetChat({ widgetKey, title, colour, origins }: Props)
                 </div>
               </div>
             )}
+            {m.sorted && <SortedButtons disabled={m.sorted !== "open" || busy} onAnswer={(t) => send({ message: t }, t)} />}
             {m.proof && conversationId && <ProofCard proof={m.proof} conversationId={conversationId} href={`${api}/proof?ref=${m.proof.reference}&conversation=${conversationId}`} />}
             {m.identity && <IdentityForm disabled={m.identity === "sent" || busy} label={m.identityLabel} second={m.identitySecond} onSubmit={(a) => send({ identity: a }, "Identity details submitted")} />}
             {m.handoff && (

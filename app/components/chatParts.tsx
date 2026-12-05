@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SORTED_YES_BUTTON as SORTED_YES, SORTED_NO_BUTTON as SORTED_NO } from "../../lib/sortedWords";
 
 // The chat's shared pieces: the message shape, status chips, payment and proof cards, the identity, code and
 // Yes/Cancel forms, and how a streamed turn and the team's side of the chat change the messages. Used by the
@@ -27,6 +28,8 @@ export interface Msg {
   handoff?: Handoff;
   proof?: Proof;
   confirm?: { action: string; consequence: string; state: "open" | "answered" };
+  /** Alexis asked whether the request is sorted (ask_if_sorted): two buttons under her reply. */
+  sorted?: "open" | "answered";
   code?: { sentTo: string; code: string; state: "open" | "sent"; retry?: boolean };
   update?: boolean;
   image?: string;
@@ -45,7 +48,7 @@ export const CHIP: Record<string, { tone: string; icon: "check" | "clock" | "cro
   Declined: { tone: "stop", icon: "cross" }, Resolved: { tone: "ok", icon: "check" },
   "On hold": { tone: "info", icon: "pause" }, "Needs approval": { tone: "info", icon: "pause" },
   "In progress": { tone: "wait", icon: "clock" }, "Taken over": { tone: "info", icon: "pause" }, "Waiting for the team": { tone: "stop", icon: "clock" }, "Waiting on customer": { tone: "wait", icon: "clock" },
-  "Handed off": { tone: "info", icon: "pause" }, "Resolved by Alexis": { tone: "ok", icon: "check" }, "Resolved by staff": { tone: "ok", icon: "check" },
+  "Handed off": { tone: "info", icon: "pause" }, "Resolved by Alexis": { tone: "ok", icon: "check" }, "Ended, not confirmed": { tone: "grey", icon: "clock" }, "Resolved by staff": { tone: "ok", icon: "check" },
 };
 
 export function Icon({ name }: { name: "check" | "clock" | "cross" | "pause" | "flag" }) {
@@ -259,6 +262,7 @@ export function applyEvent(ms: Msg[], e: TurnEvent): Msg[] {
       return copy;
     }
     case "confirm": return patch((m) => ({ ...m, confirm: { action: e.action, consequence: e.consequence, state: "open" } }));
+    case "sorted_check": return patch((m) => ({ ...m, sorted: "open" }));
     case "proof": return patch((m) => ({ ...m, proof: e.proof, cards: undefined })); // one card per reply
     case "handoff": return patch((m) => ({ ...m, handoff: { reference: e.reference, urgency: e.urgency, respond: e.respond } }));
     case "error": return patch((m) => ({ ...m, thinking: false, text: (m.text ? m.text + "\n\n" : "") + e.message }));
@@ -296,6 +300,7 @@ export function closeForms(ms: Msg[]): Msg[] {
     let x = m;
     if (x.identity === "open") x = { ...x, identity: "sent" as const };
     if (x.confirm?.state === "open") x = { ...x, confirm: { ...x.confirm, state: "answered" as const } };
+    if (x.sorted === "open") x = { ...x, sorted: "answered" as const };
     if (x.code?.state === "open") x = { ...x, code: { ...x.code, state: "sent" as const } };
     return x;
   });
@@ -323,4 +328,17 @@ export async function readTurn(res: Response, on: (e: TurnEvent) => void) {
       if (line) on(JSON.parse(line));
     }
   }
+}
+
+/** "Did that sort it?" (Dec 5, lib/tools/sorted.ts): the customer's answer goes as their own words, recorded in code. */
+export function SortedButtons({ disabled, onAnswer }: { disabled: boolean; onAnswer: (text: string) => void }) {
+  return (
+    <div className="sorted-ask" role="group" aria-label="Is your request sorted?">
+      <span className="label">Did that sort it?</span>
+      <div className="confirm-buttons">
+        <button className="btn btn-primary" disabled={disabled} onClick={() => onAnswer(SORTED_YES)}>{SORTED_YES}</button>
+        <button className="btn" disabled={disabled} onClick={() => onAnswer(SORTED_NO)}>{SORTED_NO}</button>
+      </div>
+    </div>
+  );
 }

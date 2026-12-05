@@ -58,6 +58,12 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   (`app/api/conversation/[id]` gives it team replies, who is handling it and decisions).
 - Messages, formerly the Inbox (`app/messages/page.tsx`, `app/api/cases`, `lib/cases.ts`): every customer conversation live, with category,
   status and urgency worked out from the audit log, handoffs and conversation state; chat beside the activity.
+- Did the customer say it was sorted (Dec 5, Tomi chose "Both"): `lib/tools/sorted.ts`: `ask_if_sorted` (engine tool, with Alexis's closing recap;
+  the app and website chat show "Yes, that's sorted" / "I still need help", Channel API `needs` `sorted_check`; email and WhatsApp in words),
+  the answer recorded in code by `recordSortedAnswer` in `runTurn` (never by Alexis), and `note_customer_sorted` for their own words unasked;
+  `conversations.customer_sorted`. Only a yes is "Resolved by Alexis"; quiet 15 minutes without one is "Ended, not confirmed" (still billed,
+  saves no staff time, recorded in a connected helpdesk tagged `ai_unconfirmed`). "Open now" is `OPEN` in lib/cases.ts on the Dashboard and
+  Messages alike (Listening isn't open). Each Dashboard card has an "i" button explaining it.
 - Take over (`lib/takeover.ts`, POST `app/api/cases/[id]`): `conversations.taken_over_by` pauses Alexis; staff
   replies are assistant text blocks carrying `staff`, turned into labelled text by `forModel` before the model
   sees them; same-side messages join one turn (`appendTurn`) so the history always alternates.

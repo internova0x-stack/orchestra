@@ -1423,3 +1423,23 @@ steps screen).
 - Checked: in the browser; typecheck.
 - Messages (Tomi: "merge as well"): the strip's "resolved without a person" is gone; "43% resolved by Alexis · 3 of 7".
   The second figure on both is purple (`--brand-accent`; Tomi: "purple instead of grey").
+
+## Confirmed resolutions, matching "open", and Dashboard explanations (Dec 5)
+
+Tomi asked how "resolved", "open" and the other figures are worked out, then: "go ahead with both. Also add an information
+button on each card". On how a customer confirms, Tomi chose "Both" (buttons and their own words); on an unconfirmed ending,
+"New status, still billed".
+- `ask_if_sorted` (engine tool): with the closing recap, the customer app and website chat show "Yes, that's sorted" and
+  "I still need help"; the Channel API returns `needs: [{ type: "sorted_check", answers }]` (OpenAPI updated, `/try-your-chat`
+  shows it); on email and WhatsApp Alexis asks in words. The answer (button or typed) is recorded in code; a new question
+  after a yes clears it. `note_customer_sorted` records it when the customer says so unasked.
+- Statuses: only a yes makes "Resolved by Alexis" (at once). Quiet 15 minutes without one: "Ended, not confirmed" (grey chip,
+  a Messages filter). Billed like any finished conversation (Plan and usage shows it in the count); saves no staff time on the
+  Dashboard; still written to a connected helpdesk, tagged `ai_unconfirmed`. The resolved share is out of all finished
+  (confirmed + ended unconfirmed + handed off), on the Dashboard, Messages and the back office.
+- Open now: the Dashboard now uses the same list as Messages, so helpdesk tickets Orkestra only listens to aren't counted.
+- Every Dashboard card has an "i" button; clicking it shows what the figure means (closes on a click elsewhere or Escape).
+- Checked: full suite (229 pass, a new test for the sorted check and updated status, count and dashboard tests), typecheck,
+  the Dashboard and Messages in the browser. Not yet checked live: a real chat with Alexis calling `ask_if_sorted` (needs the
+  AI service; no key in the build environment). Conversations from before this change have no confirmation, so they show as
+  "Ended, not confirmed" and the resolved share starts at 0% until new conversations come in.

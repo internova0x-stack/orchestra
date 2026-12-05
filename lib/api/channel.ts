@@ -9,6 +9,7 @@ import { CHANNELS, LANGUAGES, createConversation, rememberCustomer, type Channel
 import type { StreamEvent } from "../tools.ts";
 import { tenantId } from "../tenant.ts";
 import { plainText } from "../plainText.ts";
+import { SORTED_NO_BUTTON, SORTED_YES_BUTTON } from "../tools/sorted.ts";
 
 // The Channel API (the Orkestra API, Nov 23): a bank's app, a WhatsApp provider or a mailbox brings its
 // customers' messages to Alexis and gets the replies back, as JSON. The same turn as the customer app:
@@ -21,7 +22,7 @@ export interface ChannelReply {
   /** Alexis's reply, or null when a member of the team is handling the conversation or it's waiting for them. */
   reply: string | null;
   handled_by: string | null;
-  needs: ({ type: "identity"; label?: string; second?: "email" } | { type: "confirm"; action: string; consequence: string } | { type: "code"; sent_to: string })[];
+  needs: ({ type: "identity"; label?: string; second?: "email" } | { type: "confirm"; action: string; consequence: string } | { type: "code"; sent_to: string } | { type: "sorted_check"; answers: string[] })[];
   cards: unknown[];
   handoff: { reference: string; urgency: string; respond: string } | null;
   proof: unknown | null;
@@ -73,6 +74,8 @@ export async function sendToAlexis(
       case "identity_form": out.needs.push({ type: "identity", ...(e.label ? { label: e.label } : {}), ...(e.second ? { second: e.second } : {}) }); break;
       case "confirm": out.needs.push({ type: "confirm", action: e.action, consequence: e.consequence }); break;
       case "code_form": out.needs.push({ type: "code", sent_to: e.sentTo }); break;
+      // "Did that sort it?": show the two answers as buttons and send the chosen one back as the customer's message.
+      case "sorted_check": out.needs.push({ type: "sorted_check", answers: [SORTED_YES_BUTTON, SORTED_NO_BUTTON] }); break;
       case "card": out.cards.push(...e.cards); break;
       case "handoff": out.handoff = { reference: e.reference, urgency: e.urgency, respond: e.respond }; break;
       case "proof": out.proof = e.proof; break;

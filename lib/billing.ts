@@ -7,8 +7,8 @@ import { CURRENCY_SYMBOL, clientCurrency, usdRate, type BillingCurrency } from "
 
 // Platform fee plus usage (Tomi, Nov 23): what an institution pays Orkestra each month, worked out from the
 // month's conversations and the plan on the Rules screen ("Billing", sample values). A monthly platform fee covers
-// the console, Rules, routing, drafts and the APIs, with a number of conversations included; resolved by Alexis or
-// handed to the team, each counts once against them (Tomi, Dec 3: one count, as the pricing slide says), and past
+// the console, Rules, routing, drafts and the APIs, with a number of conversations included; resolved by Alexis, ended
+// without the customer confirming, or handed to the team, each counts once against them (Tomi, Dec 3: one count, as the pricing slide says), and past
 // them each conversation is charged at one price. AI usage is measured on every model call (lib/usage.ts) and priced from the Rules
 // screen, for Orkestra's own view of its cost, or shown as the bank's when it pays its AI provider directly.
 
@@ -21,7 +21,7 @@ export interface Billing {
   currencyCode: BillingCurrency;
   usdRate: number;
   plan: { platformFee: number; included: number; perConversation: number; perListened: number; setupFee: number; bankPaysAi: boolean };
-  usage: { conversations: number; resolvedByAlexis: number; handedOff: number; listened: number; other: number; billable: number };
+  usage: { conversations: number; resolvedByAlexis: number; endedUnconfirmed: number; handedOff: number; listened: number; other: number; billable: number };
   invoice: { platformFee: number; conversationCharge: number; listenCharge: number; total: number };
   value: { staffCostSaved: number; hoursSaved: number; returnMultiple: number | null };
   /** cost and perConversation in the bill's currency; costUsd as the AI provider charges it. */
@@ -46,9 +46,11 @@ export function priceMonth(
     bankPaysAi: rules.get("billing_bank_pays_ai")?.value.trim().toLowerCase() === "on",
   };
   const resolvedByAlexis = rows.filter((r) => r.status === "Resolved by Alexis").length;
+  // Ended without the customer saying it was sorted (Dec 5, Tomi: "New status, still billed"): Alexis still handled it.
+  const endedUnconfirmed = rows.filter((r) => r.status === "Ended, not confirmed").length;
   const handedOff = rows.filter((r) => r.references.length > 0).length;
   const listened = rows.filter((r) => r.status === "Listening").length;
-  const billable = Math.max(0, resolvedByAlexis + handedOff - plan.included);
+  const billable = Math.max(0, resolvedByAlexis + endedUnconfirmed + handedOff - plan.included);
   const conversationCharge = r2(billable * plan.perConversation);
   const listenCharge = r2(listened * plan.perListened);
   const total = r2(plan.platformFee + conversationCharge + listenCharge);
@@ -66,7 +68,7 @@ export function priceMonth(
     currencyCode: money.code,
     usdRate: money.rate,
     plan,
-    usage: { conversations: rows.length, resolvedByAlexis, handedOff, listened, other: rows.length - resolvedByAlexis - handedOff - listened, billable },
+    usage: { conversations: rows.length, resolvedByAlexis, endedUnconfirmed, handedOff, listened, other: rows.length - resolvedByAlexis - endedUnconfirmed - handedOff - listened, billable },
     invoice: { platformFee: plan.platformFee, conversationCharge, listenCharge, total },
     value: { staffCostSaved: d.totals.costSaved, hoursSaved: Math.round((d.totals.minutesSaved / 60) * 10) / 10, returnMultiple: total > 0 ? Math.round((d.totals.costSaved / total) * 10) / 10 : null },
     ai: { ...ai, cost, costUsd, perConversation: rows.length ? r2(cost / rows.length) : null },

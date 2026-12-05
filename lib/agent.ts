@@ -20,6 +20,7 @@ import { emitEvent } from "./api/webhooks.ts";
 import { tenantId } from "./tenant.ts";
 import { plainText } from "./plainText.ts";
 import { clientMarkets, clientPack } from "./packs/index.ts";
+import { recordSortedAnswer } from "./tools/sorted.ts";
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
@@ -95,8 +96,8 @@ async function sessionContext(sql: Sql, now: Date, user: VerifiedUser | null, co
     lines.push("- A member of the support team took this conversation over earlier and replied in person; their replies are marked [Reply from …]. They have handed it back to you. Build on what they said, check the records before repeating any fact, and don't introduce yourself again.");
   }
   lines.push(ownWords
-    ? `- The customer sees the identity form when you call ${pack!.identityTool}, and Yes/Cancel buttons when an action needs their confirmation.`
-    : "- The customer sees each payment card you look up under your reply, the identity form when you call verify_identity, and Yes/Cancel buttons when an action needs their confirmation.");
+    ? `- The customer sees the identity form when you call ${pack!.identityTool}, and Yes/Cancel buttons when an action needs their confirmation, and two buttons asking whether it's sorted when you call ask_if_sorted.`
+    : "- The customer sees each payment card you look up under your reply, the identity form when you call verify_identity, and Yes/Cancel buttons when an action needs their confirmation, and two buttons asking whether it's sorted when you call ask_if_sorted.");
   return lines.join("\n");
 }
 
@@ -216,6 +217,8 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
   const now = new Date();
   // Set when the customer's message tries to override the rules (lib/override.ts): no account action this turn.
   let overrideTurn = false;
+  // The customer answered "did that sort it?" in this turn (true: sorted, false: still need help).
+  let sortedNow: boolean | undefined;
   // A Yes/Cancel sent without words (the Channel API's { confirm: true }, the email link page) reads as the buttons'
   // own words, as the chat app sends them; otherwise the turn would see an empty message and stop.
   if (typeof input.confirm === "boolean" && !(input.message ?? "").trim() && !input.image && input.identity === undefined && input.code === undefined) {
@@ -453,6 +456,8 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
         await audit({ sql, conv, user, toolUseId: `confirm-${Date.now()}` }, { kind: "rule", tool: pa.tool, summary: `customer cancelled · ${pa.label}` });
       }
     }
+    // Their answer to "did that sort it?" (the buttons or typed words), recorded in code, never by Alexis (lib/tools/sorted.ts).
+    if (!pa) sortedNow = await recordSortedAnswer(sql, conv, text, now);
   }
   await sql`update conversations set pending_identity_tool_id = null, pending_results = '[]', last_activity = ${now} where tenant_id = ${tenantId()} and id = ${conv.id}`;
   conv = { ...conv, pending_identity_tool_id: null, pending_results: [] };
@@ -463,7 +468,10 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
   // This turn's session facts (time, identity, pending confirmation, case updates) go AFTER the history as a
   // system message, kept in it for good. The top-level system prompt never changes, so the history stays
   // append-only: Claude's earlier thinking stays valid (an edited prefix is a 400) and the prompt cache holds.
-  messages.push({ role: "system", content: (await sessionContext(sql, now, user, conv)) + (overrideTurn ? `\n${OVERRIDE_NOTE}` : "") } as unknown as MessageParam);
+  const sortedNote = sortedNow === true
+    ? "\n- The customer just said it's sorted: thank them in one short line; no new recap, and don't ask again."
+    : sortedNow === false ? "\n- The customer just said they still need help: ask what's left in one short question, or offer a member of the team." : "";
+  messages.push({ role: "system", content: (await sessionContext(sql, now, user, conv)) + sortedNote + (overrideTurn ? `\n${OVERRIDE_NOTE}` : "") } as unknown as MessageParam);
 
   // A consistent history to save: only after a full assistant turn and its tool results.
   let saved = [...messages];

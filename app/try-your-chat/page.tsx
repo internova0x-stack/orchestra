@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 // bank's chat; on the right, every request its server would send to Orkestra and the answer it would get back.
 // The calls run through /api/admin/channel-test (the same functions as /api/v1, for the signed-in person, never a key).
 
-interface Need { type: "identity" | "confirm" | "code"; action?: string; consequence?: string; sent_to?: string; label?: string; second?: "email" }
+interface Need { type: "identity" | "confirm" | "code" | "sorted_check"; answers?: string[]; action?: string; consequence?: string; sent_to?: string; label?: string; second?: "email" }
 interface Reply {
   conversation_id: string; reply: string | null; handled_by: string | null; needs: Need[];
   handoff: { reference: string; urgency: string; respond: string } | null; notices: string[];
@@ -168,6 +168,15 @@ function NeedView({ need, disabled, onAnswer }: { need: Need; disabled: boolean;
         <button className="btn" disabled={disabled} onClick={() => onAnswer({ confirm: false }, "Cancel")}>Cancel</button>
       </div>
       <div className="label">needs: confirm → send {"{ \"confirm\": true }"} or false</div>
+    </div>
+  );
+  if (need.type === "sorted_check") return (
+    <div className="sorted-ask">
+      <span className="label">Did that sort it?</span>
+      <div className="confirm-buttons">
+        {(need.answers ?? []).map((a, i) => <button key={a} className={`btn${i === 0 ? " btn-primary" : ""}`} disabled={disabled} onClick={() => onAnswer({ message: a }, a)}>{a}</button>)}
+      </div>
+      <div className="label">needs: sorted_check → send the chosen answer as {"{ \"message\": \"…\" }"}</div>
     </div>
   );
   if (need.type === "code") return (
