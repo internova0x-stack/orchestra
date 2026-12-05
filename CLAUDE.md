@@ -135,7 +135,8 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   `tenants.sample_data`, `simulatedRecords` in lib/sample.ts; banking: the shared simulated bank); its own team plays them in the customer
   app (`useSampleClient(sql, id, req)` checks the sign-in); its real channels stay closed and Go live is refused while it is on; Remove sample
   data (`POST /api/sample-data`, `data_erase`) or connecting its own Connector (`connectBank`) deletes the records, conversations and cases, never the audit log.
-- Company checks (Dec 4, `docs/EXPANSION.md` Part B step 2): console `/company` (`lib/companyChecks.ts`, permission `company_checks`):
+- Company checks (Dec 4, `docs/EXPANSION.md` Part B step 2): console Settings → Organisation, section `#checks` (Dec 5, Tomi: "Remove company checks and put it in profile"; no sidebar
+  item; old `/company` links redirect there) (`lib/companyChecks.ts`, permission `company_checks`):
   details, directors and owners, documents by market and use case (`company_document_types` from `lib/companyDocuments.ts`,
   samples), encrypted with `sealBytes`; draft → submitted (locked); back office opens them (`company_checks_view`, logged).
   Review (Part B step 3): back office `/back-office/checks`, `lib/backoffice/companyReview.ts` `decideChecks` (approve only when
@@ -144,9 +145,8 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   Part of registration (Dec 5, Tomi: "By the time users are in, we should have that information"): after the confirm link and
   sign-in, `/get-started/company` (step 3 of 3, `RegSteps` in AuthShell) asks for it before the console, with Finish later;
   `companyChecks().progress` (each item given, missing or seen by Orkestra) drives the count and bar (`CheckProgress`) there,
-  on `/company` and in the console's note (`registration` from `/api/staff/users`); once sent, an orange `.under-review` bar under the header
-  (Dec 5, Tomi) with View more to `/company`, until approved; the sidebar shows Company checks only
-  while a signed-up company's checks are pending or refused; its status is on Settings → Organisation.
+  in Settings → Organisation and in the console's note (`registration` from `/api/staff/users`); once sent, a soft orange
+  `.under-review` bar under the header (Dec 5, Tomi) with View more to Settings → Organisation `#checks`, until approved.
 - Use cases (Dec 4, `docs/EXPANSION.md` Part C step 1): `tenants.use_case` required (`USE_CASES` in `lib/companyDocuments.ts`);
   bank/fintech/payment company are kinds within payments and banking, any other use case is kind 'other' (`cleanUseCase`,
   `lib/backoffice/clients.ts`); shown in the back office and on the console's Account page.

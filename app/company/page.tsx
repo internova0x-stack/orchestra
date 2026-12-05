@@ -1,8 +1,7 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { CompanyForm } from "../components/CompanyForm";
-
-// Company checks (Dec 4, docs/EXPANSION.md Part B step 2): the client's operations admin fills them in and sends them.
+// Company checks moved into Settings → Organisation (Dec 5, Tomi: "Remove company checks and put it in profile");
+// old links (emails, bookmarks) land there.
 export default function CompanyPage() {
-  return <CompanyForm api="/api/company" />;
+  redirect("/settings/organisation#checks");
 }

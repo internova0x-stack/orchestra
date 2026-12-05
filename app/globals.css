@@ -1130,3 +1130,6 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .under-review svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--warning-500); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .under-review b { color: var(--warning-600); }
 .under-review .btn { margin-left: auto; flex: none; }
+.checks-section { display: grid; gap: var(--space-3); margin-top: var(--space-4); scroll-margin-top: var(--space-4); }
+.checks-embedded { display: grid; gap: var(--space-3); }
+.checks-embedded p { margin: 0; }

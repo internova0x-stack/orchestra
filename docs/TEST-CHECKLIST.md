@@ -197,10 +197,10 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 - [ ] Once approved in **Company checks** (section 16c): the banner goes, its channels and keys work, and it can go live
       once its onboarding checklist is done.
 
-## 16b. Company checks (console → Company checks)
+## 16b. Company checks (console → Settings → Organisation)
 
-- [ ] Signed in as the new company's admin (section 16), open **Company checks** in the sidebar (only operations admins
-      see it).
+- [ ] Signed in as the new company's admin (section 16), open **Settings → Organisation**: **Company checks** is below the
+      summary (only operations admins see it). There is no Company checks item in the sidebar; an old /company link lands here.
 - [ ] The documents listed match the market and use case (Kenya payments: incorporation, CR12, KRA PIN, Central Bank
       licence; South Africa online commerce: no licence).
 - [ ] Fill in the details and add directors and owners; **Save details**; reload: they are kept.
@@ -456,9 +456,10 @@ client → create the first admin's invite).
 - [ ] **Finish later** opens the console; the purple note says "Finish registering your company. N of M given" with
       **Continue registration**.
 - [ ] After sending for review, an orange bar under the header on every console page says **Your submission is under
-      review**, with **View more** opening Company checks (no button on Company checks itself). It goes once approved;
+      review**, with **View more** opening Settings → Organisation, scrolled to Company checks (no button there). It goes once approved;
       if Orkestra asks for more, the purple note comes back.
-- [ ] Demo bank and approved companies: no Company checks in the sidebar; Settings → Organisation gives its status.
+- [ ] No Company checks in the sidebar for anyone; Settings → Organisation gives its status (and, for a signed-up company,
+      the checks themselves).
 
 ## Not yet built (don't test)
 

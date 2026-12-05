@@ -34,7 +34,6 @@ const TABS = [
   { href: "/rules", label: "Rules", icon: "sliders", perm: "rules_view" },
   { href: "/routing", label: "Routing", icon: "route", perm: "rules_view" },
   { href: "/billing", label: "Plan and usage", icon: "receipt", perm: "billing_view" },
-  { href: "/company", label: "Company checks", icon: "shield", perm: "company_checks" },
 ];
 // Developers (Tomi, Dec 5: API, Connectors, Channels and Webhooks in the sidebar rather than tabs on one page; Resources, the explainers).
 const DEV = [
@@ -184,13 +183,13 @@ export default function Frame({ children }: { children: React.ReactNode }) {
           {perms.includes("data_erase") && <button type="button" className="btn" onClick={removeSample} disabled={removing}>{removing ? "Removing…" : "Remove sample data"}</button>}
         </div>
       )}
-      {checksPending === "rejected" && <div className="banner" role="note"><span>Orkestra couldn&apos;t approve your company, so Alexis, your website chat, support email and API keys stay switched off. The reason is on the <a href="/company">Company checks</a> page.</span></div>}
+      {checksPending === "rejected" && <div className="banner" role="note"><span>Orkestra couldn&apos;t approve your company, so Alexis, your website chat, support email and API keys stay switched off. The reason is in <a href="/settings/organisation#checks">Settings → Organisation</a>.</span></div>}
       {checksPending === "pending" && !registration?.sent && (
         <div className="banner banner-action" role="note">
           {registration?.sent
             ? <span>Orkestra is reviewing your company. Until it&apos;s approved, Alexis doesn&apos;t answer your customers, and your website chat, support email and API keys don&apos;t work.</span>
             : <span>{registration?.more ? "Orkestra asked for more about your company." : "Finish registering your company."} {registration ? <b>{registration.given} of {registration.total} given.</b> : null} Until Orkestra approves it, Alexis doesn&apos;t answer your customers, and your website chat, support email and API keys don&apos;t work.</span>}
-          {path !== "/company" && <a className="btn" href="/company">{registration?.sent ? "See its status" : "Continue registration"}</a>}
+          {path !== "/settings/organisation" && <a className="btn" href="/settings/organisation#checks">{registration?.sent ? "See its status" : "Continue registration"}</a>}
         </div>
       )}
       <div className="shell">
@@ -205,7 +204,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
           </div>
           <nav aria-label="Screens">
             <ul className="nav">
-              {TABS.filter((x) => perms.includes(x.perm) && (x.href !== "/company" || checksPending !== null)).map((x) => (
+              {TABS.filter((x) => perms.includes(x.perm)).map((x) => (
                 <li key={x.href}>
                   <Link href={x.href} className="tab" title={collapsed ? x.label : undefined} aria-current={path === x.href ? "page" : undefined}><Icon name={x.icon} /><span className="tab-label">{x.label}</span></Link>
                 </li>
@@ -271,7 +270,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
             <div className="under-review" role="status">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
               <span><b>Your submission is under review.</b> Orkestra is checking your company&apos;s details and documents and will email you when it&apos;s approved. Until then, Alexis doesn&apos;t answer your customers.</span>
-              {path !== "/company" && <a className="btn" href="/company">View more</a>}
+              {path !== "/settings/organisation" && <a className="btn" href="/settings/organisation#checks">View more</a>}
             </div>
           )}
           {(!service.alexisOn || service.outage) && (

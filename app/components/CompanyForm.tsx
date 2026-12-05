@@ -77,7 +77,7 @@ const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB
 const ROLE: Record<Person["role"], string> = { director: "Director", owner: "Owner", director_owner: "Director and owner" };
 
 /** `api` serves the checks (GET, PUT details, POST actions) and `${api}/documents` the files. */
-export function CompanyForm({ api, reviewer = false, registration = false, onLoaded, onSent }: { api: string; reviewer?: boolean; registration?: boolean; onLoaded?: (c: Checks) => void; onSent?: () => void }) {
+export function CompanyForm({ api, reviewer = false, registration = false, embedded = false, onLoaded, onSent }: { api: string; reviewer?: boolean; registration?: boolean; embedded?: boolean; onLoaded?: (c: Checks) => void; onSent?: () => void }) {
   const [c, setC] = useState<Checks | null>(null);
   const [d, setD] = useState<Details | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -161,7 +161,7 @@ export function CompanyForm({ api, reviewer = false, registration = false, onLoa
   const locked = c.status === "submitted";
   const licensed = c.required.some((r) => r.id === "licence");
   return (
-    <div className={reviewer ? undefined : "dev-body"}>
+    <div className={reviewer ? undefined : embedded ? "checks-embedded" : "dev-body"}>
       {!reviewer && <CheckProgress c={c} />}
       {!reviewer && c.decision === "more" && c.status === "draft" && <div className="int-note wait" role="note"><b>Orkestra asked for more</b> ({when(c.decidedAt)}): {c.decisionNote} Make the changes below and send them again.</div>}
       {!reviewer && c.approval === "rejected" && <div className="case-error" role="alert">Orkestra couldn&apos;t approve your company{c.decisionNote ? `: ${c.decisionNote}` : "."} Alexis, your website chat, support email and API keys stay switched off. Reply to Orkestra&apos;s email if you have questions.</div>}
