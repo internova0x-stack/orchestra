@@ -34,6 +34,10 @@ export interface Conversation {
   /** The customer's country before the identity check: passed by the bank's app or website, or said by the customer. */
   stated_country?: string | null;
   stated_country_source?: "app" | "customer" | null;
+  /** When Alexis last asked whether the request is sorted (ask_if_sorted), and the customer's answer (null: none yet). */
+  sorted_asked_at?: Date | null;
+  customer_sorted?: boolean | null;
+  sorted_at?: Date | null;
 }
 
 /** The languages the customer app offers; Alexis replies in the one chosen. */

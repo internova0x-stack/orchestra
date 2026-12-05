@@ -12,7 +12,7 @@ import { latestReport } from "./copies.ts";
 
 export interface ClientBill {
   id: string; name: string; status: string; currency: string;
-  conversations: number; resolvedByAlexis: number; handedOff: number; listened: number;
+  conversations: number; resolvedByAlexis: number; endedUnconfirmed?: number; handedOff: number; listened: number;
   invoice: Billing["invoice"]; aiCost: number; aiCalls: number; aiPaidBy: "orchestra" | "client"; margin: number; marginPct: number | null;
   /** Dedicated clients: the monthly hosting charge (in the bill's total) and when their copy's figures arrived. */
   hostingFee: number; reportAt: Date | null; noReport?: boolean;
@@ -28,7 +28,7 @@ export async function billingOverview(sql: Sql, by: OpsUser, month?: string | nu
     b.months.forEach((x) => months.add(x));
     bills.push({
       id: c.id, name: c.name, status: c.status, currency: b.currency,
-      conversations: b.usage.conversations, resolvedByAlexis: b.usage.resolvedByAlexis, handedOff: b.usage.handedOff, listened: b.usage.listened,
+      conversations: b.usage.conversations, resolvedByAlexis: b.usage.resolvedByAlexis, endedUnconfirmed: b.usage.endedUnconfirmed, handedOff: b.usage.handedOff, listened: b.usage.listened,
       invoice: b.invoice, aiCost: b.ai.cost, aiCalls: b.ai.calls, aiPaidBy: b.plan.bankPaysAi ? "client" : "orchestra",
       margin: b.orchestra.margin, marginPct: b.orchestra.marginPct, hostingFee: 0, reportAt: null,
     });

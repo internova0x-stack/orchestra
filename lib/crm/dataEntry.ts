@@ -181,7 +181,8 @@ export async function dataEntryOnEvent(sql: Sql, event: string, data: Record<str
  */
 export async function recordResolved(sql: Sql, opts: { notes?: NoteWriter; limit?: number; now?: Date } = {}) {
   if (!(await targets(sql)).length) return 0;
-  const rows = (await listCases(sql, opts.now)).filter((r) => r.status === "Resolved by Alexis" && !r.listen);
+  // Also those that ended without the customer saying it was sorted (Dec 5): the helpdesk keeps a record of every one Alexis handled.
+  const rows = (await listCases(sql, opts.now)).filter((r) => (r.status === "Resolved by Alexis" || r.status === "Ended, not confirmed") && !r.listen);
   if (!rows.length) return 0;
   const recorded = new Set((await sql<{ conversation_id: string }[]>`select distinct conversation_id from crm_records where tenant_id = ${tenantId()}`).map((r) => r.conversation_id));
   let n = 0;
@@ -199,10 +200,10 @@ export async function recordResolved(sql: Sql, opts: { notes?: NoteWriter; limit
         notes = plainNotes(m.lines, m.activity);
       }
       return {
-        ticket: { subject: notes.subject.slice(0, 150), requester: await requester(sql, r.id), note: render(notes, [`Category: ${r.category} · channel: ${r.channel} · resolved without a person`]), tags: ["ai-agent", "ai_resolved"], priority: "normal", groupId: null, status: "solved" },
+        ticket: { subject: notes.subject.slice(0, 150), requester: await requester(sql, r.id), note: render(notes, [`Category: ${r.category} · channel: ${r.channel} · ${r.status === "Resolved by Alexis" ? "resolved without a person, confirmed by the customer" : "ended without the customer confirming it was sorted"}`]), tags: ["ai-agent", r.status === "Resolved by Alexis" ? "ai_resolved" : "ai_unconfirmed"], priority: "normal", groupId: null, status: "solved" },
         note: render(notes),
       };
-    }, { reason: "resolved by Alexis" });
+    }, { reason: r.status === "Resolved by Alexis" ? "resolved by Alexis" : "ended, not confirmed" });
     n++;
   }
   return n;

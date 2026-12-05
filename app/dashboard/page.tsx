@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RESET_EVENT } from "../components/events";
 import type { Dashboard } from "@/lib/dashboard";
 
@@ -35,31 +35,33 @@ export default function DashboardPage() {
   if (problem) return <div className="empty">{problem}</div>;
   if (!d) return <div className="empty">Loading the dashboard…</div>;
   const t = d.totals;
+  const finished = t.resolvedByAlexis + t.endedUnconfirmed + t.handedOff;
 
   return (
     <div className="dash">
       <div className="stat-row stat-row-5" aria-label="Time saved">
-        <Stat value={hours(t.minutesSaved)} label="Staff time saved" />
-        <Stat value={money(t.costSaved, t.costUnit)} label="Staff cost saved" />
+        <Stat value={hours(t.minutesSaved)} label="Staff time saved" info={`An estimate of the handling time Alexis took off your team. A conversation the customer confirmed Alexis sorted counts its category's whole handling time; one handed to a person counts ${d.assumptions.handoffMinutes} minutes, because they start from Alexis's summary instead of from scratch. One that ended without the customer confirming counts nothing. The handling times are on the Rules screen, under Time saved.`} />
+        <Stat value={money(t.costSaved, t.costUnit)} label="Staff cost saved" info={`Staff time saved, multiplied by the cost of a staff hour (${money(d.assumptions.costPerHour, d.assumptions.costUnit)}), set on the Rules screen under Time saved.`} />
         {/* Tomi, Dec 5: one tile, not two ("Resolved without a person" was the same figure as a share). */}
         <Stat value={t.resolutionRate == null ? "–" : `${t.resolutionRate}%`} label="Resolved by Alexis"
-          note={t.resolvedByAlexis + t.handedOff ? `${t.resolvedByAlexis} of ${t.resolvedByAlexis + t.handedOff} finished conversations` : "No finished conversations yet"} />
-        <Stat value={t.handedOff} label="Handed to a person" />
-        <Stat value={t.conversations} label="Conversations" />
+          note={finished ? `${t.resolvedByAlexis} of ${finished} finished conversations` : "No finished conversations yet"}
+          info="Of the conversations that have finished, the share where the customer said Alexis sorted it: with the “Yes, that's sorted” button, or in their own words. Finished means confirmed by the customer, ended without the customer confirming, or handed to a person. Conversations still going aren't counted." />
+        <Stat value={t.handedOff} label="Handed to a person" info="Conversations where Alexis passed the request to your team as a case, whether the case is still open or already resolved." />
+        <Stat value={t.conversations} label="Conversations" info="Every customer conversation so far, including helpdesk tickets Orkestra only listens to." />
       </div>
 
       <div className="stat-row" aria-label="Reviews and the team">
-        <Stat value={d.reviews.reviewed} label="Conversations reviewed" />
-        <Stat value={d.reviews.reviewed ? `${Math.round((d.reviews.good / d.reviews.reviewed) * 100)}%` : "–"} label="Reviewed as good" />
-        <Stat value={d.reviews.needsWork} label="Need work" />
-        <Stat value={d.reviews.waitingForTeam} label="Waiting for the team" />
-        <Stat value={t.open} label="Open now" />
-        <Stat value={d.categories.length} label="Categories in use" />
+        <Stat value={d.reviews.reviewed} label="Conversations reviewed" info="Finished conversations a supervisor has reviewed in Messages, marking each one good or needs work." />
+        <Stat value={d.reviews.reviewed ? `${Math.round((d.reviews.good / d.reviews.reviewed) * 100)}%` : "–"} label="Reviewed as good" info="Of the conversations a supervisor reviewed, the share they marked good." />
+        <Stat value={d.reviews.needsWork} label="Need work" info="Reviewed conversations a supervisor marked as needing work: worth reading to improve Alexis's rules or answers." />
+        <Stat value={d.reviews.waitingForTeam} label="Waiting for the team" info="Conversations where the customer's message is waiting for a person, because Alexis is switched off or the AI service was unavailable." />
+        <Stat value={t.open} label="Open now" info="Conversations still going: in progress, waiting on the customer, taken over by your team, waiting for the team, or handed off with the case still open. Helpdesk tickets Orkestra only listens to aren't counted, the same as on Messages." />
+        <Stat value={d.categories.length} label="Categories in use" info="How many different topics the conversations fall into, such as payouts, cards or verification. The By category table below lists them." />
       </div>
 
       <p className="dash-note label" role="note">
-        Sample handling times, not measured ones. A conversation Alexis resolves saves its category&apos;s handling
-        time; one handed to a person saves {d.assumptions.handoffMinutes} minutes (the summary means nobody starts
+        Sample handling times, not measured ones. A conversation the customer confirms Alexis sorted saves its category&apos;s
+        handling time; one handed to a person saves {d.assumptions.handoffMinutes} minutes (the summary means nobody starts
         from scratch); a staff hour costs {money(d.assumptions.costPerHour, d.assumptions.costUnit)}. Change them
         on the <Link href="/rules?category=Time%20saved">Rules screen, Time saved</Link>.
       </p>
@@ -105,12 +107,30 @@ export default function DashboardPage() {
   );
 }
 
-function Stat({ value, label, note }: { value: number | string; label: string; note?: string }) {
+/** A figure with an "i" button that shows what it means (Tomi, Dec 5: "an information button on each card"). */
+function Stat({ value, label, note, info }: { value: number | string; label: string; note?: string; info?: string }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const id = `info-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`;
   return (
-    <div className="stat">
+    <div className="stat" ref={box}>
       <span className="stat-value">{value}</span>
       <span className="label">{label}</span>
       {note && <span className="stat-note">{note}</span>}
+      {info && (
+        <>
+          <button type="button" className="stat-info-btn" aria-label={`What "${label}" means`} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>i</button>
+          {open && <div className="stat-info" id={id} role="note">{info}</div>}
+        </>
+      )}
     </div>
   );
 }

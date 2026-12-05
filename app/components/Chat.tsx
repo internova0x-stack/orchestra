@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GREETINGS, LANGUAGE_NAMES, openersFor } from "@/lib/greeting";
 import { RESET_CHANNEL } from "./events";
 import { drawSample, readImage, type Attachment, type Sample } from "./screenshots";
-import { ChoiceCard, CodeForm, IdentityForm, PaymentCard, ProofCard, UrgencyChip, applyEvent, closeForms, mergeView, takeoverNotice, type IdentityFormAnswers, type Msg, type TeamView } from "./chatParts";
+import { ChoiceCard, CodeForm, SortedButtons, IdentityForm, PaymentCard, ProofCard, UrgencyChip, applyEvent, closeForms, mergeView, takeoverNotice, type IdentityFormAnswers, type Msg, type TeamView } from "./chatParts";
 import { plainText } from "@/lib/plainText";
 
 export { StatusChip, UrgencyChip } from "./chatParts";
@@ -510,6 +510,7 @@ export default function Chat() {
                   </div>
                 </div>
               )}
+              {m.sorted && <SortedButtons disabled={m.sorted !== "open" || busy} onAnswer={(t) => send({ message: t }, t)} />}
               {m.proof && <ProofCard proof={m.proof} conversationId={conversationId} />}
               {channel !== "app" && (m.identity || m.confirm || m.code) && (
                 <div className="secure-link label">Secure link from the {sector ? sector.from : "bank"}: opens this form outside the {channel === "whatsapp" ? "chat" : "email"}</div>

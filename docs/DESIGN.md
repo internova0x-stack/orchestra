@@ -47,8 +47,8 @@ separate **customer app** at `/customer` for playing the customer.
 
 ## Screens
 
-**Inbox** (the console's home). Counts across the top (conversations, open now, resolved by Alexis,
-handed to a person, urgent and open, resolved without a person). Left list 400 px: every customer
+**Inbox** (the console's home). Counts across the top (conversations, open now, resolved by Alexis as a share with "N of M",
+handed to a person, urgent and open). Left list 400 px: every customer
 conversation, newest activity first (status chip, urgency chip if handed off, business and person,
 category, first message), with a search and Status, Category and Urgency filters; it updates live and
 opens the newest conversation on arrival. Main area: the conversation live, chat 60% (customer left,

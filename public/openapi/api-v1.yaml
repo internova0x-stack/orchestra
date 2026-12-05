@@ -345,6 +345,7 @@ components:
               - { type: object, required: [type], properties: { type: { const: identity }, label: { type: string, description: "What to ask for as the third answer" }, second: { type: string, enum: [email], description: "Ask for the email on the account instead of the date of birth" } } }
               - { type: object, required: [type, action, consequence], properties: { type: { const: confirm }, action: { type: string }, consequence: { type: string } } }
               - { type: object, required: [type, sent_to], properties: { type: { const: code }, sent_to: { type: string, description: "The masked phone on file the code went to" } } }
+              - { type: object, required: [type, answers], description: "Alexis asked whether the request is sorted: show the answers as buttons and send the chosen one back as the message", properties: { type: { const: sorted_check }, answers: { type: array, items: { type: string } } } }
         cards: { type: array, description: "Payment cards Alexis looked up (reference, amount, status, stages)", items: { type: object } }
         handoff:
           type: [object, "null"]

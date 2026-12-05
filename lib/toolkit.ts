@@ -33,6 +33,8 @@ export type StreamEvent =
   /** The customer's photo looked like an ID document or a payment card and was removed before anyone saw it. */
   | { type: "image_removed"; message: string }
   | { type: "confirm"; action: string; consequence: string }
+  /** Alexis asked whether the request is sorted: the app and website chat show the two buttons (lib/tools/sorted.ts). */
+  | { type: "sorted_check" }
   | { type: "code_form"; sentTo: string; code: string }
   | { type: "code_retry" }
   | { type: "taken_over"; by: string }

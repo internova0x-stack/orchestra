@@ -357,6 +357,10 @@ a { color: var(--brand-accent); }
 .cases-page { display: flex; flex-direction: column; gap: var(--space-4); height: 100%; min-height: 0; }
 .stat-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); }
 .stat-row-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.stat:has(.stat-info-btn) { position: relative; padding-right: var(--space-8, 32px); }
+.stat-info-btn { position: absolute; top: var(--space-2); right: var(--space-2); width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border-strong); background: transparent; color: var(--text-2); font: 600 12px/1 var(--font-sans); font-style: italic; cursor: pointer; display: grid; place-items: center; }
+.stat-info-btn:hover, .stat-info-btn[aria-expanded="true"] { color: var(--brand-accent); border-color: var(--brand-accent); background: color-mix(in srgb, var(--brand-600) 12%, transparent); }
+.stat-info { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; right: 0; min-width: 240px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); border: 1px solid var(--border-strong); background: var(--surface-panel); color: var(--text-1); font-size: var(--size-sm); line-height: 1.45; box-shadow: var(--shadow-popover); }
 .stat-note { font-size: var(--size-xs); color: var(--brand-accent); } /* Tomi, Dec 5: "purple instead of grey" */
 .mini-note { color: var(--brand-accent); }
 .stat { background: var(--surface-panel); border: 1px solid var(--edge); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); display: grid; gap: 2px; }
@@ -531,6 +535,8 @@ a { color: var(--brand-accent); }
 .confirm { margin-top: var(--space-3); display: grid; gap: var(--space-2); white-space: normal; }
 .confirm-action { font-weight: 600; }
 .confirm-buttons { display: flex; gap: var(--space-2); }
+.sorted-ask { margin-top: var(--space-3); display: grid; gap: var(--space-2); white-space: normal; }
+.sorted-ask .confirm-buttons { flex-wrap: wrap; }
 .update { align-self: stretch; max-width: none; background: var(--info-bg); border-color: transparent; }
 
 /* ---------- Rules ---------- */

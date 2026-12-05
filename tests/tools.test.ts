@@ -7,7 +7,8 @@ import { walled } from "../lib/wall.ts";
 import { randomUUID } from "node:crypto";
 import { seed } from "../lib/seed.ts";
 import { runTool, respondBy, AWAITING_IDENTITY, AWAITING_CODE, type StreamEvent, type ToolCtx, type ToolResult } from "../lib/tools.ts";
-import { createConversation, verifiedUser, type Conversation } from "../lib/session.ts";
+import { createConversation, loadConversation, verifiedUser, type Conversation } from "../lib/session.ts";
+import { recordSortedAnswer, SORTED_NO_BUTTON, SORTED_YES_BUTTON } from "../lib/tools/sorted.ts";
 import { checkIdentity } from "../lib/identity.ts";
 import { Rules } from "../lib/rules.ts";
 import { fromLocal } from "../lib/time.ts";
@@ -1120,7 +1121,10 @@ test("cases: category, status and urgency are worked out from what's recorded", 
   const now = new Date("2026-11-23T12:00:00Z");
   const h = (status: string, urgency = "normal", action: { type?: string } | null = null) => ({ reference: "ESC-1", urgency, status, action, created_at: now });
   assert.equal(statusOf({ handoffs: [], waiting: false, lastActivity: new Date(now.getTime() - 60_000) }, now), "In progress");
-  assert.equal(statusOf({ handoffs: [], waiting: false, lastActivity: new Date(now.getTime() - 60 * 60_000) }, now), "Resolved by Alexis");
+  assert.equal(statusOf({ handoffs: [], waiting: false, lastActivity: new Date(now.getTime() - 60 * 60_000) }, now), "Ended, not confirmed", "quiet without the customer's yes isn't resolved");
+  assert.equal(statusOf({ handoffs: [], waiting: false, lastActivity: new Date(now.getTime() - 60 * 60_000), sorted: true }, now), "Resolved by Alexis");
+  assert.equal(statusOf({ handoffs: [], waiting: false, lastActivity: new Date(now.getTime() - 60_000), sorted: true }, now), "Resolved by Alexis", "their yes resolves it at once");
+  assert.equal(statusOf({ handoffs: [], waiting: false, lastActivity: new Date(now.getTime() - 60 * 60_000), sorted: false }, now), "Ended, not confirmed");
   assert.equal(statusOf({ handoffs: [], waiting: true, lastActivity: new Date(now.getTime() - 60 * 60_000) }, now), "Waiting on customer");
   assert.equal(statusOf({ handoffs: [h("open")], waiting: false, lastActivity: now }, now), "Handed off");
   assert.equal(statusOf({ handoffs: [h("open", "high", { type: "recall" })], waiting: false, lastActivity: now }, now), "Needs approval");
@@ -1134,7 +1138,7 @@ test("cases: every conversation is listed, resolved by Alexis or handed off, wit
   const said = (q: string) => sql!.json([{ role: "user", content: q }, { role: "assistant", content: [{ type: "text", text: "Here's what I found." }] }] as never);
   const a = await session("ada", MONDAY);
   await call(a, "get_transfer_status", { recipient: "Lumen Print" });
-  await sql!`update conversations set messages = ${said("Where is my payment to Lumen Print?")} where id = ${a.conv.id}`;
+  await sql!`update conversations set messages = ${said("Where is my payment to Lumen Print?")}, customer_sorted = true where id = ${a.conv.id}`;
   const m = await session("maya", MONDAY);
   await call(m, "escalate_to_human", { request: "Payout late", checked: "PO-77310", did: "None", needed: "Chase", told: "The team will pick it up", trigger: "payout_past_window", urgency: "high" });
   await sql!`update conversations set messages = ${said("My payout is late")} where id = ${m.conv.id}`;
@@ -1149,9 +1153,41 @@ test("cases: every conversation is listed, resolved by Alexis or handed off, wit
   assert.equal(maya.category, "Payouts");
   assert.equal(maya.urgency, "high");
   assert.match(maya.references[0], /^ESC-/);
-  assert.deepEqual(caseCounts(rows), { total: 2, open: 1, resolvedByAlexis: 1, handedOff: 1, urgentOpen: 0, withoutPerson: 50 });
+  assert.deepEqual(caseCounts(rows), { total: 2, open: 1, resolvedByAlexis: 1, endedUnconfirmed: 0, handedOff: 1, urgentOpen: 0, withoutPerson: 50, finished: 2 });
 });
 
+
+test("sorted: Alexis asks, the customer's answer is recorded in code, and only a yes resolves it", { skip }, async () => {
+  await seed(sql!, MONDAY);
+  const said = (q: string) => sql!.json([{ role: "user", content: q }, { role: "assistant", content: [{ type: "text", text: "Done." }] }] as never);
+  const a = await session("ada", MONDAY);
+  const events = a.events;
+  const asked = await call(a, "ask_if_sorted", {});
+  assert.equal(asked.ok, true);
+  assert.ok(events.some((e) => e.type === "sorted_check"), "the app shows the two buttons");
+  const conv = (await loadConversation(sql!, a.conv.id))!;
+  assert.ok(conv.sorted_asked_at);
+  assert.equal(await recordSortedAnswer(sql!, conv, "Where is my other payout?", MONDAY), undefined, "a new question isn't an answer");
+  assert.equal(await recordSortedAnswer(sql!, conv, SORTED_YES_BUTTON, MONDAY), true);
+  await sql!`update conversations set messages = ${said("Where is my payment?")} where id = ${a.conv.id}`;
+  const later = new Date(MONDAY.getTime() + 60 * 60_000);
+  assert.equal((await listCases(sql!, later)).find((r) => r.id === a.conv.id)!.status, "Resolved by Alexis");
+  // They come back with something new: the yes no longer stands until they say so again.
+  const again = (await loadConversation(sql!, a.conv.id))!;
+  await recordSortedAnswer(sql!, again, "Actually, one more thing about my card", MONDAY);
+  assert.equal((await listCases(sql!, later)).find((r) => r.id === a.conv.id)!.status, "Ended, not confirmed");
+  // "I still need help" is a no.
+  const b = await session("maya", MONDAY);
+  await call(b, "ask_if_sorted", {});
+  assert.equal(await recordSortedAnswer(sql!, (await loadConversation(sql!, b.conv.id))!, SORTED_NO_BUTTON, MONDAY), false);
+  // Said in their own words without being asked: Alexis notes it.
+  const c = await session("lena", MONDAY);
+  const noted = await call(c, "note_customer_sorted", { sorted: true, said: "Thanks, that's everything" });
+  assert.equal(noted.ok, true);
+  assert.equal((await loadConversation(sql!, c.conv.id))!.customer_sorted, true);
+  const [row] = await sql!<{ summary: string }[]>`select summary from audit_log where conversation_id = ${c.conv.id} and tool = 'note_customer_sorted'`;
+  assert.match(row.summary, /customer said it's sorted/);
+});
 
 // ---------------------------------------------------------------- the console: taking a conversation over
 
@@ -1233,6 +1269,11 @@ test("dashboard: every category has a handling time, and time saved follows the 
   assert.equal(d.totals.minutesSaved, 12 + 12 + 5, "two payouts resolved (12 each) and one handoff summary (5)");
   assert.equal(d.totals.costSaved, Math.round((29 / 60) * 15 * 100) / 100);
   assert.equal(d.totals.resolutionRate, 67);
+  const unconfirmed = buildDashboard([row("Resolved by Alexis", "Payouts"), row("Ended, not confirmed", "Payouts"), row("Handed off", "Complaint", ["CMP-1"]), row("Listening", "Payouts"), row("In progress", "Cards")], rules, MONDAY);
+  assert.equal(unconfirmed.totals.minutesSaved, 12 + 5, "an unconfirmed ending saves nothing");
+  assert.equal(unconfirmed.totals.resolutionRate, 33, "1 confirmed of 3 finished");
+  assert.equal(unconfirmed.totals.endedUnconfirmed, 1);
+  assert.equal(unconfirmed.totals.open, 2, "open as on Messages: a ticket Orkestra only listens to isn't open");
   assert.equal(d.categories[0].category, "Payouts");
   await sql!`update rules set value = '30' where id = 'time_payouts'`;
   const again = buildDashboard([row("Resolved by Alexis", "Payouts")], await Rules.load(sql!), MONDAY);

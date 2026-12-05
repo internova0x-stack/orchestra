@@ -7,9 +7,10 @@ import { ALL_PACKS, ENGINE_CATEGORY_BY_TRIGGER, ENGINE_CATEGORY_BY_WORDS, GENERA
 // status and urgency are worked out from what is already recorded (the audit log, the handoffs and
 // the conversation's own state), so nothing new is stored and nothing can drift out of step.
 
-export type CaseStatus = "Listening" | "In progress" | "Taken over" | "Waiting for the team" | "Waiting on customer" | "Resolved by Alexis" | "Handed off" | "Needs approval" | "Resolved by staff";
-export const STATUSES: CaseStatus[] = ["In progress", "Taken over", "Waiting for the team", "Waiting on customer", "Resolved by Alexis", "Handed off", "Needs approval", "Resolved by staff"];
-const OPEN: CaseStatus[] = ["In progress", "Taken over", "Waiting for the team", "Waiting on customer", "Handed off", "Needs approval"];
+export type CaseStatus = "Listening" | "In progress" | "Taken over" | "Waiting for the team" | "Waiting on customer" | "Resolved by Alexis" | "Ended, not confirmed" | "Handed off" | "Needs approval" | "Resolved by staff";
+export const STATUSES: CaseStatus[] = ["In progress", "Taken over", "Waiting for the team", "Waiting on customer", "Resolved by Alexis", "Ended, not confirmed", "Handed off", "Needs approval", "Resolved by staff"];
+/** Still going: not resolved, not ended, and not a helpdesk ticket Orkestra only listens to (the Dashboard counts these too). */
+export const OPEN: CaseStatus[] = ["In progress", "Taken over", "Waiting for the team", "Waiting on customer", "Handed off", "Needs approval"];
 
 // The categories come from the engine (complaint, fraud, a general question) and from the packs (lib/packs/): a tool's area,
 // a handoff's reason, the customer's own words. Tool and trigger names are unique across packs, so every pack's are read.
@@ -43,8 +44,12 @@ export function categoryOf(tools: string[], triggers: string[], words?: string |
 
 export interface Handoff { reference: string; urgency: string; status: string; action: { type?: string } | null; created_at: Date }
 
-/** Where the case stands. A person handling it now wins; then a handoff; then anything waiting on the customer; then idle means done. */
-export function statusOf(c: { handoffs: Handoff[]; waiting: boolean; lastActivity: Date; takenOverBy?: string | null; awaitingTeam?: string | null }, now: Date): CaseStatus {
+/**
+ * Where the case stands. A person handling it now wins; then a handoff; then anything waiting on the customer; then the
+ * customer's own "that's sorted" (Dec 5, Tomi: only a confirmed one is resolved by Alexis); then idle means it ended
+ * without them saying so.
+ */
+export function statusOf(c: { handoffs: Handoff[]; waiting: boolean; lastActivity: Date; takenOverBy?: string | null; awaitingTeam?: string | null; sorted?: boolean | null }, now: Date): CaseStatus {
   if (c.takenOverBy) return "Taken over";
   if (c.awaitingTeam) return "Waiting for the team";
   const latest = [...c.handoffs].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at))[0];
@@ -53,7 +58,8 @@ export function statusOf(c: { handoffs: Handoff[]; waiting: boolean; lastActivit
     return latest.action?.type === "recall" ? "Needs approval" : "Handed off";
   }
   if (c.waiting) return "Waiting on customer";
-  return now.getTime() - new Date(c.lastActivity).getTime() > SESSION_IDLE_MINUTES * 60_000 ? "Resolved by Alexis" : "In progress";
+  if (c.sorted === true) return "Resolved by Alexis";
+  return now.getTime() - new Date(c.lastActivity).getTime() > SESSION_IDLE_MINUTES * 60_000 ? "Ended, not confirmed" : "In progress";
 }
 
 const RANK: Record<string, number> = { urgent: 3, high: 2, normal: 1 };
@@ -111,7 +117,7 @@ export interface CaseRow {
 
 interface ConvRow {
   id: string; created_at: Date; last_activity: Date; messages: Message[];
-  pending_action: { confirmed?: boolean } | null; pending_identity_tool_id: string | null; pending_code: unknown; taken_over_by: string | null;
+  pending_action: { confirmed?: boolean } | null; pending_identity_tool_id: string | null; pending_code: unknown; taken_over_by: string | null; customer_sorted: boolean | null;
   channel: "app" | "whatsapp" | "email" | "helpdesk"; email_subject: string | null;
   language: string; awaiting_team: string | null; review_rating: "good" | "needs_work" | null; review_note: string | null; reviewed_by: string | null;
   verified: boolean; customer: string | null; business: string | null; tools: string[] | null;
@@ -123,7 +129,7 @@ interface ConvRow {
 export async function listCases(sql: Sql, now = new Date()): Promise<CaseRow[]> {
   const pack = await clientPack(sql);
   const convs = await sql<ConvRow[]>`
-    select c.id, c.created_at, c.last_activity, c.messages, c.origin, c.proactive, c.listen, c.pending_action, c.pending_identity_tool_id, c.pending_code, c.taken_over_by, c.channel, c.email_subject, c.language, c.awaiting_team,
+    select c.id, c.created_at, c.last_activity, c.messages, c.origin, c.proactive, c.listen, c.pending_action, c.pending_identity_tool_id, c.pending_code, c.taken_over_by, c.customer_sorted, c.channel, c.email_subject, c.language, c.awaiting_team,
       rv.rating as review_rating, rv.note as review_note, rv.reviewed_by,
       c.verified_user_id is not null as verified,
       c.customer_name as customer, c.holder_name as business,
@@ -151,7 +157,7 @@ export async function listCases(sql: Sql, now = new Date()): Promise<CaseRow[]> 
       category: c.listen?.analysis?.category ?? categoryOf(c.tools ?? [], hs.map((h) => h.trigger), [c.email_subject, ...transcript.filter((m) => m.who === "Customer").map((m) => m.text)].filter(Boolean).join("\n"), pack),
       // A proactive message nobody has replied to yet is waiting on the customer, never resolved (or billed).
       // A ticket Orkestra listens to is the team's in their helpdesk: never resolved by Alexis (or billed as such).
-      status: c.origin === "listen" ? "Listening" : c.origin === "alexis" && transcript.length === 0 ? "Waiting on customer" : statusOf({ handoffs: hs, waiting, lastActivity: c.last_activity, takenOverBy: c.taken_over_by, awaitingTeam: c.awaiting_team }, now),
+      status: c.origin === "listen" ? "Listening" : c.origin === "alexis" && transcript.length === 0 ? "Waiting on customer" : statusOf({ handoffs: hs, waiting, lastActivity: c.last_activity, takenOverBy: c.taken_over_by, awaitingTeam: c.awaiting_team, sorted: c.customer_sorted }, now),
       language: c.language ?? "en",
       awaitingTeam: c.awaiting_team,
       review: c.review_rating ? { rating: c.review_rating, note: c.review_note, by: c.reviewed_by! } : null,
@@ -174,14 +180,18 @@ export async function listCases(sql: Sql, now = new Date()): Promise<CaseRow[]> 
 export function caseCounts(rows: CaseRow[]) {
   const n = (s: CaseStatus[]) => rows.filter((r) => s.includes(r.status)).length;
   const byAlexis = n(["Resolved by Alexis"]);
+  const ended = n(["Ended, not confirmed"]);
   const handedOff = rows.filter((r) => r.references.length > 0).length;
+  const finished = byAlexis + ended + handedOff;
   return {
     total: rows.length,
     open: n(OPEN),
     resolvedByAlexis: byAlexis,
+    endedUnconfirmed: ended,
     handedOff,
     urgentOpen: rows.filter((r) => r.urgency === "urgent" && OPEN.includes(r.status)).length,
-    // Of the cases that have finished or gone to a person, the share Alexis resolved alone.
-    withoutPerson: byAlexis + handedOff > 0 ? Math.round((byAlexis / (byAlexis + handedOff)) * 100) : null,
+    // Of the conversations that have finished or gone to a person, the share the customer confirmed Alexis sorted.
+    withoutPerson: finished > 0 ? Math.round((byAlexis / finished) * 100) : null,
+    finished,
   };
 }

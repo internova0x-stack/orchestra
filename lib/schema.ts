@@ -401,6 +401,11 @@ alter table conversations add column if not exists payer_payment_id text;
 -- The country before the identity check (Nov 27, lib/market.ts): from the bank's app or website, or the customer.
 alter table conversations add column if not exists stated_country text;
 alter table conversations add column if not exists stated_country_source text;
+-- Did the customer say they were sorted? (Dec 5, Tomi: "Both": the buttons after Alexis's recap, or their own words;
+-- lib/tools/sorted.ts). Quiet for 15 minutes without a yes: "Ended, not confirmed" (lib/cases.ts).
+alter table conversations add column if not exists sorted_asked_at timestamptz;
+alter table conversations add column if not exists customer_sorted boolean;
+alter table conversations add column if not exists sorted_at timestamptz;
 alter table conversations add column if not exists email_from text;
 alter table conversations add column if not exists email_thread jsonb not null default '[]';
 alter table conversations add column if not exists email_link_token text;

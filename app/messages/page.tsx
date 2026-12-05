@@ -7,6 +7,9 @@ import { StatusChip, UrgencyChip } from "../components/Chat";
 import { RESET_EVENT } from "../components/events";
 import { plainText } from "@/lib/plainText";
 
+// Still going: the same list as lib/cases.ts OPEN (Listening tickets aren't Alexis's to finish).
+const OPEN_STATUSES = ["In progress", "Taken over", "Waiting for the team", "Waiting on customer", "Handed off", "Needs approval"];
+
 // The console's Inbox: every customer conversation as it comes in. Alexis answers each one; the team
 // watches the chat and her activity live, takes a conversation over to reply in person, and hands it back.
 
@@ -18,7 +21,7 @@ interface CaseRow {
   started: string; lastActivity: string; messages: number; firstMessage: string | null; startedBy?: "alexis" | null;
   listen?: { source: string; externalId: string; team: string | null; urgency: string | null } | null;
 }
-interface Counts { total: number; open: number; resolvedByAlexis: number; handedOff: number; urgentOpen: number; withoutPerson: number | null }
+interface Counts { total: number; open: number; resolvedByAlexis: number; endedUnconfirmed: number; handedOff: number; urgentOpen: number; withoutPerson: number | null; finished: number }
 interface ListenDetail {
   source: string; externalId: string;
   match: { user_id: string; name: string; holder: string; how: string } | null;
@@ -45,7 +48,7 @@ const SOURCE_NAME: Record<string, string> = { zoho: "Zoho Desk", zendesk: "Zende
 function ChannelChip({ channel }: { channel: keyof typeof CHANNEL_NAME }) {
   return <span className={`chip chip-channel chip-${channel}`}>{CHANNEL_NAME[channel]}</span>;
 }
-const STATUS_ORDER = ["In progress", "Taken over", "Waiting on customer", "Handed off", "Needs approval", "Resolved by Alexis", "Resolved by staff"];
+const STATUS_ORDER = ["In progress", "Taken over", "Waiting on customer", "Handed off", "Needs approval", "Resolved by Alexis", "Ended, not confirmed", "Resolved by staff"];
 
 function ago(iso: string) {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -176,7 +179,7 @@ export default function InboxPage() {
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (cases ?? []).filter((c) =>
-      (status === ALL || (status === "open" ? !c.status.startsWith("Resolved") : c.status === status)) &&
+      (status === ALL || (status === "open" ? OPEN_STATUSES.includes(c.status) : c.status === status)) &&
       (category === ALL || c.category === category) &&
       (urgency === ALL || (urgency === "none" ? !c.urgency : c.urgency === urgency)) &&
       (channel === ALL || c.channel === channel) &&
@@ -233,7 +236,7 @@ export default function InboxPage() {
           <MiniStat value={counts.open} label="open now" />
           {/* Tomi, Dec 5: one figure, not two ("resolved without a person" was the same as a share). */}
           <MiniStat value={counts.withoutPerson == null ? "–" : `${counts.withoutPerson}%`} label="resolved by Alexis"
-            note={counts.resolvedByAlexis + counts.handedOff ? `${counts.resolvedByAlexis} of ${counts.resolvedByAlexis + counts.handedOff}` : undefined} />
+            note={counts.finished ? `${counts.resolvedByAlexis} of ${counts.finished}` : undefined} />
           <MiniStat value={counts.handedOff} label="handed to a person" />
           <MiniStat value={counts.urgentOpen} label="urgent and open" tone={counts.urgentOpen ? "stop" : undefined} />
         </div>

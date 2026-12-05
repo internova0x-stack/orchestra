@@ -17,7 +17,7 @@ export type { DataKind, Pack } from "./types.ts";
 // off"): Alexis doesn't answer; every message waits for the client's own team, and the client can't go live.
 
 /** The engine's own tools: in every use case. */
-export const ENGINE_TOOLS = ["search_knowledge_base", "escalate_to_human", "find_case", "watch_case", "set_customer_country"];
+export const ENGINE_TOOLS = ["search_knowledge_base", "escalate_to_human", "find_case", "watch_case", "set_customer_country", "ask_if_sorted", "note_customer_sorted"];
 /** The engine's staff-mode tools: drafts for the team, and the knowledge base and case lookups. */
 export const ENGINE_STAFF_TOOLS = ["search_knowledge_base", "find_case", "summarise_case", "draft_reply", "draft_case_notes"];
 
