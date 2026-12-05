@@ -11,6 +11,9 @@ import { useEffect, useState } from "react";
 interface Connector { name: string; party: string; openapi: string; example: string }
 
 /** Who builds the connector, in words, for each kind of company. */
+// Tomi, Dec 5: a bank for the Bank Connector and the insurer, a mast for the telco, a cart for the shop.
+const CONNECTOR_ICON: Record<string, string> = { bank: "bank", insurer: "bank", telco: "telco", shop: "shop" };
+
 const PARTY: Record<string, string> = {
   bank: "your bank or payment company",
   telco: "your mobile network or internet service",
@@ -22,6 +25,9 @@ const PARTY: Record<string, string> = {
 // Outline icons in the sidebar's style (24px grid, 1.5px stroke), one per explainer (Dec 5, Tomi: "icons ... to give the page
 // some visual context").
 const ICONS: Record<string, React.ReactNode> = {
+  bank: <><path d="M3 22h18" /><path d="M4 18h16" /><path d="M6 18v-7M10 18v-7M14 18v-7M18 18v-7" /><path d="M12 2 20 7H4z" /></>,
+  telco: <><path d="M12 11v11M8.5 22 12 11l3.5 11M9.5 18h5" /><circle cx="12" cy="9" r="1.5" /><path d="M8.5 5.5a5 5 0 0 0 0 7M15.5 5.5a5 5 0 0 1 0 7M5.6 2.6a9 9 0 0 0 0 12.8M18.4 2.6a9 9 0 0 1 0 12.8" /></>,
+  shop: <><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l2.7 12.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6" /></>,
   connector: <><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" /><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3" /></>,
   helpdesk: <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />,
   widget: <><circle cx="12" cy="12" r="10" /><path d="M2 12h20" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></>,
@@ -243,7 +249,7 @@ export default function ResourcesPage() {
                     <h3 className="res-item-h">
                       <button className="res-toggle" aria-expanded={isOpen} aria-controls={`${e.id}-body`} onClick={() => toggle(e.id)}>
                         <span className="res-icon" aria-hidden="true">
-                          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{ICONS[e.id]}</svg>
+                          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{ICONS[e.id === "connector" ? CONNECTOR_ICON[connector.party] ?? "connector" : e.id]}</svg>
                         </span>
                         <span className="res-item-text">
                           <span className="res-item-title">{e.title}</span>
