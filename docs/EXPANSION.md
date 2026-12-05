@@ -84,7 +84,8 @@ onboarding checklist worked out from the client's records, and a one-use invite 
    Tests: only Owners and Admins decide; nothing goes live without approval; every decision is logged.
 4. **Later, by decision: automatic checks.** A verification provider (for example Smile ID, Youverify or Dojah for
    Nigeria; IPRS for Kenya; CIPC lookups for South Africa) to confirm registration numbers and directors automatically.
-   Needs a contract and keys, so it waits for Tomi's decision; the manual review works without it.
+   Needs a contract and keys, so it waits for Tomi's decision; the manual review works without it. Not for now (Tomi,
+   Dec 5: "We don't need the company verification provider for now"): the manual review in step 3 is how checks are done.
 
 ## Part C: use cases
 
@@ -136,6 +137,8 @@ telecoms, e-commerce, ride-hailing and food delivery, and is replaced by this pa
   client.
 - Rule values for Kenya and South Africa (legal adviser or a local compliance contact), before Part A step 1 is used by a
   real client.
-- Whether to use an automatic verification provider, and which (Part B step 4).
+- Whether to use an automatic verification provider, and which (Part B step 4): not for now (Tomi, Dec 5); the manual
+  review stays.
 - The order of the use-case packs (Part C step 3): telcos and ISPs first (Tomi, Dec 4, built, with the Demo telco for step 4); insurance second (Tomi, Dec 5,
-  built, with the Demo insurer for step 4); online commerce third (Tomi, Dec 5, built, with the Demo shop for step 4); gaming still to come.
+  built, with the Demo insurer for step 4); online commerce third (Tomi, Dec 5, built, with the Demo shop for step 4); gaming fourth (Tomi, Dec 5, built: every use case
+  now has a pack).

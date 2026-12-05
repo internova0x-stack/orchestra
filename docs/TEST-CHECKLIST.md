@@ -234,11 +234,9 @@ In the customer app, pick a payer (they have no account; they prove a payment wi
 - [ ] **Add a client**: choose a use case; Kind appears only for Payments and banking. Add a telco: it shows "Telcos and ISPs".
 - [ ] **Edit** a client and change its use case: saved, and the change is in the access log.
 - [ ] The Overview's table names each client's use case; a client's console → Account shows its organisation and use case.
-- [ ] Open a banking client: **Alexis** says "Payments and banking pack"; a telco says "Telcos and ISPs pack". Open an
-      gaming client: it says there is no pack yet, and Issues shows "No Alexis pack yet for its
-      use case". Go live is refused for it.
-- [ ] As a customer of that gaming client (website chat or the Channel API), write a message: no AI answer; it waits for the
-      team in Messages. A banking client's Alexis answers as before.
+- [ ] Open a banking client: **Alexis** says "Payments and banking pack"; a telco says "Telcos and ISPs pack"; a gaming
+      client says "Gaming and prediction markets pack". Every use case now has a pack, so no client shows "No Alexis pack
+      yet" (the automated tests still check that path).
 
 ## 16e. The telco pack (a telco client's console)
 
@@ -299,6 +297,23 @@ the first admin's invite).
       invite to sign in). The console says "Demo shop · sample data"; its Team page has six invented people at
       yourshop.example. Reset demo empties its conversations and reloads its records.
 
+## 16j. The gaming and prediction markets pack (an operator's console)
+
+Sign in to the console of a client added with the use case Gaming and prediction markets (back office → Clients → Add a
+client → create the first admin's invite).
+- [ ] **Rules** shows an operator's categories: Deposits and withdrawals, Bets, Bonuses, Account and verification,
+      Responsible play, plus the shared ones. No Payouts, Cards, Airtime, Claims or Orders. Every gaming value is marked Sample.
+- [ ] **Limits and approvals** has the withdrawal amount Alexis may send again without the team, per currency (KSh 50,000 for
+      Kenya), and withdrawals sent again per player in 30 days.
+- [ ] **Responsible play** has the support line, the longest cooling-off break, the shortest self-exclusion, and the switches
+      for lowering a deposit limit and starting a break.
+- [ ] **What Alexis can see** has three switches: deposits and withdrawals, bets, bonuses.
+- [ ] **Routing** lists Deposits and withdrawals, Bets and settlement, Bonuses, Account and verification, Responsible play,
+      each with an example.
+- [ ] **API** shows a **Gaming Connector** tile; the Download button gives `gaming-connector-v1.yaml`; the API reference at
+      the bottom has a Gaming Connector API section.
+- [ ] With no connector: Alexis's gaming tools say it isn't connected.
+
 ## 16f. The Demo telco (customer app and its console)
 
 - [ ] Back office → Clients lists **Demo telco** (live, Telcos and ISPs pack). No "live without a connector" issue for it.
@@ -328,7 +343,6 @@ the first admin's invite).
 
 ## Not yet built (don't test)
 
-- What Alexis can do by country (Part A step 3) and the gaming pack (Part C step 3): payments and banking, telcos,
-  insurance and online commerce have packs; Alexis is off for gaming.
-- Sample businesses for gaming.
+- What Alexis can do by country (Part A step 3).
+- A sample gaming business in the customer app (the Demo gaming company, Part C step 4 for gaming).
 - Sample data for a signed-up company to explore; the one-click helpdesk connectors; single sign-on; two-factor sign-in.
