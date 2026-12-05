@@ -81,7 +81,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   10 one-use recovery codes hashed, a code used once; `sign_in_challenges` one-use 5-minute tickets); `signIn` returns `twoFactor` + `ticket`
   instead of a session, `finishSignIn` (`/api/auth/two-factor`) the session; Account page sets it up (`/api/account/two-factor`); Team page
   requires it for everyone (`tenants.require_two_factor`, `PATCH /api/team`) and resets it (`resetTwoFactor`); `must_two_factor` on the
-  session refuses every permission until set up. The back office's sign-in has none yet. Favicons: `app/icon.png` (console),
+  session refuses every permission until set up. The back office's sign-in has none yet. Favicons: `app/icon.png` (console: Tomi's purple-gradient logo, Dec 5),
   `app/back-office/icon.png` (back office, black-ground logo).
 - Console password reset (Dec 4, Tomi: clients get a traditional recovery flow): `lib/passwordReset.ts`; Forgot your password on
   `/signin` emails a one-use link valid for an hour to `/reset/{token}` (outside the site password), the same answer whether or not the
