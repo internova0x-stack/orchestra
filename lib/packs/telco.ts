@@ -49,6 +49,8 @@ export const TELCO_PACK: Pack = {
   staffTools: ["get_lines", "get_plans", "get_purchases", "get_bills", "check_network_status", "check_line"],
   prompts: ["telco.md"],
   identityTool: "verify_subscriber",
+  roles: { full: "account holder", limited: "a user of a line on this account (information only, no changes)" },
+  otherRoute: "a store, with their ID",
   rules: TELCO_RULES.map((r) => r.id),
   categoryByTool: CATEGORY_BY_TOOL,
   areaByTrigger: AREA_BY_TRIGGER,

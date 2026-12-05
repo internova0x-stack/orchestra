@@ -1081,3 +1081,28 @@ steps screen).
   conversation for a subscriber is the Demo telco's; a real client can't be named); `tests/tenants.test.ts` and
   `tests/backoffice.test.ts` allow for it; full suite 188 of 188; checked in the browser (customer app picker, back office,
   invite into its console, the note). Not checked here: a live conversation with Alexis (no AI key in this environment).
+
+## Expansion, Part C step 3: the insurance pack (Dec 5; docs/EXPANSION.md; Tomi chose insurance second)
+- The Insurance Connector: `public/openapi/insurance-connector-v1.yaml` (identity, customer, policies, wording, documents
+  with send, premiums with collect again, automatic renewal, start a claim, claims), `lib/insurance/` (`contract.ts`,
+  `http.ts`, `serve.ts` the reference server, `simulated.ts`, `seed.ts`). A client's own connector is kept in the same place
+  as a bank's (API page → Insurance Connector); a sample client uses the simulated insurer; any other client is refused.
+- Sample insurer records (`ins_*` tables, Nigerian samples, naira): Chidi Okeke (motor, a failed premium in the grace
+  period, a claim waiting for a police abstract), Funmi Adebayo (family health plan, a lapsed home policy, a paid claim),
+  Tobi Adebayo (covered under Funmi's plan: information only), Ngozi Umeh for Bayo Logistics Ltd (fleet motor, three
+  claims this year, one on a review hold).
+- Tools (`lib/tools/insurance.ts`): `verify_policyholder` (full name, date of birth, a policy number), `get_policies`,
+  `get_policy_wording` (quoted, never a cover decision), `get_policy_documents`, `send_policy_document` (only to the address
+  on file, masked), `get_premiums`, `retry_premium` (inside the grace period), `set_auto_renew`, `start_claim` (first
+  notice, then the claims team; days since the incident and claims per policy in 12 months are internal limits),
+  `get_claims`. Checks in DEMO-SPEC's order; actions recorded in `ins_actions`. Handoff reasons: claim_started,
+  claim_query, cover_question, premium_problem, policy_change_requested.
+- Rules (`lib/packs/insuranceRules.ts`, all sample): Policies and documents, Cover questions, Premiums and renewals,
+  Claims, the claim limit, four "What Alexis can see" switches, routing (Policy, Claims, Billing teams), time saved.
+  Alexis's instructions: `prompts/insurance.md` (same guardrails; never decides cover or a claim, never promises payment).
+- The pack can now word roles and the identity check's other route itself (`roles`, `otherRoute` in `lib/packs/types.ts`).
+  API page: an Insurance Connector API reference. `tests/packs.test.ts` now uses online commerce for "no pack yet".
+- Checked in `tests/insurance.test.ts` (contract matches the OpenAPI file and the reference server; an insurer's rules,
+  Alexis on, identity against the insurer's records, other packs' tools refused; every tool and check); full suite 191 of
+  191; checked in the browser (a sample insurer's Rules, Routing and API pages). Not checked here: a live conversation.
+- Not yet: a Demo insurer in the demo and the customer app (the step 4 equivalent), waiting for Tomi.

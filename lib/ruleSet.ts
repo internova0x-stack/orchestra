@@ -1,5 +1,6 @@
 import type { Market } from "./rules.ts";
 import { TELCO_RULES } from "./packs/telcoRules.ts";
+import { INSURANCE_RULES } from "./packs/insuranceRules.ts";
 // The dummy rule set (docs/KNOWLEDGE-BASE.md), loaded into the `rules` table by the seed.
 // Answer rules are what Alexis may say; limit rules are what the tools enforce.
 // Nuvion's name never appears in a value (owner, Nov 23); source links stay in source_url only.
@@ -383,6 +384,7 @@ export const RULE_SET: RuleSeed[] = [
   l("time_staff_cost", "Time saved", "Cost of an hour of a support agent's time", "15", "$"),
   // The telcos and ISPs pack (Dec 4): only clients in that use case get these (lib/packs/telco.ts).
   ...TELCO_RULES,
+  ...INSURANCE_RULES,
 ];
 
 /** Starting values for one market only (the Rules screen's per-market values). Sample values. */

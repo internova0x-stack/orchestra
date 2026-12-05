@@ -75,6 +75,20 @@ const TELCO_ENDPOINTS: [string, string, string][] = [
   ["POST", "/accounts/{accountId}/lines/{lineId}/restart-router", "Restart a home internet router remotely"],
 ];
 
+const INSURANCE_ENDPOINTS: [string, string, string][] = [
+  ["POST", "/identity/verify", "Check a customer's identity (full name, date of birth, a policy number they hold or are covered under); returns the customer it identifies"],
+  ["GET", "/customers/{customerId}", "A verified customer's profile: name, role (policyholder, or covered under someone else's policy), policyholder, personal or business, country"],
+  ["GET", "/policyholders/{holderId}/policies", "The policies: product, what is insured, status, premium, sum insured, excess, renewal date and automatic renewal; a review hold is a flag with no reason"],
+  ["GET", "/policyholders/{holderId}/policies/{policyId}/wording", "The policy wording, section by section, exactly as the document has it"],
+  ["GET", "/policyholders/{holderId}/policies/{policyId}/documents", "The documents on file: schedule, certificate, wording, renewal notice, receipts"],
+  ["POST", "/policyholders/{holderId}/policies/{policyId}/documents/{documentId}/send", "Email a document to the address on the policy (never another address)"],
+  ["GET", "/policyholders/{holderId}/premiums", "Premium payments: amount, due date, how they're paid (in words), paid, failed or due"],
+  ["POST", "/policyholders/{holderId}/premiums/{premiumId}/retry", "Collect a failed premium again with the payment method on the policy"],
+  ["POST", "/policyholders/{holderId}/policies/{policyId}/auto-renew", "Switch automatic renewal on or off"],
+  ["POST", "/policyholders/{holderId}/policies/{policyId}/claims", "Start a claim (what happened, when and where); the claims team takes it from there"],
+  ["GET", "/policyholders/{holderId}/claims", "Claims: status, documents still needed, the claims team's next step, any amount settled"],
+];
+
 export default function DevelopersPage() {
   return (
     <div className="dev">
@@ -154,6 +168,34 @@ export default function DevelopersPage() {
               <thead><tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">What it returns or does</th></tr></thead>
               <tbody>
                 {TELCO_ENDPOINTS.map(([m, p, d]) => (
+                  <tr key={p}><td><span className={`tag ${m === "POST" ? "tag-market" : ""}`}>{m}</span></td><td><span className="ref">{p}</span></td><td className="dev-desc">{d}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="label">Actions carry an Idempotency-Key: the same key twice returns the first result and never acts twice.</p>
+        </div>
+      </details>
+
+      <details className="panel dev-section dev-doc">
+        <summary className="panel-head"><span className="panel-title">Insurance Connector API: what an insurer implements</span></summary>
+        <div className="dev-body">
+          <p>
+            For a client using Alexis for insurance support, Orkestra reads policy records and requests actions through the
+            <b> Insurance Connector API</b>. The insurer implements it once and connects it on the Insurance Connector tile above. The
+            same checks stay inside Orkestra, and card and account numbers never appear. Nothing in it decides cover or a claim:
+            Alexis quotes the wording, starts a claim and hands decisions, policy changes and cancellations to the insurer&apos;s team.
+          </p>
+          <div className="dev-row">
+            <a className="btn btn-primary" href="/openapi/insurance-connector-v1.yaml" download>Download the OpenAPI file</a>
+            <span className="label">OpenAPI 3.1 · version 1</span>
+          </div>
+          <h3 className="dev-h">Endpoints the insurer implements</h3>
+          <div className="table-wrap">
+            <table className="dash-table dev-table">
+              <thead><tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">What it returns or does</th></tr></thead>
+              <tbody>
+                {INSURANCE_ENDPOINTS.map(([m, p, d]) => (
                   <tr key={p}><td><span className={`tag ${m === "POST" ? "tag-market" : ""}`}>{m}</span></td><td><span className="ref">{p}</span></td><td className="dev-desc">{d}</td></tr>
                 ))}
               </tbody>

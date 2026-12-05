@@ -44,7 +44,8 @@ function promptFile(name: string): string {
  */
 async function sessionContext(sql: Sql, now: Date, user: VerifiedUser | null, conv: Conversation): Promise<string> {
   const pack = await clientPack(sql);
-  const telcoPack = pack?.useCase === "telco";
+  // A pack with its own role words (telcos, insurance): the identity form and roles are described its way.
+  const ownWords = pack?.roles;
   const lines = [
     "Session context (from the app, not from the customer):",
     `- It is ${longDate(now)}, ${dateTime(now).split(", ")[1]} Lagos time.`,
@@ -53,7 +54,7 @@ async function sessionContext(sql: Sql, now: Date, user: VerifiedUser | null, co
       : `- The chat opened with your greeting, already shown to the customer: "${GREETING}" Do not introduce yourself again.`,
   ];
   if (user) {
-    const role = telcoPack ? (user.role === "payment_rights" ? "account holder" : "a user of a line on this account (information only, no changes)") : user.role === "payment_rights" ? "payment rights" : "view-only";
+    const role = ownWords ? (user.role === "payment_rights" ? ownWords.full : ownWords.limited) : user.role === "payment_rights" ? "payment rights" : "view-only";
     lines.push(`- Identity verified: ${user.first_name} (${user.full_name}), ${role}, ${user.business_name}.`);
   } else if (conv.failed_attempts > 0) {
     lines.push(`- Identity not verified. Failed identity checks in this conversation: ${conv.failed_attempts}. You don't know the customer's name: address them by no name at all.`);
@@ -93,7 +94,7 @@ async function sessionContext(sql: Sql, now: Date, user: VerifiedUser | null, co
   if (hadStaff(conv.messages as never)) {
     lines.push("- A member of the support team took this conversation over earlier and replied in person; their replies are marked [Reply from …]. They have handed it back to you. Build on what they said, check the records before repeating any fact, and don't introduce yourself again.");
   }
-  lines.push(telcoPack
+  lines.push(ownWords
     ? `- The customer sees the identity form when you call ${pack!.identityTool}, and Yes/Cancel buttons when an action needs their confirmation.`
     : "- The customer sees each payment card you look up under your reply, the identity form when you call verify_identity, and Yes/Cancel buttons when an action needs their confirmation.");
   return lines.join("\n");
@@ -324,7 +325,8 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
       return;
     }
     const toolUseId = conv.pending_identity_tool_id;
-    const idTool = (await clientPack(sql))?.identityTool ?? "verify_identity";
+    const idPack = await clientPack(sql);
+    const idTool = idPack?.identityTool ?? "verify_identity";
     const rules = await Rules.load(sql);
     const limit = rules.num("identity_attempts", 2);
     const matched = await checkIdentity(sql, input.identity);
@@ -339,7 +341,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
       await audit({ ...ctxBase, user }, {
         kind: "identity",
         tool: idTool,
-        summary: `${idTool} · verified · ${user!.role === "payment_rights" ? "payment rights" : "view-only"}`,
+        summary: `${idTool} · verified · ${user!.role === "payment_rights" ? (idPack?.roles ? idPack.roles.full.replace(/^the /, "") : "payment rights") : idPack?.roles ? "information only" : "view-only"}`,
         input: { answers: "withheld" },
         result: result.data,
       });
@@ -351,7 +353,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
       result = {
         ok: false,
         reason: ended
-          ? `The identity check failed twice and has ended for this conversation. Do not say which answer was wrong, allow no further tries, and share nothing about the account. Offer the other route: ${idTool === "verify_subscriber" ? "a store, with their ID" : "sign in to the dashboard and contact support from there"}.`
+          ? `The identity check failed twice and has ended for this conversation. Do not say which answer was wrong, allow no further tries, and share nothing about the account. Offer the other route: ${idPack?.otherRoute ?? "sign in to the dashboard and contact support from there"}.`
           : `The answers did not match the records. Do not say which answer was wrong. The customer may try once more: call ${idTool} again if they want to.`,
       };
       await audit({ ...ctxBase, user: null }, {
