@@ -255,9 +255,8 @@ export default function Frame({ children }: { children: React.ReactNode }) {
                         <span className="acct-tile acct-tile-lg" aria-hidden="true">{initials(org ?? me.name)}</span>
                         <b>{org ?? "Your organisation"}</b>
                       </div>
-                      <Link role="menuitem" href="/settings/organisation" className="acct-item" onClick={() => setMenuOpen(false)}><Icon name="gear" />Settings</Link>
+                      <Link role="menuitem" href="/settings" className="acct-item" onClick={() => setMenuOpen(false)}><Icon name="gear" />Settings</Link>
                       <hr className="acct-rule" />
-                      <Link role="menuitem" href="/settings" className="acct-item" onClick={() => setMenuOpen(false)}><Icon name="team" /><span className="acct-who">{me.name}<small>{me.roleName}</small></span></Link>
                       <button role="menuitem" type="button" className="acct-item" onClick={signOut}><Icon name="signout" />Sign out</button>
                     </div>
                   )}

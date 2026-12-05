@@ -149,7 +149,8 @@ a { color: var(--brand-accent); }
 .btn-primary { background: var(--brand-600); border-color: var(--brand-600); color: var(--on-brand); }
 .btn-primary:hover { background: var(--brand-500); border-color: var(--brand-500); }
 .btn:disabled { color: var(--ink-400); border-color: var(--border-subtle); background: var(--surface-0); cursor: default; }
-.btn-primary:disabled { background: var(--brand-300); border-color: var(--brand-300); color: var(--on-brand); }
+/* Grey until the form can be sent (Dec 5, Tomi: "The add button should be grey till the relevant fields are filled"). */
+.btn-primary:disabled { background: var(--surface-sunk); border-color: var(--border); color: var(--ink-500); }
 @media (max-width: 899px) { .btn { min-height: 40px; } } /* bigger touch targets on phones and tablets */
 .toast {
   position: fixed; top: 100px; left: 50%; transform: translateX(-50%); z-index: 10;
@@ -1069,7 +1070,7 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .acct-btn:hover { background: var(--surface-sunk); }
 .acct-org { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct-chev { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--text-2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.acct-tile { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; background: var(--surface-sunk); color: var(--text-1); font-size: var(--size-xs); font-weight: 700; }
+.acct-tile { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--brand-600); color: var(--on-brand); font-size: var(--size-xs); font-weight: 700; }
 .acct-tile-lg { width: 44px; height: 44px; font-size: var(--size-sm); }
 .acct-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: 280px; display: flex; flex-direction: column; padding: 6px; border-radius: var(--radius-md); background: var(--surface-panel); border: 1px solid var(--edge-strong); box-shadow: var(--shadow-popover); }
 .acct-head { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-3) var(--space-3); text-align: center; color: var(--text-1); }
@@ -1130,6 +1131,27 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .under-review svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--warning-500); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .under-review b { color: var(--warning-600); }
 .under-review .btn { margin-left: auto; flex: none; }
-.checks-section { display: grid; gap: var(--space-3); margin-top: var(--space-4); scroll-margin-top: var(--space-4); }
 .checks-embedded { display: grid; gap: var(--space-3); }
 .checks-embedded p { margin: 0; }
+/* Settings (Dec 5, Tomi: "spaced out, with each section being marked out properly"): each section a card, spaced apart. */
+.set-body { padding: var(--space-6); display: grid; gap: var(--space-6); max-width: 1040px; }
+.set-card { border: 1px solid var(--edge-strong); border-radius: var(--radius-xl); background: var(--surface-panel); scroll-margin-top: var(--space-4); min-width: 0; }
+.set-card-head { padding: var(--space-5) var(--space-6); border-bottom: 1px solid var(--edge); display: grid; gap: var(--space-1); }
+.set-card-head h3 { margin: 0; font-size: var(--size-md); font-weight: 600; color: var(--text-1); }
+.set-card-head p { margin: 0; color: var(--text-2); font-size: var(--size-sm); }
+.set-card-body { padding: var(--space-5) var(--space-6) var(--space-6); display: grid; gap: var(--space-4); min-width: 0; }
+.set-card-body p { margin: 0; }
+.set-card-body .summary { margin: 0; }
+.set-card-body .team-wrap { margin: 0; }
+@media (max-width: 720px) { .set-body { padding: var(--space-4); gap: var(--space-4); } .set-card-head, .set-card-body { padding-left: var(--space-4); padding-right: var(--space-4); } }
+
+/* Segmented tabs (Dec 5, Tomi: "a transparent purple treatment so they don't merge with the black background"). */
+.int-seg { background: color-mix(in srgb, var(--brand-600) 10%, transparent); border-color: color-mix(in srgb, var(--brand-600) 35%, transparent); }
+.int-seg a, .int-seg button { color: var(--text-2); }
+.int-seg a:hover, .int-seg button:hover:not(:disabled) { color: var(--text-1); background: color-mix(in srgb, var(--brand-600) 12%, transparent); }
+.int-seg a.on, .int-seg button.on { background: color-mix(in srgb, var(--brand-600) 30%, transparent); color: var(--text-1); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-600) 55%, transparent); }
+.settings-nav { padding: var(--space-6) var(--space-6) 0; }
+/* Header controls outlined clearly on black and white (Dec 5, Tomi: "the boundaries ... aren't visible enough"). */
+.topbar-right .btn, .acct-btn { border-color: var(--border-strong); }
+.topbar-right .btn:hover:not(:disabled), .acct-btn:hover { border-color: var(--ink-500); }
+

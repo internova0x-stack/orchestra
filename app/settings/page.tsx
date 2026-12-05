@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { SetCard } from "./Card";
 
 // Settings → Your account (Dec 5; formerly the Account page, /account): who you are, your role, changing your password
 // (required after a temporary one) and two-factor sign-in (lib/twoFactor.ts; required when the company says so).
@@ -33,16 +34,18 @@ function Account() {
 
   if (!me) return <div className="empty">Loading…</div>;
   return (
-    <div className="dev-body">
+    <div className="set-body">
       {(first || me.must_change) && <div className="secret-box" role="status"><b>Choose your own password.</b> You signed in with a temporary one; choose a new one to carry on.</div>}
       {!me.must_change && me.must_two_factor && <div className="secret-box" role="status"><b>Set up two-factor sign-in.</b> Your company requires it. Set it up below to carry on to the console.</div>}
+      <SetCard title="Your details" intro="Who you are in the console. Your operations admin changes your name, email or role.">
       <dl className="summary">
         <div><dt>Name</dt><dd>{me.name}</dd></div>
         <div><dt>Email</dt><dd>{me.email}</dd></div>
         <div><dt>Role</dt><dd>{me.roleName}</dd></div>
         {org && <div><dt>Organisation</dt><dd>{org.name}<span className="label"> · <a className="case-link" href="/settings/organisation">details</a></span></dd></div>}
       </dl>
-      <h3 className="dev-h">Change your password</h3>
+      </SetCard>
+      <SetCard title="Password" intro="At least 10 characters, with a number.">
       <form className="dev-stack" onSubmit={change} style={{ maxWidth: 420 }}>
         <label className="sr-only" htmlFor="cur">Current password</label>
         <input id="cur" className="filter-input" type="password" autoComplete="current-password" placeholder={me.must_change ? "Temporary password" : "Current password"} value={current} onChange={(e) => setCurrent(e.target.value)} />
@@ -50,8 +53,9 @@ function Account() {
         <input id="new" className="filter-input" type="password" autoComplete="new-password" placeholder="New password (10+ characters, with a number)" value={next} onChange={(e) => setNext(e.target.value)} />
         {err && <div className="case-error" role="alert">{err}</div>}
         {msg && <div className="label" role="status">{msg}</div>}
-        <button className="btn btn-primary" type="submit" disabled={!current || !next}>Change password</button>
+        <div className="dev-row"><button className="btn btn-primary" type="submit" disabled={!current || !next}>Change password</button></div>
       </form>
+      </SetCard>
       {!me.must_change && <TwoFactor required={Boolean(me.must_two_factor)} recoveryLeft={params.get("recovery")} />}
     </div>
   );
@@ -92,8 +96,7 @@ function TwoFactor({ required, recoveryLeft }: { required: boolean; recoveryLeft
   if (!status) return null;
   const left = recoveryLeft !== null && /^\d+$/.test(recoveryLeft) ? Number(recoveryLeft) : null;
   return (
-    <>
-      <h3 className="dev-h">Two-factor sign-in</h3>
+    <SetCard title="Two-factor sign-in">
       {left !== null && <div className="secret-box" role="status"><b>You signed in with a recovery code.</b> {left === 0 ? "You have none left: make new ones below." : `You have ${left} left.`}</div>}
       {codes && (
         <div className="secret-box" role="status">
@@ -140,7 +143,7 @@ function TwoFactor({ required, recoveryLeft }: { required: boolean; recoveryLeft
         </div>
       )}
       {err && <div className="case-error" role="alert">{err}</div>}
-    </>
+    </SetCard>
   );
 }
 
