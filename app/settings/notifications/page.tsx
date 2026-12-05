@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { SetCard } from "../Card";
 
 // Settings → Notifications (Dec 5; moved from the Cases screen): when the team a case is routed to gets an email
 // (lib/caseEmails.ts). Each switch is a rule: a supervisor's or operations admin's change applies at once, a support
@@ -37,9 +38,8 @@ export default function NotificationSettings() {
   if (!switches) return <div className="empty">Loading…</div>;
   const canEdit = perms.includes("rules_propose");
   return (
-    <div className="dev-body">
-      <h3 className="dev-h">Case emails</h3>
-      <p className="label">Email the team a case is routed to (its members, and its shared inbox on the <a className="case-link" href="/routing">Routing</a> page) when:</p>
+    <div className="set-body">
+      <SetCard title="Case emails" intro={<>Email the team a case is routed to (its members, and its shared inbox on the <a className="case-link" href="/routing">Routing</a> page) when:</>}>
       <div className="dev-stack">
         {EMAIL_SWITCHES.map(([id, when]) => (
           <label key={id} className="cases-switch">
@@ -51,6 +51,7 @@ export default function NotificationSettings() {
       <p className="label">Emails never include the customer&apos;s details or words: just the case, its urgency and a link to it.</p>
       {!canEdit && <p className="label">Read-only for your role.</p>}
       {note && <span className="label" role="status">{note}</span>}
+      </SetCard>
     </div>
   );
 }

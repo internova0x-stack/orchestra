@@ -1402,3 +1402,15 @@ steps screen).
 - `app/icon.png` is Tomi's purple-gradient logo (the white mark on purple fading to black), 256×256; the back office keeps
   its own black-ground icon (`app/back-office/icon.png`). Checked: the console's pages link it; readable at tab size.
 
+## Settings cards, purple tabs, account menu (Dec 5, Tomi: "The layout here is cramped"; "Tabs should have a transparent purple treatment"; "Setting and the username lead to the same place")
+
+- Every Settings page puts each section in its own card with a title and a line on what it's for (`SetCard`), spaced apart.
+- Segmented tabs everywhere (`.int-seg`: Settings sections, and the same control elsewhere) are a see-through purple, the chosen
+  tab a stronger purple, so they stand out on black.
+- The account menu keeps Settings (now opening Your account) and Sign out; the person's own row is gone. The initials tile is
+  purple in the header pill and the menu, and round ("The empty profile picture should be a circle").
+- Header: Reset demo, the dark/light switch and the organisation pill have a stronger outline (`--border-strong`).
+- A main button that can't be used yet is grey (`.btn-primary:disabled`), e.g. Add on Team and security until name and
+  email are filled, Change password until both fields are ("The add button should be grey till the relevant fields are filled").
+- Checked: in the browser (dark and light); typecheck and full suite.
+

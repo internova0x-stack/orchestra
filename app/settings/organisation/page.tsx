@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CompanyForm } from "../../components/CompanyForm";
+import { SetCard } from "../Card";
 
 // Settings → Organisation (Dec 5): who the organisation is, where its data is kept, its plan and company checks, and its
 // sample data. Company checks live here too (Dec 5, Tomi: "Remove company checks and put it in profile"): a signed-up
@@ -49,7 +50,8 @@ export default function OrganisationSettings() {
   }
 
   return (
-    <div className="dev-body">
+    <div className="set-body">
+      <SetCard title="Organisation" intro="Your company as Orkestra knows it. Orkestra sets the markets and where your data is stored.">
       <dl className="summary">
         <div><dt>Name</dt><dd>{o?.name ?? "—"}</dd></div>
         {o && <div><dt>What it does</dt><dd>{o.useCase}</dd></div>}
@@ -60,21 +62,20 @@ export default function OrganisationSettings() {
         <div><dt>Company checks</dt><dd>{checksText(who)}{who.checks && can("company_checks") && <> · <a className="case-link" href="#checks">See below</a></>}</dd></div>
         {can("billing_view") && <div><dt>Plan and usage</dt><dd><a className="case-link" href="/billing">Open plan and usage</a></dd></div>}
       </dl>
+      </SetCard>
       {who.checks && can("company_checks") && (
-        <section id="checks" className="checks-section">
-          <h3 className="dev-h">Company checks</h3>
+        <SetCard id="checks" title="Company checks" intro="What Orkestra checks before Alexis answers your customers: your registration, who runs and owns the company, and your licence where one is needed.">
           <CompanyForm api="/api/company" embedded />
-        </section>
+        </SetCard>
       )}
       {who.sampleData && (
-        <>
-          <h3 className="dev-h">Sample data</h3>
+        <SetCard title="Sample data">
           <p className="label">Your console has invented customers and conversations to explore with. Your website chat, support email, API keys and helpdesk stay off until it goes. It goes by itself when you connect your own system in Developers → Connectors.</p>
           {can("data_erase")
             ? <div className="dev-row"><button className="btn int-danger" onClick={removeSample} disabled={removing}>{removing ? "Removing…" : "Remove sample data"}</button></div>
             : <p className="label">An operations admin can remove it.</p>}
           {err && <div className="case-error" role="alert">{err}</div>}
-        </>
+        </SetCard>
       )}
     </div>
   );

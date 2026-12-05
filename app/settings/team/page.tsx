@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { SetCard } from "../Card";
 
 // Settings → Team and security (Dec 5; formerly the Team page, /team). Team accounts (operations and IT admins): add people with a role, change roles, switch accounts off, reset passwords.
 // New and reset passwords are temporary: shown once here, and the person chooses their own when they sign in.
@@ -55,7 +56,7 @@ export default function TeamPage() {
 
   const roleName = (id: string) => roles.find((r) => r.id === id)?.name ?? id;
   return (
-    <div className="dev-body">
+    <div className="set-body">
       {err && <div className="case-error" role="alert">{err}</div>}
       {msg && <div className="label" role="status">{msg}</div>}
       {secret && (
@@ -72,7 +73,7 @@ export default function TeamPage() {
 
       {!canManage && <p className="label">Read-only: operations admins and IT admins add people, change roles and teams, and reset passwords.</p>}
       {canManage && <>
-      <h3 className="dev-h">Add someone</h3>
+      <SetCard title="Add someone" intro="They get a temporary password, shown once, and choose their own when they first sign in.">
       <form className="dev-row" onSubmit={async (e) => { e.preventDefault(); const j = await call("/api/team", "POST", { name, email, role }); if (j) { setCopied(false); setSecret({ who: name, password: j.tempPassword }); setName(""); setEmail(""); } }}>
         <input className="filter-input dev-input" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Name" />
         <input className="filter-input dev-input" type="email" placeholder="Work email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Work email" />
@@ -81,14 +82,17 @@ export default function TeamPage() {
         </select>
         <button className="btn btn-primary" type="submit" disabled={!name.trim() || !email.trim()}>Add</button>
       </form>
-      <h3 className="dev-h">Sign-in security</h3>
+      </SetCard>
+      <SetCard title="Sign-in security">
       <div className="dev-row team-security">
         <button role="switch" aria-checked={requireTwoFactor} aria-label="Require two-factor sign-in for everyone" className={`int-toggle${requireTwoFactor ? " on" : ""}`}
           onClick={async () => { const j = await call("/api/team", "PATCH", { requireTwoFactor: !requireTwoFactor }); if (j) setMsg(requireTwoFactor ? "Two-factor is no longer required." : "Two-factor is now required: anyone without it sets it up at their next screen."); }} />
         <span><b>Require two-factor sign-in for everyone</b><br /><span className="label">Everyone types a code from an authenticator app after their password. Anyone who hasn&apos;t set it up is asked to before they can use the console. Each person turns it on in Settings → Your account.</span></span>
       </div>
+      </SetCard>
       </>}
 
+      <SetCard title="People" intro="Everyone who can sign in to your console, their role and the teams their cases come from.">
       <div className="team-wrap">
         <table className="dash-table team-table">
           <colgroup><col className="c-name" /><col className="c-email" /><col className="c-role" /><col className="c-teams" /><col className="c-when" /><col className="c-more" /></colgroup>
@@ -145,20 +149,23 @@ export default function TeamPage() {
           </tbody>
         </table>
       </div>
+      </SetCard>
 
       <OrchestraAccess />
-      <h3 className="dev-h">What each role can do</h3>
+      <SetCard title="What each role can do">
       <dl className="summary">
         {roles.map((r) => <div key={r.id}><dt>{r.name}</dt><dd>{roleName(r.id) && r.about}</dd></div>)}
       </dl>
+      </SetCard>
 
       {canManage && <>
-      <h3 className="dev-h">Try each role (demo)</h3>
+      <SetCard title="Try each role (demo)">
       <p className="label">The sample team (Ife, Bayo, Zainab, Lara, Musa, Dayo: invented people, one per role, emails ending @yourbank.example) can sign in with one password you choose here.</p>
       <form className="dev-row" onSubmit={async (e) => { e.preventDefault(); const j = await call("/api/team/demo", "POST", { password: demoPw }); if (j) { setMsg(`The sample team can now sign in with that password (${j.count} accounts).`); setDemoPw(""); } }}>
         <input className="filter-input dev-input" type="password" autoComplete="new-password" placeholder="A password for the sample team" value={demoPw} onChange={(e) => setDemoPw(e.target.value)} aria-label="Sample team password" />
         <button className="btn" type="submit" disabled={!demoPw}>Let the sample team sign in</button>
       </form>
+      </SetCard>
       </>}
     </div>
   );
@@ -175,9 +182,7 @@ function OrchestraAccess() {
   }, []);
   if (!entries) return null;
   return (
-    <>
-      <h3 className="dev-h">Orkestra team access</h3>
-      <p className="label">What the Orkestra team did for your institution in its back office, including any customer conversation one of its Owners or Admins read, and the reason they gave.</p>
+    <SetCard title="Orkestra team access" intro="What the Orkestra team did for your institution in its back office, including any customer conversation one of its Owners or Admins read, and the reason they gave.">
       {entries.length === 0 ? <p className="label">Nothing yet.</p> : (
         <div className="team-wrap">
           <table className="bo-table">
@@ -186,6 +191,6 @@ function OrchestraAccess() {
           </table>
         </div>
       )}
-    </>
+    </SetCard>
   );
 }
