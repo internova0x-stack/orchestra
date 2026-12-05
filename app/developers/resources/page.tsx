@@ -19,6 +19,19 @@ const PARTY: Record<string, string> = {
   operator: "your gaming or prediction-market platform",
 };
 
+// Outline icons in the sidebar's style (24px grid, 1.5px stroke), one per explainer (Dec 5, Tomi: "icons ... to give the page
+// some visual context").
+const ICONS: Record<string, React.ReactNode> = {
+  connector: <><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" /><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3" /></>,
+  helpdesk: <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />,
+  widget: <><circle cx="12" cy="12" r="10" /><path d="M2 12h20" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></>,
+  email: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" /></>,
+  "channel-api": <><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><path d="m10 7.5-2.5 2.5 2.5 2.5M14 7.5l2.5 2.5-2.5 2.5" /></>,
+  keys: <><circle cx="7.5" cy="15.5" r="5.5" /><path d="m21 2-9.6 9.6" /><path d="m15.5 7.5 3 3L22 7l-3-3" /></>,
+  events: <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />,
+  webhooks: <><circle cx="6" cy="17" r="3" /><circle cx="18" cy="17" r="3" /><circle cx="12" cy="6" r="3" /><path d="M9 17h6M10.5 8.6 7.5 14.4M13.5 8.6l3 5.8" /></>,
+};
+
 interface Explainer {
   id: string;
   group: "systems" | "customers" | "step";
@@ -229,6 +242,9 @@ export default function ResourcesPage() {
                   <article key={e.id} id={e.id} className={`res-item${isOpen ? " open" : ""}`}>
                     <h3 className="res-item-h">
                       <button className="res-toggle" aria-expanded={isOpen} aria-controls={`${e.id}-body`} onClick={() => toggle(e.id)}>
+                        <span className="res-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{ICONS[e.id]}</svg>
+                        </span>
                         <span className="res-item-text">
                           <span className="res-item-title">{e.title}</span>
                           <span className="label">{e.summary}</span>

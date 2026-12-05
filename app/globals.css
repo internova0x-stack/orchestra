@@ -1106,6 +1106,7 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .res-toggle { width: 100%; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-6); background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .res-toggle:hover { background: var(--surface-sunk); }
 .res-toggle:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: -2px; }
+.res-icon { flex: none; width: 36px; height: 36px; border-radius: var(--radius-md); display: grid; place-items: center; color: var(--brand-accent); background: color-mix(in srgb, var(--brand-600) 14%, transparent); border: 1px solid color-mix(in srgb, var(--brand-600) 30%, transparent); }
 .res-item-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .res-item-title { font-weight: 600; color: var(--text-1); }
 .res-chev { flex: none; color: var(--text-2); transition: transform .15s ease; }
