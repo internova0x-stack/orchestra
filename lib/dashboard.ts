@@ -12,17 +12,15 @@ import { Rules } from "./rules.ts";
 export const timeRuleId = (category: string) => `time_${category.replace(/\s*\(.*\)\s*$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}`;
 
 export interface Dashboard {
-  totals: { conversations: number; resolvedByAlexis: number; endedUnconfirmed: number; handedOff: number; open: number; minutesSaved: number; costSaved: number; costUnit: string; resolutionRate: number | null };
+  totals: { conversations: number; resolvedByAlexis: number; endedUnconfirmed: number; handedOff: number; open: number; minutesSaved: number; resolutionRate: number | null };
   reviews: { reviewed: number; good: number; needsWork: number; waitingForTeam: number };
   categories: { category: string; conversations: number; resolvedByAlexis: number; handedOff: number; minutesEach: number; minutesSaved: number }[];
   days: { day: string; conversations: number; minutesSaved: number }[];
-  assumptions: { handoffMinutes: number; costPerHour: number; costUnit: string };
+  assumptions: { handoffMinutes: number };
 }
 
 export function buildDashboard(rows: CaseRow[], rules: Rules, now = new Date()): Dashboard {
   const handoff = rules.num("time_handoff_summary", 5);
-  const cost = rules.num("time_staff_cost", 15);
-  const costUnit = rules.get("time_staff_cost")?.unit ?? "$";
   const saved = (r: CaseRow) => {
     if (r.status === "Resolved by Alexis") return rules.num(timeRuleId(r.category), rules.num("time_general_question", 6));
     return r.references.length > 0 ? handoff : 0;
@@ -52,7 +50,7 @@ export function buildDashboard(rows: CaseRow[], rules: Rules, now = new Date()):
       conversations: rows.length, resolvedByAlexis, endedUnconfirmed, handedOff,
       // The same "open" as Messages: helpdesk tickets Orkestra only listens to aren't Alexis's to finish.
       open: rows.filter((r) => OPEN.includes(r.status)).length,
-      minutesSaved, costSaved: Math.round((minutesSaved / 60) * cost * 100) / 100, costUnit,
+      minutesSaved,
       resolutionRate: finished ? Math.round((resolvedByAlexis / finished) * 100) : null,
     },
     reviews: {
@@ -63,7 +61,7 @@ export function buildDashboard(rows: CaseRow[], rules: Rules, now = new Date()):
     },
     categories: [...byCat.values()].sort((a, b) => b.minutesSaved - a.minutesSaved || b.conversations - a.conversations),
     days,
-    assumptions: { handoffMinutes: handoff, costPerHour: cost, costUnit },
+    assumptions: { handoffMinutes: handoff },
   };
 }
 

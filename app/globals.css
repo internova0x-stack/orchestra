@@ -356,6 +356,7 @@ a { color: var(--brand-accent); }
 /* ---------- Cases screen: every conversation ---------- */
 .cases-page { display: flex; flex-direction: column; gap: var(--space-4); height: 100%; min-height: 0; }
 .stat-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); }
+.stat-row-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stat-row-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .stat:has(.stat-info-btn) { position: relative; padding-right: var(--space-8, 32px); }
 .stat-info-btn { position: absolute; top: var(--space-2); right: var(--space-2); width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border-strong); background: transparent; color: var(--text-2); font: 600 12px/1 var(--font-sans); font-style: italic; cursor: pointer; display: grid; place-items: center; }

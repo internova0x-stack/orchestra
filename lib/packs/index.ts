@@ -27,7 +27,7 @@ export const ENGINE_RULE_IDS = [
   "identity_attempts",
   "route_complaint", "route_fraud_and_scams", "route_general_question", "route_auto_assign", "route_overdue_raise",
   "notify_case_urgent", "notify_case_high", "notify_case_normal", "notify_case_overdue",
-  "time_complaint", "time_fraud_and_scams", "time_general_question", "time_handoff_summary", "time_staff_cost",
+  "time_complaint", "time_fraud_and_scams", "time_general_question", "time_handoff_summary",
 ];
 export const isEngineRule = (r: { id: string; category: string }) => ENGINE_RULE_CATEGORIES.includes(r.category) || ENGINE_RULE_IDS.includes(r.id);
 

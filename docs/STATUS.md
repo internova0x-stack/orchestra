@@ -242,7 +242,7 @@ Plan and usage (`lib/billing.ts`, `/billing`): platform fee plus usage. A monthl
 included, resolved by Alexis or handed to the team counted the same (Dec 3), then one price per conversation beyond
 them (Rules screen, "Billing", sample values: $1,500, 500 included, $0.80). AI usage is recorded on every model call (`ai_usage`: Alexis, staff
 mode, drafts, translations, policy uploads) and priced with sample per-token prices; the page shows the bill, the
-staff cost saved against it, AI usage and cost per conversation, and (folded) Orchestra's margin. "The institution
+AI usage and cost per conversation, and (folded) Orchestra's margin. "The institution
 pays its AI provider directly" moves the AI cost off Orchestra's side. Three new tests.
 
 ## Staff actions (Nov 23, Tomi: "build it now")
@@ -1452,5 +1452,7 @@ button on each card". On how a customer confirms, Tomi chose "Both" (buttons and
   and says everything she writes is shown to the customer. Test 7 ran four times and a full round of all 12 passed with no stray
   line; in test 6 she now finds the payment from "last Friday" straight away and asks the customer to confirm it.
 - Dashboard (Dec 5, Tomi: "remove staff cost saved"): the Staff cost saved card and the staff-hour cost in the note under the
-  cards are gone; Staff time saved stays. The cost still shows on Plan and usage and in the back office. Conversations from before this change have no confirmation, so they show as
+  cards are gone; Staff time saved stays. Then everywhere (Tomi: "remove staff cost saved everywhere"): Plan and usage lost Staff cost
+  saved and "Saved for each unit paid" (worked out from it), the back office's client page shows the time saved alone, and the
+  rule "Cost of an hour of a support agent's time" is retired (removed from existing databases on the next upgrade). Conversations from before this change have no confirmation, so they show as
   "Ended, not confirmed" and the resolved share starts at 0% until new conversations come in.

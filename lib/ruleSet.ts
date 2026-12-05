@@ -383,7 +383,6 @@ export const RULE_SET: RuleSeed[] = [
   l("time_fraud_and_scams", "Time saved", "Staff handling time: fraud and scams", "20", "minutes"),
   l("time_general_question", "Time saved", "Staff handling time: general questions", "6", "minutes"),
   l("time_handoff_summary", "Time saved", "Time a handoff summary saves on a case a person still handles", "5", "minutes"),
-  l("time_staff_cost", "Time saved", "Cost of an hour of a support agent's time", "15", "$"),
   // The telcos and ISPs pack (Dec 4): only clients in that use case get these (lib/packs/telco.ts).
   ...TELCO_RULES,
   ...INSURANCE_RULES,
@@ -439,7 +438,8 @@ export const RULE_MARKETS: Record<string, Market[]> = {
 
 /** Rules that were replaced (Nov 27: nip_pending became transfer_pending): removed from a database that has them. */
 // billing_price_resolved and billing_price_handoff (Dec 3): one price per conversation, billing_price_conversation.
-export const RETIRED_RULES = ["nip_pending", "billing_price_resolved", "billing_price_handoff"];
+// Tomi, Dec 5: "remove staff cost saved everywhere" retired time_staff_cost.
+export const RETIRED_RULES = ["nip_pending", "billing_price_resolved", "billing_price_handoff", "time_staff_cost"];
 
 /** The Guardrails' fixed rules: shown locked on the Rules screen, enforced in code, never editable. */
 export const FIXED_RULES = [

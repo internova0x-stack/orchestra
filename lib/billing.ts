@@ -23,7 +23,7 @@ export interface Billing {
   plan: { platformFee: number; included: number; perConversation: number; perListened: number; setupFee: number; bankPaysAi: boolean };
   usage: { conversations: number; resolvedByAlexis: number; endedUnconfirmed: number; handedOff: number; listened: number; other: number; billable: number };
   invoice: { platformFee: number; conversationCharge: number; listenCharge: number; total: number };
-  value: { staffCostSaved: number; hoursSaved: number; returnMultiple: number | null };
+  value: { hoursSaved: number };
   /** cost and perConversation in the bill's currency; costUsd as the AI provider charges it. */
   ai: { calls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number; cost: number; costUsd: number; perConversation: number | null };
   orchestra: { revenue: number; aiCost: number; margin: number; marginPct: number | null };
@@ -70,7 +70,7 @@ export function priceMonth(
     plan,
     usage: { conversations: rows.length, resolvedByAlexis, endedUnconfirmed, handedOff, listened, other: rows.length - resolvedByAlexis - endedUnconfirmed - handedOff - listened, billable },
     invoice: { platformFee: plan.platformFee, conversationCharge, listenCharge, total },
-    value: { staffCostSaved: d.totals.costSaved, hoursSaved: Math.round((d.totals.minutesSaved / 60) * 10) / 10, returnMultiple: total > 0 ? Math.round((d.totals.costSaved / total) * 10) / 10 : null },
+    value: { hoursSaved: Math.round((d.totals.minutesSaved / 60) * 10) / 10 },
     ai: { ...ai, cost, costUsd, perConversation: rows.length ? r2(cost / rows.length) : null },
     orchestra: { revenue: total, aiCost: aiCostToOrchestra, margin: r2(total - aiCostToOrchestra), marginPct: total > 0 ? Math.round(((total - aiCostToOrchestra) / total) * 100) : null },
   };

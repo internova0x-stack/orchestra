@@ -20,7 +20,7 @@ export interface ClientActivity {
   conversations: number; thisMonth: number; lastMonth: number; resolvedByAlexis: number; handedOff: number; resolutionRate: number | null;
   /** Ended without the customer saying it was sorted (Dec 5); absent in an older copy's report. */
   endedUnconfirmed?: number;
-  casesOpen: number; casesOverdue: number; minutesSaved: number; costSaved: number; costUnit: string;
+  casesOpen: number; casesOverdue: number; minutesSaved: number;
   days: Dashboard["days"]; lastActivity: Date | null;
   /** A dedicated client's figures come from its copy's latest report (Phase 3): when it arrived; null for a shared client. */
   reportAt?: Date | null;
@@ -38,8 +38,8 @@ export async function activityFor(sql: Sql, client: { id: string; name: string; 
       id: client.id, name: client.name, status: client.status, useCase: client.use_case ?? null,
       conversations: a?.conversations ?? 0, thisMonth: a?.thisMonth ?? 0, lastMonth: a?.lastMonth ?? 0,
       resolvedByAlexis: a?.resolvedByAlexis ?? 0, endedUnconfirmed: a?.endedUnconfirmed ?? 0, handedOff: a?.handedOff ?? 0, resolutionRate: a?.resolutionRate ?? null,
-      casesOpen: a?.casesOpen ?? 0, casesOverdue: a?.casesOverdue ?? 0, minutesSaved: a?.minutesSaved ?? 0, costSaved: a?.costSaved ?? 0,
-      costUnit: a?.costUnit ?? "$", days: a?.days ?? [], lastActivity: client.last_activity, reportAt: l.at,
+      casesOpen: a?.casesOpen ?? 0, casesOverdue: a?.casesOverdue ?? 0, minutesSaved: a?.minutesSaved ?? 0,
+      days: a?.days ?? [], lastActivity: client.last_activity, reportAt: l.at,
     };
   }
   return withTenant(client.id, async () => {
@@ -58,7 +58,7 @@ export async function activityFor(sql: Sql, client: { id: string; name: string; 
       lastMonth: rows.filter((r) => r.started.slice(0, 7) === monthKey(prev)).length,
       resolvedByAlexis: d.totals.resolvedByAlexis, endedUnconfirmed: d.totals.endedUnconfirmed, handedOff: d.totals.handedOff, resolutionRate: d.totals.resolutionRate,
       casesOpen: cases.open, casesOverdue: cases.overdue,
-      minutesSaved: d.totals.minutesSaved, costSaved: d.totals.costSaved, costUnit: d.totals.costUnit,
+      minutesSaved: d.totals.minutesSaved,
       days: d.days, lastActivity: client.last_activity,
     };
   });
