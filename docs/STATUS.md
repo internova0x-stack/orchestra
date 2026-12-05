@@ -1397,3 +1397,8 @@ steps screen).
 - A test (tests/tools.test.ts) fails if the page leaves out an endpoint or webhook event that the OpenAPI file has.
 - Checked: in the browser as a signed-up telco (no /events) and the Demo bank (all six); typecheck and full suite.
 
+## Console favicon (Dec 5)
+
+- `app/icon.png` is Tomi's purple-gradient logo (the white mark on purple fading to black), 256×256; the back office keeps
+  its own black-ground icon (`app/back-office/icon.png`). Checked: the console's pages link it; readable at tab size.
+
