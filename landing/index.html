@@ -91,18 +91,19 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     linear-gradient(90deg, rgba(0,0,0,.82) 0%, rgba(0,0,0,.6) 38%, rgba(0,0,0,.12) 68%, rgba(0,0,0,0) 100%),
     linear-gradient(180deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 72%, #000 100%); }
 .hero .wrap { width: 100%; }
-.hero-copy { max-width: 600px; }
-.hero .eyebrow { margin-bottom: 18px; color: #fff; background: rgba(110, 63, 243, .9); padding: 8px 14px; border-radius: 999px; font-size: 0.92rem; justify-content: flex-start; }
-.hero h1 { max-width: 15ch; font-size: clamp(2.4rem, 4.6vw, 4rem); line-height: 1.05; }
-.hero .sub { margin: 22px 0 0; color: rgba(245, 245, 247, .86); font-size: clamp(1.035rem, 1.6vw, 1.22rem); max-width: 46ch; }
+.hero-copy { max-width: 540px; }
+.hero .eyebrow { margin-bottom: 32px; color: #fff; background: rgba(110, 63, 243, .85); padding: 7px 14px 7px 8px; border-radius: 999px; font: 500 0.8rem/1.2 var(--text); letter-spacing: 0; gap: 10px; justify-content: flex-start; }
+.hero .eyebrow .flags svg { width: 20px; height: 13px; }
+.hero h1 { max-width: 14ch; font-size: clamp(2.3rem, 4vw, 3.5rem); line-height: 1.1; letter-spacing: -0.03em; }
+.hero .sub { margin: 28px 0 0; color: rgba(245, 245, 247, .8); font-size: clamp(1rem, 1.4vw, 1.12rem); line-height: 1.6; max-width: 44ch; }
 .hero .sub b { color: #fff; }
-.hero-cta { display: flex; gap: 14px; justify-content: flex-start; align-items: center; flex-wrap: wrap; margin-top: 32px; }
+.hero-cta { display: flex; gap: 14px; justify-content: flex-start; align-items: center; flex-wrap: wrap; margin-top: 44px; }
 .hero-cta .btn-link { color: #fff; }
 @media (max-width: 760px) {
   .hero { min-height: 0; align-items: flex-end; padding-top: clamp(340px, 92vw, 460px); }
   .hero-photo { height: clamp(380px, 100vw, 500px); object-position: 70% 20%; }
   .hero::after { background: linear-gradient(180deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) clamp(200px, 55vw, 300px), #000 clamp(380px, 100vw, 500px)); }
-  .hero .eyebrow { border-radius: 16px; font-size: 0.85rem; }
+  .hero .eyebrow { margin-bottom: 24px; }
 }
 /* the example on a desktop screen now has its own section under the hero */
 .demo { padding-top: clamp(24px, 4vw, 48px); text-align: center; }
@@ -387,9 +388,9 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
         <svg viewBox="0 0 30 20" aria-hidden="true"><title>Nigeria</title><rect width="30" height="20" fill="#fff"/><rect width="10" height="20" fill="#008751"/><rect x="20" width="10" height="20" fill="#008751"/></svg>
         <svg viewBox="0 0 30 20" aria-hidden="true"><title>Kenya</title><rect width="30" height="20" fill="#fff"/><rect width="30" height="5.6" fill="#000"/><rect y="7" width="30" height="6" fill="#BB0000"/><rect y="14.4" width="30" height="5.6" fill="#006600"/><ellipse cx="15" cy="10" rx="3" ry="6.2" fill="#BB0000" stroke="#000" stroke-width=".6"/><ellipse cx="15" cy="10" rx="1.1" ry="3" fill="#000"/></svg>
         <svg viewBox="0 0 90 60" aria-hidden="true"><title>South Africa</title><defs><clipPath id="za"><rect width="90" height="60"/></clipPath></defs><g clip-path="url(#za)"><rect width="90" height="30" fill="#E03C31"/><rect y="30" width="90" height="30" fill="#001489"/><path d="M0 0 45 30 0 60M45 30h45" stroke="#fff" stroke-width="20" fill="none"/><path d="M0 0 45 30 0 60M45 30h45" stroke="#007749" stroke-width="12" fill="none"/><path d="M0 9 31.5 30 0 51z" fill="#FFB81C"/><path d="M0 15 22.5 30 0 45z" fill="#000"/></g></svg>
-      </span><span>Customer support agents built for African banks and businesses</span></p>
+      </span><span>Built for African banks and businesses</span></p>
       <h1 id="hero-title">Resolve routine customer requests in minutes, not hours.</h1>
-      <p class="sub">Orkestra is a customer support automation platform that works inside your own systems and your own rules. Its AI agents check the customer's records, take the actions you allow, and hand everything else to your team with a full summary. <b>Lower cost per ticket, faster answers, a full audit trail.</b></p>
+      <p class="sub">AI agents that check the customer's records, take the actions you allow, and hand everything else to your team with a full summary.</p>
       <div class="hero-cta">
         <a class="btn btn-primary" href="#talk">Contact Sales</a>
         <a class="btn btn-link" href="#how">See how it works</a>
