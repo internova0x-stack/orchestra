@@ -311,9 +311,9 @@ const escalateToHuman = {
       }
     }
     const route = await routeCase(sql, ctx.conv.id, input.trigger, rules);
-    await sql`insert into escalations (tenant_id, reference, conversation_id, business_id, user_id, urgency, trigger, summary, respond_by, action, team, record)
+    await sql`insert into escalations (tenant_id, reference, conversation_id, business_id, user_id, urgency, trigger, summary, respond_by, action, team, record, category)
       values (${tenantId()}, ${reference}, ${ctx.conv.id}, ${ctx.user?.business_id ?? null}, ${ctx.user?.id ?? null}, ${urgency},
-              ${input.trigger}, ${sql.json(summary)}, ${due.at}, ${action ? sql.json(action) : null}, ${route.team}, ${record})`;
+              ${input.trigger}, ${sql.json(summary)}, ${due.at}, ${action ? sql.json(action) : null}, ${route.team}, ${record}, ${route.category})`;
     await audit(ctx, { kind: "handoff", tool: "escalate_to_human", summary: `escalate_to_human · ${reference} · ${urgency} · to ${route.team}`, input, result: summary });
     await autoAssign(sql, reference, route.team, rules);
     await emitEvent(sql, "case.created", { reference, conversation_id: ctx.conv.id, urgency, team: route.team, category: route.category, trigger: input.trigger, respond_by: due.at.toISOString(), customer: ctx.user ? { user_id: ctx.user.id, holder_id: ctx.user.business_id } : null, summary, action });

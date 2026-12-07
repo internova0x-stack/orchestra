@@ -15,7 +15,7 @@ const OPEN_STATUSES = ["In progress", "Taken over", "Waiting for the team", "Wai
 
 interface CaseRow {
   id: string; customer: string | null; business: string | null; verified: boolean;
-  category: string; status: string; urgency: string | null; references: string[]; takenOverBy: string | null;
+  category: string; also?: string[]; status: string; urgency: string | null; references: string[]; takenOverBy: string | null;
   channel: "app" | "web" | "whatsapp" | "email" | "helpdesk"; subject: string | null;
   language: string; review: { rating: "good" | "needs_work"; note: string | null; by: string } | null;
   started: string; lastActivity: string; messages: number; firstMessage: string | null; startedBy?: "alexis" | null;
@@ -173,14 +173,14 @@ export default function InboxPage() {
   const categories = useMemo(() => [...new Set([...allCategories, ...(cases ?? []).map((c) => c.category)])].sort(), [cases, allCategories]);
   const inCategory = useMemo(() => {
     const n = new Map<string, number>();
-    for (const c of cases ?? []) n.set(c.category, (n.get(c.category) ?? 0) + 1);
+    for (const c of cases ?? []) for (const k of [c.category, ...(c.also ?? [])]) n.set(k, (n.get(k) ?? 0) + 1);
     return n;
   }, [cases]);
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (cases ?? []).filter((c) =>
       (status === ALL || (status === "open" ? OPEN_STATUSES.includes(c.status) : c.status === status)) &&
-      (category === ALL || c.category === category) &&
+      (category === ALL || c.category === category || (c.also ?? []).includes(category)) &&
       (urgency === ALL || (urgency === "none" ? !c.urgency : c.urgency === urgency)) &&
       (channel === ALL || c.channel === channel) &&
       (reviewed === ALL || (reviewed === "none" ? !c.review : c.review?.rating === reviewed)) &&
@@ -283,7 +283,7 @@ export default function InboxPage() {
                   <span className="label" style={{ marginLeft: "auto" }}>{ago(k.lastActivity)}</span>
                 </span>
                 <span className="case-business">{k.business ?? "Customer not identified"}{k.customer ? ` · ${k.customer}` : ""}</span>
-                <span className="label">{k.category}{k.listen?.team ? ` · ${k.listen.team}` : ""}{k.verified || k.listen ? "" : " · identity not verified"}{k.takenOverBy ? ` · ${k.takenOverBy} is handling it` : ""}</span>
+                <span className="label">{k.category}{k.also?.length ? ` + ${k.also.join(", ")}` : ""}{k.listen?.team ? ` · ${k.listen.team}` : ""}{k.verified || k.listen ? "" : " · identity not verified"}{k.takenOverBy ? ` · ${k.takenOverBy} is handling it` : ""}</span>
                 {k.subject && <span className="case-snippet"><b>{k.subject}</b></span>}
                 {k.firstMessage && <span className="case-snippet">“{k.firstMessage}”</span>}
               </button>
@@ -299,7 +299,7 @@ export default function InboxPage() {
               <div className="panel-head inbox-head">
                 <div>
                   <div className="panel-title">{c.business ?? "Customer not identified"}{c.customer ? ` · ${c.customer}` : ""}</div>
-                  <div className="label">{c.language !== "en" ? `${LANGUAGE_NAME[c.language] ?? c.language} · ` : ""}{CHANNEL_NAME[c.channel]}{c.subject ? ` · “${c.subject}”` : ""} · {c.category} · started {when(c.started)} · identity {c.verified ? "verified" : "not verified"}</div>
+                  <div className="label">{c.language !== "en" ? `${LANGUAGE_NAME[c.language] ?? c.language} · ` : ""}{CHANNEL_NAME[c.channel]}{c.subject ? ` · “${c.subject}”` : ""} · {c.category}{c.also?.length ? ` + ${c.also.join(", ")}` : ""} · started {when(c.started)} · identity {c.verified ? "verified" : "not verified"}</div>
                 </div>
                 <span className="inbox-chips">
                   <StatusChip status={c.status} />

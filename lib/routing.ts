@@ -1,5 +1,5 @@
 import type { Sql } from "./db.ts";
-import { ALL_CATEGORIES, categoryOf } from "./cases.ts";
+import { ALL_CATEGORIES, routeCategory } from "./cases.ts";
 import { Rules } from "./rules.ts";
 import { emitEvent } from "./api/webhooks.ts";
 import type { StaffUser } from "./staff.ts";
@@ -29,10 +29,11 @@ export const DEFAULT_ROUTES: Record<string, string> = {
 
 /** The category and team for a new handoff, from what happened in the conversation and why it was handed off. */
 export async function routeCase(sql: Sql, conversationId: string | null, trigger: string, rules: Rules): Promise<{ category: string; team: string }> {
+  // Newest first: when a customer raises a second issue, the case goes to the team for that issue, not the first one.
   const tools = conversationId
-    ? (await sql<{ tool: string }[]>`select distinct tool from audit_log where tenant_id = ${tenantId()} and conversation_id = ${conversationId} and tool is not null`).map((r) => r.tool)
+    ? (await sql<{ tool: string }[]>`select tool from audit_log where tenant_id = ${tenantId()} and conversation_id = ${conversationId} and tool is not null group by tool order by max(id) desc`).map((r) => r.tool)
     : [];
-  const category = categoryOf(tools, [trigger]);
+  const category = routeCategory(tools, trigger);
   const team = rules.get(routeRuleId(category))?.value?.trim() || DEFAULT_TEAM;
   return { category, team };
 }

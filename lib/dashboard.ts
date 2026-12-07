@@ -21,18 +21,32 @@ export interface Dashboard {
 
 export function buildDashboard(rows: CaseRow[], rules: Rules, now = new Date()): Dashboard {
   const handoff = rules.num("time_handoff_summary", 5);
+  const minutesFor = (category: string) => rules.num(timeRuleId(category), rules.num("time_general_question", 6));
+  // A conversation about two issues (Dec 7) counts in each issue's row; resolved, it saves each issue's handling time.
+  const issues = (r: CaseRow) => [r.category, ...(r.also ?? [])];
+  // Its cases count where each was routed (a case from before Dec 7 has no category: the main one).
+  const caseCats = (r: CaseRow) => [...new Set((r.caseCategories?.length ? r.caseCategories : r.references.map(() => null)).map((c) => c ?? r.category))];
   const saved = (r: CaseRow) => {
-    if (r.status === "Resolved by Alexis") return rules.num(timeRuleId(r.category), rules.num("time_general_question", 6));
+    if (r.status === "Resolved by Alexis") return issues(r).reduce((n, c) => n + minutesFor(c), 0);
     return r.references.length > 0 ? handoff : 0;
   };
   const byCat = new Map<string, Dashboard["categories"][number]>();
+  const row = (category: string) => {
+    const c = byCat.get(category) ?? { category, conversations: 0, resolvedByAlexis: 0, handedOff: 0, minutesEach: minutesFor(category), minutesSaved: 0 };
+    byCat.set(category, c);
+    return c;
+  };
   for (const r of rows) {
-    const c = byCat.get(r.category) ?? { category: r.category, conversations: 0, resolvedByAlexis: 0, handedOff: 0, minutesEach: rules.num(timeRuleId(r.category), rules.num("time_general_question", 6)), minutesSaved: 0 };
-    c.conversations++;
-    if (r.status === "Resolved by Alexis") c.resolvedByAlexis++;
-    if (r.references.length) c.handedOff++;
-    c.minutesSaved += saved(r);
-    byCat.set(r.category, c);
+    const resolved = r.status === "Resolved by Alexis";
+    for (const cat of issues(r)) {
+      const c = row(cat);
+      c.conversations++;
+      if (resolved) { c.resolvedByAlexis++; c.minutesSaved += minutesFor(cat); }
+    }
+    const handed = r.references.length ? caseCats(r) : [];
+    for (const cat of handed) row(cat).handedOff++;
+    // The handoff's saving once per conversation, as in the totals, under its first case's category.
+    if (!resolved && handed.length) row(handed[0]).minutesSaved += handoff;
   }
   const days: Dashboard["days"] = [];
   for (let i = 6; i >= 0; i--) {

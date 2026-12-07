@@ -42,6 +42,31 @@ export function categoryOf(tools: string[], triggers: string[], words?: string |
   return GENERAL;
 }
 
+/**
+ * Every area a conversation went into (Dec 7, Tomi: a customer can raise a second issue mid-conversation): the main category
+ * first (categoryOf, unchanged), then the others in the order they came up: the areas Alexis looked into, the handoffs' reasons
+ * and the categories its cases were routed to. "General question" only when nothing else is known.
+ */
+export function categoriesOf(tools: string[], triggers: string[], words?: string | null, pack?: Pack | null, caseCategories: (string | null)[] = []): string[] {
+  const out = [categoryOf(tools, triggers, words, pack)];
+  const add = (c: string | null | undefined) => { if (c && c !== GENERAL && !out.includes(c)) out.push(c); };
+  for (const t of tools) add(CATEGORY_BY_TOOL[t]);
+  for (const t of triggers) add(CATEGORY_BY_TRIGGER[t] ?? AREA_BY_TRIGGER[t]);
+  for (const c of caseCategories) add(c);
+  return out;
+}
+
+/**
+ * Which category a new case is routed by: its own reason first (a complaint, fraud, or the area the reason belongs to), then
+ * the area Alexis looked into most recently, which is the issue in hand, not the one the conversation started with.
+ */
+export function routeCategory(toolsNewestFirst: string[], trigger: string): string {
+  const own = CATEGORY_BY_TRIGGER[trigger] ?? AREA_BY_TRIGGER[trigger];
+  if (own) return own;
+  for (const t of toolsNewestFirst) if (CATEGORY_BY_TOOL[t]) return CATEGORY_BY_TOOL[t];
+  return GENERAL;
+}
+
 export interface Handoff { reference: string; urgency: string; status: string; action: { type?: string } | null; created_at: Date }
 
 /**
@@ -105,6 +130,10 @@ export function transcriptOf(messages: Message[] | null): { who: string; text: s
 export interface CaseRow {
   id: string; customer: string | null; business: string | null; verified: boolean;
   category: string; status: CaseStatus; urgency: string | null; references: string[]; takenOverBy: string | null;
+  /** Other issues raised in the same conversation, besides the main category (none for most). */
+  also: string[];
+  /** The category each of its cases was routed to (null for a case from before Dec 7: count it under the main category). */
+  caseCategories: (string | null)[];
   /** "web": the website chat widget (a conversation on the app channel started from a bank's website). */
   channel: "app" | "web" | "whatsapp" | "email" | "helpdesk"; subject: string | null;
   language: string; awaitingTeam: string | null; review: { rating: "good" | "needs_work"; note: string | null; by: string } | null;
@@ -139,22 +168,27 @@ export async function listCases(sql: Sql, now = new Date()): Promise<CaseRow[]> 
     where c.tenant_id = ${tenantId()} and c.mode = 'customer' and (jsonb_array_length(c.messages) > 0 or (c.origin = 'alexis' and (c.proactive->>'delivered')::boolean))
     order by c.last_activity desc
     limit 300`;
-  const handoffs = await sql<(Handoff & { conversation_id: string; trigger: string })[]>`
-    select reference, conversation_id, urgency, status, action, trigger, created_at from escalations
+  const handoffs = await sql<(Handoff & { conversation_id: string; trigger: string; category: string | null })[]>`
+    select reference, conversation_id, urgency, status, action, trigger, category, created_at from escalations
     where tenant_id = ${tenantId()} and conversation_id is not null`;
-  const byConv = new Map<string, (Handoff & { trigger: string })[]>();
+  const byConv = new Map<string, (Handoff & { trigger: string; category: string | null })[]>();
   for (const h of handoffs) byConv.set(h.conversation_id, [...(byConv.get(h.conversation_id) ?? []), h]);
 
   return convs.map((c) => {
     const hs = byConv.get(c.id) ?? [];
     const transcript = transcriptOf(c.messages);
     const waiting = Boolean((c.pending_action && !c.pending_action.confirmed) || c.pending_identity_tool_id || c.pending_code);
+    const [main, ...also] = c.listen?.analysis?.category
+      ? [c.listen.analysis.category]
+      : categoriesOf(c.tools ?? [], hs.map((h) => h.trigger), [c.email_subject, ...transcript.filter((m) => m.who === "Customer").map((m) => m.text)].filter(Boolean).join("\n"), pack, hs.map((h) => h.category));
     return {
       id: c.id,
       customer: c.customer ?? c.listen?.customer.name ?? null,
       business: c.business,
       verified: c.verified,
-      category: c.listen?.analysis?.category ?? categoryOf(c.tools ?? [], hs.map((h) => h.trigger), [c.email_subject, ...transcript.filter((m) => m.who === "Customer").map((m) => m.text)].filter(Boolean).join("\n"), pack),
+      category: main,
+      also,
+      caseCategories: hs.map((h) => h.category),
       // A proactive message nobody has replied to yet is waiting on the customer, never resolved (or billed).
       // A ticket Orkestra listens to is the team's in their helpdesk: never resolved by Alexis (or billed as such).
       status: c.origin === "listen" ? "Listening" : c.origin === "alexis" && transcript.length === 0 ? "Waiting on customer" : statusOf({ handoffs: hs, waiting, lastActivity: c.last_activity, takenOverBy: c.taken_over_by, awaitingTeam: c.awaiting_team, sorted: c.customer_sorted }, now),

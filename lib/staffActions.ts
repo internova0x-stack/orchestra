@@ -178,8 +178,8 @@ async function requestSecondApproval(sql: Sql, conv: Conversation, holderId: str
   };
   const route = await routeCase(sql, conv.id, "staff_action_approval", rules);
   const action = { type: "staff_action", key, tool, input, label, amount, requested_by: staff.name, requested_by_id: staff.id };
-  await sql`insert into escalations (tenant_id, reference, conversation_id, business_id, user_id, urgency, trigger, summary, respond_by, action, team)
-    values (${tenantId()}, ${reference}, ${conv.id}, ${holderId}, ${conv.verified_user_id}, 'high', 'staff_action_approval', ${sql.json(summary)}, ${new Date(Date.now() + 4 * 3_600_000)}, ${sql.json(action as never)}, ${route.team})`;
+  await sql`insert into escalations (tenant_id, reference, conversation_id, business_id, user_id, urgency, trigger, summary, respond_by, action, team, category)
+    values (${tenantId()}, ${reference}, ${conv.id}, ${holderId}, ${conv.verified_user_id}, 'high', 'staff_action_approval', ${sql.json(summary)}, ${new Date(Date.now() + 4 * 3_600_000)}, ${sql.json(action as never)}, ${route.team}, ${route.category})`;
   await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary, staff)
     values (${tenantId()}, ${conv.id}, ${`staff-approval-${reference}`}, 'handoff', 'staff_action', ${`staff_action · ${label.toLowerCase()} · ${amount} · ${reference} waiting for a second supervisor`}, ${staff.name})`;
   await emitEvent(sql, "case.created", { reference, conversation_id: conv.id, urgency: "high", team: route.team, trigger: "staff_action_approval", summary, action });

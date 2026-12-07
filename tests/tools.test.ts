@@ -12,7 +12,7 @@ import { maybeAskSorted, recordSortedAnswer, SORTED_NO_BUTTON, SORTED_YES_BUTTON
 import { checkIdentity } from "../lib/identity.ts";
 import { Rules } from "../lib/rules.ts";
 import { fromLocal } from "../lib/time.ts";
-import { categoryOf, statusOf, urgencyOf, listCases, caseCounts, transcriptOf } from "../lib/cases.ts";
+import { categoryOf, categoriesOf, routeCategory, statusOf, urgencyOf, listCases, caseCounts, transcriptOf } from "../lib/cases.ts";
 import { buildDashboard, timeRuleId } from "../lib/dashboard.ts";
 import { proposeChange, decideChange, pendingChanges, ruleHistory, ruleImpact, isBig, proposeConflict, resolveConflict, decideMany } from "../lib/ruleChanges.ts";
 import { RULE_SET } from "../lib/ruleSet.ts";
@@ -1326,6 +1326,49 @@ test("dashboard: every category has a handling time, and time saved follows the 
   await sql!`update rules set value = '30' where id = 'time_payouts'`;
   const again = buildDashboard([row("Resolved by Alexis", "Payouts")], await Rules.load(sql!), MONDAY);
   assert.equal(again.totals.minutesSaved, 30, "a Rules screen edit changes the dashboard");
+});
+
+test("two issues in one conversation: both shown, both counted, each case routed by its own issue", { skip }, async () => {
+  // The Inbox: the main category stays the first area looked into; the second issue is listed beside it.
+  assert.deepEqual(categoriesOf(["verify_identity", "get_card", "get_transfer_status"], []), ["Cards", "Payouts"]);
+  assert.deepEqual(categoriesOf(["get_card"], ["payout_past_window"]), ["Cards", "Payouts"]);
+  assert.deepEqual(categoriesOf(["get_card"], [], null, undefined, ["Loans", null]), ["Cards", "Loans"]);
+  assert.deepEqual(categoriesOf(["verify_identity"], []), ["General question"]);
+  // Routing: a case's own reason first, then what Alexis looked at most recently.
+  assert.equal(routeCategory(["get_transfer_status", "get_card"], "customer_asked_for_human"), "Payouts");
+  assert.equal(routeCategory(["get_transfer_status", "get_card"], "card_problem"), "Cards");
+  assert.equal(routeCategory(["get_card"], "formal_complaint"), "Complaint");
+
+  await seed(sql!, MONDAY);
+  const s = await session("ada", MONDAY);
+  await call(s, "get_card", {});
+  await call(s, "get_transfer_status", { reference: "PO-88102" });
+  const esc = await call(s, "escalate_to_human", { trigger: "customer_asked_for_human", urgency: "normal", request: "Wants a person about a late payout", checked: "PO-88102", did: "None", needed: "Call the customer", told: "The team will pick it up" });
+  assert.ok(esc.ok, JSON.stringify(esc));
+  const [row] = await sql!`select team, category from escalations where reference = ${esc.reference!}`;
+  assert.equal(row.category, "Payouts", "routed by the payout the customer moved on to, not the card they started with");
+  assert.equal(row.team, "Payments team");
+  await sql!`update conversations set messages = ${sql!.json([{ role: "user", content: "My card, and also where is PO-88102?" }] as never)} where id = ${s.conv.id}`;
+  const listed = (await listCases(sql!, MONDAY)).find((c) => c.id === s.conv.id)!;
+  assert.equal(listed.category, "Cards");
+  assert.deepEqual(listed.also, ["Payouts"]);
+  assert.deepEqual(listed.caseCategories, ["Payouts"]);
+
+  // The Dashboard: a resolved conversation about two issues counts in both rows and saves both handling times.
+  const rules = await Rules.load(sql!);
+  const mins = (c: string) => rules.num(timeRuleId(c), 6);
+  const base = { id: randomUUID(), customer: null, business: null, verified: true, urgency: null, takenOverBy: null, started: MONDAY.toISOString(), lastActivity: MONDAY.toISOString(), messages: 4, firstMessage: null };
+  const d = buildDashboard([
+    { ...base, category: "Cards", also: ["Payouts"], caseCategories: [], status: "Resolved by Alexis", references: [] } as never,
+    { ...base, category: "Cards", also: ["Payouts"], caseCategories: ["Payouts"], status: "Handed off", references: ["ESC-1"] } as never,
+  ], rules, MONDAY);
+  const cat = (c: string) => d.categories.find((x) => x.category === c)!;
+  assert.equal(cat("Cards").conversations, 2);
+  assert.equal(cat("Payouts").conversations, 2);
+  assert.equal(cat("Cards").handedOff, 0, "the case went to payouts");
+  assert.equal(cat("Payouts").handedOff, 1);
+  assert.equal(d.totals.minutesSaved, mins("Cards") + mins("Payouts") + rules.num("time_handoff_summary", 5));
+  assert.equal(d.categories.reduce((n, c) => n + c.minutesSaved, 0), d.totals.minutesSaved, "the rows add up to the total");
 });
 
 

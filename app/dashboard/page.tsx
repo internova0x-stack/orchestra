@@ -61,7 +61,7 @@ export default function DashboardPage() {
       <p className="dash-note label" role="note">
         Sample handling times, not measured ones. A conversation the customer confirms Alexis sorted saves its category&apos;s
         handling time; one handed to a person saves {d.assumptions.handoffMinutes} minutes (the summary means nobody starts
-        from scratch). Change them on the <Link href="/rules?category=Time%20saved">Rules screen, Time saved</Link>.
+        from scratch). A conversation about two issues counts in both rows and, once resolved, saves both handling times. Change them on the <Link href="/rules?category=Time%20saved">Rules screen, Time saved</Link>.
       </p>
 
       <div className="dash-grid">
