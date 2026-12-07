@@ -13,6 +13,11 @@ checked, is in `docs/STATUS.md`; the PRD's full detail is in `docs/source/`. Not
 - **Still to verify (Guardrails)**: Nigeria: whether the 72-hour POS/web rule (CBN 2020) was replaced; current complaint
   timelines under the revised CBN Consumer Protection Regulations; the tipping-off offence's wording and penalties. Whether the
   sample caps suit a bank-executive audience. Legal review before any live use.
+- **Landing page hero with a photo** (Dec 7, Tomi: "move the redesign to the backlog"; waiting on an image): the words on the
+  left over a full-width photo of a young woman, racially ambiguous, working customer support with a headset (like Casava's hero);
+  on phones the photo on top and the words below; the desktop example moved to its own section under the hero; a smaller headline,
+  more space and a shorter paragraph (Tomi found the first try crowded). Built and then undone on branch
+  `claude/optimistic-einstein-j09tp8` (commits 41ed1f1 and dd9a96a); bring it back with the photo as `landing/hero.jpg`.
 
 ## Connections
 
