@@ -13,7 +13,7 @@ interface CaseItem {
 interface Summary {
   reference: string; urgency: string;
   customer: { business?: string; user?: string; role?: string; identity: string };
-  request: string; checked: string; did: string; why: string; needed: string; told: string; flags: string[];
+  request: string; about?: string; checked: string; did: string; why: string; needed: string; told: string; flags: string[];
 }
 interface ClaimDraft {
   reference: string; to_party: string; status: string; deadline: string | null; sent_at: string | null;
@@ -383,6 +383,7 @@ export default function StaffPage() {
                   <div><dt>Urgency</dt><dd>{c.urgency.charAt(0).toUpperCase() + c.urgency.slice(1)}</dd></div>
                   <div><dt>Customer</dt><dd>{s.customer.business ? `${s.customer.business}; ${s.customer.user}, ${s.customer.role?.toLowerCase()}; identity ${s.customer.identity.toLowerCase()}` : "Identity not verified"}</dd></div>
                   <div><dt>Request</dt><dd>{s.request}</dd></div>
+                  {s.about && <div><dt>About</dt><dd className="ref">{s.about}</dd></div>}
                   <div><dt>What Alexis checked</dt><dd>{s.checked}</dd></div>
                   <div><dt>What Alexis did</dt><dd>{s.did}</dd></div>
                   <div><dt>Why it was handed off</dt><dd>{s.why}</dd></div>

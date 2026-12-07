@@ -167,6 +167,21 @@ test("escalations: ESC references, one open case per issue, CMP for complaints",
   assert.equal(c.reference, "CMP-0211");
 });
 
+test("escalations: the same reason about two different records is two cases", { skip }, async () => {
+  const s = await session("ada", MONDAY);
+  const base = { request: "Two payouts are late", checked: "PO-88102 and PO-88131 both past the window", did: "None", needed: "Chase the bank", told: "The team will pick it up" };
+  const first = await call(s, "escalate_to_human", { ...base, trigger: "payout_past_window", urgency: "high", record: "PO-88102" });
+  const second = await call(s, "escalate_to_human", { ...base, trigger: "payout_past_window", urgency: "high", record: "po 88131" });
+  assert.ok(first.ok && second.ok);
+  assert.notEqual(second.reference, first.reference, "a second late payout gets its own case");
+  const again = await call(s, "escalate_to_human", { ...base, trigger: "payout_past_window", urgency: "high", record: "PO88131" });
+  assert.equal(again.reference, second.reference, "the same payout written another way is the same case");
+  const vague = await call(s, "escalate_to_human", { ...base, trigger: "payout_past_window", urgency: "high" });
+  assert.equal(vague.reference, first.reference, "a handoff naming no record never opens a duplicate");
+  const rows = await sql!`select reference, record, summary->>'about' as about from escalations where conversation_id = ${s.conv.id} order by created_at`;
+  assert.deepEqual(rows.map((r) => [r.record, r.about]), [["PO-88102", "PO-88102"], ["PO-88131", "PO-88131"]]);
+});
+
 test("knowledge base answers never carry Nuvion's name or links", { skip }, async () => {
   const s = await session(null, MONDAY);
   for (const q of ["SWIFT settlement", "payout destinations", "verification documents", "conversion fee"]) {

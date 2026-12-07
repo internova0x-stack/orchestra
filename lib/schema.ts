@@ -433,6 +433,8 @@ alter table escalations add column if not exists team text;
 alter table escalations add column if not exists assigned_to text;
 alter table escalations add column if not exists assigned_at timestamptz;
 alter table escalations add column if not exists overdue_at timestamptz;
+-- The record a case is about (Dec 7): two problems with two records in one conversation are two cases.
+alter table escalations add column if not exists record text;
 
 -- Use cases 12, 9 and 11: card, POS, ATM and web payments, their reversals and (later) their timelines.
 create table if not exists payments (

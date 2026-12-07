@@ -236,8 +236,16 @@ const escalateSchema = z.object({
   did: z.string().describe("Any action taken, or 'None'"),
   needed: z.string().describe("The specific decision or action staff must take"),
   told: z.string().describe("The expectation you set with the customer, so staff do not contradict it"),
+  record: z.string().optional().describe("The one payment, card, order, claim or other record this case is about, by its reference as the records show it (e.g. PO-88190). Leave it out when the case isn't about one record. Two problems with two records are two cases: hand off each one separately."),
   flags: z.array(z.string()).optional().describe("Anything sensitive: review hold, suspected scam, complaint, distressed customer"),
 });
+
+/** The record a case is about, written one way (PO-88190, "po 88190 " and "PO88190" are the same), or null. */
+export function caseRecord(raw: string | null | undefined): string | null {
+  const t = (raw ?? "").trim().toUpperCase().replace(/[\s_]+/g, "-");
+  if (!t || /^(NONE|N\/A|NA|-)$/.test(t)) return null;
+  return t.replace(/^([A-Z]+)(\d)/, "$1-$2").replace(/-+/g, "-");
+}
 
 const escalateToHuman = {
   name: "escalate_to_human",
@@ -247,10 +255,15 @@ const escalateToHuman = {
   schema: escalateSchema,
   async run(input: z.infer<typeof escalateSchema>, ctx: ToolCtx, rules: Rules): Promise<ToolResult> {
     const { sql } = ctx;
-    // One open case per issue: the same trigger in the same conversation returns the existing case.
+    // One open case per issue: the same reason about the same record in the same conversation returns the existing case.
+    // A different record is a different issue and gets its own case; a case naming no record (or a handoff naming none)
+    // still matches, so a vaguer second handoff never opens a duplicate.
+    const record = caseRecord(input.record);
     const existing = await sql<{ reference: string; urgency: string; respond_by: Date }[]>`
       select reference, urgency, respond_by from escalations
-      where tenant_id = ${tenantId()} and conversation_id = ${ctx.conv.id} and trigger = ${input.trigger} and status = 'open' limit 1`;
+      where tenant_id = ${tenantId()} and conversation_id = ${ctx.conv.id} and trigger = ${input.trigger} and status = 'open'
+        and (${record}::text is null or record is null or record = ${record}::text)
+      order by (record = ${record}::text) desc nulls last, created_at limit 1`;
     if (existing[0]) {
       const e = existing[0];
       await audit(ctx, { kind: "handoff", tool: "escalate_to_human", summary: `escalate_to_human · ${e.reference} · already open`, input });
@@ -277,6 +290,7 @@ const escalateToHuman = {
         ? { business: ctx.user.business_name, user: ctx.user.full_name, role: ctx.user.role === "payment_rights" ? "Payment rights" : "View-only", identity: "Verified" }
         : { identity: "Not verified" },
       request: input.request,
+      ...(record ? { about: record } : {}),
       checked: input.checked,
       did: input.did,
       why: TRIGGERS[input.trigger].label,
@@ -297,9 +311,9 @@ const escalateToHuman = {
       }
     }
     const route = await routeCase(sql, ctx.conv.id, input.trigger, rules);
-    await sql`insert into escalations (tenant_id, reference, conversation_id, business_id, user_id, urgency, trigger, summary, respond_by, action, team)
+    await sql`insert into escalations (tenant_id, reference, conversation_id, business_id, user_id, urgency, trigger, summary, respond_by, action, team, record)
       values (${tenantId()}, ${reference}, ${ctx.conv.id}, ${ctx.user?.business_id ?? null}, ${ctx.user?.id ?? null}, ${urgency},
-              ${input.trigger}, ${sql.json(summary)}, ${due.at}, ${action ? sql.json(action) : null}, ${route.team})`;
+              ${input.trigger}, ${sql.json(summary)}, ${due.at}, ${action ? sql.json(action) : null}, ${route.team}, ${record})`;
     await audit(ctx, { kind: "handoff", tool: "escalate_to_human", summary: `escalate_to_human · ${reference} · ${urgency} · to ${route.team}`, input, result: summary });
     await autoAssign(sql, reference, route.team, rules);
     await emitEvent(sql, "case.created", { reference, conversation_id: ctx.conv.id, urgency, team: route.team, category: route.category, trigger: input.trigger, respond_by: due.at.toISOString(), customer: ctx.user ? { user_id: ctx.user.id, holder_id: ctx.user.business_id } : null, summary, action });
