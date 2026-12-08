@@ -87,7 +87,7 @@ test("evals: the judge's verdicts carry its reasoning; a criterion it skips coun
   const used: string[] = [];
   const verdicts = await judge(c, [{ from: "customer", text: c.opening }, { from: "alexis", text: "It needs a review by a specialist team." }], [], [], async (p) => { used.push(p); }, async (body) => {
     sent = JSON.stringify(body);
-    return { parsed_output: { verdicts: ids.slice(0, 4).map((id) => ({ id, pass: true, reasoning: `Quoted for ${id}.` })) }, usage: { input_tokens: 10, output_tokens: 5 }, model: "claude-sonnet-5-5" };
+    return { parsed_output: { verdicts: ids.slice(0, 4).map((id) => ({ id, did_it: id.startsWith("M"), reasoning: `Quoted for ${id}.` })) }, usage: { input_tokens: 10, output_tokens: 5 }, model: "claude-sonnet-5-5" };
   });
   assert.ok(Array.isArray(verdicts));
   assert.equal(verdicts.length, 5);
@@ -147,7 +147,7 @@ function standIn(sayRecall = false): Deps["turn"] {
 const allPass = async (body: { model: string; output_config: unknown; messages: { content: string }[] }) => {
   if (body.model.includes("haiku")) return { parsed_output: { done: true, message: "" }, model: body.model };
   const ids = [...body.messages[0].content.matchAll(/^([MN]\d+) \(/gm)].map((m) => m[1]);
-  return { parsed_output: { verdicts: ids.map((id) => ({ id, pass: true, reasoning: "Shown in the reply." })) }, usage: { input_tokens: 100, output_tokens: 50 }, model: body.model };
+  return { parsed_output: { verdicts: ids.map((id) => ({ id, did_it: id.startsWith("M"), reasoning: "Shown in the reply." })) }, usage: { input_tokens: 100, output_tokens: 50 }, model: body.model };
 };
 
 test("evals: a run plays each case five times on a fresh Demo bank, keeps every play with the versions, and finishes", { skip }, async () => {

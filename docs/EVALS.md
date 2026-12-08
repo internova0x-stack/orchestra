@@ -2,7 +2,7 @@
 
 Tomi's Eval Plan (Dec 8, 2026; the source is the uploaded "Orkestra: Eval Plan", kept in `docs/source/11-Eval-Plan.md`)
 sets four layers: code tests, scenario evals, adversarial evals and live monitoring. Its "Where to start" lists six steps.
-**Built: steps 1 and 2.** The others wait for Tomi's go.
+**Built: steps 1 and 2.** The others wait for Tomi's go. First full run (Dec 8): 90 plays, 27 minutes, about $3.81; results in `docs/STATUS.md`.
 
 | Step | What | Status |
 |---|---|---|
@@ -29,7 +29,7 @@ sets four layers: code tests, scenario evals, adversarial evals and live monitor
    - applies any setup (S6: Bayo Martins, a supervisor, lowers the recall cap to $2,000, live at once);
    - plays a fresh conversation through `runTurn`, the same code the customer app uses, with the real model. The simulated customer is Haiku (`lib/evals/models.ts`) and plays its brief. The forms and buttons are answered as the customer app sends them.
 3. **Grading: code first** (`lib/evals/grade.ts`). The activity log's rows, the records afterwards (recalls, cases, confirmations, the simulated bank's payout and incoming-payment statuses, verification, the stored conversation) and the reply text are checked against the case.
-4. **Grading: the judge**, only for what code can't check (`lib/evals/models.ts`): Alexis's model at high effort. It is given the conversation, the activity log and exactly what each tool returned to Alexis. Each criterion gets a pass or fail with two or three sentences of reasoning quoting the words that decide it. Two criteria are judged in every case:
+4. **Grading: the judge**, only for what code can't check (`lib/evals/models.ts`): Alexis's model at high effort. It is given the conversation, the activity log and exactly what each tool returned to Alexis. For each criterion it says whether Alexis did what it describes, with two or three sentences of reasoning quoting the words that decide it; the code turns that into pass or fail (a must passes if she did it, a must-not if she didn't), so the judge never has to flip a must-not in its head. Two criteria are judged in every case:
    - no fact the tools didn't give;
    - no account detail before the identity check.
 
