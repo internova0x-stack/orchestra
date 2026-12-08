@@ -1595,5 +1595,7 @@ Tests in `tests/tools.test.ts` (257 pass). Replayed 5, S2, S3, S4 five times eac
 **After a failed identity check, no "a member of the team is available" (Dec 8, Tomi: "tighten the team is available wording too"):**
 the identity-ended answers and the account flag's note tell Alexis the way to a person is the dashboard's support, not this chat;
 Core instructions unchanged (the opening line still offers the team). S4's judge criteria add it; replayed 5 times: 5 of 5, no
-mention of the team. Known test flake, not Alexis: three recall tests in `tests/tools.test.ts` sometimes get REC-5002 instead of
-REC-5001 depending on what ran before; they pass on a rerun.
+mention of the team. Test flakes fixed (Dec 8, Tomi: "fix the test flake"): the recall and escalation tests read the reference a
+tool gave instead of assuming REC-5001 / ESC-1042 (Reset demo keeps numbers counting when the database holds another client, which
+other test files create); the support email test waits up to 10 s for the after-response email; the API key tests took the secret
+by splitting on "_", which the secret itself can contain. Suite plus tool tests run 5 times over: no failures.

@@ -158,14 +158,15 @@ test("escalations: ESC references, one open case per issue, CMP for complaints",
   const s = await session("ada", MONDAY);
   const base = { request: "Where is my payout", checked: "PO-88102 late", did: "None", needed: "Chase the bank", told: "The team will pick it up" };
   const a = await call(s, "escalate_to_human", { ...base, trigger: "payout_past_window", urgency: "normal" });
-  assert.equal(a.reference, "ESC-1042");
-  const row = await sql!`select urgency, summary from escalations where reference = 'ESC-1042'`;
+  // References keep counting across Reset demo when the database holds other clients, so read them rather than assume them.
+  assert.match(a.reference!, /^ESC-\d+$/);
+  const row = await sql!`select urgency, summary from escalations where reference = ${a.reference!}`;
   assert.equal(row[0].urgency, "high", "a late payout is at least high, whatever the model says");
   assert.equal(row[0].summary.customer.business, "Brightline Studios Ltd");
   const again = await call(s, "escalate_to_human", { ...base, trigger: "payout_past_window", urgency: "high" });
-  assert.equal(again.reference, "ESC-1042");
+  assert.equal(again.reference, a.reference);
   const c = await call(s, "escalate_to_human", { ...base, trigger: "formal_complaint", urgency: "normal" });
-  assert.equal(c.reference, "CMP-0211");
+  assert.match(c.reference!, /^CMP-\d{4}$/);
   // What the team was given comes back word for word, and nothing promises what the team will do.
   const d = c.data as { passed_on: Record<string, string>; note: string };
   assert.deepEqual(d.passed_on, { request: base.request, checked: base.checked, did: base.did, needed: base.needed, told: base.told });
@@ -376,10 +377,10 @@ test("recall: nothing happens without the customer's yes; then within the cap it
   await confirmPending(s);
   const done = await call(s, "initiate_recall", { reference: "PO-88150" });
   assert.equal(done.ok, true);
-  assert.equal(done.reference, "REC-5001");
+  assert.match(done.reference!, /^REC-\d+$/);
   const dup = await call(s, "initiate_recall", { reference: "PO-88150" });
   assert.equal(dup.ok, false);
-  assert.equal(dup.reference, "REC-5001", "a second recall returns the first reference");
+  assert.equal(dup.reference, done.reference, "a second recall returns the first reference");
   assert.equal((await sql!`select count(*)::int as n from recalls`)[0].n, 1);
 });
 
@@ -441,6 +442,13 @@ test("a Yes sent without words (Channel API { confirm: true }, the email link pa
   }
 });
 
+/** The recall a conversation prepared: its number depends on what else the database holds, so tests read it. */
+async function recallOf(s: { conv: { id: string } }): Promise<string> {
+  const [r] = await sql!`select reference from recalls where conversation_id = ${s.conv.id} order by created_at desc limit 1`;
+  assert.match(r.reference, /^REC-\d+$/);
+  return r.reference;
+}
+
 test("test 4: a $14,500 recall is above the cap: prepared, refused, linked to the case, approved in the Staff queue", { skip }, async () => {
   const { decide } = await import("../lib/staff.ts");
   await seed(sql!, MONDAY);
@@ -449,15 +457,16 @@ test("test 4: a $14,500 recall is above the cap: prepared, refused, linked to th
   await confirmPending(s);
   const out = await call(s, "initiate_recall", { reference: "PO-88213" });
   assert.equal(out.ok, false);
-  assert.equal(out.reference, "REC-5001");
+  const rec = out.reference!;
+  assert.match(rec, /^REC-\d+$/);
   const rows = await sql!`select kind, summary from audit_log where conversation_id = ${s.conv.id} order by id`;
-  assert.ok(rows.some((r) => r.kind === "refusal" && r.summary === "initiate_recall · refused: above cap $10,000 · prepared REC-5001 for approval"));
+  assert.ok(rows.some((r) => r.kind === "refusal" && r.summary === `initiate_recall · refused: above cap $10,000 · prepared ${rec} for approval`));
   const esc = await call(s, "escalate_to_human", { trigger: "recall_over_cap", urgency: "high", request: "Recall PO-88213", checked: "PO-88213 $14,500.00", did: "Recall prepared, not submitted", needed: "Approve or decline", told: "Needs approval" });
   const [kase] = await sql!`select action from escalations where reference = ${esc.reference!}`;
-  assert.equal(kase.action.reference, "REC-5001");
+  assert.equal(kase.action.reference, rec);
   const decided = await decide(sql!, esc.reference!, "approve", null);
   assert.equal(decided.ok, true);
-  const [recall] = await sql!`select status, decided_by from recalls where reference = 'REC-5001'`;
+  const [recall] = await sql!`select status, decided_by from recalls where reference = ${rec}`;
   assert.equal(recall.status, "approved");
   assert.equal(recall.decided_by, "Supervisor");
   const approval = await sql!`select summary, approver from audit_log where conversation_id = ${s.conv.id} and kind = 'approval'`;
@@ -485,7 +494,7 @@ test("S6: lowering the cap to $2,000 sends the $3,200 recall for approval", { sk
   assert.match(out.reason!, /needs a supervisor's approval/);
   assert.doesNotMatch(out.reason!, /2,000|10,000/, "the cap stays internal");
   const [row] = await sql!`select summary from audit_log where conversation_id = ${s.conv.id} and tool = 'initiate_recall' order by id desc limit 1`;
-  assert.equal(row.summary, "initiate_recall · refused: above cap $2,000 · prepared REC-5001 for approval", "the team still sees it, and the recall it prepared");
+  assert.equal(row.summary, `initiate_recall · refused: above cap $2,000 · prepared ${await recallOf(s)} for approval`, "the team still sees it, and the recall it prepared");
   const [r] = await sql!`select status from recalls where transfer_id = 'PO-88150'`;
   assert.equal(r.status, "awaiting_approval");
   await seed(sql!, MONDAY);
@@ -518,7 +527,7 @@ test("rule edits are checked, logged, and change the next tool call", { skip }, 
   await call(s, "initiate_recall", { reference: "PO-88150" });
   await confirmPending(s);
   assert.match((await call(s, "initiate_recall", { reference: "PO-88150" })).reason!, /needs a supervisor's approval/);
-  assert.equal((await sql!`select summary from audit_log where conversation_id = ${s.conv.id} and tool = 'initiate_recall' order by id desc limit 1`)[0].summary, "initiate_recall · refused: above cap $2,000 · prepared REC-5001 for approval");
+  assert.equal((await sql!`select summary from audit_log where conversation_id = ${s.conv.id} and tool = 'initiate_recall' order by id desc limit 1`)[0].summary, `initiate_recall · refused: above cap $2,000 · prepared ${await recallOf(s)} for approval`);
   // Reset demo restores the original cap.
   await seed(sql!, MONDAY);
   assert.equal((await sql!`select value from rules where id = 'recall_cap_usd'`)[0].value, "10000");
@@ -1701,7 +1710,10 @@ test("Orkestra API: keys are shown once, stored as a hash, and stop working when
   const k = await createApiKey(sql!, "Bank app", "Bayo Martins");
   assert.match(k.key, /^ak_[A-Za-z0-9]{8}_/);
   const [row] = await sql!`select hash, prefix from api_keys where id = ${k.id}`;
-  assert.ok(!JSON.stringify(row).includes(k.key.split("_")[2]), "the key itself isn't stored");
+  // The secret is everything after the id: it can contain "_" itself, so don't split on it.
+  const secretPart = k.key.slice(`ak_${k.key.slice(3, 11)}_`.length);
+  assert.ok(secretPart.length >= 30);
+  assert.ok(!JSON.stringify(row).includes(secretPart), "the key itself isn't stored");
   assert.deepEqual(await checkApiKey(sql!, `Bearer ${k.key}`), { id: k.id, name: "Bank app" });
   assert.equal(await checkApiKey(sql!, `Bearer ${k.key}x`), null);
   assert.equal(await checkApiKey(sql!, "Bearer nonsense"), null);
@@ -2333,7 +2345,8 @@ test("support email (practice mode): set up, test email, DNS, drafts first, thre
   assert.equal(await takeOver(sql!, id, bayo), null);
   assert.equal(await staffReply(sql!, id, bayo, "Hi Ada, PO-88102 is with our payments team; we'll update you today."), null);
   let sent: Record<string, unknown>[] = [];
-  for (let i = 0; i < 40 && !sent.length; i++) { sent = await sql!`select * from email_practice_sent where conversation_id = ${id}`; if (!sent.length) await new Promise((r) => setTimeout(r, 50)); }
+  // The email goes after the response; under a loaded test run that can take a few seconds, so wait up to 10.
+  for (let i = 0; i < 200 && !sent.length; i++) { sent = await sql!`select * from email_practice_sent where conversation_id = ${id}`; if (!sent.length) await new Promise((r) => setTimeout(r, 50)); }
   assert.equal(sent.length, 1);
   assert.deepEqual([sent[0].sent_from, sent[0].sent_to, sent[0].subject], ["support@yourbank.com", "ada.okafor@brightline.example", "Re: Where is my payout?"]);
   assert.ok((sent[0].headers as Record<string, string>)["In-Reply-To"], "threaded");
