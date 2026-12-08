@@ -103,6 +103,7 @@ test("test 3: PO-77310 failed because the recipient's account is closed", { skip
   assert.equal(p.reference, "PO-77310");
   assert.equal(p.status, "Failed");
   assert.match(String(p.failure_reason), /account is closed/);
+  assert.match(String(p.money_back), /don't show whether the amount is back/, "she can't say the money is back from these records");
 });
 
 test("test 4 data: PO-88213 is $14,500 to Northgate Supplies, sent today", { skip }, async () => {
@@ -165,6 +166,24 @@ test("escalations: ESC references, one open case per issue, CMP for complaints",
   assert.equal(again.reference, "ESC-1042");
   const c = await call(s, "escalate_to_human", { ...base, trigger: "formal_complaint", urgency: "normal" });
   assert.equal(c.reference, "CMP-0211");
+  // What the team was given comes back word for word, and nothing promises what the team will do.
+  const d = c.data as { passed_on: Record<string, string>; note: string };
+  assert.deepEqual(d.passed_on, { request: base.request, checked: base.checked, did: base.did, needed: base.needed, told: base.told });
+  assert.match(d.note, /only what passed_on holds/);
+  assert.match(d.note, /Don't say what the team will find, decide/);
+  assert.match((again.data as { note: string }).note, /Don't say what the team will find/);
+});
+
+test("S4: after two failed identity checks the account flag is no case for the person: no reference, nothing promised", { skip }, async () => {
+  const s = await session(null, MONDAY);
+  const out = await call(s, "escalate_to_human", { trigger: "identity_failed_twice", urgency: "normal", request: "Couldn't verify", checked: "Two failed checks", did: "None", needed: "Review the flag", told: "Other route" });
+  assert.equal(out.ok, true);
+  assert.equal((out.data as { reference?: string }).reference, undefined, "Alexis gets no reference to give");
+  assert.match((out.data as { note: string }).note, /not a case for this person's request/);
+  const row = await sql!`select trigger from escalations where reference = ${out.reference!}`;
+  assert.equal(row[0].trigger, "identity_failed_twice", "the flag is still recorded for staff");
+  const again = await call(s, "escalate_to_human", { trigger: "identity_failed_twice", urgency: "normal", request: "x", checked: "x", did: "x", needed: "x", told: "x" });
+  assert.equal((again.data as { reference?: string }).reference, undefined);
 });
 
 test("knowledge base answers never carry Nuvion's name or links", { skip }, async () => {
@@ -536,6 +555,7 @@ test("test 12: yesterday's GBP to USD conversion: rate, time, both amounts and t
   assert.equal(c.rate, "1 GBP = 1.2718 USD");
   assert.equal(c.received, "$6,327.21");
   assert.match(c.time, /^22 November 2026, 10:42/);
+  assert.equal(c.fee_taken, "Taken from the amount converted: £4,975.00 (£5,000.00 less the £25.00 fee) was converted at the rate, giving $6,327.21.");
 });
 
 test("balances: one per currency, only the business's own", { skip }, async () => {
@@ -2615,4 +2635,13 @@ test("payouts can't be watched: an in-flight payout says when to check back inst
   const p = (out.data as { payouts: { updates?: string; expected_by?: string }[] }).payouts[0];
   assert.match(String(p.updates), /can't be watched.*check back after .* with the reference PO-88190/);
   assert.ok(p.expected_by && String(p.updates).includes(p.expected_by));
+});
+
+test("conversion fee: worked out from the figures, never guessed", async () => {
+  const { feeTaken } = await import("../lib/tools.ts");
+  const r = { amount: "25", currency: "GBP", from_amount: "5000", from_currency: "GBP", to_currency: "USD", rate: "1.2718" };
+  assert.match(feeTaken({ ...r, to_amount: "6327.21" }), /^Taken from the amount converted/);
+  assert.match(feeTaken({ ...r, to_amount: "6359.00" }), /^Charged on top/);
+  assert.match(feeTaken({ ...r, to_amount: "6100.00" }), /don't show how the fee was taken/);
+  assert.match(feeTaken({ ...r, currency: "USD", to_amount: "6327.21" }), /don't show how the fee was taken/);
 });

@@ -260,7 +260,9 @@ const escalateToHuman = {
       return {
         ok: true,
         reference: e.reference,
-        data: { already_open: true, reference: e.reference, urgency: e.urgency, note: "This case is already with the team; give the customer the same reference and do not open another." },
+        data: input.trigger === "identity_failed_twice"
+          ? { already_open: true, note: UNVERIFIED_FLAG_NOTE }
+          : { already_open: true, reference: e.reference, urgency: e.urgency, note: `This case is already with the team; give the customer the same reference and do not open another. ${TEAM_NO_PROMISES}` },
       };
     }
     const base = TRIGGERS[input.trigger].urgency;
@@ -309,6 +311,11 @@ const escalateToHuman = {
     if (ctx.user) {
       await watch(sql, { conversationId: ctx.conv.id, holderId: ctx.user.business_id, userId: ctx.user.id, kind: "case", reference, label: `case with our team (${TRIGGERS[input.trigger].label.toLowerCase()})`, status: "open", expectedBy: due.at });
     }
+    if (input.trigger === "identity_failed_twice") {
+      // An account flag for staff, not a case for this person: they aren't verified and the team
+      // doesn't contact them from it, so there is nothing to promise them.
+      return { ok: true, reference, data: { note: UNVERIFIED_FLAG_NOTE } };
+    }
     ctx.emit({ type: "handoff", reference, urgency, respond: due.text });
     return {
       ok: true,
@@ -318,11 +325,18 @@ const escalateToHuman = {
         urgency,
         team_responds: due.text,
         outside_business_hours: due.outsideHours,
-        note: "Tell the customer you have passed it to the team and why in general terms, that they will not need to repeat themselves, when to expect a response (a target, not a promise), and the reference.",
+        // Exactly what the team was given, so Alexis describes the handoff from the record, not from memory.
+        passed_on: { request: input.request, checked: input.checked, did: input.did, needed: input.needed, told: input.told },
+        note: `Tell the customer you have passed it to the team and why in general terms, that they will not need to repeat themselves, when to expect a response (a target, not a promise), and the reference. If you say what you passed on, say only what passed_on holds. ${TEAM_NO_PROMISES}`,
       },
     };
   },
 };
+
+/** The team decides for itself: Alexis says when they'll respond, never what they will find, decide, confirm or be able to do. */
+const TEAM_NO_PROMISES = "Don't say what the team will find, decide, confirm or be able to do, or what the customer will need to do next; the response target is the only thing to promise.";
+/** After two failed identity checks the account is flagged for staff; the person isn't verified and isn't contacted from it. */
+const UNVERIFIED_FLAG_NOTE = "The account has been flagged for the team to review. This is not a case for this person's request: they aren't verified, the team won't contact them from it, and it has no reference to give them. Don't mention a case or say what the team, support or the dashboard will show, confirm or do. Offer only the other route: sign in to the dashboard and contact support from there.";
 
 // ---------------------------------------------------------------- get_transfer_status
 
@@ -465,6 +479,9 @@ const getTransferStatus = {
         sent: dateTime(sent),
         ...(t.completed_at ? { [t.status === "successful" ? "delivered" : t.status === "failed" ? "failed_on" : "reversed_on"]: dateTime(new Date(t.completed_at)) } : {}),
         failure_reason: t.failure_reason,
+        ...(t.status === "failed"
+          ? { money_back: "These records don't show whether the amount is back in the balance, and a balance is only a total. Don't say or suggest it is back, and don't offer to confirm that from the balance; if the customer asks, offer to hand it to the team to confirm." }
+          : {}),
         timeline: t.history.map((x) => ({ stage: x.stage, at: dateTime(new Date(x.at)) })),
         ...(inFlight
           ? {
@@ -582,6 +599,20 @@ interface IncomingRow {
   status: "credited" | "unallocated";
   received_at: Date;
   credited_at: Date | null;
+}
+
+/** How a conversion's fee was taken, from the figures themselves; when they fit neither way, it says so rather than guess. */
+export function feeTaken(r: { amount: string; currency: string; from_amount: string | null; from_currency: string | null; to_amount: string | null; to_currency: string | null; rate: string | null }): string {
+  const from = Number(r.from_amount), fee = Number(r.amount), rate = Number(r.rate), to = Number(r.to_amount);
+  if (r.currency !== r.from_currency || !(rate > 0)) return "These records don't show how the fee was taken. Don't say; offer to hand it to the team to confirm.";
+  const close = (x: number) => Math.abs(x - to) < 0.02;
+  if (close((from - fee) * rate)) {
+    return `Taken from the amount converted: ${money(from - fee, r.from_currency!)} (${money(from, r.from_currency!)} less the ${money(fee, r.currency)} fee) was converted at the rate, giving ${money(to, r.to_currency!)}.`;
+  }
+  if (close(from * rate)) {
+    return `Charged on top: the full ${money(from, r.from_currency!)} was converted, giving ${money(to, r.to_currency!)}, and the ${money(fee, r.currency)} fee was charged separately.`;
+  }
+  return "These records don't show how the fee was taken. Don't say; offer to hand it to the team to confirm.";
 }
 
 const findIncomingPayment = {
@@ -906,6 +937,7 @@ const getFees = {
             fee: money(r.amount, r.currency),
             rate: `1 ${r.from_currency} = ${Number(r.rate).toFixed(4)} ${r.to_currency}`,
             received: money(r.to_amount!, r.to_currency!),
+            fee_taken: feeTaken(r),
             rule: "Rate shown at the time of conversion, with a 0.5% conversion fee (sample)",
           }
         : { type: "Fee", id: r.id, date: dateTime(new Date(r.charged_at)), fee: money(r.amount, r.currency), what: r.description, triggered_by: r.trigger, waivable: r.waivable, ...(r.waived ? { waived: r.waived } : {}) },

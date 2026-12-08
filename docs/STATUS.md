@@ -1581,3 +1581,13 @@ only when the customer has given the exact amount and named the payer (it may be
 the answer is the same whether or not one exists, and tells Alexis to ask who sent it. `tests/tools.test.ts` checks both. Replayed
 5 times each against Alexis (run 7, $0.53): test 6 5 of 5 (she asks the payer's name, then finds it), test 7 4 of 5 (the one
 fail is "nothing waiting to be matched", the open question about true facts no tool answer states).
+
+**The four slips fixed in the tool answers (Dec 8, Tomi: "fix the real slips"; Alexis's instructions unchanged):**
+- `get_fees`: each conversion has `fee_taken`, worked out from the figures (taken from the amount converted, charged on top, or
+  "these records don't show": never guessed; `feeTaken`).
+- `get_transfer_status`: a failed payout carries `money_back`: the records don't show the money back, so she doesn't say it is.
+- `escalate_to_human`: returns `passed_on`, exactly what the team was given, and a note that she says only that and never what
+  the team will find, decide or be able to do.
+- Identity failed twice: the account flag is no case for the person; Alexis gets no reference for it and offers only the other
+  route, without saying what support or the dashboard will do.
+Tests in `tests/tools.test.ts` (257 pass). Replayed 5, S2, S3, S4 five times each against Alexis: all 20 passed ($0.95).
