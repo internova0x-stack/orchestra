@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Change } from "../back-office/insights/Insights";
 import type { ClientInsights } from "@/lib/backoffice/insights";
 
@@ -10,13 +10,53 @@ import type { ClientInsights } from "@/lib/backoffice/insights";
 const rate = (n: number | null) => (n === null ? "–" : `${n}%`);
 const date = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const words = (t: string) => (t.startsWith("/") ? t : (t.charAt(0).toUpperCase() + t.slice(1)).replace(/_/g, " "));
-const LEVEL_TAG: Record<string, string> = { "At risk": "tag-declined", Watch: "tag-pending", Healthy: "tag-live", "No activity": "" };
-const LEVEL_WORDS: Record<string, string> = {
-  Healthy: "Support is going well.",
-  Watch: "Worth a look: something below is slipping.",
-  "At risk": "Needs attention: customers are getting less help from Alexis than they should.",
-  "No activity": "No conversations yet in this period or the one before.",
+const LEVEL_WORDS: Record<string, { title: string; sub: string }> = {
+  Healthy: { title: "Support is running well", sub: "Nothing is pulling the score down this period." },
+  Watch: { title: "A few things are slipping", sub: "Worth a look before they become problems." },
+  "At risk": { title: "Customers need more help than they're getting", sub: "These need attention now." },
+  "No activity": { title: "No conversations yet", sub: "Nothing in this period or the one before." },
 };
+const LEVEL_CLASS: Record<string, string> = { Healthy: "is-ok", Watch: "is-wait", "At risk": "is-stop", "No activity": "is-none" };
+const HOW = "The score starts at 100 and loses points for a low or falling resolution rate, many conversations going to a person, customers not confirming they were sorted, errors, failed API calls, or conversations dropping sharply. 80 and above is Healthy, 60 to 79 Watch, below 60 At risk.";
+
+/** The health score as a ring, the level in words, and each reason it lost points. */
+function HealthCard({ level, score, reasons }: { level: string; score: number | null; reasons: string[] }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const R = 52, C = 2 * Math.PI * R, filled = score === null ? 0 : (score / 100) * C;
+  const words = LEVEL_WORDS[level];
+  return (
+    <section className={`hc ${LEVEL_CLASS[level]}`} ref={box} aria-label="Support health">
+      <div className="hc-ring" role="img" aria-label={score === null ? "No score" : `Health score ${score} out of 100`}>
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle className="hc-track" cx="60" cy="60" r={R} />
+          <circle className="hc-fill" cx="60" cy="60" r={R} strokeDasharray={`${filled} ${C}`} />
+        </svg>
+        <div className="hc-score"><b>{score ?? "–"}</b><span>of 100</span></div>
+      </div>
+      <div className="hc-body">
+        <span className="hc-level"><i aria-hidden="true" />{level}</span>
+        <h2 className="hc-title">{words.title}</h2>
+        <p className="hc-sub">{words.sub}</p>
+        {reasons.length > 0 && (
+          <ul className="hc-reasons">
+            {reasons.map((r) => <li key={r}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4" /></svg>{r}</li>)}
+          </ul>
+        )}
+      </div>
+      <button type="button" className="stat-info-btn" aria-label="How the health score works" aria-expanded={open} aria-controls="hc-how" onClick={() => setOpen(!open)}>i</button>
+      {open && <div className="stat-info" id="hc-how" role="note">{HOW}</div>}
+    </section>
+  );
+}
 const KIND_WORD = { error: "Error", refusal: "Stopped by a rule or check", api: "API call failed" } as const;
 
 export default function InsightsPage() {
@@ -44,15 +84,7 @@ export default function InsightsPage() {
         </div>
       </div>
 
-      <section className="panel ins-health">
-        <div className="ins-health-top">
-          <span className={`tag ${LEVEL_TAG[v.level]}`}>{v.level}</span>
-          {v.score !== null && <b>{v.score} of 100</b>}
-          <span>{LEVEL_WORDS[v.level]}</span>
-        </div>
-        {v.reasons.length > 0 && <ul className="ins-reasons">{v.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
-        <p className="label">The score starts at 100 and loses points for a low or falling resolution rate, many conversations going to a person, customers not confirming they were sorted, errors, failed API calls, or conversations dropping sharply. 80 and above is Healthy, 60 to 79 Watch, below 60 At risk.</p>
-      </section>
+      <HealthCard level={v.level} score={v.score} reasons={v.reasons} />
 
       <div className="bo-stats">
         <div><span className="label">Conversations</span><b>{n.conversations}</b><span className="label">{b.conversations} before <Change now={n.conversations} before={b.conversations} /></span></div>

@@ -1252,7 +1252,23 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .ins-note { margin-top: var(--space-6); }
 .ins-table .tag { white-space: nowrap; }
 .ins-table td:nth-child(2) { white-space: nowrap; }
-.ins-health { padding: var(--space-4); margin-bottom: var(--space-4); display: grid; gap: var(--space-2); }
-.ins-health-top { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-.ins-reasons { margin: 0; padding-left: var(--space-5); }
-.ins-health .label { margin: 0; max-width: 90ch; }
+/* Console Insights: the health card (score ring, level, headline, reasons). */
+.hc { --hc: var(--text-2); position: relative; display: grid; grid-template-columns: auto 1fr; gap: var(--space-6); align-items: center; padding: var(--space-6); margin-bottom: var(--space-5); border: 1px solid var(--edge); border-radius: var(--radius-lg); background: var(--surface-panel); }
+.hc.is-ok { --hc: var(--ok); } .hc.is-wait { --hc: var(--wait); } .hc.is-stop { --hc: var(--stop); }
+.hc-ring { position: relative; width: 128px; height: 128px; flex: none; }
+.hc-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.hc-ring circle { fill: none; stroke-width: 9; }
+.hc-track { stroke: color-mix(in srgb, var(--hc) 14%, transparent); }
+.hc-fill { stroke: var(--hc); stroke-linecap: round; transition: stroke-dasharray .6s cubic-bezier(.2, .8, .2, 1); }
+.hc-score { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1; }
+.hc-score b { font-family: var(--font-heading); font-size: 40px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text-1); }
+.hc-score span { margin-top: 6px; font-size: var(--size-xs); color: var(--text-2); }
+.hc-body { min-width: 0; }
+.hc-level { display: inline-flex; align-items: center; gap: 8px; font-size: var(--size-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--hc); }
+.hc-level i { width: 8px; height: 8px; border-radius: 50%; background: var(--hc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--hc) 18%, transparent); }
+.hc-title { margin: 10px 0 0; font-family: var(--font-heading); font-size: var(--size-xl); font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; color: var(--text-1); }
+.hc-sub { margin: 6px 0 0; font-size: var(--size-sm); color: var(--text-2); }
+.hc-reasons { list-style: none; margin: var(--space-4) 0 0; padding: var(--space-3) 0 0; border-top: 1px solid var(--edge); display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-2) var(--space-5); }
+.hc-reasons li { display: flex; align-items: center; gap: 10px; font-size: var(--size-sm); color: var(--text-1); }
+.hc-reasons svg { flex: none; width: 22px; height: 22px; padding: 4px; border-radius: 50%; fill: none; stroke: var(--hc); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; background: color-mix(in srgb, var(--hc) 14%, transparent); }
+@media (max-width: 640px) { .hc { grid-template-columns: 1fr; justify-items: start; padding: var(--space-5); gap: var(--space-4); } .hc-ring { width: 104px; height: 104px; } .hc-score b { font-size: 32px; } .hc-title { font-size: var(--size-lg); } }
