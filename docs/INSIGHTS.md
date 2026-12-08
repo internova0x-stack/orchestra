@@ -42,7 +42,16 @@ figures, it is listed as "not included".
    card's total, or for "still need help" the rate within the topic, ranked by rate.
 3. **Early warnings (predictive).** Worked out from the trend, not a guess by the AI: a topic or error rising faster
    than its usual level, a client's resolution rate falling, a client going quiet, cases on course to miss their deadline,
-   a connector's failures climbing, usage nearing the plan's limit. Each with how sure it is and the figures behind it.
+   a connector's failures climbing, usage nearing the plan's limit. Each with how sure it is and the figures behind it. *Built Dec 8*
+   (`lib/backoffice/warnings.ts`, `app/components/Warnings.tsx`), on both screens, above the figures: always the last 7 days
+   against the 4 weeks before. A count (a topic, other errors, connector failures, failed webhook deliveries, failed API calls)
+   warns when it is at least 5, at least double its usual weekly level, and the chance of ordinary ups and downs giving it is
+   under 1 in 20 ("Likely") or 1 in 100 ("Very likely"), a Poisson tail at the usual level; a live client goes quiet at half its
+   usual level or less (usual 5 or more a week); the resolution rate falls by 10 points or more with the same test on the share
+   (10 finished this week, 20 before). A client needs 2 full weeks from the later of being added and its first conversation.
+   Forecasts: open cases nobody picked up with less time left than the client's usual wait to be picked up (median over 30 days,
+   5 or more cases) or else under a quarter of their window; this month's conversations past or heading past the plan's
+   included ones (90% used, or from day 7 at the month's pace). The client sees its case references; the back office counts.
 4. **The written summary.** Alexis's model writes a short "what to look at this week" from step 1 to 3's figures only
    (never conversations), each point pointing to its figure; usage recorded like every model call.
 

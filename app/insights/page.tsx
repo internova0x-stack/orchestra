@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Change } from "../back-office/insights/Insights";
 import { CausesSection, Reason } from "../components/Causes";
+import { WarningsSection } from "@/app/components/Warnings";
 import { LEVEL_CLASS, LevelLabel, Reasons, ScoreRing } from "../components/HealthScore";
 import type { ClientInsights } from "@/lib/backoffice/insights";
 
@@ -84,6 +85,8 @@ export default function InsightsPage() {
         <div><span className="label">Ended, not confirmed</span><b>{rate(n.unconfirmedRate)}</b><span className="label">{n.ended} conversations <Change now={n.unconfirmedRate} before={b.unconfirmedRate} points good="down" /></span></div>
         <div><span className="label">Errors</span><b>{n.errors}</b><span className="label">{n.refusals} stopped by a rule <Change now={n.errors} before={b.errors} good="down" /></span></div>
       </div>
+
+      <WarningsSection warnings={v.warnings} />
 
       <h4 className="int-lbl ins-h">What your customers contact you about</h4>
       <p className="label">Topics this period against the one before. Rising means at least 3 and half as many again as before: often the first sign of a problem in your service.</p>

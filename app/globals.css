@@ -1319,3 +1319,29 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .cz-mono { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: .92em; }
 @media (max-width: 640px) { .cz-grid { grid-template-columns: 1fr; } .cz-card { padding: var(--space-4); } }
 .ph { display: inline-block; padding: 0 6px; margin: 0 1px; border-radius: 6px; font-size: .85em; line-height: 1.5; color: var(--text-2); background: color-mix(in srgb, var(--text-2) 12%, transparent); }
+
+/* Insights step 3, early warnings (app/components/Warnings.tsx). */
+.ew-intro { margin: 4px 0 var(--space-4); }
+.ew-how { display: inline; }
+.ew-how summary { display: inline; cursor: pointer; color: var(--brand-600); text-decoration: underline; text-underline-offset: 3px; }
+.ew-how[open] span { display: block; margin-top: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: 10px; background: color-mix(in srgb, var(--text-2) 7%, transparent); max-width: 72ch; }
+.ew-list { list-style: none; margin: 0 0 var(--space-5); padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: var(--space-3); }
+.ew-list li { --ew: var(--warning-400); --ew-ink: var(--warning-ink); position: relative; display: grid; grid-template-columns: auto 1fr; gap: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-4) calc(var(--space-4) + 3px); border: 1px solid var(--edge); border-radius: var(--radius-lg); background: var(--surface-panel); overflow: hidden; }
+.ew-list li::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--ew); }
+.ew-list li.is-stop { --ew: var(--stop); --ew-ink: var(--stop); }
+.ew-icon { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--ew-ink); background: color-mix(in srgb, var(--ew) 14%, transparent); }
+.ew-body { min-width: 0; }
+.ew-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.ew-title { font-size: var(--size-sm); font-weight: 600; color: var(--text-1); }
+.ew-title b { font-weight: 700; }
+.ew-sure { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: var(--size-xs); font-weight: 600; letter-spacing: .02em; color: var(--text-2); padding: 2px 9px 2px 8px; border-radius: 999px; border: 1px solid var(--edge); white-space: nowrap; }
+.ew-sure i { width: 6px; height: 6px; border-radius: 50%; background: var(--text-2); }
+.ew-sure i.is-off { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); }
+.ew-sure i:last-of-type { margin-right: 4px; }
+.ew-sure.is-very { color: var(--text-1); }
+.ew-sure.is-very i { background: var(--text-1); }
+.ew-figs { margin: 4px 0 0; font-size: var(--size-sm); color: var(--text-2); line-height: 1.5; }
+.ew-refs { margin: var(--space-2) 0 0; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: var(--size-sm); }
+.ew-none { --cz: var(--ok); display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-5); font-size: var(--size-sm); color: var(--text-2); }
+.ew-none .cz-dot { margin-top: 0; }
+@media (max-width: 640px) { .ew-list { grid-template-columns: 1fr; } }

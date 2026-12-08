@@ -7,6 +7,7 @@ import { logAccess, type OpsUser } from "./auth.ts";
 import { triggerLabel } from "../tools.ts";
 import { clientPack } from "../packs/index.ts";
 import { simulatedRecords } from "../sample.ts";
+import { warningsFor, type EarlyWarning } from "./warnings.ts";
 
 // Intelligent insights (docs/INSIGHTS.md; Tomi, Dec 8: "its own section", "on the internal back office, not the client
 // dashboard", "for more than just banks"). Step 1: patterns and business health. A period (7, 30 or 90 days) is compared
@@ -64,6 +65,8 @@ export interface Insights {
   days: Period; from: string; to: string; useCase: string | null; useCases: { id: string; name: string }[];
   totals: { now: Figures; before: Figures; clients: number; atRisk: number; watch: number };
   health: ClientHealth[]; topics: Topic[]; patterns: Pattern[]; causes: Causes;
+  /** Step 3: early warnings across clients, the surest first (lib/backoffice/warnings.ts). */
+  warnings: EarlyWarning[];
   /** Dedicated clients: their records are in their own copy, not here yet (docs/INSIGHTS.md). */
   notIncluded: { id: string; name: string }[];
 }
@@ -249,8 +252,10 @@ export async function insights(sql: Sql, by: OpsUser, days: Period = 30, useCase
   const patternMap: PatternMap = new Map();
   const totalsNow: Figures[] = [], totalsBefore: Figures[] = [];
   const cm = causeMaps();
+  const warnings: EarlyWarning[] = [];
 
   for (const c of shared) {
+    warnings.push(...(await withTenant(c.id, () => warningsFor(sql, { client: c.name, live: c.status === "live", createdAt: c.created_at, now }))));
     const got = await withTenant(c.id, () => periodRecords(sql, cutoff, prevStart, now));
     const conns = await withTenant(c.id, () => connectionsFor(sql, c.name, c.status === "live", got));
     cm.summary.clients += 1; cm.summary[clientState(conns)] += 1;
@@ -274,6 +279,7 @@ export async function insights(sql: Sql, by: OpsUser, days: Period = 30, useCase
     useCases: USE_CASES.map((u) => ({ id: u.id, name: u.name })),
     totals: { now: sum(totalsNow), before: sum(totalsBefore), clients: shared.length, atRisk: health.filter((h) => h.level === "At risk").length, watch: health.filter((h) => h.level === "Watch").length },
     health, topics, patterns, causes: finishCauses(cm),
+    warnings: warnings.sort((a, b) => (a.sure === b.sure ? (a.chance ?? 0) - (b.chance ?? 0) : a.sure === "Very likely" ? -1 : 1)),
     notIncluded: chosen.filter((c) => c.hosting === "dedicated").map((c) => ({ id: c.id, name: c.name })),
   };
 }
@@ -283,14 +289,14 @@ export async function insights(sql: Sql, by: OpsUser, days: Period = 30, useCase
 export interface ClientInsights {
   days: Period; from: string; to: string; useCaseName: string;
   now: Figures; before: Figures; score: number | null; level: HealthLevel; reasons: string[];
-  topics: Topic[]; patterns: Pattern[]; causes: Causes;
+  topics: Topic[]; patterns: Pattern[]; causes: Causes; warnings: EarlyWarning[];
 }
 
 export async function clientInsights(sql: Sql, days: Period = 30, now = new Date()): Promise<ClientInsights> {
   const cutoff = new Date(now.getTime() - days * 86_400_000);
   const prevStart = new Date(now.getTime() - 2 * days * 86_400_000);
-  const [t] = await acrossClients(async () => sql<{ id: string; name: string; status: string; kind: string; use_case: string | null }[]>`
-    select id, name, status, kind, use_case from tenants where id = ${tenantId()}`);
+  const [t] = await acrossClients(async () => sql<{ id: string; name: string; status: string; kind: string; use_case: string | null; created_at: Date }[]>`
+    select id, name, status, kind, use_case, created_at from tenants where id = ${tenantId()}`);
   const uc = t?.use_case ?? (["bank", "fintech", "payments"].includes(t?.kind ?? "") ? "payments_banking" : "");
   const got = await periodRecords(sql, cutoff, prevStart, now);
   const cur = got.rows.filter((r) => new Date(r.started) >= cutoff);
@@ -309,6 +315,7 @@ export async function clientInsights(sql: Sql, days: Period = 30, now = new Date
     causes: { ...causes, handoffs: strip(causes.handoffs), stops: strip(causes.stops), needHelp: strip(causes.needHelp), webhooks: causes.webhooks.map((w) => ({ ...w, client: "" })) },
     now: fNow, before: fBefore, ...healthOf(fNow, fBefore, t?.status === "live"),
     topics, patterns: patterns.map(({ clients: _c, ...p }) => ({ ...p, clients: [] })),
+    warnings: await warningsFor(sql, { client: "", live: t?.status === "live", createdAt: t?.created_at ?? null, now, showRefs: true }),
   };
 }
 

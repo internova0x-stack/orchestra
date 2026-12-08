@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { CausesSection, Reason } from "../../components/Causes";
+import { WarningsSection } from "@/app/components/Warnings";
+import type { EarlyWarning } from "@/lib/backoffice/warnings";
 import type { Causes } from "@/lib/backoffice/insights";
 import { LEVEL_CLASS, LevelLabel, Reasons, ScoreRing } from "../../components/HealthScore";
 
@@ -20,7 +22,7 @@ interface Topic { useCase: string; useCaseName: string; category: string; now: n
 interface View {
   days: number; from: string; to: string; useCase: string | null; useCases: { id: string; name: string }[];
   totals: { now: Figures; before: Figures; clients: number; atRisk: number; watch: number };
-  health: Health[]; topics: Topic[]; patterns: Pattern[]; causes: Causes; notIncluded: { id: string; name: string }[];
+  health: Health[]; topics: Topic[]; patterns: Pattern[]; causes: Causes; warnings: EarlyWarning[]; notIncluded: { id: string; name: string }[];
 }
 
 const KIND_WORD: Record<Pattern["kind"], string> = { error: "Error", refusal: "Refused", api: "API call failed" };
@@ -85,6 +87,8 @@ export function InsightsSection() {
             <div><span className="label">Errors</span><b>{t.now.errors}</b><span className="label">{t.now.refusals} refusals <Change now={t.now.errors} before={t.before.errors} good="down" /></span></div>
             <div><span className="label">Clients needing a look</span><b>{t.atRisk + t.watch}</b><span className="label">{t.atRisk} at risk · {t.watch} to watch · of {t.clients}</span></div>
           </div>
+
+          <WarningsSection warnings={v.warnings} team />
 
           <h4 className="int-lbl ins-h">Business health</h4>
           <p className="label">Worst first. Each client starts at 100 and loses points for a low or falling resolution rate, many handoffs, conversations ending without the customer confirming, errors, failed API calls, or going quiet. 80 and above is Healthy, 60 to 79 Watch, below 60 At risk.</p>

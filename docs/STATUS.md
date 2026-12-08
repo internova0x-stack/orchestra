@@ -1530,3 +1530,17 @@ button on each card". On how a customer confirms, Tomi chose "Both" (buttons and
 - Checked: `tests/insights.test.ts` (handoffs, stops, still need help with its share, a failing helpdesk, failures, and a
   client's own causes); screenshots in light and dark on a local copy with made-up history.
 - Still to check: on the live site once Vercel is back.
+
+## Insights, step 3: early warnings (Dec 8, Tomi: "go ahead")
+- Both Insights screens open with Early warnings (`warningsFor` in `lib/backoffice/warnings.ts`, `WarningsSection` in
+  `app/components/Warnings.tsx`; `warnings` on `insights` and `clientInsights`), always the last 7 days against the 4 weeks
+  before: topic rising, other errors rising, connector failures climbing, webhook deliveries and API calls failing more,
+  resolution rate falling, a live client going quiet, cases on course to miss their deadline, the plan's included conversations.
+  Each says how sure (Very likely, Likely, with a "How sure is worked out" note) and the figures behind it; cards are amber, a
+  deadline red. The client's own screen links the case references; the back office names the client and gives counts only.
+- No trend until a client has 2 full weeks of history, counted from the later of being added and its first conversation. Every
+  client on the platform was added Nov 30 to Dec 5, so trend warnings start around Dec 19 to 21; deadlines and the plan's limit work now.
+- Checked: `tests/warnings.test.ts` (the arithmetic, rising and falling thresholds, a client's topic, connector failures, a
+  deadline with its reference, the plan, a client too new to compare, the back office without references); screenshots in light
+  and dark on a local copy with made-up history (sample clients backdated there only).
+- Still to check: on the live site once Vercel is back.
