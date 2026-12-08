@@ -90,9 +90,9 @@ test("insights: across clients, each client's figures its own, topics and patter
       (${T}, 'INS-T-1', ${northIds[3]}, 'high', 'payout_past_window', ${raw!.json({ why: "late" })}, now() - interval '1 day'),
       ('demo', 'INS-T-2', null, 'high', 'payout_past_window', ${raw!.json({ why: "late" })}, now() - interval '2 days')`;
     await raw!`insert into audit_log (tenant_id, conversation_id, kind, tool, summary, created_at) values (${T}, ${northIds[3]}, 'lookup', 'sorted_check', 'customer said they still need help', now() - interval '1 day')`;
-    await raw!`insert into webhook_endpoints (tenant_id, id, url, secret, events, created_by) values (${T}, 'ins-ep', 'https://example.test/h', 's', '{case.created}', 'test')`;
+    await raw!`insert into webhook_endpoints (tenant_id, id, url, secret, events, created_by) values (${T}, 'ins-ep', 'https://example.test/h?token=secret', 's', '{case.created}', 'test')`;
     await raw!`insert into webhook_deliveries (tenant_id, endpoint_id, event_id, event, payload, status) values (${T}, 'ins-ep', 'e1', 'case.created', '{}', 'failed')`;
-    await raw!`insert into crm_connectors (tenant_id, kind, mode, last_ok_at, last_error, last_error_at) values (${T}, 'zendesk', 'live', now() - interval '2 days', 'Zendesk answered 401', now() - interval '1 hour')`;
+    await raw!`insert into crm_connectors (tenant_id, kind, mode, last_ok_at, last_error, last_error_at) values (${T}, 'zendesk', 'live', now() - interval '2 days', 'Zendesk answered 401', now() - interval '1 hour'), (${T}, 'hubspot', 'live', null, null, null)`;
     await raw!`insert into api_requests (tenant_id, at, method, endpoint, status, ms) values ('demo', now() - interval '1 day', 'POST', '/api/v1/conversations', 401, 5), ('demo', now() - interval '1 day', 'POST', '/api/v1/conversations', 401, 5)`;
 
     const v = await ins.insights(sql!, owner, 7);
@@ -110,8 +110,16 @@ test("insights: across clients, each client's figures its own, topics and patter
     assert.deepEqual([recall.now, recall.clients], [2, ["Demo bank", "North Bank"]]);
     assert.deepEqual(v.causes.handoffs.map((c) => [c.key, c.label, c.now, c.clients]), [["payout_past_window", "Payout past its normal window", 2, ["Demo bank", "North Bank"]]]);
     assert.deepEqual(v.causes.needHelp.map((c) => [c.label, c.now, c.of]), [["Payouts", 1, 4]]);
-    assert.deepEqual(v.causes.connections.map((c) => [c.client, c.what, c.state, c.detail]), [["North Bank", "Zendesk", "failing", "Zendesk answered 401"]]);
-    assert.deepEqual([v.causes.toolFailures.now, v.causes.webhookFailures.now], [1, 1]);
+    // Connections: the back office lists only what to look at (no connector yet, a helpdesk never called, a failing one), with every client counted once.
+    const north2 = v.causes.connections.filter((c) => c.client === "North Bank");
+    assert.deepEqual(north2.map((c) => [c.what, c.state, c.detail]), [["Bank Connector", "not_connected", "Not live yet"], ["HubSpot", "unchecked", null], ["Zendesk", "failing", "Zendesk answered 401"]]);
+    assert.ok(north2[2].lastOk, "a failing helpdesk says when it last worked");
+    const s = v.causes.summary!;
+    assert.equal(s.clients, v.health.length);
+    assert.equal(s.working + s.failing + s.notConnected + s.unchecked + s.sample, s.clients);
+    assert.ok(s.failing >= 1);
+    // Webhook deliveries that failed: by endpoint and event, the address without its query.
+    assert.deepEqual(v.causes.webhooks.map((w) => [w.client, w.endpoint, w.event, w.now]), [["North Bank", "example.test/h", "case.created", 1]]);
     // Patterns: the error is worded once; API failures grouped.
     assert.equal(v.patterns.find((p) => p.kind === "error")!.reason, "Failed with an error");
     assert.deepEqual(v.patterns.filter((p) => p.kind === "api").map((p) => [p.what, p.reason, p.now]), [["/api/v1/conversations", "Answered 401", 2]]);
@@ -128,7 +136,12 @@ test("insights: across clients, each client's figures its own, topics and patter
     assert.deepEqual(own.patterns.map((p) => [p.kind, p.what, p.now, p.clients]), [["error", "get_transfer_status", 1, []]]);
     assert.deepEqual(own.causes.stops.map((c) => [c.label, c.now, c.clients]), [["Above the {amount} recall cap", 1, []]]);
     assert.deepEqual(own.causes.handoffs.map((c) => [c.key, c.now, c.clients]), [["payout_past_window", 1, []]]);
-    assert.deepEqual(own.causes.connections.map((c) => [c.what, c.state]), [["Bank Connector", "not_connected"], ["Zendesk", "failing"]]);
+    // Its connector carries the lookups and actions that failed with an error (the North Bank error above).
+    const ownConns = own.causes.connections;
+    assert.deepEqual(ownConns.map((c) => [c.what, c.state]), [["Bank Connector", "not_connected"], ["HubSpot", "unchecked"], ["Zendesk", "failing"]]);
+    assert.deepEqual(ownConns[0].failures, { now: 1, before: 0 });
+    assert.equal(own.causes.summary, undefined);
+    assert.deepEqual(own.causes.webhooks.map((w) => [w.client, w.endpoint]), [["", "example.test/h"]]);
     assert.ok(!JSON.stringify(own).includes("Demo bank") && !JSON.stringify(own).includes("Kemi"));
     // One use case only.
     assert.ok((await ins.insights(sql!, owner, 7, "telco")).health.every((h) => h.useCase === "telco"));
@@ -144,4 +157,13 @@ test("insights: across clients, each client's figures its own, topics and patter
     await raw!`delete from escalations where reference like 'INS-T-%'`;
     await seed(raw!, new Date());
   }
+});
+
+test("insights: still need help ranked by rate, small topics after, the screen's minimum the same", async () => {
+  const { byRate, RATE_MIN } = await import("../lib/backoffice/insights.ts");
+  const row = (label: string, now: number, of: number) => ({ key: label, label, now, before: 0, clients: [], of });
+  // 3 of 42 (7%) is less of a problem than 2 of 8 (25%); 1 of 2 is too few to compare and goes last.
+  assert.deepEqual(byRate([row("Payouts", 3, 42), row("Bets", 1, 2), row("Cards", 2, 8)]).map((r) => r.label), ["Cards", "Payouts", "Bets"]);
+  const { readFileSync } = await import("node:fs");
+  assert.match(readFileSync(new URL("../app/components/Causes.tsx", import.meta.url), "utf8"), new RegExp(`export const RATE_MIN = ${RATE_MIN};`));
 });

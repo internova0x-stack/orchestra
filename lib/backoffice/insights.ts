@@ -37,8 +37,17 @@ export interface Topic { useCase: string; useCaseName: string; category: string;
 export interface Cause { key: string; label: string; now: number; before: number; clients: string[] }
 /** "I still need help" by topic: `of` is how many of that topic's conversations there were this period. */
 export interface NeedHelp extends Cause { of: number }
-/** A connection Alexis or the client relies on, and how it stands. */
-export interface Connection { client: string; what: string; state: "ok" | "failing" | "sample" | "not_connected"; detail: string | null }
+/** A connection Alexis or the client relies on, and how it stands. "ok" means its last call succeeded; "unchecked" that it
+ * has had no call yet. `lastOk` is when it last worked; `failures` (the connector only) is lookups and actions that failed with
+ * an error this period and the one before (a refusal or Alexis's own bad input isn't counted). */
+export interface Connection {
+  client: string; what: string; state: "ok" | "failing" | "sample" | "not_connected" | "unchecked"; detail: string | null;
+  lastOk: string | null; failures?: { now: number; before: number };
+}
+/** Webhook deliveries that failed, by endpoint and event. `endpoint` is the address without its query. */
+export interface WebhookFailure { client: string; endpoint: string; event: string; now: number; before: number; lastStatus: number | null }
+/** The back office's count of clients by how their connections stand (each client counted once, worst state first). */
+export interface ConnectionSummary { clients: number; working: number; failing: number; notConnected: number; unchecked: number; sample: number }
 export interface Causes {
   /** Why conversations went to a person: the handoff's trigger. */
   handoffs: Cause[];
@@ -46,8 +55,9 @@ export interface Causes {
   stops: Cause[];
   needHelp: NeedHelp[];
   connections: Connection[];
-  /** Lookups and actions that failed (a connector unreachable or answering wrongly), and webhook deliveries that failed. */
-  toolFailures: { now: number; before: number }; webhookFailures: { now: number; before: number };
+  /** The back office only: every client's connections in one line, since `connections` there lists only the ones to look at. */
+  summary?: ConnectionSummary;
+  webhooks: WebhookFailure[];
 }
 
 export interface Insights {
@@ -144,7 +154,7 @@ interface PeriodRecords {
   handoffs: { trigger: string; current: boolean; n: number }[];
   /** Conversations where the customer answered "I still need help". */
   needHelp: { conversation_id: string; current: boolean }[];
-  webhooks: { current: boolean; n: number }[];
+  webhooks: { url: string; event: string; current: boolean; n: number; last_status: number | null }[];
 }
 
 /** The current client's conversations, grouped errors and refusals, and API calls since `prevStart` (inside withTenant). */
@@ -166,8 +176,10 @@ async function periodRecords(sql: Sql, cutoff: Date, prevStart: Date, now: Date)
     from audit_log where tenant_id = ${tenantId()} and tool = 'sorted_check' and summary = 'customer said they still need help'
       and created_at >= ${prevStart} and conversation_id is not null group by 1`;
   const webhooks = await sql<PeriodRecords["webhooks"]>`
-    select created_at >= ${cutoff} as current, count(*)::int as n
-    from webhook_deliveries where tenant_id = ${tenantId()} and status = 'failed' and created_at >= ${prevStart} group by 1`;
+    select e.url, d.event, d.created_at >= ${cutoff} as current, count(*)::int as n,
+      (array_agg(d.last_status order by d.created_at desc))[1] as last_status
+    from webhook_deliveries d join webhook_endpoints e on e.tenant_id = d.tenant_id and e.id = d.endpoint_id
+    where d.tenant_id = ${tenantId()} and d.status = 'failed' and d.created_at >= ${prevStart} group by 1, 2, 3`;
   return { rows, audit, api, handoffs, needHelp, webhooks };
 }
 
@@ -240,7 +252,9 @@ export async function insights(sql: Sql, by: OpsUser, days: Period = 30, useCase
 
   for (const c of shared) {
     const got = await withTenant(c.id, () => periodRecords(sql, cutoff, prevStart, now));
-    cm.connections.push(...(await withTenant(c.id, () => connectionsFor(sql, c.name, c.status === "live"))).filter((x) => x.state === "failing" || (x.state === "not_connected" && x.detail)));
+    const conns = await withTenant(c.id, () => connectionsFor(sql, c.name, c.status === "live", got));
+    cm.summary.clients += 1; cm.summary[clientState(conns)] += 1;
+    cm.connections.push(...conns.filter((x) => x.state === "failing" || x.state === "unchecked" || x.state === "not_connected"));
     const cur = got.rows.filter((r) => new Date(r.started) >= cutoff);
     const prev = got.rows.filter((r) => new Date(r.started) < cutoff);
     const fNow = figuresFor(cur, got.audit, got.api, true), fBefore = figuresFor(prev, got.audit, got.api, false);
@@ -287,12 +301,12 @@ export async function clientInsights(sql: Sql, days: Period = 30, now = new Date
   const { topics, patterns } = finish(topicMap, patternMap);
   const cm = causeMaps();
   collectCauses(cm, "", cur, got);
-  cm.connections = await connectionsFor(sql, "", t?.status === "live");
-  const causes = finishCauses(cm);
+  cm.connections = await connectionsFor(sql, "", t?.status === "live", got);
+  const { summary: _s, ...causes } = finishCauses(cm);
   const strip = <T extends { clients: string[] }>(l: T[]) => l.map((x) => ({ ...x, clients: [] }));
   return {
     days, from: cutoff.toISOString(), to: now.toISOString(), useCaseName: useCaseName(uc),
-    causes: { ...causes, handoffs: strip(causes.handoffs), stops: strip(causes.stops), needHelp: strip(causes.needHelp) },
+    causes: { ...causes, handoffs: strip(causes.handoffs), stops: strip(causes.stops), needHelp: strip(causes.needHelp), webhooks: causes.webhooks.map((w) => ({ ...w, client: "" })) },
     now: fNow, before: fBefore, ...healthOf(fNow, fBefore, t?.status === "live"),
     topics, patterns: patterns.map(({ clients: _c, ...p }) => ({ ...p, clients: [] })),
   };
@@ -301,8 +315,25 @@ export async function clientInsights(sql: Sql, days: Period = 30, now = new Date
 // ---------------------------------------------------------------- step 2: causes
 
 type CauseMap = Map<string, Cause & { ids: Set<string>; of?: number }>;
-interface CauseMaps { handoffs: CauseMap; stops: CauseMap; needHelp: CauseMap; connections: Connection[]; tool: [number, number]; hooks: [number, number] }
-const causeMaps = (): CauseMaps => ({ handoffs: new Map(), stops: new Map(), needHelp: new Map(), connections: [], tool: [0, 0], hooks: [0, 0] });
+interface CauseMaps { handoffs: CauseMap; stops: CauseMap; needHelp: CauseMap; connections: Connection[]; webhooks: WebhookFailure[]; summary: ConnectionSummary }
+const causeMaps = (): CauseMaps => ({
+  handoffs: new Map(), stops: new Map(), needHelp: new Map(), connections: [], webhooks: [],
+  summary: { clients: 0, working: 0, failing: 0, notConnected: 0, unchecked: 0, sample: 0 },
+});
+
+/** A client's connections as one state, the worst first. */
+function clientState(conns: Connection[]): keyof Omit<ConnectionSummary, "clients"> {
+  const has = (s: Connection["state"]) => conns.some((x) => x.state === s);
+  return has("failing") ? "failing" : has("not_connected") ? "notConnected" : has("unchecked") ? "unchecked" : has("sample") ? "sample" : "working";
+}
+
+/** A webhook address without its query or credentials, so nothing secret is shown. */
+function endpointName(url: string): string {
+  try { const u = new URL(url); return `${u.host}${u.pathname === "/" ? "" : u.pathname}`; } catch { return "an endpoint"; }
+}
+
+/** Lookups and actions that failed with an error (agent.ts: "{tool} · error"), not a missing tool or Alexis's bad input. */
+const isToolFailure = (a: AuditCount) => a.kind === "error" && !!a.tool && a.reason === `${a.tool} · error`;
 
 function add(map: CauseMap, key: string, label: string, client: string, n: number, current: boolean) {
   const c = map.get(key) ?? { key, label, now: 0, before: 0, clients: [], ids: new Set<string>() };
@@ -324,30 +355,52 @@ function collectCauses(m: CauseMaps, client: string, cur: CaseRow[], got: Period
     if (cat) add(m.needHelp, cat, cat, client, 1, x.current);
   }
   for (const r of cur) { const c = m.needHelp.get(r.category); if (c) c.of = (c.of ?? 0) + 1; }
-  for (const a of got.audit.filter((x) => x.kind === "error" && x.tool)) m.tool[a.current ? 0 : 1] += a.n;
-  for (const w of got.webhooks) m.hooks[w.current ? 0 : 1] += w.n;
+  const hooks = new Map<string, WebhookFailure>();
+  for (const w of got.webhooks) {
+    const endpoint = endpointName(w.url), key = `${endpoint}|${w.event}`;
+    const h = hooks.get(key) ?? { client, endpoint, event: w.event, now: 0, before: 0, lastStatus: null };
+    if (w.current) { h.now += w.n; h.lastStatus = w.last_status ?? h.lastStatus; } else { h.before += w.n; h.lastStatus ??= w.last_status; }
+    hooks.set(key, h);
+  }
+  m.webhooks.push(...[...hooks.values()].filter((h) => h.now > 0));
 }
 
 /** The client's connections as they stand now (inside withTenant): its connector to its own system, and its helpdesks. */
-async function connectionsFor(sql: Sql, client: string, live: boolean): Promise<Connection[]> {
+async function connectionsFor(sql: Sql, client: string, live: boolean, got: PeriodRecords): Promise<Connection[]> {
   const out: Connection[] = [];
   const pack = await clientPack(sql);
   const what = (pack?.connector ?? "Connector").replace(/\s*\(.*\)\s*$/, "");
   const [b] = await sql<{ last_ok_at: Date | null; last_error: string | null; last_error_at: Date | null }[]>`
     select last_ok_at, last_error, last_error_at from bank_connectors where tenant_id = ${tenantId()}`;
-  if (b) {
-    const failing = b.last_error_at && (!b.last_ok_at || new Date(b.last_error_at) > new Date(b.last_ok_at));
-    out.push({ client, what, state: failing ? "failing" : "ok", detail: failing ? b.last_error : null });
-  } else if (tenantId() === DEMO_TENANT || (await simulatedRecords(sql))) out.push({ client, what, state: "sample", detail: "Sample records" });
-  else if (pack) out.push({ client, what, state: "not_connected", detail: live ? "Live without it: Alexis can't look anything up" : null });
+  const failed = got.audit.filter(isToolFailure);
+  const failures = { now: failed.filter((a) => a.current).reduce((n, a) => n + a.n, 0), before: failed.filter((a) => !a.current).reduce((n, a) => n + a.n, 0) };
+  if (b) out.push({ client, what, ...standing(b), failures });
+  else if (tenantId() === DEMO_TENANT || (await simulatedRecords(sql))) out.push({ client, what, state: "sample", detail: "Sample records", lastOk: null, failures });
+  else if (pack) out.push({ client, what, state: "not_connected", detail: live ? "Live without it: Alexis can't look anything up" : "Not live yet", lastOk: null, failures });
   const crm = await sql<{ kind: string; last_ok_at: Date | null; last_error: string | null; last_error_at: Date | null }[]>`
-    select kind, last_ok_at, last_error, last_error_at from crm_connectors where tenant_id = ${tenantId()} and mode <> 'sandbox'`;
+    select kind, last_ok_at, last_error, last_error_at from crm_connectors where tenant_id = ${tenantId()} and mode = 'live' order by kind`;
   for (const c of crm) {
-    const failing = c.last_error_at && (!c.last_ok_at || new Date(c.last_error_at) > new Date(c.last_ok_at));
     const name = c.kind === "hubspot" ? "HubSpot" : c.kind === "zoho" ? "Zoho Desk" : c.kind.charAt(0).toUpperCase() + c.kind.slice(1);
-    out.push({ client, what: name, state: failing ? "failing" : "ok", detail: failing ? c.last_error : null });
+    out.push({ client, what: name, ...standing(c) });
   }
   return out;
+}
+
+/** How a connection stands from its last success and last error: failing if the error is the later, unchecked if neither. */
+function standing(r: { last_ok_at: Date | null; last_error: string | null; last_error_at: Date | null }): Pick<Connection, "state" | "detail" | "lastOk"> {
+  const lastOk = r.last_ok_at ? new Date(r.last_ok_at).toISOString() : null;
+  if (r.last_error_at && (!r.last_ok_at || new Date(r.last_error_at) > new Date(r.last_ok_at))) return { state: "failing", detail: r.last_error, lastOk };
+  if (!r.last_ok_at) return { state: "unchecked", detail: null, lastOk };
+  return { state: "ok", detail: null, lastOk };
+}
+
+/** The fewest conversations in a topic before its "still need help" rate is ranked; topics with fewer go after, by count. */
+export const RATE_MIN = 5;
+/** Topics by the share of their conversations where the customer still needed help, highest first. */
+export function byRate(rows: NeedHelp[]): NeedHelp[] {
+  const rate = (r: NeedHelp) => (r.of ? r.now / r.of : 0);
+  const ranked = rows.filter((r) => r.of >= RATE_MIN).sort((a, b) => rate(b) - rate(a) || b.now - a.now);
+  return [...ranked, ...rows.filter((r) => r.of < RATE_MIN).sort((a, b) => b.now - a.now)];
 }
 
 function finishCauses(m: CauseMaps): Causes {
@@ -356,7 +409,7 @@ function finishCauses(m: CauseMaps): Causes {
     .filter((c) => c.now > 0 || c.before > 0)
     .sort((a, b) => b.now - a.now || b.before - a.before);
   return {
-    handoffs: list(m.handoffs), stops: list(m.stops), needHelp: list(m.needHelp) as NeedHelp[], connections: m.connections,
-    toolFailures: { now: m.tool[0], before: m.tool[1] }, webhookFailures: { now: m.hooks[0], before: m.hooks[1] },
+    handoffs: list(m.handoffs), stops: list(m.stops), needHelp: byRate(list(m.needHelp) as NeedHelp[]), connections: m.connections,
+    summary: m.summary, webhooks: m.webhooks.sort((a, b) => b.now - a.now),
   };
 }

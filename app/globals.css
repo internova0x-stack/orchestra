@@ -1308,5 +1308,14 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .cz-detail { display: block; margin-top: 2px; }
 .cz-state { font-size: var(--size-xs); font-weight: 600; letter-spacing: .04em; color: var(--cz); white-space: nowrap; display: inline-flex; gap: 6px; align-items: baseline; }
 .cz-state b { font-size: var(--size-sm); color: var(--text-1); letter-spacing: 0; }
+.cz-bars li.is-few .cz-track span { background: color-mix(in srgb, var(--brand-500) 45%, transparent); }
+.cz-few { margin: var(--space-2) 0 var(--space-3); padding-top: var(--space-3); border-top: 1px dashed var(--edge); }
+.cz-more { margin-top: calc(-1 * var(--space-1)); }
+.cz-sum-part.is-ok { color: var(--ok); }
+.cz-card .cz-sum { margin: 0 0 24px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md, 10px); background: color-mix(in srgb, var(--text-2) 7%, transparent); font-size: var(--size-sm); color: var(--text-2); }
+.cz-sum b { color: var(--text-1); font-variant-numeric: tabular-nums; }
+.cz-sum-part.is-stop { color: var(--stop); } .cz-sum-part.is-wait { color: var(--warning-ink); }
+.cz-sub { margin: var(--space-5) 0 var(--space-3); font-size: var(--size-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.cz-mono { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: .92em; }
 @media (max-width: 640px) { .cz-grid { grid-template-columns: 1fr; } .cz-card { padding: var(--space-4); } }
 .ph { display: inline-block; padding: 0 6px; margin: 0 1px; border-radius: 6px; font-size: .85em; line-height: 1.5; color: var(--text-2); background: color-mix(in srgb, var(--text-2) 12%, transparent); }

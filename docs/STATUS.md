@@ -1517,6 +1517,16 @@ button on each card". On how a customer confirms, Tomi chose "Both" (buttons and
   sample or not connected; its live helpdesks; failed lookups and webhook deliveries against the period before). The back
   office names the clients each touched and lists only failing or missing connections; a client sees only its own, with no names.
 - Placeholders left by `normalReason` show as small grey pills ("amount", "number", "reference").
+- Reviewed with Tomi (Dec 8, "Justify the UI … pushback where necessary"), then changed:
+  - Bars mean something on their own: a handoff or stop is its share of the card's total ("21% of handoffs"); "still need help" is
+    its rate within the topic (3 of 42 is a 7% bar), ranked by rate, topics under 5 conversations after them (`RATE_MIN`, `byRate`).
+    A cut list says how many reasons are not shown.
+  - Connections: "Working" means the last call succeeded and says when; a connector or helpdesk with no call yet is "Not checked
+    yet"; helpdesks switched off no longer count (only `mode = 'live'`, a bug); the back office opens with every client counted
+    once by its worst state, then lists every failing, unchecked or not-connected one by client.
+  - Failed lookups and actions are no longer a separate count (they are Error patterns); the connector row shows how many
+    failed with an error this period (a missing tool or Alexis's bad input isn't the connector's). Webhook deliveries that failed
+    are a list by endpoint (address without its query) and event, with what the endpoint last answered.
 - Checked: `tests/insights.test.ts` (handoffs, stops, still need help with its share, a failing helpdesk, failures, and a
   client's own causes); screenshots in light and dark on a local copy with made-up history.
 - Still to check: on the live site once Vercel is back.
