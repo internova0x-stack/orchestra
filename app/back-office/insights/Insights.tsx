@@ -26,7 +26,7 @@ const rate = (n: number | null) => (n === null ? "–" : `${n}%`);
 const date = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 /** The change from the period before, as a small figure: counts as +/−, rates in points. `good` says which way is better. */
-function Change({ now, before, points, good = "up" }: { now: number | null; before: number | null; points?: boolean; good?: "up" | "down" }) {
+export function Change({ now, before, points, good = "up" }: { now: number | null; before: number | null; points?: boolean; good?: "up" | "down" }) {
   if (now === null || before === null) return null;
   const d = now - before;
   if (d === 0) return <span className="ins-chg">no change</span>;
@@ -136,7 +136,7 @@ export function InsightsSection() {
                 <li key={`${p.kind}|${p.what}|${p.reason}`}>
                   <div className="ins-pat-top">
                     <span className={`tag ${p.kind === "refusal" ? "" : "tag-declined"}`}>{KIND_WORD[p.kind]}</span>
-                    <b>{p.what}</b>
+                    <b>{p.what.startsWith("/") ? p.what : (p.what.charAt(0).toUpperCase() + p.what.slice(1)).replace(/_/g, " ")}</b>
                     <span className="ins-pat-n">{p.now} <Change now={p.now} before={p.before} good="down" /></span>
                   </div>
                   <div className="ins-pat-reason">{p.reason || "No reason given"}</div>

@@ -5,8 +5,14 @@ internal back office, not the client dashboard", and "We are for more than just 
 into issue/error patterns, causes of issues, business health, and to be able to give some predictive insights into
 possible issues".
 
-So: a section of the **back office** (`/back-office/insights`), for the Orkestra team only, covering every client of every
-use case (banking, telcos, insurers, online shops, gaming). Clients' consoles show nothing new.
+So: a section of the **back office** (`/back-office/insights`), for the Orkestra team, covering every client of every
+use case (banking, telcos, insurers, online shops, gaming).
+
+Then Tomi, Dec 8: "There should be insights for clients as well, so they learn about their businesses performance and issues
+through customer support". So each client's console also has **Insights** (`/insights`, permission `insights_view`:
+supervisors, operations admins, compliance, management), with its own figures only, worked out by the same code
+(`clientInsights`): its health and reasons, its figures against the period before, what its customers contact it about, and its
+issues. It never shows another client or any comparison with them.
 
 ## What it never shows
 

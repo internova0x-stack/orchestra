@@ -1,6 +1,6 @@
 import type { Sql } from "../db.ts";
 import { listCases, type CaseRow } from "../cases.ts";
-import { tenantId, withTenant } from "../tenant.ts";
+import { acrossClients, tenantId, withTenant } from "../tenant.ts";
 import { USE_CASES } from "../companyDocuments.ts";
 import { listClients } from "./clients.ts";
 import { logAccess, type OpsUser } from "./auth.ts";
@@ -99,7 +99,7 @@ export function healthOf(now: Figures, before: Figures, live: boolean): { score:
   if (now.errors > 0 && perHundred >= 10) lose(20, `${now.errors} error${now.errors === 1 ? "" : "s"} (${Math.round(perHundred)} per 100 conversations)`);
   else if (now.errors > 0) lose(5, `${now.errors} error${now.errors === 1 ? "" : "s"}`);
   const failShare = pct(now.apiFailed, now.apiCalls);
-  if (failShare !== null && now.apiCalls >= 5 && failShare >= 20) lose(15, `${failShare}% of its API calls failed`);
+  if (failShare !== null && now.apiCalls >= 5 && failShare >= 20) lose(15, `${failShare}% of API calls failed`);
   if (live && before.conversations >= 10 && now.conversations < before.conversations / 2) {
     lose(15, `Conversations fell from ${before.conversations} to ${now.conversations}`);
   }
@@ -118,6 +118,75 @@ function sum(list: Figures[]): Figures {
   return { ...t, resolutionRate: pct(t.resolved, t.finished), handoffRate: pct(t.handedOff, t.finished), unconfirmedRate: pct(t.ended, t.finished) };
 }
 
+
+interface PeriodRecords { rows: CaseRow[]; audit: AuditCount[]; api: ApiCount[] }
+
+/** The current client's conversations, grouped errors and refusals, and API calls since `prevStart` (inside withTenant). */
+async function periodRecords(sql: Sql, cutoff: Date, prevStart: Date, now: Date): Promise<PeriodRecords> {
+  const rows = await listCases(sql, now, { since: prevStart });
+  const audit = await sql<AuditCount[]>`
+    select kind, tool, coalesce(refusal_reason, summary) as reason, created_at >= ${cutoff} as current, count(*)::int as n, max(created_at) as last
+    from audit_log where tenant_id = ${tenantId()} and kind in ('error', 'refusal') and created_at >= ${prevStart}
+    group by 1, 2, 3, 4`;
+  const api = await sql<ApiCount[]>`
+    select endpoint, status, at >= ${cutoff} as current, count(*)::int as n, count(*) filter (where status >= 400)::int as failed, max(at) as last
+    from api_requests where tenant_id = ${tenantId()} and at >= ${prevStart}
+    group by 1, 2, 3`;
+  return { rows, audit, api };
+}
+
+/** A tool's name in words: "start_claim" → "Start claim". */
+export const toolWords = (t: string) => (t.charAt(0).toUpperCase() + t.slice(1)).replace(/_/g, " ");
+
+type TopicMap = Map<string, Topic & { ids: Set<string> }>;
+type PatternMap = Map<string, Pattern & { ids: Set<string> }>;
+
+/** One client's conversations by topic, and its errors, refusals and failed API calls grouped by what failed and why. */
+function collect(topicMap: TopicMap, patternMap: PatternMap, c: { id: string; name: string; uc: string }, cur: CaseRow[], prev: CaseRow[], got: PeriodRecords) {
+  for (const [list, isNow] of [[cur, true], [prev, false]] as const) {
+    for (const r of list) {
+      const key = `${c.uc}|${r.category}`;
+      const t = topicMap.get(key) ?? { useCase: c.uc, useCaseName: useCaseName(c.uc), category: r.category, now: 0, before: 0, clients: 0, rising: false, ids: new Set<string>() };
+      if (isNow) t.now++; else t.before++;
+      t.ids.add(c.id);
+      topicMap.set(key, t);
+    }
+  }
+  for (const a of got.audit) {
+    // "start_claim · error" says no more than the tool's name: worded once.
+    const plain = normalReason(a.tool && a.reason?.startsWith(`${a.tool} · `) ? a.reason.slice(a.tool.length + 3) : a.reason);
+    const reason = plain === "error" || !plain ? (a.kind === "error" ? "Failed with an error" : "No reason given") : plain;
+    const what = a.tool ?? (a.kind === "error" ? "Alexis" : "a check");
+    const key = `${a.kind}|${what}|${reason}`;
+    const p = patternMap.get(key) ?? { kind: a.kind, what, reason, now: 0, before: 0, clients: [], lastSeen: null, ids: new Set<string>() };
+    if (a.current) p.now += a.n; else p.before += a.n;
+    p.ids.add(c.name);
+    const last = new Date(a.last).toISOString();
+    if (!p.lastSeen || last > p.lastSeen) p.lastSeen = last;
+    patternMap.set(key, p);
+  }
+  for (const a of got.api.filter((x) => x.failed > 0)) {
+    const key = `api|${a.endpoint}|${a.status}`;
+    const p = patternMap.get(key) ?? { kind: "api" as const, what: a.endpoint, reason: `Answered ${a.status}`, now: 0, before: 0, clients: [], lastSeen: null, ids: new Set<string>() };
+    if (a.current) p.now += a.failed; else p.before += a.failed;
+    p.ids.add(c.name);
+    const last = new Date(a.last).toISOString();
+    if (!p.lastSeen || last > p.lastSeen) p.lastSeen = last;
+    patternMap.set(key, p);
+  }
+}
+
+function finish(topicMap: TopicMap, patternMap: PatternMap): { topics: Topic[]; patterns: Pattern[] } {
+  const topics = [...topicMap.values()]
+    .map(({ ids, ...t }) => ({ ...t, clients: ids.size, rising: t.now >= 3 && t.now >= Math.max(1, t.before) * 1.5 }))
+    .sort((a, b) => b.now - a.now || b.before - a.before);
+  const patterns = [...patternMap.values()]
+    .map(({ ids, ...p }) => ({ ...p, clients: [...ids].sort() }))
+    .filter((p) => p.now > 0 || p.before > 0)
+    .sort((a, b) => b.now - a.now || b.clients.length - a.clients.length);
+  return { topics, patterns };
+}
+
 /** Insights for every shared client (or one use case), for the last `days` days against the period before. */
 export async function insights(sql: Sql, by: OpsUser, days: Period = 30, useCase: string | null = null, now = new Date()): Promise<Insights> {
   const cutoff = new Date(now.getTime() - days * 86_400_000);
@@ -128,69 +197,22 @@ export async function insights(sql: Sql, by: OpsUser, days: Period = 30, useCase
   const shared = chosen.filter((c) => c.hosting !== "dedicated");
 
   const health: ClientHealth[] = [];
-  const topicMap = new Map<string, Topic & { ids: Set<string> }>();
-  const patternMap = new Map<string, Pattern & { ids: Set<string> }>();
+  const topicMap: TopicMap = new Map();
+  const patternMap: PatternMap = new Map();
   const totalsNow: Figures[] = [], totalsBefore: Figures[] = [];
 
   for (const c of shared) {
-    const got = await withTenant(c.id, async () => {
-      const rows = await listCases(sql, now, { since: prevStart });
-      const audit = await sql<AuditCount[]>`
-        select kind, tool, coalesce(refusal_reason, summary) as reason, created_at >= ${cutoff} as current, count(*)::int as n, max(created_at) as last
-        from audit_log where tenant_id = ${tenantId()} and kind in ('error', 'refusal') and created_at >= ${prevStart}
-        group by 1, 2, 3, 4`;
-      const api = await sql<ApiCount[]>`
-        select endpoint, status, at >= ${cutoff} as current, count(*)::int as n, count(*) filter (where status >= 400)::int as failed, max(at) as last
-        from api_requests where tenant_id = ${tenantId()} and at >= ${prevStart}
-        group by 1, 2, 3`;
-      return { rows, audit, api };
-    });
+    const got = await withTenant(c.id, () => periodRecords(sql, cutoff, prevStart, now));
     const cur = got.rows.filter((r) => new Date(r.started) >= cutoff);
     const prev = got.rows.filter((r) => new Date(r.started) < cutoff);
     const fNow = figuresFor(cur, got.audit, got.api, true), fBefore = figuresFor(prev, got.audit, got.api, false);
     totalsNow.push(fNow); totalsBefore.push(fBefore);
     health.push({ id: c.id, name: c.name, status: c.status, useCase: c.uc, useCaseName: useCaseName(c.uc), now: fNow, before: fBefore, ...healthOf(fNow, fBefore, c.status === "live") });
 
-    for (const [list, isNow] of [[cur, true], [prev, false]] as const) {
-      for (const r of list) {
-        const key = `${c.uc}|${r.category}`;
-        const t = topicMap.get(key) ?? { useCase: c.uc, useCaseName: useCaseName(c.uc), category: r.category, now: 0, before: 0, clients: 0, rising: false, ids: new Set<string>() };
-        if (isNow) t.now++; else t.before++;
-        t.ids.add(c.id);
-        topicMap.set(key, t);
-      }
-    }
-    for (const a of got.audit) {
-      // "start_claim · error" says no more than the tool's name: worded once.
-      const plain = normalReason(a.tool && a.reason?.startsWith(`${a.tool} · `) ? a.reason.slice(a.tool.length + 3) : a.reason);
-      const reason = plain === "error" || !plain ? (a.kind === "error" ? "Failed with an error" : "No reason given") : plain;
-      const what = a.tool ?? (a.kind === "error" ? "Alexis" : "a check");
-      const key = `${a.kind}|${what}|${reason}`;
-      const p = patternMap.get(key) ?? { kind: a.kind, what, reason, now: 0, before: 0, clients: [], lastSeen: null, ids: new Set<string>() };
-      if (a.current) p.now += a.n; else p.before += a.n;
-      p.ids.add(c.name);
-      const last = new Date(a.last).toISOString();
-      if (!p.lastSeen || last > p.lastSeen) p.lastSeen = last;
-      patternMap.set(key, p);
-    }
-    for (const a of got.api.filter((x) => x.failed > 0)) {
-      const key = `api|${a.endpoint}|${a.status}`;
-      const p = patternMap.get(key) ?? { kind: "api" as const, what: a.endpoint, reason: `Answered ${a.status}`, now: 0, before: 0, clients: [], lastSeen: null, ids: new Set<string>() };
-      if (a.current) p.now += a.failed; else p.before += a.failed;
-      p.ids.add(c.name);
-      const last = new Date(a.last).toISOString();
-      if (!p.lastSeen || last > p.lastSeen) p.lastSeen = last;
-      patternMap.set(key, p);
-    }
+    collect(topicMap, patternMap, { id: c.id, name: c.name, uc: c.uc }, cur, prev, got);
   }
 
-  const topics = [...topicMap.values()]
-    .map(({ ids, ...t }) => ({ ...t, clients: ids.size, rising: t.now >= 3 && t.now >= Math.max(1, t.before) * 1.5 }))
-    .sort((a, b) => b.now - a.now || b.before - a.before);
-  const patterns = [...patternMap.values()]
-    .map(({ ids, ...p }) => ({ ...p, clients: [...ids].sort() }))
-    .filter((p) => p.now > 0 || p.before > 0)
-    .sort((a, b) => b.now - a.now || b.clients.length - a.clients.length);
+  const { topics, patterns } = finish(topicMap, patternMap);
   health.sort((a, b) => RANK[a.level] - RANK[b.level] || (a.score ?? 101) - (b.score ?? 101) || b.now.conversations - a.now.conversations);
 
   await logAccess(sql, by, `viewed insights (${days} days${useCase ? `, ${useCaseName(useCase)}` : ""})`);
@@ -200,5 +222,33 @@ export async function insights(sql: Sql, by: OpsUser, days: Period = 30, useCase
     totals: { now: sum(totalsNow), before: sum(totalsBefore), clients: shared.length, atRisk: health.filter((h) => h.level === "At risk").length, watch: health.filter((h) => h.level === "Watch").length },
     health, topics, patterns,
     notIncluded: chosen.filter((c) => c.hosting === "dedicated").map((c) => ({ id: c.id, name: c.name })),
+  };
+}
+
+/** A client's own insights (its console's Insights screen, Dec 8, Tomi: "insights for clients as well"): the same figures as
+ * the back office works out for it, for the client the request belongs to only. */
+export interface ClientInsights {
+  days: Period; from: string; to: string; useCaseName: string;
+  now: Figures; before: Figures; score: number | null; level: HealthLevel; reasons: string[];
+  topics: Topic[]; patterns: Pattern[];
+}
+
+export async function clientInsights(sql: Sql, days: Period = 30, now = new Date()): Promise<ClientInsights> {
+  const cutoff = new Date(now.getTime() - days * 86_400_000);
+  const prevStart = new Date(now.getTime() - 2 * days * 86_400_000);
+  const [t] = await acrossClients(async () => sql<{ id: string; name: string; status: string; kind: string; use_case: string | null }[]>`
+    select id, name, status, kind, use_case from tenants where id = ${tenantId()}`);
+  const uc = t?.use_case ?? (["bank", "fintech", "payments"].includes(t?.kind ?? "") ? "payments_banking" : "");
+  const got = await periodRecords(sql, cutoff, prevStart, now);
+  const cur = got.rows.filter((r) => new Date(r.started) >= cutoff);
+  const prev = got.rows.filter((r) => new Date(r.started) < cutoff);
+  const fNow = figuresFor(cur, got.audit, got.api, true), fBefore = figuresFor(prev, got.audit, got.api, false);
+  const topicMap: TopicMap = new Map(), patternMap: PatternMap = new Map();
+  collect(topicMap, patternMap, { id: tenantId(), name: t?.name ?? "", uc }, cur, prev, got);
+  const { topics, patterns } = finish(topicMap, patternMap);
+  return {
+    days, from: cutoff.toISOString(), to: now.toISOString(), useCaseName: useCaseName(uc),
+    now: fNow, before: fBefore, ...healthOf(fNow, fBefore, t?.status === "live"),
+    topics, patterns: patterns.map(({ clients: _c, ...p }) => ({ ...p, clients: [] })),
   };
 }

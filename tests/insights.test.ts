@@ -49,7 +49,9 @@ test("insights: health from published thresholds, with its reasons", () => {
   assert.equal(healthOf(F({ conversations: 10, resolved: 8, handedOff: 2, apiCalls: 10, apiFailed: 4 }), F({}), true).score, 85);
 });
 
-test("insights: who may open them", () => {
+test("insights: who may open them", async () => {
+  const { can } = await import("../lib/auth.ts");
+  assert.deepEqual((["support_agent", "supervisor", "operations_admin", "compliance", "management", "it_admin"] as const).map((r) => can(r, "insights_view")), [false, true, true, true, true, false]);
   assert.deepEqual((["owner", "admin", "support", "finance"] as const).map((r) => opsCan(r, "insights_view")), [true, true, true, false]);
 });
 
@@ -103,6 +105,13 @@ test("insights: across clients, each client's figures its own, topics and patter
     assert.ok(!v.health.some((h) => h.id === D));
     // Figures only: never a customer's words.
     assert.ok(!JSON.stringify(v).includes("Kemi"), "figures only, never a conversation");
+    // A client's own Insights screen: the same figures as the back office has for it, and nothing of any other client.
+    const { withTenant } = await import("../lib/tenant.ts");
+    const own = await withTenant(T, () => ins.clientInsights(sql!, 7));
+    assert.deepEqual([own.now, own.before, own.score, own.level], [north.now, north.before, north.score, north.level]);
+    assert.deepEqual(own.topics.map((t) => [t.category, t.now]), [["Payouts", 4]]);
+    assert.deepEqual(own.patterns.map((p) => [p.kind, p.what, p.now, p.clients]), [["error", "get_transfer_status", 1, []], ["refusal", "initiate_recall", 1, []]].sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+    assert.ok(!JSON.stringify(own).includes("Demo bank") && !JSON.stringify(own).includes("Kemi"));
     // One use case only.
     assert.ok((await ins.insights(sql!, owner, 7, "telco")).health.every((h) => h.useCase === "telco"));
     const [log] = await raw!`select action from ops_access_log where action like 'viewed insights%' order by id desc limit 1`;

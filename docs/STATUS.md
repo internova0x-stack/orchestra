@@ -1503,3 +1503,8 @@ button on each card". On how a customer confirms, Tomi chose "Both" (buttons and
   dedicated clients listed as not included.
 - Checked: `tests/insights.test.ts` (4 tests); screenshots in light and dark against made-up history on a local copy only.
 - Still to check: on the live site once Vercel is back (real clients have little history yet, so most will show No activity).
+- Client Insights (Dec 8, Tomi: "insights for clients as well"): console sidebar → Insights (`/insights`, `app/insights/page.tsx`,
+  `GET /api/insights?days=…`, `clientInsights` in lib/backoffice/insights.ts; permission `insights_view` for supervisors,
+  operations admins, compliance and management). Its own health with reasons, figures against the period before, topics with
+  their share and Rising, and issues (errors, requests stopped by a rule or check, failed API calls). Only its own figures
+  (tested: the same as the back office has for it, nothing of another client).
