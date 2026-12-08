@@ -12,6 +12,7 @@ const date = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "nume
 const words = (t: string) => (t.startsWith("/") ? t : (t.charAt(0).toUpperCase() + t.slice(1)).replace(/_/g, " "));
 const LEVEL_WORDS: Record<string, { title: string; sub: string }> = {
   Healthy: { title: "Support is running well", sub: "Nothing is pulling the score down this period." },
+  "Healthy, minor": { title: "Support is running well", sub: "A small thing to keep an eye on." },
   Watch: { title: "A few things are slipping", sub: "Worth a look before they become problems." },
   "At risk": { title: "Customers need more help than they're getting", sub: "These need attention now." },
   "No activity": { title: "No conversations yet", sub: "Nothing in this period or the one before." },
@@ -32,15 +33,15 @@ function HealthCard({ level, score, reasons }: { level: string; score: number | 
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
   const R = 52, C = 2 * Math.PI * R, filled = score === null ? 0 : (score / 100) * C;
-  const words = LEVEL_WORDS[level];
+  const words = LEVEL_WORDS[level === "Healthy" && reasons.length ? "Healthy, minor" : level];
   return (
     <section className={`hc ${LEVEL_CLASS[level]}`} ref={box} aria-label="Support health">
       <div className="hc-ring" role="img" aria-label={score === null ? "No score" : `Health score ${score} out of 100`}>
         <svg viewBox="0 0 120 120" aria-hidden="true">
           <circle className="hc-track" cx="60" cy="60" r={R} />
-          <circle className="hc-fill" cx="60" cy="60" r={R} strokeDasharray={`${filled} ${C}`} />
+          {filled > 0 && <circle className="hc-fill" cx="60" cy="60" r={R} strokeDasharray={`${filled} ${C}`} />}
         </svg>
-        <div className="hc-score"><b>{score ?? "–"}</b><span>of 100</span></div>
+        <div className="hc-score"><b>{score ?? "–"}</b>{score !== null && <span>of 100</span>}</div>
       </div>
       <div className="hc-body">
         <span className="hc-level"><i aria-hidden="true" />{level}</span>
