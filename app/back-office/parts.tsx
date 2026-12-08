@@ -224,6 +224,7 @@ const NAV: { href: string; label: string; perm: string }[] = [
   { href: "/back-office", label: "Overview", perm: "clients_view" },
   { href: "/back-office/clients", label: "Clients", perm: "clients_view" },
   { href: "/back-office/insights", label: "Insights", perm: "insights_view" },
+  { href: "/back-office/evals", label: "Evals", perm: "evals_view" },
   { href: "/back-office/checks", label: "Company checks", perm: "company_checks_view" },
   { href: "/back-office/billing", label: "Usage and billing", perm: "billing_view" },
   { href: "/back-office/team", label: "Team", perm: "team_manage" },

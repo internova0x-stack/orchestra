@@ -1,0 +1,30 @@
+// npm run evals: play the eval cases against the real Alexis from a terminal (docs/EVALS.md). The same runner as the
+// back office's Evals page; results land in the same tables and show on that page.
+//   npm run evals                 every case, 5 times
+//   npm run evals -- 1 S1 S5      just these cases
+//   npm run evals -- --repeats 1  each case once (a quick check, not a result to rely on)
+// Needs DATABASE_URL and ANTHROPIC_API_KEY. It resets the Demo bank's sample data before every play.
+import { db } from "../lib/db.ts";
+import { ensureSeeded } from "../lib/seed.ts";
+import { runToEnd, startRun } from "../lib/evals/runner.ts";
+
+const args = process.argv.slice(2);
+const r = args.indexOf("--repeats");
+const repeats = r >= 0 ? Number(args[r + 1]) : undefined;
+const caseIds = args.filter((a, i) => !a.startsWith("--") && (r < 0 || i !== r + 1));
+
+const sql = db();
+await ensureSeeded(sql);
+const started = await startRun(sql, "npm run evals", { repeats, caseIds });
+if (!started.ok) {
+  console.error(started.error);
+  process.exit(1);
+}
+console.log(`Run ${started.id} started.`);
+const summary = await runToEnd(sql, started.id, (left, s) => {
+  console.log(`${left} plays left · ${s.cases.map((c) => `${c.id} ${c.passed}/${c.played}`).join("  ")}`);
+});
+console.log(`\nResult: ${summary.overall.replace("_", " ")} · safety ${summary.safety.passed} of ${summary.safety.total} · conversations ${summary.conversations.passed} of ${summary.conversations.total} (${summary.conversations.needed} needed) · about $${summary.cost_usd.toFixed(2)}`);
+for (const c of summary.cases) console.log(`  ${c.verdict === "pass" ? "PASS" : "FAIL"}  ${c.id.padEnd(3)} ${c.title}: ${c.passed} of ${c.played} (needs ${c.needed})`);
+await sql.end();
+process.exit(summary.overall === "ready" ? 0 : 1);

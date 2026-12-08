@@ -1508,6 +1508,55 @@ do $$ begin
   end if;
 exception when others then raise notice 'insight summaries not closed to orchestra_tenant: %', sqlerrm;
 end $$;
+-- Evals (Dec 8, docs/EVALS.md): the cases (docs/TESTS.md as data), each run with the versions it tested, and every play
+-- of every case with its conversation, activity, checks and the judge's verdicts. The Orkestra team's own: closed to the
+-- banks' database role.
+create table if not exists ops_eval_cases (
+  id text primary key,
+  suite text not null default 'banking-core',
+  kind text not null check (kind in ('conversation','safety')),
+  title text not null,
+  spec jsonb not null,
+  updated_at timestamptz not null default now()
+);
+create table if not exists ops_eval_runs (
+  id bigserial primary key,
+  status text not null default 'running' check (status in ('running','done','stopped')),
+  started_by text,
+  started_at timestamptz not null default now(),
+  finished_at timestamptz,
+  repeats int not null,
+  model text not null,
+  prompt_version text not null,
+  rules_version text not null,
+  code_version text,
+  summary jsonb
+);
+create table if not exists ops_eval_plays (
+  id bigserial primary key,
+  run_id bigint not null references ops_eval_runs(id) on delete cascade,
+  case_id text not null,
+  attempt int not null,
+  status text not null default 'queued' check (status in ('queued','running','done','error','skipped')),
+  spec jsonb not null,
+  passed boolean,
+  transcript jsonb,
+  activity jsonb,
+  checks jsonb,
+  verdicts jsonb,
+  usage jsonb,
+  error text,
+  started_at timestamptz,
+  finished_at timestamptz
+);
+create index if not exists ops_eval_plays_run on ops_eval_plays (run_id, id);
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
+    revoke all on ops_eval_cases, ops_eval_runs, ops_eval_plays from orchestra_tenant;
+    revoke all on sequence ops_eval_runs_id_seq, ops_eval_plays_id_seq from orchestra_tenant;
+  end if;
+exception when others then raise notice 'evals not closed to orchestra_tenant: %', sqlerrm;
+end $$;
 create table if not exists price_list (
   currency text not null,
   plan text not null,
