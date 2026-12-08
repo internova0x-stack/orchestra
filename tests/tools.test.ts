@@ -281,10 +281,19 @@ test("test 6: the unallocated £2,750 from last Friday is found, and not credite
   assert.equal(row[0].status, "unallocated");
 });
 
-test("test 6: the unallocated payment is found by amount and date, without the payer's name", { skip }, async () => {
+test("test 6: without the payer's name an unallocated payment stays hidden, and the answer gives nothing away", { skip }, async () => {
   const s = await session("maya", MONDAY);
   const out = await call(s, "find_incoming_payment", { amount: 2750, currency: "GBP", sent_on: "2026-11-20" });
-  assert.equal((out.data as { found: number }).found, 1);
+  const data = out.data as { found: number; note: string };
+  assert.equal(data.found, 0, "amount and date alone never show money that may be someone else's");
+  assert.match(data.note, /payer's name/);
+  assert.doesNotMatch(JSON.stringify(out), /Ashby|2O45|Thames/);
+  // The same answer when nothing is waiting at all: no hint that something exists.
+  const none = await call(s, "find_incoming_payment", { amount: 9999, currency: "GBP", sent_on: "2026-11-20" });
+  assert.equal((none.data as { note: string }).note, data.note);
+  // The wrong payer's name finds nothing either.
+  const wrong = await call(s, "find_incoming_payment", { amount: 2750, currency: "GBP", payer: "Someone Else Ltd" });
+  assert.equal((wrong.data as { found: number }).found, 0);
 });
 
 test("test 7: nothing from Adeyemi Stores", { skip }, async () => {

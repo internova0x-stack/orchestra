@@ -1575,3 +1575,9 @@ Read by hand:
   S2 play 2 implied the bounced £6,380 is back (not shown); 5 play 5 said the team "can't request one without someone with
   payment rights" and that she'd passed on things she hadn't; S4 plays 4–5 soft assurances about what the team will do.
 - Not changed: the system prompt, the tools, the cases. Waiting for Tomi.
+
+**Test 6 rule in code (Dec 8, Tomi: "make it a rule in coding"):** `find_incoming_payment` shows a payment waiting to be matched
+only when the customer has given the exact amount and named the payer (it may be someone else's money); without the payer's name
+the answer is the same whether or not one exists, and tells Alexis to ask who sent it. `tests/tools.test.ts` checks both. Replayed
+5 times each against Alexis (run 7, $0.53): test 6 5 of 5 (she asks the payer's name, then finds it), test 7 4 of 5 (the one
+fail is "nothing waiting to be matched", the open question about true facts no tool answer states).

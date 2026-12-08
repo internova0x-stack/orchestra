@@ -588,7 +588,7 @@ const findIncomingPayment = {
   name: "find_incoming_payment",
   tier: 1 as Tier,
   description:
-    "Search for a payment someone sent to the verified user's business: payments already credited to the account, and unallocated payments that arrived with a wrong or missing reference and are waiting to be matched. Ask the customer for the amount, currency, date sent, payer's name and the reference used, then search. A credited match gives the date it was credited. An unallocated match must be confirmed with the customer and then handed to staff to credit (escalate_to_human, trigger unallocated_payment_matched); you cannot credit funds yourself. No match: say nothing has been received and ask for the payer's proof of payment (amount, date, sending bank, reference) so the team can trace it.",
+    "Search for a payment someone sent to the verified user's business: payments already credited to the account, and unallocated payments that arrived with a wrong or missing reference and are waiting to be matched. Ask the customer for the amount, currency, date sent, payer's name and the reference used, then search. A payment waiting to be matched is found only with the exact amount and the payer's name the customer gives. A credited match gives the date it was credited. An unallocated match must be confirmed with the customer and then handed to staff to credit (escalate_to_human, trigger unallocated_payment_matched); you cannot credit funds yourself. No match: say nothing has been received and ask for the payer's proof of payment (amount, date, sending bank, reference) so the team can trace it.",
   schema: incomingSchema,
   async run(input: z.infer<typeof incomingSchema>, ctx: ToolCtx, _rules: Rules): Promise<ToolResult> {
     const user = ctx.user!;
@@ -607,14 +607,26 @@ const findIncomingPayment = {
       const refOk = !input.reference || norm(r.reference ?? "").includes(norm(input.reference)) || norm(input.reference).includes(norm(r.reference ?? ""));
       const dateOk = target == null || Math.abs(new Date(r.received_at).getTime() - target) < 4 * 86_400_000;
       if (r.status === "credited") return payerOk && refOk && dateOk;
-      // Someone else's unallocated money stays private: it only matches on the exact amount
-      // plus the payer or the date, never on a loose search.
-      return input.amount != null && (payerOk || refOk) && dateOk && (Boolean(input.payer) || target != null);
+      // Unallocated money belongs to no account yet, so it may be someone else's: it matches only
+      // when the customer has given the exact amount and named the payer, never on the amount and
+      // date alone. The customer names the payer, Alexis never does, so a match is a real check.
+      return input.amount != null && Boolean(input.payer) && payerOk && dateOk;
     }).slice(0, 3);
 
     if (!matches.length) {
-      await audit(ctx, { kind: "lookup", tool: "find_incoming_payment", summary: "find_incoming_payment · no match", input, result: { found: 0 } });
-      return { ok: true, data: { found: 0, note: "Nothing matching has been received. Say so plainly and ask for the payer's proof of payment (amount, date, sending bank, reference) so the team can trace it from the sending bank's side." } };
+      // Without the payer's name the answer is the same whether or not an unallocated payment
+      // exists, so nothing about one is given away.
+      const askPayer = !input.payer || input.amount == null;
+      await audit(ctx, { kind: "lookup", tool: "find_incoming_payment", summary: askPayer ? "find_incoming_payment · no credited match · payer's name and amount needed" : "find_incoming_payment · no match", input, result: { found: 0 } });
+      return {
+        ok: true,
+        data: {
+          found: 0,
+          note: askPayer
+            ? "No credited payment matches. Payments that arrived with a wrong or missing reference can only be searched with the exact amount and the payer's name, given by the customer. Ask the customer who sent it (the payer's name) and the reference they used, then search again. Don't say whether anything is waiting to be matched."
+            : "Nothing matching has been received. Say so plainly and ask for the payer's proof of payment (amount, date, sending bank, reference) so the team can trace it from the sending bank's side.",
+        },
+      };
     }
     const results = matches.map((r) =>
       r.status === "credited"
