@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LEVEL_CLASS, LevelLabel, Reasons, ScoreRing } from "../../components/HealthScore";
 
 // Intelligent insights, step 1 (docs/INSIGHTS.md): business health per client, what customers contact clients about, and
 // error patterns across clients. Figures only: no conversation, customer or record is ever shown here.
@@ -20,7 +21,6 @@ interface View {
   health: Health[]; topics: Topic[]; patterns: Pattern[]; notIncluded: { id: string; name: string }[];
 }
 
-const LEVEL_TAG: Record<Level, string> = { "At risk": "tag-declined", Watch: "tag-pending", Healthy: "tag-live", "No activity": "" };
 const KIND_WORD: Record<Pattern["kind"], string> = { error: "Error", refusal: "Refused", api: "API call failed" };
 const rate = (n: number | null) => (n === null ? "–" : `${n}%`);
 const date = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -93,13 +93,13 @@ export function InsightsSection() {
                 {active.map((h) => (
                   <tr key={h.id}>
                     <td><b>{h.name}</b><span className="label ins-sub">{h.useCaseName}{h.status !== "live" ? ` · ${h.status}` : ""}</span></td>
-                    <td><span className={`tag ${LEVEL_TAG[h.level]}`}>{h.level}</span>{h.score !== null && <span className="label ins-sub">{h.score} of 100</span>}</td>
+                    <td><div className={`hc hc-cell ${LEVEL_CLASS[h.level]}`}><ScoreRing score={h.score} small /><LevelLabel level={h.level} /></div></td>
                     <td>{h.now.conversations} <Change now={h.now.conversations} before={h.before.conversations} /></td>
                     <td>{rate(h.now.resolutionRate)} <Change now={h.now.resolutionRate} before={h.before.resolutionRate} points /></td>
                     <td>{rate(h.now.handoffRate)}</td>
                     <td>{rate(h.now.unconfirmedRate)}</td>
                     <td>{h.now.errors}</td>
-                    <td className="ins-why">{h.reasons.length ? <ul>{h.reasons.map((r) => <li key={r}>{r}</li>)}</ul> : <span className="label">{h.level === "No activity" ? "Nothing in either period" : "Nothing stands out"}</span>}</td>
+                    <td className="ins-why">{h.reasons.length ? <div className={`hc hc-cell ${LEVEL_CLASS[h.level]}`}><Reasons reasons={h.reasons} /></div> : <span className="label">{h.level === "No activity" ? "Nothing in either period" : "Nothing stands out"}</span>}</td>
                   </tr>
                 ))}
               </tbody>

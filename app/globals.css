@@ -1275,3 +1275,13 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .hc-reasons li { display: flex; align-items: center; gap: 10px; font-size: var(--size-sm); color: var(--text-1); }
 .hc-reasons svg { flex: none; width: 22px; height: 22px; padding: 4px; border-radius: 50%; fill: none; stroke: var(--hc); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; background: color-mix(in srgb, var(--hc) 14%, transparent); }
 @media (max-width: 640px) { .hc { grid-template-columns: 1fr; justify-items: start; padding: var(--space-5); gap: var(--space-4); } .hc-ring { width: 104px; height: 104px; } .hc-score b { font-size: 32px; } .hc-title { font-size: var(--size-lg); } }
+/* The back office's health table: the same ring, level and reasons, compact. */
+.hc.hc-cell { display: flex; align-items: center; gap: var(--space-3); padding: 0; margin: 0; border: 0; background: none; grid-template-columns: none; }
+.hc-ring.is-small { width: 44px; height: 44px; }
+.hc-ring.is-small circle { stroke-width: 11; }
+.hc-ring.is-small .hc-score b { font-size: 13px; letter-spacing: -0.02em; }
+.hc-cell .hc-level { white-space: nowrap; }
+.hc-cell .hc-reasons { margin: 0; padding: 0; border: 0; grid-template-columns: 1fr; gap: 6px; }
+.hc-cell .hc-reasons li { align-items: flex-start; gap: 8px; color: var(--text-2); }
+.hc-cell .hc-reasons svg { width: 18px; height: 18px; padding: 3px; margin-top: 1px; }
+.ins-table td:nth-child(2) { width: 1%; }

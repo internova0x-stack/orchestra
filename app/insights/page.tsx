@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Change } from "../back-office/insights/Insights";
+import { LEVEL_CLASS, LevelLabel, Reasons, ScoreRing } from "../components/HealthScore";
 import type { ClientInsights } from "@/lib/backoffice/insights";
 
 // Insights in the client's own console (Dec 8, Tomi: "insights for clients as well, so they learn about their business's
@@ -17,7 +18,6 @@ const LEVEL_WORDS: Record<string, { title: string; sub: string }> = {
   "At risk": { title: "Customers need more help than they're getting", sub: "These need attention now." },
   "No activity": { title: "No conversations yet", sub: "Nothing in this period or the one before." },
 };
-const LEVEL_CLASS: Record<string, string> = { Healthy: "is-ok", Watch: "is-wait", "At risk": "is-stop", "No activity": "is-none" };
 const HOW = "The score starts at 100 and loses points for a low or falling resolution rate, many conversations going to a person, customers not confirming they were sorted, errors, failed API calls, or conversations dropping sharply. 80 and above is Healthy, 60 to 79 Watch, below 60 At risk.";
 
 /** The health score as a ring, the level in words, and each reason it lost points. */
@@ -32,26 +32,15 @@ function HealthCard({ level, score, reasons }: { level: string; score: number | 
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
-  const R = 52, C = 2 * Math.PI * R, filled = score === null ? 0 : (score / 100) * C;
   const words = LEVEL_WORDS[level === "Healthy" && reasons.length ? "Healthy, minor" : level];
   return (
     <section className={`hc ${LEVEL_CLASS[level]}`} ref={box} aria-label="Support health">
-      <div className="hc-ring" role="img" aria-label={score === null ? "No score" : `Health score ${score} out of 100`}>
-        <svg viewBox="0 0 120 120" aria-hidden="true">
-          <circle className="hc-track" cx="60" cy="60" r={R} />
-          {filled > 0 && <circle className="hc-fill" cx="60" cy="60" r={R} strokeDasharray={`${filled} ${C}`} />}
-        </svg>
-        <div className="hc-score"><b>{score ?? "–"}</b>{score !== null && <span>of 100</span>}</div>
-      </div>
+      <ScoreRing score={score} />
       <div className="hc-body">
-        <span className="hc-level"><i aria-hidden="true" />{level}</span>
+        <LevelLabel level={level} />
         <h2 className="hc-title">{words.title}</h2>
         <p className="hc-sub">{words.sub}</p>
-        {reasons.length > 0 && (
-          <ul className="hc-reasons">
-            {reasons.map((r) => <li key={r}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4" /></svg>{r}</li>)}
-          </ul>
-        )}
+        {reasons.length > 0 && <Reasons reasons={reasons} />}
       </div>
       <button type="button" className="stat-info-btn" aria-label="How the health score works" aria-expanded={open} aria-controls="hc-how" onClick={() => setOpen(!open)}>i</button>
       {open && <div className="stat-info" id="hc-how" role="note">{HOW}</div>}
