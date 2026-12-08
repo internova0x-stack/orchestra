@@ -17,7 +17,10 @@ import type { EarlyWarning } from "./warnings.ts";
 
 export type FactSection = "health" | "warnings" | "topics" | "causes" | "patterns";
 export interface Fact { id: string; section: FactSection; label: string; text: string }
-export interface SummaryPoint { text: string; figures: string[] }
+export const URGENCIES = ["now", "week", "watch"] as const;
+export type Urgency = (typeof URGENCIES)[number];
+/** One point: a short title, one sentence, how soon it needs someone (now, this week, keep an eye on), and its figures. */
+export interface SummaryPoint { title: string; text: string; urgency: Urgency; figures: string[] }
 export interface Summary { writtenAt: string; writtenBy: string | null; points: SummaryPoint[]; facts: Fact[] }
 
 /** What the summary is written from: the last 7 days' figures, for the Orkestra team (every client) or one client. */
@@ -112,7 +115,9 @@ export function summaryFacts(v: SummaryInput): Fact[] {
 
 const Written = z.object({
   points: z.array(z.object({
-    text: z.string().describe("One or two plain sentences: what to look at and why, with the figure"),
+    title: z.string().describe("A short headline, at most 8 words, saying what is happening, like: Payout questions are rising"),
+    text: z.string().describe("One short plain sentence, at most 22 words: the key figure and what to do or check"),
+    urgency: z.enum(URGENCIES).describe("now: needs someone today (a deadline about to be missed, something broken); week: worth acting on this week; watch: keep an eye on"),
     figures: z.array(z.string()).describe("The ids of the figures this point rests on, like F3"),
   })).describe("Three to five points, the most important first"),
 });
@@ -123,7 +128,8 @@ function system(audience: SummaryInput["audience"]) {
     : "the support leaders of one business whose customers are served by an AI support agent, Alexis, and their own team";
   return `You write a short "what to look at this week" for ${reader}, from the numbered figures below and nothing else.
 - Three to five points, the most important first: what is new, getting worse or about to miss a deadline before what is steady.
-- Each point is at most two short plain sentences, under 50 words: what to look at, the figure that shows it, and why it matters.
+- Each point has a short headline (at most 8 words, a plain statement, no figures needed) and one short sentence, at most 22 words, with the key figure and what to do or check. One subject per point: never join two unrelated things.
+- Mark how soon each needs someone: now (today: a deadline about to be missed, something broken), week, or watch. At most two points are now; most are week.
 - Cite the ids of the figures each point rests on. Use only what the figures say: never guess a cause they don't give (say what to check instead), and never invent a number.
 - Where figures are few (a handful of conversations), say so rather than drawing a conclusion.
 - If nothing stands out, one point saying so, citing the overall figures.
@@ -134,15 +140,22 @@ type Parse = (body: Parameters<Anthropic["messages"]["parse"]>[0]) => Promise<{ 
 const defaultParse: Parse = (body) => new Anthropic({ maxRetries: 4 }).messages.parse(body) as never;
 
 /** Points the model wrote, checked: each keeps only the figures that exist, and one citing none is dropped. */
-export function checkPoints(raw: { text: string; figures: string[] }[], facts: Fact[]): SummaryPoint[] {
+export function checkPoints(raw: { title?: string; text: string; urgency?: string; figures: string[] }[], facts: Fact[]): SummaryPoint[] {
   const ids = new Set(facts.map((f) => f.id));
+  const tidy = (s: string, n: number) => s.replace(/[*#_`]+/g, "").replace(/^[-•\s]+/, "").replace(/\s+/g, " ").trim().slice(0, n);
+  const rank = (u: Urgency) => URGENCIES.indexOf(u);
   return raw
     .map((p) => ({
-      text: p.text.replace(/[*#_`]+/g, "").replace(/^[-•\s]+/, "").replace(/\s+/g, " ").trim().slice(0, 500),
+      title: tidy(p.title ?? "", 90).replace(/[.:]$/, ""),
+      text: tidy(p.text, 400),
+      urgency: (URGENCIES as readonly string[]).includes(p.urgency ?? "") ? (p.urgency as Urgency) : "week",
       figures: [...new Set(p.figures.map((f) => f.trim().toUpperCase()).filter((f) => ids.has(f)))],
     }))
     .filter((p) => p.text && p.figures.length)
-    .slice(0, 6);
+    .map((p) => ({ ...p, title: p.title || p.text.split(/(?<=\.)\s/)[0].replace(/\.$/, "").slice(0, 90) }))
+    .slice(0, 6)
+    // Most urgent first, keeping the model's order within each.
+    .sort((a, b) => rank(a.urgency) - rank(b.urgency));
 }
 
 /** Writes the summary: the facts go to the model, its points come back checked. Usage is recorded by `record`. */

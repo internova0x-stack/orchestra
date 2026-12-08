@@ -1554,3 +1554,5 @@ button on each card". On how a customer confirms, Tomi chose "Both" (buttons and
   words, name or email, usage on the right bill, one client never sees another's); full suite 246 of 246; screenshots on
   desktop and phone, light and dark, with a real model call on the local sample data.
 - To check in the browser: Insights → Write this week's summary; click a figure link; open "The figures these points rest on".
+- Redesign (Dec 8, Tomi: "cramped", "benchmark against Apple", previews first; chose B): title + one sentence + urgency per
+  point, the most urgent point large on top, the rest in two columns, one "See N figures" link each, small print at the foot.

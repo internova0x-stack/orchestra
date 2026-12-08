@@ -58,8 +58,9 @@ figures, it is listed as "not included".
    "Write this week's summary" (one written in the last 5 minutes is handed back instead). Always the last 7 days, whatever
    period is chosen. The figures are first turned into numbered lines in code (totals, health, warnings, topics, causes,
    connections, webhooks, issues; emails and long numbers taken out of grouped reasons); the model sees only those and cites
-   the ones each point rests on, and a point citing none is dropped. Each point shows links to its figures' sections, and the
-   lines it rests on can be opened under it. Kept per client (`insight_summaries`) and in the back office per use case or
+   the ones each point rests on, and a point citing none is dropped. Layout (Tomi, Dec 8, option B of two previews): each point a
+   short title, one sentence and how soon it needs someone (Act now, This week, Keep an eye on); the most urgent large on top,
+   the rest in two columns (one on a phone); "See N figures" opens the lines it rests on, each linking to its section. Kept per client (`insight_summaries`) and in the back office per use case or
    all (`ops_insight_summaries`, its writing logged). Usage: a client's on its own AI usage (`insights_summary`); the back
    office's on Orkestra's own (`ops_ai_usage`), never a client's bill.
 

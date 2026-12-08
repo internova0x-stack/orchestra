@@ -42,11 +42,17 @@ test("summary: the figures become numbered lines, with anything that could ident
 test("summary: every point keeps only figures that exist, and a point pointing to none is dropped", () => {
   const facts = summaryFacts(INPUT);
   const got = checkPoints([
-    { text: "**Payouts** are rising sharply.", figures: ["f4", "F99"] },
+    { title: "Watch the plan", text: "Usage is climbing.", urgency: "watch", figures: ["F1"] },
+    { title: "**Payouts** rising:", text: "**Payouts** are rising sharply.", urgency: "now", figures: ["f4", "F99"] },
+    { text: "No title or urgency given. More here.", urgency: "soon", figures: ["F2"] },
     { text: "Something with no figure.", figures: ["F99"] },
     { text: "", figures: ["F1"] },
   ], facts);
-  assert.deepEqual(got, [{ text: "Payouts are rising sharply.", figures: ["F4"] }]);
+  assert.deepEqual(got, [
+    { title: "Payouts rising", text: "Payouts are rising sharply.", urgency: "now", figures: ["F4"] },
+    { title: "No title or urgency given", text: "No title or urgency given. More here.", urgency: "week", figures: ["F2"] },
+    { title: "Watch the plan", text: "Usage is climbing.", urgency: "watch", figures: ["F1"] },
+  ], "most urgent first; a missing title is the first sentence; an unknown urgency is this week");
 });
 
 test("summary: the model sees the figures and nothing else; usage recorded; only cited figures kept", async () => {
@@ -54,11 +60,11 @@ test("summary: the model sees the figures and nothing else; usage recorded; only
   const used: { model: string; input?: number | null }[] = [];
   const got = await writeSummary(INPUT, async (model, u) => { used.push({ model, input: u?.input_tokens }); }, async (body) => {
     sent = JSON.stringify(body);
-    return { model: "claude-sonnet-5-5", usage: { input_tokens: 900, output_tokens: 120 }, parsed_output: { points: [{ text: "Payouts are up threefold this week.", figures: ["F4", "F3"] }] } };
+    return { model: "claude-sonnet-5-5", usage: { input_tokens: 900, output_tokens: 120 }, parsed_output: { points: [{ title: "Payout questions are rising", text: "Payouts are up threefold this week.", urgency: "week", figures: ["F4", "F3"] }] } };
   });
   assert.ok(!("error" in got));
   if ("error" in got) return;
-  assert.deepEqual(got.points, [{ text: "Payouts are up threefold this week.", figures: ["F4", "F3"] }]);
+  assert.deepEqual(got.points, [{ title: "Payout questions are rising", text: "Payouts are up threefold this week.", urgency: "week", figures: ["F4", "F3"] }]);
   assert.deepEqual(got.facts.map((f) => f.id), ["F3", "F4"]);
   assert.deepEqual(used, [{ model: "claude-sonnet-5-5", input: 900 }]);
   assert.match(sent, /F1\. Conversations 40/);
@@ -81,7 +87,7 @@ test("summary: worked out from a client's figures, never its conversations; kept
   const msgs = raw!.json([{ role: "user", content: WORDS }, { role: "assistant", content: [{ type: "text", text: "Let me check." }] }] as never);
   const stand = (seen: string[]) => async (body: unknown) => {
     seen.push(JSON.stringify(body));
-    return { model: "claude-sonnet-5-5", usage: { input_tokens: 700, output_tokens: 90 }, parsed_output: { points: [{ text: "Conversations held steady.", figures: ["F1"] }] } };
+    return { model: "claude-sonnet-5-5", usage: { input_tokens: 700, output_tokens: 90 }, parsed_output: { points: [{ title: "Steady week", text: "Conversations held steady.", urgency: "watch", figures: ["F1"] }] } };
   };
   try {
     assert.ok((await cl.addClient(sql!, owner, { name: "Sum Bank", kind: "bank", markets: ["UK"] })).ok);
@@ -101,7 +107,7 @@ test("summary: worked out from a client's figures, never its conversations; kept
       return sm.latestClientSummary(sql!);
     });
     assert.equal(own?.writtenBy, "Zainab");
-    assert.deepEqual(own?.points, [{ text: "Conversations held steady.", figures: ["F1"] }]);
+    assert.deepEqual(own?.points, [{ title: "Steady week", text: "Conversations held steady.", urgency: "watch", figures: ["F1"] }]);
     assert.ok(sm.fresh(own));
     const [u] = await raw!`select purpose, input_tokens from ai_usage where tenant_id = ${T}`;
     assert.deepEqual({ ...u }, { purpose: "insights_summary", input_tokens: 700 });
