@@ -1,0 +1,38 @@
+# Intelligent insights (plan, Dec 8)
+
+Tomi, Dec 8: "Start with intelligent insights. It should have its own section on the platform", "it should be on the
+internal back office, not the client dashboard", and "We are for more than just banks. But the idea is to gather insights
+into issue/error patterns, causes of issues, business health, and to be able to give some predictive insights into
+possible issues".
+
+So: a section of the **back office** (`/back-office/insights`), for the Orkestra team only, covering every client of every
+use case (banking, telcos, insurers, online shops, gaming). Clients' consoles show nothing new.
+
+## What it never shows
+
+Only counts, rates and grouped reasons come back from a client, worked out inside that client (`withTenant`, the database
+wall applies), the same way as the Overview's activity figures. Never a customer's words, name or records. Opening
+Insights is written to the access log. A dedicated client's records are in its own copy: until its reports carry these
+figures, it is listed as "not included".
+
+## Steps
+
+1. **The section, patterns and health.** A period (last 7, 30 or 90 days) compared with the one before it, for all
+   clients or one use case.
+   - *Business health*, one row per client, worst first: conversations, resolved by Alexis, handed to a person, ended
+     without the customer confirming, errors; each with its change, and a health level (Healthy, Watch, At risk, No
+     activity) with the reasons for it.
+   - *Topics*: what customers contact clients about, by use case and category, this period against the last, rising ones
+     marked.
+   - *Error patterns*: errors and refusals grouped by what failed and why (numbers and references taken out, so the same
+     problem groups together), with how many clients it touched; failed calls to Orkestra's API grouped by endpoint and
+     status.
+2. **Causes.** Why conversations go to a person (the handoff reasons), which rules and limits stop Alexis most, where
+   customers say "I still need help", and connector failures: per client and across clients.
+3. **Early warnings (predictive).** Worked out from the trend, not a guess by the AI: a topic or error rising faster
+   than its usual level, a client's resolution rate falling, a client going quiet, cases on course to miss their deadline,
+   a connector's failures climbing, usage nearing the plan's limit. Each with how sure it is and the figures behind it.
+4. **The written summary.** Alexis's model writes a short "what to look at this week" from step 1 to 3's figures only
+   (never conversations), each point pointing to its figure; usage recorded like every model call.
+
+Each step is checked with tests and screenshots, then Tomi says go for the next.

@@ -1491,3 +1491,15 @@ button on each card". On how a customer confirms, Tomi chose "Both" (buttons and
 - Checked: tests with Resend's calls faked (requests, records, a received email, the webhook signature); 234 pass. Not yet
   checked against a real Resend account: sending, receiving, and whether a custom Message-ID header is kept.
 
+
+## Insights, step 1: patterns and business health (Dec 8, Tomi: "Start with intelligent insights", "on the internal back office, not the client dashboard")
+- Plan in `docs/INSIGHTS.md` (four steps; step 1 built). Back office → Insights (`/back-office/insights`, permission `insights_view`:
+  Owners, Admins, Support; not Finance), `lib/backoffice/insights.ts`, `GET /api/back-office/insights?days=7|30|90&useCase=…`.
+- A period against the one before, every client or one use case: totals; business health per client (a score from 100 with
+  published thresholds, its level and reasons, worst first; clients with no activity listed in one line); topics by use case and
+  category, rising ones marked; errors, refusals and failed API calls grouped by what failed and why (amounts, references and
+  numbers taken out by `normalReason`), with the clients each touched.
+- Each client's figures worked out inside that client (`withTenant`); figures only, never a customer's words; viewing logged;
+  dedicated clients listed as not included.
+- Checked: `tests/insights.test.ts` (4 tests); screenshots in light and dark against made-up history on a local copy only.
+- Still to check: on the live site once Vercel is back (real clients have little history yet, so most will show No activity).
