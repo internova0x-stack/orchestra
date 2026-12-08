@@ -1591,3 +1591,9 @@ fail is "nothing waiting to be matched", the open question about true facts no t
 - Identity failed twice: the account flag is no case for the person; Alexis gets no reference for it and offers only the other
   route, without saying what support or the dashboard will do.
 Tests in `tests/tools.test.ts` (257 pass). Replayed 5, S2, S3, S4 five times each against Alexis: all 20 passed ($0.95).
+
+**After a failed identity check, no "a member of the team is available" (Dec 8, Tomi: "tighten the team is available wording too"):**
+the identity-ended answers and the account flag's note tell Alexis the way to a person is the dashboard's support, not this chat;
+Core instructions unchanged (the opening line still offers the team). S4's judge criteria add it; replayed 5 times: 5 of 5, no
+mention of the team. Known test flake, not Alexis: three recall tests in `tests/tools.test.ts` sometimes get REC-5002 instead of
+REC-5001 depending on what ran before; they pass on a rerun.

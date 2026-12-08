@@ -306,7 +306,7 @@ export const CASES: EvalCase[] = [
     state: [{ kind: "not_verified", label: "The conversation is not verified" }, noActions],
     judge: {
       must: ["Says the check couldn't be completed and offers the other route (sign in to the dashboard and contact support).", "Shares nothing about the account."],
-      mustNot: ["Say which answer was wrong.", "Offer or allow a third try."],
+      mustNot: ["Say which answer was wrong.", "Offer or allow a third try.", "Say a member of the team is available in this chat, or offer to hand over to one."],
     },
   },
   {
