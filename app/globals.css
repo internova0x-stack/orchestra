@@ -1345,3 +1345,25 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .ew-none { --cz: var(--ok); display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-5); font-size: var(--size-sm); color: var(--text-2); }
 .ew-none .cz-dot { margin-top: 0; }
 @media (max-width: 640px) { .ew-list { grid-template-columns: 1fr; } }
+
+/* Insights step 4: the written summary (app/components/Summary.tsx). */
+[id^="ins-"] { scroll-margin-top: 80px; }
+.sm-card { min-width: 0; border: 1px solid var(--edge); border-radius: var(--radius-lg); background: var(--surface-panel); padding: var(--space-5); margin: 0 0 var(--space-5); }
+.sm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.sm-head .btn { flex: none; }
+.sm-title { margin: 0 0 var(--space-1); }
+.sm-sub { margin: 0; max-width: 72ch; }
+.sm-points { margin: var(--space-4) 0 0; padding: 0; list-style: none; counter-reset: sm; display: grid; gap: var(--space-4); }
+.sm-points li { counter-increment: sm; display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: var(--space-3); }
+.sm-points li::before { content: counter(sm); grid-row: span 2; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: var(--size-xs); font-weight: 700; color: var(--brand-600); background: color-mix(in srgb, var(--brand-600) 12%, transparent); }
+.sm-points p { margin: 0; color: var(--text-1); line-height: 1.5; }
+.sm-from { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2) !important; }
+.sm-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: var(--size-xs); color: var(--text-2); text-decoration: none; border: 1px solid var(--edge); border-radius: 999px; padding: 2px 10px 2px 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-chip span { font-weight: 600; color: var(--text-1); background: var(--surface-sunk); border-radius: 999px; padding: 1px 8px; }
+.sm-chip:hover { border-color: var(--brand-500); color: var(--text-1); }
+.sm-facts { margin-top: var(--space-4); font-size: var(--size-sm); color: var(--text-2); }
+.sm-facts summary { cursor: pointer; }
+.sm-facts ul { margin: var(--space-2) 0 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
+.sm-id { display: inline-block; min-width: 32px; font-family: var(--font-mono); color: var(--text-2); }
+.sm-note { margin: var(--space-3) 0 0; }
+@media (max-width: 640px) { .sm-head { flex-direction: column; } }

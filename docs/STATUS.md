@@ -1544,3 +1544,13 @@ button on each card". On how a customer confirms, Tomi chose "Both" (buttons and
   deadline with its reference, the plan, a client too new to compare, the back office without references); screenshots in light
   and dark on a local copy with made-up history (sample clients backdated there only).
 - Still to check: on the live site once Vercel is back.
+
+## Insights step 4: the written summary (Dec 8)
+- Built: "What to look at this week" at the top of the console's Insights and the back office's (`lib/backoffice/summary.ts`,
+  `app/components/Summary.tsx`, routes `/api/insights/summary` and `/api/back-office/insights/summary`). Alexis's model writes
+  3 to 5 points from the last 7 days' figures only, each linking to the figures it rests on; written on request, kept, and
+  its usage recorded (the client's on its AI usage, the back office's on `ops_ai_usage`).
+- Checked: `tests/summary.test.ts` (facts scrubbed, points without a real figure dropped, the model never sees a customer's
+  words, name or email, usage on the right bill, one client never sees another's); full suite 246 of 246; screenshots on
+  desktop and phone, light and dark, with a real model call on the local sample data.
+- To check in the browser: Insights → Write this week's summary; click a figure link; open "The figures these points rest on".

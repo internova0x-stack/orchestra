@@ -53,6 +53,14 @@ figures, it is listed as "not included".
    5 or more cases) or else under a quarter of their window; this month's conversations past or heading past the plan's
    included ones (90% used, or from day 7 at the month's pace). The client sees its case references; the back office counts.
 4. **The written summary.** Alexis's model writes a short "what to look at this week" from step 1 to 3's figures only
-   (never conversations), each point pointing to its figure; usage recorded like every model call.
+   (never conversations), each point pointing to its figure; usage recorded like every model call. *Built Dec 8*
+   (`lib/backoffice/summary.ts`, `app/components/Summary.tsx`), at the top of both screens, written only when someone presses
+   "Write this week's summary" (one written in the last 5 minutes is handed back instead). Always the last 7 days, whatever
+   period is chosen. The figures are first turned into numbered lines in code (totals, health, warnings, topics, causes,
+   connections, webhooks, issues; emails and long numbers taken out of grouped reasons); the model sees only those and cites
+   the ones each point rests on, and a point citing none is dropped. Each point shows links to its figures' sections, and the
+   lines it rests on can be opened under it. Kept per client (`insight_summaries`) and in the back office per use case or
+   all (`ops_insight_summaries`, its writing logged). Usage: a client's on its own AI usage (`insights_summary`); the back
+   office's on Orkestra's own (`ops_ai_usage`), never a client's bill.
 
 Each step is checked with tests and screenshots, then Tomi says go for the next.

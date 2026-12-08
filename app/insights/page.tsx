@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Change } from "../back-office/insights/Insights";
 import { CausesSection, Reason } from "../components/Causes";
 import { WarningsSection } from "@/app/components/Warnings";
+import { SummarySection } from "@/app/components/Summary";
 import { LEVEL_CLASS, LevelLabel, Reasons, ScoreRing } from "../components/HealthScore";
 import type { ClientInsights } from "@/lib/backoffice/insights";
 
@@ -36,7 +37,7 @@ function HealthCard({ level, score, reasons }: { level: string; score: number | 
   }, [open]);
   const words = LEVEL_WORDS[level === "Healthy" && reasons.length ? "Healthy, minor" : level];
   return (
-    <section className={`hc ${LEVEL_CLASS[level]}`} ref={box} aria-label="Support health">
+    <section className={`hc ${LEVEL_CLASS[level]}`} ref={box} aria-label="Support health" id="ins-health">
       <ScoreRing score={score} />
       <div className="hc-body">
         <LevelLabel level={level} />
@@ -76,6 +77,8 @@ export default function InsightsPage() {
         </div>
       </div>
 
+      <SummarySection endpoint="/api/insights/summary" />
+
       <HealthCard level={v.level} score={v.score} reasons={v.reasons} />
 
       <div className="bo-stats">
@@ -88,7 +91,7 @@ export default function InsightsPage() {
 
       <WarningsSection warnings={v.warnings} />
 
-      <h4 className="int-lbl ins-h">What your customers contact you about</h4>
+      <h4 className="int-lbl ins-h" id="ins-topics">What your customers contact you about</h4>
       <p className="label">Topics this period against the one before. Rising means at least 3 and half as many again as before: often the first sign of a problem in your service.</p>
       {v.topics.length ? (
         <div className="bo-wrap">
@@ -110,7 +113,7 @@ export default function InsightsPage() {
 
       <CausesSection c={v.causes} />
 
-      <h4 className="int-lbl ins-h">Issues</h4>
+      <h4 className="int-lbl ins-h" id="ins-patterns">Issues</h4>
       <p className="label">Errors and failed calls to the Orkestra API, grouped by what happened and why. Amounts and references are taken out so the same issue groups together.</p>
       {v.patterns.length ? (
         <ul className="ins-patterns">

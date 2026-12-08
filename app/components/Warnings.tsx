@@ -24,7 +24,7 @@ function Icon({ kind }: { kind: EarlyWarning["kind"] }) {
 export function WarningsSection({ warnings, team }: { warnings: EarlyWarning[]; team?: boolean }) {
   return (
     <>
-      <h4 className="int-lbl ins-h">Early warnings</h4>
+      <h4 className="int-lbl ins-h" id="ins-warnings">Early warnings</h4>
       <div className="label ew-intro">
         Always the last 7 days against the 4 weeks before, whatever period is chosen above. Worked out from the figures, not guessed.{" "}
         <details className="ew-how">

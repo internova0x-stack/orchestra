@@ -130,7 +130,7 @@ function Connections({ c, team }: { c: Causes; team?: boolean }) {
 export function CausesSection({ c, team }: { c: Causes; team?: boolean }) {
   return (
     <>
-      <h4 className="int-lbl ins-h">Causes</h4>
+      <h4 className="int-lbl ins-h" id="ins-causes">Causes</h4>
       <p className="label">Why things happen, this period against the one before.</p>
       <div className="cz-grid">
         <section className="cz-card">

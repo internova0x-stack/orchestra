@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CausesSection, Reason } from "../../components/Causes";
 import { WarningsSection } from "@/app/components/Warnings";
+import { SummarySection } from "@/app/components/Summary";
 import type { EarlyWarning } from "@/lib/backoffice/warnings";
 import type { Causes } from "@/lib/backoffice/insights";
 import { LEVEL_CLASS, LevelLabel, Reasons, ScoreRing } from "../../components/HealthScore";
@@ -80,7 +81,9 @@ export function InsightsSection() {
       {err && <p className="err" role="alert">{err}</p>}
       {v && t && (
         <>
-          <div className="bo-stats">
+          <SummarySection endpoint={`/api/back-office/insights/summary${useCase ? `?useCase=${encodeURIComponent(useCase)}` : ""}`} team />
+
+          <div className="bo-stats" id="ins-health">
             <div><span className="label">Conversations</span><b>{t.now.conversations}</b><span className="label">{t.before.conversations} before <Change now={t.now.conversations} before={t.before.conversations} /></span></div>
             <div><span className="label">Resolved by Alexis</span><b>{rate(t.now.resolutionRate)}</b><span className="label">{rate(t.before.resolutionRate)} before <Change now={t.now.resolutionRate} before={t.before.resolutionRate} points /></span></div>
             <div><span className="label">Handed to a person</span><b>{rate(t.now.handoffRate)}</b><span className="label">{t.now.handedOff} conversations <Change now={t.now.handoffRate} before={t.before.handoffRate} points good="down" /></span></div>
@@ -114,7 +117,7 @@ export function InsightsSection() {
 
           {quiet.length > 0 && <p className="label">No activity in either period: {quiet.map((h) => `${h.name}${h.status !== "live" ? ` (${h.status})` : ""}`).join(", ")}.</p>}
 
-          <h4 className="int-lbl ins-h">What customers contact clients about</h4>
+          <h4 className="int-lbl ins-h" id="ins-topics">What customers contact clients about</h4>
           {v.topics.length ? (
             <div className="bo-wrap">
               <table className="bo-table ins-table">
@@ -136,7 +139,7 @@ export function InsightsSection() {
 
           <CausesSection c={v.causes} team />
 
-          <h4 className="int-lbl ins-h">Error patterns</h4>
+          <h4 className="int-lbl ins-h" id="ins-patterns">Error patterns</h4>
           <p className="label">Errors and failed API calls, grouped by what failed and why. Amounts, references and numbers are taken out so the same problem groups together.</p>
           {v.patterns.length ? (
             <ul className="ins-patterns">
