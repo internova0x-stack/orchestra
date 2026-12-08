@@ -75,7 +75,8 @@ test("insights: across clients, each client's figures its own, topics and patter
     assert.ok((await cl.addClient(sql!, owner, { name: "North Bank", kind: "bank", markets: ["UK"] })).ok);
     assert.ok((await cl.addClient(sql!, owner, { name: "Dedicated Bank", kind: "bank", markets: ["UK"], hosting: "dedicated" } as never)).ok);
     // North Bank: 4 payout conversations this week (3 confirmed sorted), 1 the week before; the demo: 2 card conversations.
-    for (let i = 0; i < 4; i++) await conv(T, 1 + i, "get_transfer_status", i < 3 ? true : null);
+    const northIds: string[] = [];
+    for (let i = 0; i < 4; i++) northIds.push(await conv(T, 1 + i, "get_transfer_status", i < 3 ? true : null));
     await conv(T, 10, "get_transfer_status", true);
     await conv("demo", 2, "get_card", true);
     await conv("demo", 3, "get_card", null);
@@ -84,6 +85,14 @@ test("insights: across clients, each client's figures its own, topics and patter
       (${T}, 'refusal', 'initiate_recall', 'initiate_recall · refused', 'Above the $10,000 recall cap', now() - interval '1 day'),
       ('demo', 'refusal', 'initiate_recall', 'initiate_recall · refused', 'Above the $2,500 recall cap', now() - interval '2 days'),
       (${T}, 'error', 'get_transfer_status', 'get_transfer_status · error', null, now() - interval '1 day')`;
+    // Causes: a handoff at each client, an "I still need help" on one North Bank payout, a failed webhook and a failing helpdesk at North Bank.
+    await raw!`insert into escalations (tenant_id, reference, conversation_id, urgency, trigger, summary, created_at) values
+      (${T}, 'INS-T-1', ${northIds[3]}, 'high', 'payout_past_window', ${raw!.json({ why: "late" })}, now() - interval '1 day'),
+      ('demo', 'INS-T-2', null, 'high', 'payout_past_window', ${raw!.json({ why: "late" })}, now() - interval '2 days')`;
+    await raw!`insert into audit_log (tenant_id, conversation_id, kind, tool, summary, created_at) values (${T}, ${northIds[3]}, 'lookup', 'sorted_check', 'customer said they still need help', now() - interval '1 day')`;
+    await raw!`insert into webhook_endpoints (tenant_id, id, url, secret, events, created_by) values (${T}, 'ins-ep', 'https://example.test/h', 's', '{case.created}', 'test')`;
+    await raw!`insert into webhook_deliveries (tenant_id, endpoint_id, event_id, event, payload, status) values (${T}, 'ins-ep', 'e1', 'case.created', '{}', 'failed')`;
+    await raw!`insert into crm_connectors (tenant_id, kind, mode, last_ok_at, last_error, last_error_at) values (${T}, 'zendesk', 'live', now() - interval '2 days', 'Zendesk answered 401', now() - interval '1 hour')`;
     await raw!`insert into api_requests (tenant_id, at, method, endpoint, status, ms) values ('demo', now() - interval '1 day', 'POST', '/api/v1/conversations', 401, 5), ('demo', now() - interval '1 day', 'POST', '/api/v1/conversations', 401, 5)`;
 
     const v = await ins.insights(sql!, owner, 7);
@@ -95,9 +104,15 @@ test("insights: across clients, each client's figures its own, topics and patter
     const payouts = v.topics.find((t) => t.category === "Payouts")!;
     assert.deepEqual([payouts.now, payouts.before, payouts.clients, payouts.rising], [4, 1, 1, true]);
     assert.equal(v.topics.find((t) => t.category === "Cards")!.now, 2);
-    // Patterns: the two recall refusals are one pattern across both clients; the error is worded once; API failures grouped.
-    const recall = v.patterns.find((p) => p.what === "initiate_recall")!;
-    assert.deepEqual([recall.reason, recall.now, recall.clients], ["Above the {amount} recall cap", 2, ["Demo bank", "North Bank"]]);
+    // Causes: the two recall refusals are one stop across both clients (no longer an error pattern); handoffs by trigger.
+    assert.ok(!v.patterns.some((p) => p.kind === "refusal"));
+    const recall = v.causes.stops.find((c) => c.label === "Above the {amount} recall cap")!;
+    assert.deepEqual([recall.now, recall.clients], [2, ["Demo bank", "North Bank"]]);
+    assert.deepEqual(v.causes.handoffs.map((c) => [c.key, c.label, c.now, c.clients]), [["payout_past_window", "Payout past its normal window", 2, ["Demo bank", "North Bank"]]]);
+    assert.deepEqual(v.causes.needHelp.map((c) => [c.label, c.now, c.of]), [["Payouts", 1, 4]]);
+    assert.deepEqual(v.causes.connections.map((c) => [c.client, c.what, c.state, c.detail]), [["North Bank", "Zendesk", "failing", "Zendesk answered 401"]]);
+    assert.deepEqual([v.causes.toolFailures.now, v.causes.webhookFailures.now], [1, 1]);
+    // Patterns: the error is worded once; API failures grouped.
     assert.equal(v.patterns.find((p) => p.kind === "error")!.reason, "Failed with an error");
     assert.deepEqual(v.patterns.filter((p) => p.kind === "api").map((p) => [p.what, p.reason, p.now]), [["/api/v1/conversations", "Answered 401", 2]]);
     // A dedicated client's records are in its own copy: listed as not included.
@@ -110,7 +125,10 @@ test("insights: across clients, each client's figures its own, topics and patter
     const own = await withTenant(T, () => ins.clientInsights(sql!, 7));
     assert.deepEqual([own.now, own.before, own.score, own.level], [north.now, north.before, north.score, north.level]);
     assert.deepEqual(own.topics.map((t) => [t.category, t.now]), [["Payouts", 4]]);
-    assert.deepEqual(own.patterns.map((p) => [p.kind, p.what, p.now, p.clients]), [["error", "get_transfer_status", 1, []], ["refusal", "initiate_recall", 1, []]].sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+    assert.deepEqual(own.patterns.map((p) => [p.kind, p.what, p.now, p.clients]), [["error", "get_transfer_status", 1, []]]);
+    assert.deepEqual(own.causes.stops.map((c) => [c.label, c.now, c.clients]), [["Above the {amount} recall cap", 1, []]]);
+    assert.deepEqual(own.causes.handoffs.map((c) => [c.key, c.now, c.clients]), [["payout_past_window", 1, []]]);
+    assert.deepEqual(own.causes.connections.map((c) => [c.what, c.state]), [["Bank Connector", "not_connected"], ["Zendesk", "failing"]]);
     assert.ok(!JSON.stringify(own).includes("Demo bank") && !JSON.stringify(own).includes("Kemi"));
     // One use case only.
     assert.ok((await ins.insights(sql!, owner, 7, "telco")).health.every((h) => h.useCase === "telco"));
@@ -118,11 +136,12 @@ test("insights: across clients, each client's figures its own, topics and patter
     assert.equal(log.action, "viewed insights (7 days, Telcos and ISPs)");
   } finally {
     for (const t of [T, D]) {
-      for (const tb of ["conversations", "escalations", "audit_log", "api_requests", "rule_overrides", "rules"]) await raw!`delete from ${raw!(tb)} where tenant_id = ${t}`;
+      for (const tb of ["conversations", "escalations", "audit_log", "api_requests", "rule_overrides", "rules", "webhook_deliveries", "webhook_endpoints", "crm_connectors"]) await raw!`delete from ${raw!(tb)} where tenant_id = ${t}`;
       await raw!`delete from ops_access_log where tenant_id = ${t}`;
       await raw!`delete from tenants where id = ${t}`;
     }
     await raw!`delete from api_requests where tenant_id = 'demo'`;
+    await raw!`delete from escalations where reference like 'INS-T-%'`;
     await seed(raw!, new Date());
   }
 });

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Change } from "../back-office/insights/Insights";
+import { CausesSection, Reason } from "../components/Causes";
 import { LEVEL_CLASS, LevelLabel, Reasons, ScoreRing } from "../components/HealthScore";
 import type { ClientInsights } from "@/lib/backoffice/insights";
 
@@ -104,8 +105,10 @@ export default function InsightsPage() {
         </div>
       ) : <p className="label">No conversations in this period or the one before.</p>}
 
+      <CausesSection c={v.causes} />
+
       <h4 className="int-lbl ins-h">Issues</h4>
-      <p className="label">Errors, requests stopped by one of your rules or checks, and failed calls to the Orkestra API, grouped by what happened and why. Amounts and references are taken out so the same issue groups together. A rule that stops many requests may be worth reviewing on the Rules screen.</p>
+      <p className="label">Errors and failed calls to the Orkestra API, grouped by what happened and why. Amounts and references are taken out so the same issue groups together.</p>
       {v.patterns.length ? (
         <ul className="ins-patterns">
           {v.patterns.slice(0, 20).map((p) => (
@@ -115,12 +118,12 @@ export default function InsightsPage() {
                 <b>{words(p.what)}</b>
                 <span className="ins-pat-n">{p.now} <Change now={p.now} before={p.before} good="down" /></span>
               </div>
-              <div className="ins-pat-reason">{p.reason}</div>
+              <div className="ins-pat-reason"><Reason text={p.reason} /></div>
               <div className="label">{p.before} the period before{p.lastSeen ? ` · last seen ${date(p.lastSeen)}` : ""}</div>
             </li>
           ))}
         </ul>
-      ) : <p className="label">No errors, stopped requests or failed API calls in this period or the one before.</p>}
+      ) : <p className="label">No errors or failed API calls in this period or the one before.</p>}
     </div>
   );
 }

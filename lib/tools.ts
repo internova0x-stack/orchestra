@@ -138,6 +138,9 @@ const searchKnowledgeBase = {
 
 // ---------------------------------------------------------------- escalate_to_human
 
+/** A handoff trigger in words (Insights' "why conversations go to a person"). */
+export const triggerLabel = (t: string): string => (TRIGGERS as Record<string, { label: string }>)[t]?.label ?? (t.charAt(0).toUpperCase() + t.slice(1)).replace(/_/g, " ");
+
 const TRIGGERS = {
   scam_in_progress: { urgency: "urgent", label: "Scam in progress, or someone else is directing the customer" },
   review_hold: { urgency: "high", label: "Payment or account on a review hold" },

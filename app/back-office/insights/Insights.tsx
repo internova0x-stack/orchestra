@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CausesSection, Reason } from "../../components/Causes";
+import type { Causes } from "@/lib/backoffice/insights";
 import { LEVEL_CLASS, LevelLabel, Reasons, ScoreRing } from "../../components/HealthScore";
 
 // Intelligent insights, step 1 (docs/INSIGHTS.md): business health per client, what customers contact clients about, and
@@ -18,7 +20,7 @@ interface Topic { useCase: string; useCaseName: string; category: string; now: n
 interface View {
   days: number; from: string; to: string; useCase: string | null; useCases: { id: string; name: string }[];
   totals: { now: Figures; before: Figures; clients: number; atRisk: number; watch: number };
-  health: Health[]; topics: Topic[]; patterns: Pattern[]; notIncluded: { id: string; name: string }[];
+  health: Health[]; topics: Topic[]; patterns: Pattern[]; causes: Causes; notIncluded: { id: string; name: string }[];
 }
 
 const KIND_WORD: Record<Pattern["kind"], string> = { error: "Error", refusal: "Refused", api: "API call failed" };
@@ -128,8 +130,10 @@ export function InsightsSection() {
             </div>
           ) : <p className="label">No conversations in this period or the one before.</p>}
 
+          <CausesSection c={v.causes} team />
+
           <h4 className="int-lbl ins-h">Error patterns</h4>
-          <p className="label">Errors, refusals and failed API calls, grouped by what failed and why. Amounts, references and numbers are taken out so the same problem groups together.</p>
+          <p className="label">Errors and failed API calls, grouped by what failed and why. Amounts, references and numbers are taken out so the same problem groups together.</p>
           {v.patterns.length ? (
             <ul className="ins-patterns">
               {v.patterns.slice(0, 20).map((p) => (
@@ -139,12 +143,12 @@ export function InsightsSection() {
                     <b>{p.what.startsWith("/") ? p.what : (p.what.charAt(0).toUpperCase() + p.what.slice(1)).replace(/_/g, " ")}</b>
                     <span className="ins-pat-n">{p.now} <Change now={p.now} before={p.before} good="down" /></span>
                   </div>
-                  <div className="ins-pat-reason">{p.reason || "No reason given"}</div>
+                  <div className="ins-pat-reason"><Reason text={p.reason || "No reason given"} /></div>
                   <div className="label">{p.clients.length === 1 ? p.clients[0] : `${p.clients.length} clients: ${p.clients.join(", ")}`}{p.lastSeen ? ` · last seen ${date(p.lastSeen)}` : ""} · {p.before} the period before</div>
                 </li>
               ))}
             </ul>
-          ) : <p className="label">No errors, refusals or failed API calls in this period or the one before.</p>}
+          ) : <p className="label">No errors or failed API calls in this period or the one before.</p>}
 
           {v.notIncluded.length > 0 && (
             <p className="label ins-note">Not included: {v.notIncluded.map((c) => c.name).join(", ")}. A dedicated client&apos;s records stay in its own copy, and its reports don&apos;t carry these figures yet.</p>

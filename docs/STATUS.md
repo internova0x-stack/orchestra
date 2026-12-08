@@ -1508,3 +1508,15 @@ button on each card". On how a customer confirms, Tomi chose "Both" (buttons and
   operations admins, compliance and management). Its own health with reasons, figures against the period before, topics with
   their share and Rising, and issues (errors, requests stopped by a rule or check, failed API calls). Only its own figures
   (tested: the same as the back office has for it, nothing of another client).
+
+## Insights, step 2: causes (Dec 8, Tomi: "Go ahead")
+- Both Insights screens gain Causes (`CausesSection`, `app/components/Causes.tsx`; `causes` from `insights` and `clientInsights`):
+  why conversations go to a person (`escalations.trigger`, worded by `triggerLabel` in lib/tools.ts); what stops Alexis
+  (refusals grouped by `normalReason`, no longer in Error patterns or Issues); where customers still need help ("I still
+  need help" answers by topic, out of that topic's conversations); connections (the client's connector: working, failing,
+  sample or not connected; its live helpdesks; failed lookups and webhook deliveries against the period before). The back
+  office names the clients each touched and lists only failing or missing connections; a client sees only its own, with no names.
+- Placeholders left by `normalReason` show as small grey pills ("amount", "number", "reference").
+- Checked: `tests/insights.test.ts` (handoffs, stops, still need help with its share, a failing helpdesk, failures, and a
+  client's own causes); screenshots in light and dark on a local copy with made-up history.
+- Still to check: on the live site once Vercel is back.

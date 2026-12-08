@@ -34,7 +34,10 @@ figures, it is listed as "not included".
      problem groups together), with how many clients it touched; failed calls to Orkestra's API grouped by endpoint and
      status.
 2. **Causes.** Why conversations go to a person (the handoff reasons), which rules and limits stop Alexis most, where
-   customers say "I still need help", and connector failures: per client and across clients.
+   customers say "I still need help", and connector failures: per client and across clients. *Built Dec 8*, on both the
+   back office and each client's Insights: handoffs by trigger; refusals by rule or check (moved out of Error patterns);
+   "I still need help" by topic out of that topic's conversations; the connector and helpdesks as they stand (the back
+   office lists only failing or missing ones) with failed lookups and webhook deliveries this period.
 3. **Early warnings (predictive).** Worked out from the trend, not a guess by the AI: a topic or error rising faster
    than its usual level, a client's resolution rate falling, a client going quiet, cases on course to miss their deadline,
    a connector's failures climbing, usage nearing the plan's limit. Each with how sure it is and the figures behind it.
