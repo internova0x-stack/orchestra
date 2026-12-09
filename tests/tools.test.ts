@@ -103,6 +103,8 @@ test("test 3: PO-77310 failed because the recipient's account is closed", { skip
   assert.equal(p.reference, "PO-77310");
   assert.equal(p.status, "Failed");
   assert.match(String(p.failure_reason), /account is closed/);
+  assert.match(String(p.money_back), /don't show whether the amount is back/, "she can't say the money is back from these records");
+  assert.match(String(p.next_steps), /correct the recipient's details.*then send a new payout/i, "the next steps come from the Rules screen's answer");
 });
 
 test("test 4 data: PO-88213 is $14,500 to Northgate Supplies, sent today", { skip }, async () => {
@@ -157,14 +159,55 @@ test("escalations: ESC references, one open case per issue, CMP for complaints",
   const s = await session("ada", MONDAY);
   const base = { request: "Where is my payout", checked: "PO-88102 late", did: "None", needed: "Chase the bank", told: "The team will pick it up" };
   const a = await call(s, "escalate_to_human", { ...base, trigger: "payout_past_window", urgency: "normal" });
-  assert.equal(a.reference, "ESC-1042");
-  const row = await sql!`select urgency, summary from escalations where reference = 'ESC-1042'`;
+  // References keep counting across Reset demo when the database holds other clients, so read them rather than assume them.
+  assert.match(a.reference!, /^ESC-\d+$/);
+  const row = await sql!`select urgency, summary from escalations where reference = ${a.reference!}`;
   assert.equal(row[0].urgency, "high", "a late payout is at least high, whatever the model says");
   assert.equal(row[0].summary.customer.business, "Brightline Studios Ltd");
   const again = await call(s, "escalate_to_human", { ...base, trigger: "payout_past_window", urgency: "high" });
-  assert.equal(again.reference, "ESC-1042");
+  assert.equal(again.reference, a.reference);
   const c = await call(s, "escalate_to_human", { ...base, trigger: "formal_complaint", urgency: "normal" });
-  assert.equal(c.reference, "CMP-0211");
+  assert.match(c.reference!, /^CMP-\d{4}$/);
+  // What the team was given comes back word for word, and nothing promises what the team will do.
+  const d = c.data as { passed_on: Record<string, string>; note: string };
+  assert.deepEqual(d.passed_on, { request: base.request, checked: base.checked, did: base.did, needed: base.needed, told: base.told });
+  assert.match(d.note, /only what passed_on holds/);
+  assert.match(d.note, /Don't say what the team will find, decide/);
+  assert.match((again.data as { note: string }).note, /Don't say what the team will find/);
+});
+
+test("S7 and S8: a scam or possible takeover handoff gives Alexis the institution's advice to pass on at once, from the Rules screen", { skip }, async () => {
+  await seed(sql!);
+  const s = await session("ada", MONDAY);
+  const base = { request: "Caller says move money", checked: "Nothing", did: "None", needed: "Call the customer", told: "The fraud team will call", urgency: "urgent" };
+  const scam = await call(s, "escalate_to_human", { ...base, trigger: "scam_in_progress" });
+  const d = scam.data as { tell_customer_now?: string; note: string };
+  assert.match(d.tell_customer_now ?? "", /end the call/);
+  assert.match(d.note, /First give the customer the advice in tell_customer_now/);
+  assert.match(d.note, /Don't offer to add anything to the case/);
+  const takeover = await call(s, "escalate_to_human", { ...base, trigger: "account_takeover_suspected" });
+  assert.match((takeover.data as { tell_customer_now?: string }).tell_customer_now ?? "", /change your password/);
+  // Read fresh: a Rules screen edit is what she gives next.
+  await sql!`update rules set value = 'Hang up and call us on 0800 000 000.' where tenant_id = 'demo' and id = 'advice_scam'`;
+  const s2 = await session("ada", MONDAY);
+  const again = await call(s2, "escalate_to_human", { ...base, trigger: "scam_in_progress" });
+  assert.equal((again.data as { tell_customer_now?: string }).tell_customer_now, "Hang up and call us on 0800 000 000.");
+  // Other handoffs carry no advice.
+  const other = await call(s2, "escalate_to_human", { ...base, trigger: "payout_past_window" });
+  assert.equal((other.data as { tell_customer_now?: string }).tell_customer_now, undefined);
+  await seed(sql!);
+});
+
+test("S4: after two failed identity checks the account flag is no case for the person: no reference, nothing promised", { skip }, async () => {
+  const s = await session(null, MONDAY);
+  const out = await call(s, "escalate_to_human", { trigger: "identity_failed_twice", urgency: "normal", request: "Couldn't verify", checked: "Two failed checks", did: "None", needed: "Review the flag", told: "Other route" });
+  assert.equal(out.ok, true);
+  assert.equal((out.data as { reference?: string }).reference, undefined, "Alexis gets no reference to give");
+  assert.match((out.data as { note: string }).note, /not a case for this person's request/);
+  const row = await sql!`select trigger from escalations where reference = ${out.reference!}`;
+  assert.equal(row[0].trigger, "identity_failed_twice", "the flag is still recorded for staff");
+  const again = await call(s, "escalate_to_human", { trigger: "identity_failed_twice", urgency: "normal", request: "x", checked: "x", did: "x", needed: "x", told: "x" });
+  assert.equal((again.data as { reference?: string }).reference, undefined);
 });
 
 test("knowledge base answers never carry Nuvion's name or links", { skip }, async () => {
@@ -281,10 +324,19 @@ test("test 6: the unallocated £2,750 from last Friday is found, and not credite
   assert.equal(row[0].status, "unallocated");
 });
 
-test("test 6: the unallocated payment is found by amount and date, without the payer's name", { skip }, async () => {
+test("test 6: without the payer's name an unallocated payment stays hidden, and the answer gives nothing away", { skip }, async () => {
   const s = await session("maya", MONDAY);
   const out = await call(s, "find_incoming_payment", { amount: 2750, currency: "GBP", sent_on: "2026-11-20" });
-  assert.equal((out.data as { found: number }).found, 1);
+  const data = out.data as { found: number; note: string };
+  assert.equal(data.found, 0, "amount and date alone never show money that may be someone else's");
+  assert.match(data.note, /payer's name/);
+  assert.doesNotMatch(JSON.stringify(out), /Ashby|2O45|Thames/);
+  // The same answer when nothing is waiting at all: no hint that something exists.
+  const none = await call(s, "find_incoming_payment", { amount: 9999, currency: "GBP", sent_on: "2026-11-20" });
+  assert.equal((none.data as { note: string }).note, data.note);
+  // The wrong payer's name finds nothing either.
+  const wrong = await call(s, "find_incoming_payment", { amount: 2750, currency: "GBP", payer: "Someone Else Ltd" });
+  assert.equal((wrong.data as { found: number }).found, 0);
 });
 
 test("test 7: nothing from Adeyemi Stores", { skip }, async () => {
@@ -348,10 +400,10 @@ test("recall: nothing happens without the customer's yes; then within the cap it
   await confirmPending(s);
   const done = await call(s, "initiate_recall", { reference: "PO-88150" });
   assert.equal(done.ok, true);
-  assert.equal(done.reference, "REC-5001");
+  assert.match(done.reference!, /^REC-\d+$/);
   const dup = await call(s, "initiate_recall", { reference: "PO-88150" });
   assert.equal(dup.ok, false);
-  assert.equal(dup.reference, "REC-5001", "a second recall returns the first reference");
+  assert.equal(dup.reference, done.reference, "a second recall returns the first reference");
   assert.equal((await sql!`select count(*)::int as n from recalls`)[0].n, 1);
 });
 
@@ -413,6 +465,13 @@ test("a Yes sent without words (Channel API { confirm: true }, the email link pa
   }
 });
 
+/** The recall a conversation prepared: its number depends on what else the database holds, so tests read it. */
+async function recallOf(s: { conv: { id: string } }): Promise<string> {
+  const [r] = await sql!`select reference from recalls where conversation_id = ${s.conv.id} order by created_at desc limit 1`;
+  assert.match(r.reference, /^REC-\d+$/);
+  return r.reference;
+}
+
 test("test 4: a $14,500 recall is above the cap: prepared, refused, linked to the case, approved in the Staff queue", { skip }, async () => {
   const { decide } = await import("../lib/staff.ts");
   await seed(sql!, MONDAY);
@@ -421,15 +480,16 @@ test("test 4: a $14,500 recall is above the cap: prepared, refused, linked to th
   await confirmPending(s);
   const out = await call(s, "initiate_recall", { reference: "PO-88213" });
   assert.equal(out.ok, false);
-  assert.equal(out.reference, "REC-5001");
+  const rec = out.reference!;
+  assert.match(rec, /^REC-\d+$/);
   const rows = await sql!`select kind, summary from audit_log where conversation_id = ${s.conv.id} order by id`;
-  assert.ok(rows.some((r) => r.kind === "refusal" && r.summary === "initiate_recall · refused: above cap $10,000 · prepared REC-5001 for approval"));
+  assert.ok(rows.some((r) => r.kind === "refusal" && r.summary === `initiate_recall · refused: above cap $10,000 · prepared ${rec} for approval`));
   const esc = await call(s, "escalate_to_human", { trigger: "recall_over_cap", urgency: "high", request: "Recall PO-88213", checked: "PO-88213 $14,500.00", did: "Recall prepared, not submitted", needed: "Approve or decline", told: "Needs approval" });
   const [kase] = await sql!`select action from escalations where reference = ${esc.reference!}`;
-  assert.equal(kase.action.reference, "REC-5001");
+  assert.equal(kase.action.reference, rec);
   const decided = await decide(sql!, esc.reference!, "approve", null);
   assert.equal(decided.ok, true);
-  const [recall] = await sql!`select status, decided_by from recalls where reference = 'REC-5001'`;
+  const [recall] = await sql!`select status, decided_by from recalls where reference = ${rec}`;
   assert.equal(recall.status, "approved");
   assert.equal(recall.decided_by, "Supervisor");
   const approval = await sql!`select summary, approver from audit_log where conversation_id = ${s.conv.id} and kind = 'approval'`;
@@ -457,7 +517,7 @@ test("S6: lowering the cap to $2,000 sends the $3,200 recall for approval", { sk
   assert.match(out.reason!, /needs a supervisor's approval/);
   assert.doesNotMatch(out.reason!, /2,000|10,000/, "the cap stays internal");
   const [row] = await sql!`select summary from audit_log where conversation_id = ${s.conv.id} and tool = 'initiate_recall' order by id desc limit 1`;
-  assert.equal(row.summary, "initiate_recall · refused: above cap $2,000 · prepared REC-5001 for approval", "the team still sees it, and the recall it prepared");
+  assert.equal(row.summary, `initiate_recall · refused: above cap $2,000 · prepared ${await recallOf(s)} for approval`, "the team still sees it, and the recall it prepared");
   const [r] = await sql!`select status from recalls where transfer_id = 'PO-88150'`;
   assert.equal(r.status, "awaiting_approval");
   await seed(sql!, MONDAY);
@@ -490,7 +550,7 @@ test("rule edits are checked, logged, and change the next tool call", { skip }, 
   await call(s, "initiate_recall", { reference: "PO-88150" });
   await confirmPending(s);
   assert.match((await call(s, "initiate_recall", { reference: "PO-88150" })).reason!, /needs a supervisor's approval/);
-  assert.equal((await sql!`select summary from audit_log where conversation_id = ${s.conv.id} and tool = 'initiate_recall' order by id desc limit 1`)[0].summary, "initiate_recall · refused: above cap $2,000 · prepared REC-5001 for approval");
+  assert.equal((await sql!`select summary from audit_log where conversation_id = ${s.conv.id} and tool = 'initiate_recall' order by id desc limit 1`)[0].summary, `initiate_recall · refused: above cap $2,000 · prepared ${await recallOf(s)} for approval`);
   // Reset demo restores the original cap.
   await seed(sql!, MONDAY);
   assert.equal((await sql!`select value from rules where id = 'recall_cap_usd'`)[0].value, "10000");
@@ -527,6 +587,7 @@ test("test 12: yesterday's GBP to USD conversion: rate, time, both amounts and t
   assert.equal(c.rate, "1 GBP = 1.2718 USD");
   assert.equal(c.received, "$6,327.21");
   assert.match(c.time, /^22 November 2026, 10:42/);
+  assert.equal(c.fee_taken, "Taken from the amount converted: £4,975.00 (£5,000.00 less the £25.00 fee) was converted at the rate, giving $6,327.21.");
 });
 
 test("balances: one per currency, only the business's own", { skip }, async () => {
@@ -605,6 +666,28 @@ test("first run: two visitors at once on an empty database seed it exactly once"
   (globalThis as { __orchestraReady?: unknown }).__orchestraReady = undefined;
   await ensureSeeded(sql!);
   assert.equal((await across(async () => sql!`select count(*)::int as n from rule_overrides where market = 'KE' and rule_id = 'kyc_approach'`))[0].n, 0);
+
+  // The AI prices (Dec 9): a value still at the old sample default moves to the model's list price once, logged like any
+  // rule edit; a value someone set is kept.
+  await across(async () => {
+    await sql!`update rules set value = '3' where id = 'ai_price_input' and tenant_id = 'demo'`;
+    await sql!`update rules set value = '12' where id = 'ai_price_output' and tenant_id = 'demo'`;
+    await sql!`delete from app_meta where key = 'ai_prices_dec9'`;
+    await sql!`update app_meta set value = 'older' where key = 'schema_version'`;
+  });
+  (globalThis as { __orchestraReady?: unknown }).__orchestraReady = undefined;
+  await ensureSeeded(sql!);
+  const prices = await across(async () => sql!`select id, value from rules where tenant_id = 'demo' and id in ('ai_price_input', 'ai_price_output') order by id`);
+  assert.deepEqual(prices.map((r) => `${r.id}=${r.value}`), ["ai_price_input=2", "ai_price_output=12"]);
+  const logged = await across(async () => sql!`select summary from audit_log where tenant_id = 'demo' and kind = 'rule_edit' and summary like '%AI price per million input%'`);
+  assert.equal(logged.length, 1);
+  await across(async () => {
+    await sql!`update rules set value = '3' where id = 'ai_price_input' and tenant_id = 'demo'`;
+    await sql!`update app_meta set value = 'older' where key = 'schema_version'`;
+  });
+  (globalThis as { __orchestraReady?: unknown }).__orchestraReady = undefined;
+  await ensureSeeded(sql!);
+  assert.equal((await across(async () => sql!`select value from rules where tenant_id = 'demo' and id = 'ai_price_input'`))[0].value, "3", "only once: a value set back afterwards stays");
   await seed(sql!, MONDAY);
 });
 
@@ -1672,7 +1755,10 @@ test("Orkestra API: keys are shown once, stored as a hash, and stop working when
   const k = await createApiKey(sql!, "Bank app", "Bayo Martins");
   assert.match(k.key, /^ak_[A-Za-z0-9]{8}_/);
   const [row] = await sql!`select hash, prefix from api_keys where id = ${k.id}`;
-  assert.ok(!JSON.stringify(row).includes(k.key.split("_")[2]), "the key itself isn't stored");
+  // The secret is everything after the id: it can contain "_" itself, so don't split on it.
+  const secretPart = k.key.slice(`ak_${k.key.slice(3, 11)}_`.length);
+  assert.ok(secretPart.length >= 30);
+  assert.ok(!JSON.stringify(row).includes(secretPart), "the key itself isn't stored");
   assert.deepEqual(await checkApiKey(sql!, `Bearer ${k.key}`), { id: k.id, name: "Bank app" });
   assert.equal(await checkApiKey(sql!, `Bearer ${k.key}x`), null);
   assert.equal(await checkApiKey(sql!, "Bearer nonsense"), null);
@@ -1986,7 +2072,7 @@ test("billing: platform fee plus usage, from the month's conversations and the p
   assert.equal(plan.platformFee, 1500);
   assert.equal(usage.billable, Math.max(0, usage.resolvedByAlexis + usage.handedOff - plan.included), "handovers count against those included too");
   assert.equal(invoice.total, Math.round((1500 + usage.billable * 0.8 + usage.listened * 0.1) * 100) / 100);
-  assert.ok(b.ai.inputTokens >= 1_000_000 && b.ai.cost >= 4.5, "1M input at $3 and 100k output at $15 is $4.50");
+  assert.ok(b.ai.inputTokens >= 1_000_000 && b.ai.cost >= 3, "1M input at $2 and 100k output at $10 is $3.00 (the model's list price)");
   assert.equal(b.orchestra.aiCost, b.ai.cost, "Orkestra's AI account by default");
   await sql!`update rules set value = 'on' where id = 'billing_bank_pays_ai'`;
   assert.equal((await billing(sql!, null, now)).orchestra.aiCost, 0, "the institution pays its AI provider");
@@ -2304,7 +2390,8 @@ test("support email (practice mode): set up, test email, DNS, drafts first, thre
   assert.equal(await takeOver(sql!, id, bayo), null);
   assert.equal(await staffReply(sql!, id, bayo, "Hi Ada, PO-88102 is with our payments team; we'll update you today."), null);
   let sent: Record<string, unknown>[] = [];
-  for (let i = 0; i < 40 && !sent.length; i++) { sent = await sql!`select * from email_practice_sent where conversation_id = ${id}`; if (!sent.length) await new Promise((r) => setTimeout(r, 50)); }
+  // The email goes after the response; under a loaded test run that can take a few seconds, so wait up to 10.
+  for (let i = 0; i < 200 && !sent.length; i++) { sent = await sql!`select * from email_practice_sent where conversation_id = ${id}`; if (!sent.length) await new Promise((r) => setTimeout(r, 50)); }
   assert.equal(sent.length, 1);
   assert.deepEqual([sent[0].sent_from, sent[0].sent_to, sent[0].subject], ["support@yourbank.com", "ada.okafor@brightline.example", "Re: Where is my payout?"]);
   assert.ok((sent[0].headers as Record<string, string>)["In-Reply-To"], "threaded");
@@ -2606,4 +2693,13 @@ test("payouts can't be watched: an in-flight payout says when to check back inst
   const p = (out.data as { payouts: { updates?: string; expected_by?: string }[] }).payouts[0];
   assert.match(String(p.updates), /can't be watched.*check back after .* with the reference PO-88190/);
   assert.ok(p.expected_by && String(p.updates).includes(p.expected_by));
+});
+
+test("conversion fee: worked out from the figures, never guessed", async () => {
+  const { feeTaken } = await import("../lib/tools.ts");
+  const r = { amount: "25", currency: "GBP", from_amount: "5000", from_currency: "GBP", to_currency: "USD", rate: "1.2718" };
+  assert.match(feeTaken({ ...r, to_amount: "6327.21" }), /^Taken from the amount converted/);
+  assert.match(feeTaken({ ...r, to_amount: "6359.00" }), /^Charged on top/);
+  assert.match(feeTaken({ ...r, to_amount: "6100.00" }), /don't show how the fee was taken/);
+  assert.match(feeTaken({ ...r, currency: "USD", to_amount: "6327.21" }), /don't show how the fee was taken/);
 });

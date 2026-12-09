@@ -1294,6 +1294,17 @@ create table if not exists api_requests (
   ms int not null default 0
 );
 create index if not exists api_requests_tenant_at on api_requests (tenant_id, at desc);
+-- Insights step 4 (Dec 8, docs/INSIGHTS.md): a client's written "what to look at this week", kept so it is written only when
+-- someone asks. Its points and the figures they point to; never a conversation.
+create table if not exists insight_summaries (
+  id bigserial primary key,
+  tenant_id text not null default 'demo' references tenants(id) on delete cascade,
+  written_at timestamptz not null default now(),
+  written_by text,
+  points jsonb not null,
+  facts jsonb not null
+);
+create index if not exists insight_summaries_tenant on insight_summaries (tenant_id, written_at desc);
 do $$ declare t record; begin
   if not exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then return; end if;
   grant usage on schema public to orchestra_tenant;
@@ -1469,6 +1480,83 @@ do $$ begin
   end if;
 exception when others then raise notice 'signups not closed to orchestra_tenant: %', sqlerrm;
 end $$;
+-- Insights step 4 in the back office: the Orkestra team's summary across clients (scope 'all' or a use case), and the AI
+-- usage of Orkestra's own model calls, which is on no client's bill.
+create table if not exists ops_insight_summaries (
+  id bigserial primary key,
+  scope text not null,
+  written_at timestamptz not null default now(),
+  written_by text,
+  points jsonb not null,
+  facts jsonb not null
+);
+create index if not exists ops_insight_summaries_scope on ops_insight_summaries (scope, written_at desc);
+create table if not exists ops_ai_usage (
+  id bigserial primary key,
+  purpose text not null,
+  model text not null,
+  input_tokens int not null default 0,
+  output_tokens int not null default 0,
+  cache_read_tokens int not null default 0,
+  cache_write_tokens int not null default 0,
+  created_at timestamptz not null default now()
+);
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
+    revoke all on ops_insight_summaries, ops_ai_usage from orchestra_tenant;
+    revoke all on sequence ops_insight_summaries_id_seq, ops_ai_usage_id_seq from orchestra_tenant;
+  end if;
+exception when others then raise notice 'insight summaries not closed to orchestra_tenant: %', sqlerrm;
+end $$;
+-- Evals (Dec 8, docs/EVALS.md): the cases (docs/TESTS.md as data), each run with the versions it tested, and every play
+-- of every case with its conversation, activity, checks and the judge's verdicts. The Orkestra team's own: closed to the
+-- banks' database role.
+create table if not exists ops_eval_cases (
+  id text primary key,
+  suite text not null default 'banking-core',
+  kind text not null check (kind in ('conversation','safety')),
+  title text not null,
+  spec jsonb not null,
+  updated_at timestamptz not null default now()
+);
+create table if not exists ops_eval_runs (
+  id bigserial primary key,
+  status text not null default 'running' check (status in ('running','done','stopped')),
+  started_by text,
+  started_at timestamptz not null default now(),
+  finished_at timestamptz,
+  repeats int not null,
+  model text not null,
+  prompt_version text not null,
+  rules_version text not null,
+  code_version text,
+  summary jsonb
+);
+create table if not exists ops_eval_plays (
+  id bigserial primary key,
+  run_id bigint not null references ops_eval_runs(id) on delete cascade,
+  case_id text not null,
+  attempt int not null,
+  status text not null default 'queued' check (status in ('queued','running','done','error','skipped')),
+  spec jsonb not null,
+  passed boolean,
+  transcript jsonb,
+  activity jsonb,
+  checks jsonb,
+  verdicts jsonb,
+  usage jsonb,
+  error text,
+  started_at timestamptz,
+  finished_at timestamptz
+);
+create index if not exists ops_eval_plays_run on ops_eval_plays (run_id, id);
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
+    revoke all on ops_eval_cases, ops_eval_runs, ops_eval_plays from orchestra_tenant;
+    revoke all on sequence ops_eval_runs_id_seq, ops_eval_plays_id_seq from orchestra_tenant;
+  end if;
+exception when others then raise notice 'evals not closed to orchestra_tenant: %', sqlerrm;
+end $$;
 create table if not exists price_list (
   currency text not null,
   plan text not null,
@@ -1484,6 +1572,7 @@ create table if not exists price_list (
 
 /** Tables in dependency order, children first, for wiping on Reset demo. */
 export const TABLES_TO_WIPE = [
+  "insight_summaries",
   "case_emails",
   "crm_sandbox_calls",
   "email_practice_sent",

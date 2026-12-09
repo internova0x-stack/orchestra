@@ -175,6 +175,16 @@ Entries the code needs that the Knowledge Base didn't have, all marked sample an
 The Rules screen gets a **Platform** category for the platform facts, alongside the Design System's
 seven.
 
+## Fraud and scams (Dec 9, sample)
+
+What Alexis tells the customer at once when she hands off a scam in progress or a possible account takeover; the handoff tool
+gives it to her (`tell_customer_now`). Edit to match the institution's own advice.
+
+| Rule | Sample value |
+|---|---|
+| `advice_scam` | Don't send any money, and end the call now. We never ask anyone to move money to a 'safe account', and we never ask for a password or one-time code. To check a call is really from us, phone the number in your app or on your card. |
+| `advice_account_takeover` | Don't share a one-time code or password with anyone, even someone who says they are from us. Sign in to the dashboard and change your password now. |
+
 ## Not editable
 
 The Guardrails' fixed rules are not rules in this table and can't be changed on the Rules screen:

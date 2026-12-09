@@ -125,8 +125,8 @@ interface ConvRow {
   listen: { source: string; external_id: string; subject: string | null; customer: { name: string | null }; analysis?: { category: string; urgency: string; team: string } } | null;
 }
 
-/** Every customer conversation, newest activity first. */
-export async function listCases(sql: Sql, now = new Date()): Promise<CaseRow[]> {
+/** Every customer conversation, newest activity first. `since`: only those started from then on (Insights, lib/backoffice/insights.ts). */
+export async function listCases(sql: Sql, now = new Date(), opts: { since?: Date } = {}): Promise<CaseRow[]> {
   const pack = await clientPack(sql);
   const convs = await sql<ConvRow[]>`
     select c.id, c.created_at, c.last_activity, c.messages, c.origin, c.proactive, c.listen, c.pending_action, c.pending_identity_tool_id, c.pending_code, c.taken_over_by, c.customer_sorted, c.channel, c.email_subject, c.language, c.awaiting_team,
@@ -137,8 +137,9 @@ export async function listCases(sql: Sql, now = new Date()): Promise<CaseRow[]> 
     from conversations c
       left join conversation_reviews rv on rv.tenant_id = c.tenant_id and rv.conversation_id = c.id
     where c.tenant_id = ${tenantId()} and c.mode = 'customer' and (jsonb_array_length(c.messages) > 0 or (c.origin = 'alexis' and (c.proactive->>'delivered')::boolean))
+      ${opts.since ? sql`and c.created_at >= ${opts.since}` : sql``}
     order by c.last_activity desc
-    limit 300`;
+    limit ${opts.since ? 5000 : 300}`;
   const handoffs = await sql<(Handoff & { conversation_id: string; trigger: string })[]>`
     select reference, conversation_id, urgency, status, action, trigger, created_at from escalations
     where tenant_id = ${tenantId()} and conversation_id is not null`;

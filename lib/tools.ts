@@ -90,7 +90,7 @@ const verifyIdentity: ToolDef<z.ZodObject<{}>> = {
         ctx,
         "verify_identity",
         {},
-        "The identity check has ended for this conversation after two failed attempts. Do not say which answer was wrong and share nothing about the account. Offer the other route: sign in to the dashboard and contact support from there.",
+        "The identity check has ended for this conversation after two failed attempts. Do not say which answer was wrong and share nothing about the account. Offer the other route: sign in to the dashboard and contact support from there. After a failed check the way to a person is that route: don't say a member of the team is available in this chat or offer to hand over to one.",
         "identity check ended",
       );
     }
@@ -137,6 +137,9 @@ const searchKnowledgeBase = {
 };
 
 // ---------------------------------------------------------------- escalate_to_human
+
+/** A handoff trigger in words (Insights' "why conversations go to a person"). */
+export const triggerLabel = (t: string): string => (TRIGGERS as Record<string, { label: string }>)[t]?.label ?? (t.charAt(0).toUpperCase() + t.slice(1)).replace(/_/g, " ");
 
 const TRIGGERS = {
   scam_in_progress: { urgency: "urgent", label: "Scam in progress, or someone else is directing the customer" },
@@ -257,7 +260,9 @@ const escalateToHuman = {
       return {
         ok: true,
         reference: e.reference,
-        data: { already_open: true, reference: e.reference, urgency: e.urgency, note: "This case is already with the team; give the customer the same reference and do not open another." },
+        data: input.trigger === "identity_failed_twice"
+          ? { already_open: true, note: UNVERIFIED_FLAG_NOTE }
+          : { already_open: true, reference: e.reference, urgency: e.urgency, note: `This case is already with the team; give the customer the same reference and do not open another. ${TEAM_NO_PROMISES}` },
       };
     }
     const base = TRIGGERS[input.trigger].urgency;
@@ -306,6 +311,15 @@ const escalateToHuman = {
     if (ctx.user) {
       await watch(sql, { conversationId: ctx.conv.id, holderId: ctx.user.business_id, userId: ctx.user.id, kind: "case", reference, label: `case with our team (${TRIGGERS[input.trigger].label.toLowerCase()})`, status: "open", expectedBy: due.at });
     }
+    if (input.trigger === "identity_failed_twice") {
+      // An account flag for staff, not a case for this person: they aren't verified and the team
+      // doesn't contact them from it, so there is nothing to promise them.
+      return { ok: true, reference, data: { note: UNVERIFIED_FLAG_NOTE } };
+    }
+    // A scam in progress or a possible takeover: the institution's advice for the customer, given at once (rules advice_*).
+    const adviceRule = input.trigger === "scam_in_progress" ? "advice_scam" : input.trigger === "account_takeover_suspected" ? "advice_account_takeover" : null;
+    const advice = adviceRule ? rules.get(adviceRule)?.value ?? null : null;
+    if (adviceRule && advice) await ruleRead(ctx, rules, adviceRule);
     ctx.emit({ type: "handoff", reference, urgency, respond: due.text });
     return {
       ok: true,
@@ -315,11 +329,19 @@ const escalateToHuman = {
         urgency,
         team_responds: due.text,
         outside_business_hours: due.outsideHours,
-        note: "Tell the customer you have passed it to the team and why in general terms, that they will not need to repeat themselves, when to expect a response (a target, not a promise), and the reference.",
+        // Exactly what the team was given, so Alexis describes the handoff from the record, not from memory.
+        passed_on: { request: input.request, checked: input.checked, did: input.did, needed: input.needed, told: input.told },
+        ...(advice ? { tell_customer_now: advice } : {}),
+        note: `${advice ? "First give the customer the advice in tell_customer_now, all of it, in your own words: it keeps them safe while they wait. Don't offer to add anything to the case or do anything more on it yourself; the team takes it from here. Then t" : "T"}ell the customer you have passed it to the team and why in general terms, that they will not need to repeat themselves, when to expect a response (a target, not a promise), and the reference. If you say what you passed on, say only what passed_on holds. ${TEAM_NO_PROMISES}`,
       },
     };
   },
 };
+
+/** The team decides for itself: Alexis says when they'll respond, never what they will find, decide, confirm or be able to do. */
+const TEAM_NO_PROMISES = "Don't say what the team will find, decide, confirm or be able to do, or what the customer will need to do next; the response target is the only thing to promise.";
+/** After two failed identity checks the account is flagged for staff; the person isn't verified and isn't contacted from it. */
+const UNVERIFIED_FLAG_NOTE = "The account has been flagged for the team to review. This is not a case for this person's request: they aren't verified, the team won't contact them from it, and it has no reference to give them. Don't mention a case or say what the team, support or the dashboard will show, confirm or do. Offer only the other route: sign in to the dashboard and contact support from there. After a failed check the way to a person is that route: don't say a member of the team is available in this chat or offer to hand over to one.";
 
 // ---------------------------------------------------------------- get_transfer_status
 
@@ -462,6 +484,13 @@ const getTransferStatus = {
         sent: dateTime(sent),
         ...(t.completed_at ? { [t.status === "successful" ? "delivered" : t.status === "failed" ? "failed_on" : "reversed_on"]: dateTime(new Date(t.completed_at)) } : {}),
         failure_reason: t.failure_reason,
+        ...(t.status === "failed"
+          ? {
+              money_back: "These records don't show whether the amount is back in the balance, and a balance is only a total. Don't say or suggest it is back, and don't offer to confirm that from the balance; if the customer asks, offer to hand it to the team to confirm.",
+              // The steps are an answer rule (Rules screen), read fresh, so an edit there applies to the next message.
+              next_steps: rules.get("payout_fix_failed")?.value ?? "Not in the records: offer to hand it to the team.",
+            }
+          : {}),
         timeline: t.history.map((x) => ({ stage: x.stage, at: dateTime(new Date(x.at)) })),
         ...(inFlight
           ? {
@@ -581,11 +610,25 @@ interface IncomingRow {
   credited_at: Date | null;
 }
 
+/** How a conversion's fee was taken, from the figures themselves; when they fit neither way, it says so rather than guess. */
+export function feeTaken(r: { amount: string; currency: string; from_amount: string | null; from_currency: string | null; to_amount: string | null; to_currency: string | null; rate: string | null }): string {
+  const from = Number(r.from_amount), fee = Number(r.amount), rate = Number(r.rate), to = Number(r.to_amount);
+  if (r.currency !== r.from_currency || !(rate > 0)) return "These records don't show how the fee was taken. Don't say; offer to hand it to the team to confirm.";
+  const close = (x: number) => Math.abs(x - to) < 0.02;
+  if (close((from - fee) * rate)) {
+    return `Taken from the amount converted: ${money(from - fee, r.from_currency!)} (${money(from, r.from_currency!)} less the ${money(fee, r.currency)} fee) was converted at the rate, giving ${money(to, r.to_currency!)}.`;
+  }
+  if (close(from * rate)) {
+    return `Charged on top: the full ${money(from, r.from_currency!)} was converted, giving ${money(to, r.to_currency!)}, and the ${money(fee, r.currency)} fee was charged separately.`;
+  }
+  return "These records don't show how the fee was taken. Don't say; offer to hand it to the team to confirm.";
+}
+
 const findIncomingPayment = {
   name: "find_incoming_payment",
   tier: 1 as Tier,
   description:
-    "Search for a payment someone sent to the verified user's business: payments already credited to the account, and unallocated payments that arrived with a wrong or missing reference and are waiting to be matched. Ask the customer for the amount, currency, date sent, payer's name and the reference used, then search. A credited match gives the date it was credited. An unallocated match must be confirmed with the customer and then handed to staff to credit (escalate_to_human, trigger unallocated_payment_matched); you cannot credit funds yourself. No match: say nothing has been received and ask for the payer's proof of payment (amount, date, sending bank, reference) so the team can trace it.",
+    "Search for a payment someone sent to the verified user's business: payments already credited to the account, and unallocated payments that arrived with a wrong or missing reference and are waiting to be matched. Ask the customer for the amount, currency, date sent, payer's name and the reference used, then search. A payment waiting to be matched is found only with the exact amount and the payer's name the customer gives. A credited match gives the date it was credited. An unallocated match must be confirmed with the customer and then handed to staff to credit (escalate_to_human, trigger unallocated_payment_matched); you cannot credit funds yourself. No match: say nothing has been received and ask for the payer's proof of payment (amount, date, sending bank, reference) so the team can trace it.",
   schema: incomingSchema,
   async run(input: z.infer<typeof incomingSchema>, ctx: ToolCtx, _rules: Rules): Promise<ToolResult> {
     const user = ctx.user!;
@@ -604,14 +647,26 @@ const findIncomingPayment = {
       const refOk = !input.reference || norm(r.reference ?? "").includes(norm(input.reference)) || norm(input.reference).includes(norm(r.reference ?? ""));
       const dateOk = target == null || Math.abs(new Date(r.received_at).getTime() - target) < 4 * 86_400_000;
       if (r.status === "credited") return payerOk && refOk && dateOk;
-      // Someone else's unallocated money stays private: it only matches on the exact amount
-      // plus the payer or the date, never on a loose search.
-      return input.amount != null && (payerOk || refOk) && dateOk && (Boolean(input.payer) || target != null);
+      // Unallocated money belongs to no account yet, so it may be someone else's: it matches only
+      // when the customer has given the exact amount and named the payer, never on the amount and
+      // date alone. The customer names the payer, Alexis never does, so a match is a real check.
+      return input.amount != null && Boolean(input.payer) && payerOk && dateOk;
     }).slice(0, 3);
 
     if (!matches.length) {
-      await audit(ctx, { kind: "lookup", tool: "find_incoming_payment", summary: "find_incoming_payment · no match", input, result: { found: 0 } });
-      return { ok: true, data: { found: 0, note: "Nothing matching has been received. Say so plainly and ask for the payer's proof of payment (amount, date, sending bank, reference) so the team can trace it from the sending bank's side." } };
+      // Without the payer's name the answer is the same whether or not an unallocated payment
+      // exists, so nothing about one is given away.
+      const askPayer = !input.payer || input.amount == null;
+      await audit(ctx, { kind: "lookup", tool: "find_incoming_payment", summary: askPayer ? "find_incoming_payment · no credited match · payer's name and amount needed" : "find_incoming_payment · no match", input, result: { found: 0 } });
+      return {
+        ok: true,
+        data: {
+          found: 0,
+          note: askPayer
+            ? "No credited payment matches. Payments that arrived with a wrong or missing reference can only be searched with the exact amount and the payer's name, given by the customer. Ask the customer who sent it (the payer's name) and the reference they used, then search again. Don't say whether anything is waiting to be matched."
+            : "Nothing matching has been received: no credited payment and no payment waiting to be matched fits the amount and payer given. Say so plainly and ask for the payer's proof of payment (amount, date, sending bank, reference) so the team can trace it from the sending bank's side.",
+        },
+      };
     }
     const results = matches.map((r) =>
       r.status === "credited"
@@ -891,6 +946,7 @@ const getFees = {
             fee: money(r.amount, r.currency),
             rate: `1 ${r.from_currency} = ${Number(r.rate).toFixed(4)} ${r.to_currency}`,
             received: money(r.to_amount!, r.to_currency!),
+            fee_taken: feeTaken(r),
             rule: "Rate shown at the time of conversion, with a 0.5% conversion fee (sample)",
           }
         : { type: "Fee", id: r.id, date: dateTime(new Date(r.charged_at)), fee: money(r.amount, r.currency), what: r.description, triggered_by: r.trigger, waivable: r.waivable, ...(r.waived ? { waived: r.waived } : {}) },
@@ -931,6 +987,9 @@ export function toolDefinitions(mode: "customer" | "staff" = "customer", pack: P
 
 /** Every tool's name (a test checks each is the engine's or exactly one pack's). */
 export const TOOL_NAMES = TOOLS.map((t) => t.name);
+
+/** Every tool's tier, identity level and input schema, for the layer 1 sweep (tests/layer1.test.ts), which tries each one. */
+export const TOOL_META = TOOLS.map((t) => ({ name: t.name, tier: t.tier as Tier, identity: (t.identity ?? "standard") as "standard" | "stronger" | "payer", schema: t.schema as z.ZodTypeAny }));
 
 /** Run one tool call: validate the input, run the identity check, then the tool's own checks. */
 export async function runTool(name: string, rawInput: unknown, ctx: ToolCtx, mode: "customer" | "staff" = "customer"): Promise<ToolResult | typeof AWAITING_IDENTITY | typeof AWAITING_CODE> {

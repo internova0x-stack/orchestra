@@ -59,7 +59,8 @@ test("API calls are recorded for the key's client: worked, refused with the reas
     assert.match(rows[3].message, /revoked/);
     const all = JSON.stringify(await raw!`select * from api_requests`);
     assert.doesNotMatch(all, /Maya|12345678/, "no contents");
-    assert.ok(!all.includes(made.key.split("_")[2]), "never the key");
+    // The secret is everything after the id: it can contain "_" itself, so don't split on it.
+    assert.ok(!all.includes(made.key.slice(`ak_${made.key.slice(3, 11)}_`.length)), "never the key");
 
     // The client's own view; another client sees none of it.
     const mine = await withTenant("demo", () => apiActivity(sql!, false));

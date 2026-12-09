@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Sql } from "./db.ts";
 import { SCHEMA, TABLES_TO_WIPE } from "./schema.ts";
-import { BILLING_INCLUDED_NAME, RETIRED_RULES, RULE_MARKETS, RULE_SET, SEED_OVERRIDES } from "./ruleSet.ts";
+import { AI_PRICE_UPDATE, BILLING_INCLUDED_NAME, RETIRED_RULES, RULE_MARKETS, RULE_SET, SEED_OVERRIDES } from "./ruleSet.ts";
 import { fromLocal, lastWeekday, local, subtractBusinessDays } from "./time.ts";
 import { acrossClients } from "./tenant.ts";
 import { MARKETS } from "./rules.ts";
@@ -372,7 +372,7 @@ const ready = globalThis as unknown as { __orchestraReady?: Promise<void> };
  * Postgres advisory lock stops two first visitors from seeding at the same time.
  */
 /** A fingerprint of the schema: the database records the one it has, so unchanged schemas aren't re-run. */
-export const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).update(JSON.stringify(RULE_SET.map((r) => r.id))).update(JSON.stringify(SEED_OVERRIDES)).update(JSON.stringify(PRICE_LIST_SEED)).update(JSON.stringify(DOCUMENT_LIST_SEED)).update(DEMO_TELCO_VERSION).update(DEMO_INSURER_VERSION).update(DEMO_SHOP_VERSION).update(DEMO_GAMING_VERSION).digest("hex").slice(0, 16);
+export const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).update(JSON.stringify(RULE_SET.map((r) => r.id))).update(JSON.stringify(SEED_OVERRIDES)).update(JSON.stringify(PRICE_LIST_SEED)).update(JSON.stringify(DOCUMENT_LIST_SEED)).update(DEMO_TELCO_VERSION).update(DEMO_INSURER_VERSION).update(DEMO_SHOP_VERSION).update(DEMO_GAMING_VERSION).update(JSON.stringify(AI_PRICE_UPDATE)).digest("hex").slice(0, 16);
 
 /**
  * Make sure the tables exist and the sample bank is loaded, once per server process. Serverless hosts
@@ -420,6 +420,22 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
           // Handovers count against the included conversations too (Dec 3): the rule's name says so.
           await tx`update rules set name = ${BILLING_INCLUDED_NAME} where id = 'billing_included' and name <> ${BILLING_INCLUDED_NAME}`;
           await setRuleMarkets(tx);
+          // The AI prices follow the model's list price (Dec 9, Tomi): a value still at the old sample default is updated once,
+          // with its history and an audit row like any rule edit; a value someone set stays theirs.
+          const [priced] = await tx<{ value: string }[]>`select value from app_meta where key = 'ai_prices_dec9'`;
+          if (!priced) {
+            for (const p of AI_PRICE_UPDATE) {
+              const name = RULE_SET.find((r) => r.id === p.id)?.name ?? p.id;
+              const changed = await tx<{ tenant_id: string }[]>`update rules set value = ${p.value}, name = ${name}, updated_by = 'Price update', updated_at = now()
+                where id = ${p.id} and value = ${p.old} returning tenant_id`;
+              for (const c of changed) {
+                await tx`insert into rule_changes (tenant_id, rule_id, old_value, new_value, changed_by, changed_at) values (${c.tenant_id}, ${p.id}, ${p.old}, ${p.value}, 'Price update', now())`;
+                await tx`insert into audit_log (tenant_id, kind, tool, summary, input, result)
+                  values (${c.tenant_id}, 'rule_edit', 'rules', ${`rule edited · ${name} · ${p.old} → ${p.value}`}, ${tx.json({ rule: p.id })}, ${tx.json({ old: p.old, new: p.value })})`;
+              }
+            }
+            await tx`insert into app_meta (key, value) values ('ai_prices_dec9', 'done') on conflict (key) do nothing`;
+          }
           // A new rule's market values come with it; a market value someone removed stays removed.
           for (const a of added) {
             for (const o of SEED_OVERRIDES.filter((x) => x.rule === a.id)) {

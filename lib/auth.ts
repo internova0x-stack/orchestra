@@ -40,6 +40,8 @@ export const PERMISSIONS = {
   rules_propose: ["support_agent", "supervisor", "operations_admin"],
   rules_approve: ["supervisor", "operations_admin"],
   dashboard_view: ["supervisor", "operations_admin", "compliance", "management"],
+  /** Insights: how support is going and what customers contact them about (Dec 8, lib/backoffice/insights.ts clientInsights). */
+  insights_view: ["supervisor", "operations_admin", "compliance", "management"],
   billing_view: ["operations_admin", "management"],
   api_view: ["supervisor", "operations_admin", "it_admin", "compliance"],
   api_manage: ["operations_admin", "it_admin"],

@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "evals": "node --experimental-strip-types scripts/evals.ts",
     "test": "node --test --test-concurrency=1 --experimental-strip-types tests/*.test.ts"
   },
   "engines": {

@@ -40,6 +40,12 @@ export const OPS_PERMISSIONS = {
   /** Deciding a company's checks (approve, ask for more, reject), filling them in on its behalf and marking a document as
    * seen elsewhere (Dec 4, lib/backoffice/companyReview.ts). */
   company_checks_decide: ["owner", "admin"],
+  /** Insights across every client (Dec 8, docs/INSIGHTS.md): figures only, never a conversation; each view logged. */
+  insights_view: ["owner", "admin", "support"],
+  /** Evals (Dec 8, docs/EVALS.md): the results of playing the test cases against Alexis on the Demo bank's sample data. */
+  evals_view: ["owner", "admin", "support"],
+  /** Starting and stopping a run: it resets the Demo bank's sample data before every play and costs model usage. */
+  evals_run: ["owner", "admin"],
 } satisfies Record<string, OpsRole[]>;
 export type OpsPermission = keyof typeof OPS_PERMISSIONS;
 export const opsCan = (role: OpsRole, p: OpsPermission) => (OPS_PERMISSIONS[p] as readonly OpsRole[]).includes(role);

@@ -365,7 +365,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
       result = {
         ok: false,
         reason: ended
-          ? `The identity check failed twice and has ended for this conversation. Do not say which answer was wrong, allow no further tries, and share nothing about the account. Offer the other route: ${idPack?.otherRoute ?? "sign in to the dashboard and contact support from there"}.`
+          ? `The identity check failed twice and has ended for this conversation. Do not say which answer was wrong, allow no further tries, and share nothing about the account. Offer the other route: ${idPack?.otherRoute ?? "sign in to the dashboard and contact support from there"}. Don't say what the team, support or the dashboard will show, confirm or do there, and don't mention a case: the account is flagged for staff, which is not a case for this person. After a failed check the way to a person is that route: don't say a member of the team is available in this chat or offer to hand over to one.`
           : `The answers did not match the records. Do not say which answer was wrong. The customer may try once more: call ${idTool} again if they want to.`,
       };
       await audit({ ...ctxBase, user: null }, {
