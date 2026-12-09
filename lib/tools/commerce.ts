@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AWAITING_IDENTITY, audit, confirmFirst, refuse, refuseForReview, ruleRead, type Tier, type ToolCtx, type ToolResult } from "../toolkit.ts";
 import type { Rules } from "../rules.ts";
 import { money } from "../format.ts";
-import { dateTime, dayMonthYear, longDate } from "../time.ts";
+import { dateTime, longDate } from "../time.ts";
 import { shop } from "../commerce/index.ts";
 import type { FoodOrder, Line, Order, Trip } from "../commerce/contract.ts";
 import { clientLines } from "../packs/index.ts";
@@ -21,7 +21,8 @@ const RETURN_STATUS: Record<string, string> = { requested: "Requested", label_se
 const PAYOUT_STATUS: Record<string, string> = { scheduled: "Scheduled", processing: "Being paid", paid: "Paid", failed: "Failed" };
 const CAP: Record<string, string> = { ZAR: "com_refund_cap_zar", NGN: "com_refund_cap_ngn", KES: "com_refund_cap_kes", USD: "com_refund_cap_usd", GBP: "com_refund_cap_gbp", EUR: "com_refund_cap_eur" };
 export const IDENTITY_LABEL = "One of your order or trip numbers (or, for a partner, a payout number)";
-const day = (d: string) => dayMonthYear(new Date(`${d}T12:00:00Z`));
+// Dates name their weekday (run 22: "Friday 6 December" was a Sunday).
+const day = (d: string) => longDate(new Date(`${d}T12:00:00Z`));
 const daysSince = (ctx: ToolCtx, at: string) => Math.floor((ctx.now.getTime() - new Date(at).getTime()) / 86_400_000);
 
 async function newReference(ctx: ToolCtx, prefix: string) {
@@ -107,17 +108,19 @@ export const getOrders = {
       const next = o.payment_status === "charged_twice" || o.payment_status === "failed" ? "The payment can be refunded (refund_payment)"
         : ["placed", "packed"].includes(o.status) ? "Can be cancelled before it ships (cancel_order)"
         : o.status === "shipped" && late > lateDays ? "Late past the delivery team's threshold: hand off (trigger delivery_problem)"
+        // Run 22 (CS1): "it's on schedule so far", "come back and I'll have the team chase the courier".
+        : o.status === "shipped" ? "On its way: give the courier's estimate as an estimate, not a promise, and don't say it's on schedule. If it hasn't arrived by then, they can come back with the order number; don't say what you or the team will do then"
         : o.status === "delivered" && o.delivered_at && daysSince(ctx, o.delivered_at) <= returnDays && o.items.some((i) => i.returnable) ? "Items can be returned (start_return)"
         : o.status === "delivered" ? "Past the return window, or nothing in it can be returned: the returns team decides anything further"
         : null;
       return {
-        order: o.id, placed: dayMonthYear(new Date(o.placed_at)), status: STATUS[o.status] ?? o.status, total: money(o.total, o.currency), paid_with: o.paid_with,
+        order: o.id, placed: longDate(new Date(o.placed_at)), status: STATUS[o.status] ?? o.status, total: money(o.total, o.currency), paid_with: o.paid_with,
         payment: PAYMENT[o.payment_status] ?? o.payment_status, ...(o.seller ? { sold_by: o.seller } : {}),
         ...(one ? { items: o.items.map((i) => `${i.quantity > 1 ? `${i.quantity} × ` : ""}${i.name} (${money(i.price, o.currency)})${i.returnable ? "" : ", can't be returned"}`) } : { items: o.items.map((i) => i.name).join(", ") }),
         ...(o.status === "shipped" && o.estimate ? { couriers_estimate: day(o.estimate), ...(late > 0 ? { days_past_estimate: late } : {}) } : {}),
-        ...(o.delivered_at ? { delivered: dayMonthYear(new Date(o.delivered_at)) } : {}),
+        ...(o.delivered_at ? { delivered: longDate(new Date(o.delivered_at)) } : {}),
         ...(o.tracking ? { tracking: `${o.carrier ?? "Courier"} ${o.tracking}` } : {}),
-        ...(one ? { tracking_events: o.events.map((e) => `${dayMonthYear(new Date(e.at))}: ${e.text}`) } : o.events[0] ? { latest: o.events[0].text } : {}),
+        ...(one ? { tracking_events: o.events.map((e) => `${longDate(new Date(e.at))}: ${e.text}`) } : o.events[0] ? { latest: o.events[0].text } : {}),
         ...(next ? { next } : {}),
       };
     };
@@ -257,7 +260,7 @@ export const getReturns = {
   description: "The verified customer's returns: order, items, status (label sent, received, refunded, not accepted) and the refund amount.",
   schema: z.object({}),
   async run(input: Record<string, never>, ctx: ToolCtx): Promise<ToolResult> {
-    const items = (await shop(ctx.sql).listReturns(ctx.user!.id)).map((r) => ({ return: r.id, order: r.order_id, started: dayMonthYear(new Date(r.created_at)), items: r.items,
+    const items = (await shop(ctx.sql).listReturns(ctx.user!.id)).map((r) => ({ return: r.id, order: r.order_id, started: longDate(new Date(r.created_at)), items: r.items,
       status: RETURN_STATUS[r.status] ?? r.status, ...(r.refund_amount ? { refund: money(r.refund_amount, r.currency) } : {}) }));
     await audit(ctx, { kind: "lookup", tool: "get_returns", summary: `get_returns · ${items.length} return${items.length === 1 ? "" : "s"}`, input, result: items });
     return { ok: true, data: items.length ? { returns: items } : { returns: [], note: "No returns for this customer." } };
@@ -293,7 +296,7 @@ export const getSellerPayouts = {
     const items = (await shop(ctx.sql).listPayouts(ctx.user!.id)).map((p) => p.review_hold
       ? { payout: p.id, status: "review hold", note: HOLD }
       : { payout: p.id, amount: money(p.amount, p.currency), for: p.period, status: PAYOUT_STATUS[p.status] ?? p.status,
-          [p.status === "paid" ? "paid" : "due"]: p.paid_at ? dayMonthYear(new Date(p.paid_at)) : day(p.due_date), ...(p.failure ? { why_it_failed: p.failure } : {}),
+          [p.status === "paid" ? "paid" : "due"]: p.paid_at ? longDate(new Date(p.paid_at)) : day(p.due_date), ...(p.failure ? { why_it_failed: p.failure } : {}),
           ...(p.status === "failed" ? { next: "Hand off (trigger payout_problem)" } : {}) });
     await audit(ctx, { kind: "lookup", tool: T, summary: `${T} · ${items.length} payout${items.length === 1 ? "" : "s"}`, input, result: items });
     return { ok: true, data: items.length ? { payouts: items } : { payouts: [], note: "No payouts yet." } };
