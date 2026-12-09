@@ -21,22 +21,31 @@ export default function RegisterCompany() {
     }).catch(() => setState("ready"));
   }, []);
   return (
-    <AuthShell wide aside={<a href="/">Finish later and open the console</a>}>
+    <AuthShell wide aside={state === "sent" ? undefined : <a href="/">Finish later and open the console</a>}>
       <RegSteps at={3} />
-      <div className="auth-card reg-card">
-        <h1 className="auth-title">Tell us about your company</h1>
-        <p className="auth-lead">
-          The last step of registering. We check every company before Alexis answers its customers. Give what you have now;
-          anything missing can be added later from the console, where you&apos;ll see what&apos;s still needed.
-        </p>
-        {state === "loading" ? <p className="label">Loading…</p>
-          : state === "sent" ? (
-            <div className="reg-done" role="status">
-              <p><b>Sent for review.</b> We&apos;ll email you when your company is approved, or if we need anything more. Meanwhile, set up your rules, team and channels.</p>
-              <a className="auth-submit" href="/">Open the console</a>
-            </div>
-          ) : <CompanyForm api="/api/company" registration onSent={() => setState("sent")} />}
-      </div>
+      {state === "sent" ? (
+        <div className="auth-card reg-sent" role="status">
+          <span className="reg-sent-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28"><path d="M6 12.5 10.2 16.5 18 8" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </span>
+          <h1 className="auth-title">Sent for review</h1>
+          <p className="auth-lead">
+            We&apos;ll email you when your company is approved, or if we need anything more. Meanwhile, you can set up your rules,
+            team and channels.
+          </p>
+          <a className="auth-submit auth-submit-link" href="/">Open the console</a>
+        </div>
+      ) : (
+        <div className="auth-card reg-card">
+          <h1 className="auth-title">Tell us about your company</h1>
+          <p className="auth-lead">
+            The last step of registering. We check every company before Alexis answers its customers. Give what you have now;
+            anything missing can be added later from the console, where you&apos;ll see what&apos;s still needed.
+          </p>
+          {state === "loading" ? <p className="label">Loading…</p>
+            : <CompanyForm api="/api/company" registration onSent={() => setState("sent")} />}
+        </div>
+      )}
     </AuthShell>
   );
 }

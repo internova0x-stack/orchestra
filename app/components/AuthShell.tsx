@@ -31,12 +31,24 @@ export function AuthMessage({ title, children }: { title: string; children: Reac
   );
 }
 
-/** Where a company is in registering (Dec 5): its account, confirming its email, then its company details. */
+/** Where a company is in registering (Dec 5): its account, confirming its email, then its company details. Redrawn Dec 9
+ *  (Tomi: "Apple level design"): numbered circles joined by a line, white on the brand band; a finished step's circle holds a
+ *  check, the current one is solid. On a phone only the current step's name shows. Styles: `.reg-*` in globals.css. */
 const REG_STEPS = ["Your account", "Confirm your email", "Your company"];
 export function RegSteps({ at }: { at: 1 | 2 | 3 }) {
   return (
-    <ol className="reg-steps" aria-label="Registration">
-      {REG_STEPS.map((s, i) => <li key={s} className={i + 1 < at ? "done" : i + 1 === at ? "on" : ""} aria-current={i + 1 === at ? "step" : undefined}>{i + 1 < at ? "✓" : i + 1} <span>{s}</span></li>)}
+    <ol className="reg-steps" aria-label={`Registration, step ${at} of ${REG_STEPS.length}`}>
+      {REG_STEPS.map((s, i) => {
+        const n = i + 1, done = n < at, on = n === at;
+        return (
+          <li key={s} className={done ? "done" : on ? "on" : ""} aria-current={on ? "step" : undefined}>
+            <span className="reg-dot" aria-hidden="true">
+              {done ? <svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg> : n}
+            </span>
+            <span className="reg-label">{s}{done && <span className="sr-only"> (done)</span>}</span>
+          </li>
+        );
+      })}
     </ol>
   );
 }

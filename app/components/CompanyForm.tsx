@@ -29,43 +29,51 @@ export function stageOf(c: Pick<Checks, "approval" | "status" | "decision">): St
   return c.decision === "more" ? "more" : "draft";
 }
 const STAGE: Record<Stage, { label: string; tone: string; text: string }> = {
-  draft: { label: "Not sent yet", tone: "tag-pending", text: "Give the information below, then send it to Orkestra for review." },
-  more: { label: "More needed", tone: "tag-pending", text: "Orkestra asked for more. Make the changes below and send it again." },
-  review: { label: "With Orkestra", tone: "tag-market", text: "Orkestra is reviewing it and will email your admins. It can't be changed meanwhile." },
-  approved: { label: "Approved", tone: "tag-live", text: "Orkestra approved your company." },
-  rejected: { label: "Not approved", tone: "tag-declined", text: "Orkestra couldn't approve your company." },
-  not_needed: { label: "Not needed", tone: "tag-market", text: "The Orkestra team set up your company, so it checked these itself." },
+  draft: { label: "Not sent yet", tone: "wait", text: "Give the information below, then send it to Orkestra for review." },
+  more: { label: "More needed", tone: "wait", text: "Orkestra asked for more. Make the changes below and send it again." },
+  review: { label: "With Orkestra", tone: "brand", text: "Orkestra is reviewing it and will email your admins. It can't be changed meanwhile." },
+  approved: { label: "Approved", tone: "ok", text: "Orkestra approved your company." },
+  rejected: { label: "Not approved", tone: "stop", text: "Orkestra couldn't approve your company." },
+  not_needed: { label: "Not needed", tone: "brand", text: "The Orkestra team set up your company, so it checked these itself." },
 };
-const ITEM: Record<"given" | "missing" | "seen", { label: string; tone: string }> = {
-  given: { label: "Given", tone: "tag-live" }, seen: { label: "Seen by Orkestra", tone: "tag-live" }, missing: { label: "Missing", tone: "tag-pending" },
-};
+const ITEM: Record<"given" | "missing" | "seen", string> = { given: "Given", seen: "Seen by Orkestra", missing: "Missing" };
 
-/** The progress card (Tomi, Dec 5): a count and bar, each piece of information with its state, and the overall status. */
+/** The progress card (Tomi, Dec 5; redrawn Dec 9, "Apple level design"): a count and a thin bar, the overall status as a
+ *  soft capsule, then an inset grouped list, one row per piece of information: a check or an empty circle, its name
+ *  with what's still needed underneath, its state and a chevron to that section. Styles: `.cp-*` in globals.css. */
 export function CheckProgress({ c, compact = false }: { c: Checks; compact?: boolean }) {
   const stage = stageOf(c);
   const pct = c.progress.total ? Math.round((c.progress.given / c.progress.total) * 100) : 0;
   return (
-    <section className="panel cp" aria-label="Registration progress">
+    <section className="cp" aria-label="Registration progress">
       <div className="cp-top">
-        <div>
-          <div className="cp-count"><b>{c.progress.given} of {c.progress.total}</b> given</div>
-          <p className="label cp-text">{STAGE[stage].text}</p>
-        </div>
-        <span className={`tag ${STAGE[stage].tone}`}>{STAGE[stage].label}</span>
+        <div className="cp-count"><b>{c.progress.given}</b> of {c.progress.total} given</div>
+        <span className={`cp-status ${STAGE[stage].tone}`}>{STAGE[stage].label}</span>
       </div>
       <div className="cp-bar" role="progressbar" aria-valuemin={0} aria-valuemax={c.progress.total} aria-valuenow={c.progress.given} aria-label="Information given">
         <span style={{ width: `${pct}%` }} />
       </div>
+      <p className="cp-text">{STAGE[stage].text}</p>
       {!compact && (
         <ul className="cp-list">
-          {c.progress.items.map((i) => (
-            <li key={i.id}>
-              <span className={`cp-dot ${i.state}`} aria-hidden="true">{i.state === "missing" ? "" : "✓"}</span>
-              <a href={`#${i.id}`} className="cp-name">{i.name}</a>
-              <span className="label cp-note">{i.note ?? ""}</span>
-              <span className={`tag ${ITEM[i.state].tone}`}>{stage === "review" && i.state !== "missing" ? "Sent" : ITEM[i.state].label}</span>
-            </li>
-          ))}
+          {c.progress.items.map((i) => {
+            const done = i.state !== "missing";
+            return (
+              <li key={i.id}>
+                <a href={`#${i.id}`} className={done ? "cp-row done" : "cp-row"}>
+                  <span className="cp-dot" aria-hidden="true">
+                    {done && <svg viewBox="0 0 20 20" width="22" height="22"><circle cx="10" cy="10" r="10" fill="currentColor" /><path d="M6 10.3 8.7 13 14 7.5" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                  </span>
+                  <span className="cp-main">
+                    <span className="cp-name">{i.name}</span>
+                    {i.note && <span className="cp-note">{i.note}</span>}
+                  </span>
+                  <span className="cp-state">{stage === "review" && done ? "Sent" : ITEM[i.state]}</span>
+                  <svg className="cp-chev" viewBox="0 0 8 14" width="7" height="12" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </a>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
@@ -172,64 +180,105 @@ export function CompanyForm({ api, reviewer = false, registration = false, embed
       {err && <div className="case-error" role="alert">{err}</div>}
       {msg && <div className="label" role="status">{msg}</div>}
 
-      <h3 className="dev-h" id="details">Company details</h3>
-      <div className="int-form" style={{ maxWidth: 640 }}>
-        <label><span className="label">Registered company name</span><input className="filter-input" disabled={locked} value={d.registeredName} onChange={(e) => edit({ registeredName: e.target.value })} placeholder={c.company} /></label>
-        <label><span className="label">Registration number</span><input className="filter-input" disabled={locked} value={d.registrationNumber} onChange={(e) => edit({ registrationNumber: e.target.value })} /></label>
-        <label><span className="label">Registered address</span><input className="filter-input" disabled={locked} value={d.registeredAddress} onChange={(e) => edit({ registeredAddress: e.target.value })} /></label>
-        <label><span className="label">Regulator{licensed ? "" : " (if your company is regulated)"}</span><input className="filter-input" disabled={locked} value={d.regulator} onChange={(e) => edit({ regulator: e.target.value })} /></label>
-        <label><span className="label">Licence number{licensed ? "" : " (if any)"}</span><input className="filter-input" disabled={locked} value={d.licenceNumber} onChange={(e) => edit({ licenceNumber: e.target.value })} /></label>
-      </div>
-
-      <h3 className="dev-h" id="people">Directors and owners</h3>
-      <p className="label">Every director, and everyone who owns 10% or more (with their share).</p>
-      <div className="int-form" style={{ maxWidth: 640 }}>
-        {d.people.map((p, i) => (
-          <div className="dev-row" key={i}>
-            <input className="filter-input dev-input" aria-label="Full name" placeholder="Full name" disabled={locked} value={p.name} onChange={(e) => editPerson(i, { name: e.target.value })} />
-            <select className="team-select" aria-label="Role" disabled={locked} value={p.role} onChange={(e) => editPerson(i, { role: e.target.value as Person["role"] })}>
-              {(Object.keys(ROLE) as Person["role"][]).map((r) => <option key={r} value={r}>{ROLE[r]}</option>)}
-            </select>
-            {p.role !== "director" && <input className="filter-input" style={{ width: 90 }} aria-label="Share (%)" placeholder="Share %" inputMode="decimal" disabled={locked} value={p.share ?? ""} onChange={(e) => editPerson(i, { share: e.target.value === "" ? null : Number(e.target.value) })} />}
-            {!locked && <button className="copy" onClick={() => edit({ people: d.people.filter((_, j) => j !== i) })}>Remove</button>}
+      {/* Company details and directors (Dec 9, Tomi: "Apple level design", with Claude's Playground as the reference for fields):
+          the label above in regular weight, a softly filled field with no border, a placeholder saying what goes in it,
+          quiet filled pills for secondary buttons. Styles: `.cf-*` in globals.css. */}
+      <section className="cf-section">
+        <h3 className="cf-h" id="details">Company details</h3>
+        <div className="cf-fields">
+          <label className="cf-field"><span className="cf-label">Registered name</span><input className="cf-input" disabled={locked} value={d.registeredName} onChange={(e) => edit({ registeredName: e.target.value })} placeholder={`As on your certificate of incorporation, e.g. ${c.company}`} /></label>
+          <div className="cf-pair">
+            <label className="cf-field"><span className="cf-label">Registration number</span><input className="cf-input" disabled={locked} value={d.registrationNumber} onChange={(e) => edit({ registrationNumber: e.target.value })} placeholder="The number on your certificate" /></label>
+            <label className="cf-field"><span className="cf-label">Licence number</span><input className="cf-input" disabled={locked} value={d.licenceNumber} onChange={(e) => edit({ licenceNumber: e.target.value })} placeholder={licensed ? "From your licence" : "If you have one (optional)"} /></label>
           </div>
-        ))}
-        {!locked && <div className="dev-row"><button className="btn" onClick={() => edit({ people: [...d.people, { name: "", role: "director", share: null }] })}>Add a person</button></div>}
-      </div>
-      {!locked && <div className="dev-row"><button className="btn btn-primary" disabled={!dirty} onClick={() => save()}>Save details</button>{c.updatedAt && <span className="label">Last saved {when(c.updatedAt)} by {c.updatedBy}</span>}</div>}
+          <label className="cf-field"><span className="cf-label">Registered address</span><input className="cf-input" disabled={locked} value={d.registeredAddress} onChange={(e) => edit({ registeredAddress: e.target.value })} placeholder="Where the company is registered" /></label>
+          <label className="cf-field"><span className="cf-label">Regulator</span><input className="cf-input" disabled={locked} value={d.regulator} onChange={(e) => edit({ regulator: e.target.value })} placeholder={licensed ? "Who licenses you, e.g. the central bank" : "If you're regulated (optional)"} /></label>
+        </div>
+      </section>
 
-      <h3 className="dev-h" id="documents">Documents</h3>
-      <p className="label">{c.country ? `For your market and use case${c.useCase ? ` (${c.useCase})` : ""}.` : ""} PDF, JPEG or PNG, up to 4 MB each.</p>
-      <ul className="bo-checklist">
-        {c.required.map((r) => (
-          <li key={r.id} id={`doc-${r.id}`} className={r.files.length || r.seen ? "done" : ""}>
-            <span className="bo-tick" aria-hidden="true">{r.files.length || r.seen ? "✓" : ""}</span>
-            <span>
-              <b>{r.name}</b>
-              {r.files.map((f) => (
-                <span key={f.id} className="label bo-how">
-                  <a href={`${api}/documents/${f.id}`} target="_blank" rel="noopener">{f.filename}</a> · {kb(f.size)} · {f.uploaded_by}, {when(f.uploaded_at)}
-                  {!locked && <> · <button className="copy" onClick={() => remove(f)}>Remove</button></>}
-                </span>
-              ))}
-              {r.seen && <span className="label bo-how">Seen elsewhere by Orkestra ({r.seen.by}, {when(r.seen.at)}): {r.seen.note}{reviewer && <> · <button className="copy" onClick={() => seen(r.id, r.name, true)}>Undo</button></>}</span>}
-              {reviewer && !r.files.length && !r.seen && <span className="label bo-how"><button className="copy" onClick={() => seen(r.id, r.name)}>Mark as seen elsewhere</button></span>}
-            </span>
-            {!locked && (
-              <label className="btn">
-                {busy === r.id ? "Uploading…" : r.files.length ? "Add another" : "Upload"}
-                <input type="file" accept="application/pdf,image/jpeg,image/png" hidden disabled={busy !== null} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(r.id, f); }} />
-              </label>
-            )}
-          </li>
-        ))}
+      <section className="cf-section">
+        <h3 className="cf-h" id="people">Directors and owners</h3>
+        <p className="cf-foot">Every director, and everyone who owns 10% or more, with their share.</p>
+        <div className="cf-people">
+          {d.people.map((p, i) => (
+            <div className="cf-person" key={i}>
+              <input className="cf-input cf-name" aria-label="Full name" placeholder="Full name, as on their ID" disabled={locked} value={p.name} onChange={(e) => editPerson(i, { name: e.target.value })} />
+              <select className="cf-input cf-select" aria-label="Role" disabled={locked} value={p.role} onChange={(e) => editPerson(i, { role: e.target.value as Person["role"] })}>
+                {(Object.keys(ROLE) as Person["role"][]).map((r) => <option key={r} value={r}>{ROLE[r]}</option>)}
+              </select>
+              {p.role !== "director" && (
+                <span className="cf-input cf-share"><input aria-label="Share (%)" placeholder="0" inputMode="decimal" disabled={locked} value={p.share ?? ""} onChange={(e) => editPerson(i, { share: e.target.value === "" ? null : Number(e.target.value) })} />%</span>
+              )}
+              {!locked && (
+                <button className="cf-icon" aria-label={`Remove ${p.name || "this person"}`} title="Remove" onClick={() => edit({ people: d.people.filter((_, j) => j !== i) })}>
+                  <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M5.5 5.5l.7 10.1a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-10.1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </button>
+              )}
+            </div>
+          ))}
+          {locked && !d.people.length && <p className="cf-foot">No one added.</p>}
+          {!locked && (
+            <button className="cf-pill" onClick={() => edit({ people: [...d.people, { name: "", role: "director", share: null }] })}>
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+              Add a person
+            </button>
+          )}
+        </div>
+      </section>
+      {!locked && (
+        <div className="cf-actions">
+          <button className="cf-primary" disabled={!dirty} onClick={() => save()}>Save details</button>
+          {c.updatedAt && <span className="cf-foot">Last saved {when(c.updatedAt)} by {c.updatedBy}</span>}
+        </div>
+      )}
+
+      <section className="cf-section">
+      <h3 className="cf-h" id="documents">Documents</h3>
+      <p className="cf-foot">{c.country ? `What we need for your market and use case${c.useCase ? ` (${c.useCase.toLowerCase()})` : ""}. ` : ""}PDF, JPEG or PNG, up to 4 MB each.</p>
+      {/* Documents (Dec 9, Tomi: "Apple level design"): an inset grouped list, one row per document: an icon, the name,
+          a quiet line saying what is there, and a tinted pill to upload. Styles: `.docs-*` in globals.css. */}
+      <ul className="docs-list">
+        {c.required.map((r) => {
+          const done = r.files.length > 0 || !!r.seen;
+          return (
+            <li key={r.id} id={`doc-${r.id}`} className={done ? "docs-row done" : "docs-row"}>
+              <span className="docs-icon" aria-hidden="true">
+                {done
+                  ? <svg viewBox="0 0 20 20" width="18" height="18"><path d="M5 10.4 8.3 13.6 15 6.8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  : <svg viewBox="0 0 20 20" width="18" height="18"><path d="M11.5 2.75H6A1.75 1.75 0 0 0 4.25 4.5v11A1.75 1.75 0 0 0 6 17.25h8a1.75 1.75 0 0 0 1.75-1.75V7l-4.25-4.25Z M11.5 2.75V7h4.25" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>}
+              </span>
+              <div className="docs-text">
+                <span className="docs-name">{r.name}</span>
+                {!r.files.length && !r.seen && <span className="docs-sub">{busy === r.id ? "Uploading…" : "Not uploaded yet"}</span>}
+                {r.files.map((f) => (
+                  <span key={f.id} className="docs-sub">
+                    <a href={`${api}/documents/${f.id}`} target="_blank" rel="noopener">{f.filename}</a> · {kb(f.size)} · {f.uploaded_by}, {when(f.uploaded_at)}
+                    {!locked && <> · <button className="docs-quiet" onClick={() => remove(f)}>Remove</button></>}
+                  </span>
+                ))}
+                {r.seen && <span className="docs-sub">Seen elsewhere by Orkestra ({r.seen.by}, {when(r.seen.at)}): {r.seen.note}{reviewer && <> · <button className="docs-quiet" onClick={() => seen(r.id, r.name, true)}>Undo</button></>}</span>}
+                {reviewer && !done && <span className="docs-sub"><button className="docs-quiet" onClick={() => seen(r.id, r.name)}>Mark as seen elsewhere</button></span>}
+              </div>
+              {!locked && (
+                <label className={r.files.length ? "docs-btn docs-btn-quiet" : "docs-btn"} aria-disabled={busy !== null}>
+                  {!r.files.length && <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 11V3m0 0L4.75 6.25M8 3l3.25 3.25M3 13h10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                  {busy === r.id ? "Uploading…" : r.files.length ? "Add another" : "Upload"}
+                  <input type="file" accept="application/pdf,image/jpeg,image/png" hidden disabled={busy !== null} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(r.id, f); }} />
+                </label>
+              )}
+            </li>
+          );
+        })}
       </ul>
+      </section>
 
       {!reviewer && !locked && c.approval !== "approved" && (
         <>
-          <h3 className="dev-h">Send for review</h3>
-          {c.missing.length ? <p className="label">Still needed: {c.missing.join("; ")}.</p> : <p className="label">Everything is here.</p>}
-          <div className="dev-row"><button className="btn btn-primary" disabled={c.missing.length > 0 && !dirty} onClick={submit}>Send for review</button></div>
+          <section className="cf-section cf-send">
+            <h3 className="cf-h">Send for review</h3>
+            <p className="cf-foot">{c.missing.length ? `Still needed: ${c.missing.join("; ")}.` : "Everything is here. Once it's sent, it can't be changed while Orkestra reviews it."}</p>
+            <button className="cf-primary cf-primary-wide" disabled={c.missing.length > 0 && !dirty} onClick={submit}>Send for review</button>
+          </section>
         </>
       )}
     </div>
