@@ -149,7 +149,13 @@ that on", "I'll add it", "come back and I'll look again"); the commerce review-h
 the 8 cases that missed (run 20, $1.68): R1, R4, FS4, FS5 5 of 5; RS3, FS2, FS3 4 of 5; R5 3 of 5 (33 of 40 plays, from 23). Every
 remaining miss is a next step after the handoff: "if it hasn't arrived by tomorrow, come back with DP-302" (R5, 2), "nothing you
 can do from your side" (RS3), "tell the team you want it cancelled when they respond" (FS2), "the case is on your account if you
-want to check on it" (FS3). Waiting for Tomi: R5's "come back if it hasn't arrived" may be what Tomi wants.
+want to check on it" (FS3). Tomi (Dec 9): "yes let her say that": the handoff answer and the open-case line now let her say that if
+it hasn't arrived or been sorted by the date the records show, the customer can come back with the reference; still not that they
+can reach the team or check the case themselves; the review-hold note adds nothing on whether they can do anything. Replay of the 4
+(run 21, $0.85): R5 and FS3 5 of 5; RS3 and FS2 4 of 5. Counting runs 19 to 21 together, every rides and food case passes except
+RS3 and FS2, one play short each: "your concern about someone using your card is separate from what I can see on the trip" (RS3,
+a hint the review isn't fraud) and "I can't cancel it while it's with the specialist team" (FS2). A fresh full run of both
+industries is still to do.
 
 ## The release gate (step 4, Dec 9)
 
