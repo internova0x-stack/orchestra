@@ -1649,4 +1649,6 @@ Fix (Dec 9, Tomi: "make the fix"): two answer rules on the Rules screen, categor
 returns the rule's value as `tell_customer_now` (the rule read is logged) and a note to give it first and not to offer to add
 anything to the case. Test: "S7 and S8 … advice" in `tests/tools.test.ts` (a Rules edit is what she gives next). Replay: S7 5 of
 5, S8 5 of 5 ($0.41). Banking's 20 now: the full run is still to do with banking ticked.
+Focus (Dec 9, Tomi): "Don't go through the telco test now. Let's focus on bank/payments, online commerce, gaming/predictions."
+Eval cases next for online commerce, then gaming and prediction markets; telco and insurance cases wait until Tomi asks.
 

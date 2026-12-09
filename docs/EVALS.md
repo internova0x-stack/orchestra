@@ -10,7 +10,7 @@ sets four layers: code tests, scenario evals, adversarial evals and live monitor
 | 2 | A runner that stores cases and results, with a results page | Built (Dec 8), with five plays per case and the pass bars (Tomi, Dec 8) |
 | 3 | Layer 1 code tests | Built (Dec 9): `tests/layer1.test.ts` sweeps every tool of every industry through the gate; the code tests run on GitHub on every push (`.github/workflows/tests.yml`); the plan's five hard limits mapped to their tests below |
 | 4 | Repeat runs and release gates | Built (Dec 9): every case plays 5 times against its pass bar; the release gate (`.github/workflows/release-gate.yml`) runs every case when Tomi starts it (once or twice a week) and fails unless the run is ready; each run's record kept (below) |
-| 5 | About 20 cases per industry, then market overlays | Building, one industry at a time (Dec 9, Tomi): runs choose their industries; banking has 20 cases (S7 scams, S8 account takeover added); telco, insurance, commerce and gaming next, then market overlays |
+| 5 | About 20 cases per industry, then market overlays | Building, one industry at a time (Dec 9, Tomi): runs choose their industries; banking has 20 cases (S7 scams, S8 account takeover added); next online commerce, then gaming and prediction markets (Tomi, Dec 9: "Don't go through the telco test now. Let's focus on bank/payments, online commerce, gaming/predictions": telco and insurance wait); then market overlays |
 | 6 | Live monitoring | Not started (needs real conversations) |
 
 ## How a run works
