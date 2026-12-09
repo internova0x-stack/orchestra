@@ -97,6 +97,13 @@ export default function Chat() {
   const messagesRef = useRef<HTMLDivElement>(null);
   const convRef = useRef(conversationId);
   convRef.current = conversationId;
+  // Messages follows the conversation being played (Dec 9): tell the console which conversation this is, when it
+  // changes and each time the customer sends (same origin only).
+  const tellConsole = useCallback((id: string) => {
+    if (!panel || window.parent === window) return;
+    try { window.parent.postMessage({ type: "orkestra:playing", conversationId: id }, window.location.origin); } catch {}
+  }, [panel]);
+  useEffect(() => { tellConsole(conversationId); }, [conversationId, tellConsole]);
   // A Demo telco subscriber is picked as "sample:<client>:<subscriber id>": the requests then name that sample client.
   const picked = /^sample:([a-z0-9-]+):(.+)$/.exec(typingUserId);
   const client = picked?.[1] ?? null;
@@ -253,6 +260,7 @@ export default function Chat() {
   async function send(body: { message?: string; confirm?: boolean; code?: string; image?: { media_type: string; data: string }; identity?: IdentityFormAnswers }, shown: string, imagePreview?: string) {
     if (busy) return;
     setBusy(true);
+    tellConsole(conversationId);
     setMessages((ms) => [
       ...closeForms(ms),
       { id: newId(), role: "customer", text: shown, image: imagePreview },
@@ -343,7 +351,7 @@ export default function Chat() {
               ? sector.intro
               : "This is what a bank's customer sees in their app. Messages arrive in the bank's support console, where the team can watch Alexis and take over."}</p>}
             <label className="tester-field">
-              <span className="label">Customer</span>
+              <span className={panel ? "sr-only" : "label"}>Customer</span>
               <select value={typingUserId} onChange={(e) => { setTypingUserId(e.target.value); startOver(); }} disabled={busy}>
                 {users.length === 0 && <option value="ada">Ada Okafor</option>}
                 {own && (
@@ -374,28 +382,28 @@ export default function Chat() {
               </select>
             </label>
             {payer && (
-              <div className="tester-id">
-                <span className="tester-id-h">What&apos;s on their receipt (Alexis checks it)</span>
+              <details className="tester-id" open={!panel}>
+                <summary className="tester-id-h">What&apos;s on their receipt (Alexis checks it)</summary>
                 <span className="tester-id-row">Paid {payer.paid} to {payer.merchant}</span>
                 {payer.details.map((d) => <span key={d} className="tester-id-row">{d}</span>)}
                 {payer.session && <span className="tester-id-row">{payer.session}</span>}
-              </div>
+              </details>
             )}
             {subscriber && (
-              <div className="tester-id">
-                <span className="tester-id-h">Answers for the identity check</span>
+              <details className="tester-id" open={!panel}>
+                <summary className="tester-id-h">Answers for the identity check</summary>
                 <span className="tester-id-row"><i>Full name</i><b>{subscriber.name}</b></span>
                 {subscriber.email ? <span className="tester-id-row"><i>Email</i><b>{subscriber.email}</b></span> : <span className="tester-id-row"><i>Date of birth</i><b>{subscriber.dob}</b></span>}
                 <span className="tester-id-row"><i>{subscriber.idLabel}</i><b>{subscriber.number}</b></span>
-              </div>
+              </details>
             )}
             {selected && (
-              <div className="tester-id">
-                <span className="tester-id-h">Answers for the identity check</span>
+              <details className="tester-id" open={!panel}>
+                <summary className="tester-id-h">Answers for the identity check</summary>
                 <span className="tester-id-row"><i>Full name</i><b>{selected.name}</b></span>
                 <span className="tester-id-row"><i>Date of birth</i><b>{selected.dob}</b></span>
                 <span className="tester-id-row"><i>{selected.registration.startsWith("reg.") ? "Registration number" : "Account"}</i><b>{selected.registration.replace(/^reg\. /, "").replace(/^acct /, "")}</b></span>
-              </div>
+              </details>
             )}
             {(() => {
               const more = (<>

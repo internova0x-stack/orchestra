@@ -12,3 +12,12 @@ export function announceReset() {
     ch.close();
   } catch {}
 }
+
+/** Play a customer (Dec 9): whether Messages shows the customer app beside the conversations, for this browser tab. */
+export const PLAY_KEY = "orchestra-play";
+export const PLAY_EVENT = "orchestra:play";
+
+export function setPlay(open: boolean) {
+  try { sessionStorage.setItem(PLAY_KEY, open ? "open" : "closed"); } catch {}
+  window.dispatchEvent(new CustomEvent(PLAY_EVENT, { detail: open }));
+}

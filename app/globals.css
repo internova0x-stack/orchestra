@@ -1785,22 +1785,17 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .sandbox-toggle:focus-visible { outline: 2px solid var(--brand-500); outline-offset: 2px; }
 @media (max-width: 640px) { .sandbox-toggle { padding-left: 10px; gap: 8px; } }
 
-/* Play a customer (Dec 9, Sandbox step 2): the customer app in a panel beside the console. */
+/* Play a customer (Dec 9): the customer app in the middle of Messages, between the list and the team's side. */
 .play-btn { display: inline-flex; align-items: center; gap: 8px; }
 .play-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .play-btn.on { background: color-mix(in srgb, var(--brand-500) 16%, transparent); border-color: color-mix(in srgb, var(--brand-500) 45%, transparent); color: var(--text-1); }
-.play-panel { flex: none; width: 420px; display: flex; flex-direction: column; border-left: 1px solid var(--edge); background: var(--surface-page); }
 .play-head { flex: none; display: flex; align-items: center; gap: 4px; height: 64px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--edge); }
 .play-head b { flex: 1; font: 600 15px/20px var(--font-sans); letter-spacing: -0.01em; color: var(--text-1); }
 .play-icon { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; }
 .play-icon:hover { background: color-mix(in srgb, var(--text-1) 8%, transparent); color: var(--text-1); }
 .play-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .play-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: var(--surface-page); }
-@media (max-width: 1100px) { .play-panel { width: 380px; } }
-@media (max-width: 899px) {
-  .play-panel { position: fixed; inset: 0; z-index: 60; width: auto; border-left: 0; }
-  .play-btn span { display: none; }
-}
+@media (max-width: 899px) { .play-btn span { display: none; } }
 
 /* The customer app inside that panel (/customer?panel=1): one column, the chat taking the room left. */
 .customer-page.in-panel { height: 100vh; height: 100dvh; min-height: 0; }
@@ -1835,3 +1830,44 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .customer-page.in-panel .tester-id-h { padding: 8px 0 4px; }
 .customer-page.in-panel .tester-id-row { padding: 6px 0; font-size: 13.5px; }
 .case-top { flex-wrap: wrap; row-gap: 4px; min-width: 0; }
+
+/* Messages while playing a customer (Dec 9, Tomi: "Put the chat in the middle and the activity log on the right side"). */
+.cases-grid.playing { grid-template-columns: 300px 400px minmax(0, 1fr); height: calc(100dvh - var(--grid-top, 260px) - 24px); min-height: 520px; }
+.play-col { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+.play-col .play-head { height: 56px; }
+.chip-follow { background: color-mix(in srgb, var(--brand-500) 16%, transparent); color: var(--text-1); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-500) 45%, transparent); }
+.follow-back { padding: 0 4px; }
+.follow-wait { display: flex; flex-direction: column; gap: 6px; max-width: 360px; margin: auto; text-align: center; }
+.follow-wait b { color: var(--text-1); font: 600 15px/20px var(--font-sans); }
+.watch-grid.following { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.watch-grid.following .watch-activity { order: 0; }
+.watch-grid.following .watch-chat { order: 1; border-right: 0; border-bottom: 0; border-top: 1px solid var(--edge); }
+.watch-grid.following .watch-activity .activity-list { flex: 1; max-height: none; overflow-y: auto; }
+/* The identity answers fold away in the narrow customer column; elsewhere they stay open with no marker. */
+summary.tester-id-h { list-style: none; }
+summary.tester-id-h::-webkit-details-marker { display: none; }
+.customer-page.in-panel summary.tester-id-h { cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.customer-page.in-panel summary.tester-id-h::before { content: "›"; display: inline-block; transition: transform .15s ease; font-size: 15px; }
+.customer-page.in-panel details.tester-id[open] summary.tester-id-h::before { transform: rotate(90deg); }
+.customer-page.in-panel details.tester-id:not([open]) summary.tester-id-h { padding-bottom: 8px; }
+@container main (max-width: 1150px) { .cases-grid.playing { grid-template-columns: 250px 360px minmax(0, 1fr); } }
+@container main (max-width: 900px) {
+  .cases-grid.playing { height: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: auto; }
+  .cases-grid.playing > .play-col, .cases-grid.playing > section:last-child { height: 640px; }
+  .cases-grid.playing > section:first-child { grid-column: 1 / -1; order: 3; }
+}
+@container main (max-width: 640px) {
+  .cases-grid.playing { grid-template-columns: minmax(0, 1fr); }
+  .cases-grid.playing > .play-col { height: 600px; }
+  .cases-grid.playing > section:last-child { height: 560px; }
+}
+/* While playing: another conversation on the right stacks its transcript over the activity; the customer column stays compact. */
+.cases-grid.playing .watch-grid:not(.following) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.cases-grid.playing .watch-grid:not(.following) .watch-chat { border-right: 0; border-bottom: 1px solid var(--edge); }
+.cases-grid.playing .watch-grid:not(.following) .watch-activity .activity-list { max-height: 180px; overflow-y: auto; }
+.customer-page.in-panel .tester-body > .tester-new { width: auto; justify-self: start; min-height: 32px; height: 32px; padding: 0 14px; }
+.customer-page.in-panel .tester { padding: 10px 12px; }
+.customer-page.in-panel .tester-body { padding: 0; gap: 10px; }
+.customer-page.in-panel .phone-head { padding: 10px 14px; }
+.customer-page.in-panel .phone .attach-bar { flex-wrap: nowrap; padding: 0 12px 12px; }
+.customer-page.in-panel .phone .attach-bar select { min-width: 0; flex: 1; }

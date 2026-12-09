@@ -48,7 +48,7 @@ const DEV = [
 const PAGE_PERM: Record<string, string> = { ...Object.fromEntries(TABS.map((t) => [t.href, t.perm])), "/": "", "/developers": "api_view", "/developers/connectors": "api_view", "/developers/channels": "api_view", "/developers/webhooks": "api_view", "/developers/resources": "api_view", "/try-your-chat": "api_view", "/account": "", "/settings": "", "/settings/organisation": "", "/settings/team": "team_view", "/settings/notifications": "rules_view" };
 interface Me { id: string; name: string; email: string | null; role: string; roleName: string; must_change: boolean }
 
-import { announceReset } from "./events";
+import { announceReset, PLAY_EVENT, PLAY_KEY, setPlay } from "./events";
 import { LogoMark } from "./Logo";
 
 /** Two letters for a name: "Demo bank" → "DB". */
@@ -104,11 +104,20 @@ export default function Frame({ children }: { children: React.ReactNode }) {
     }).catch(() => {});
   }, [path, outside]);
 
-  // Play a customer (Dec 9, Sandbox step 2): the customer app in a panel beside the console, so the team chats as a sample
-  // customer and watches Messages, the activity and the case fill in on the same screen. It stays open from page to page.
+  // Play a customer (Dec 9, Sandbox step 2; Tomi: "Put the chat in the middle and the activity log on the right side"):
+  // Messages opens with the customer app in its middle column (app/messages/page.tsx follows the played conversation).
+  // From any other screen the button takes the team to Messages. The choice lasts for the browser tab.
   const [playing, setPlaying] = useState(false);
-  useEffect(() => { try { setPlaying(sessionStorage.getItem("orchestra-play") === "open"); } catch {} }, []);
-  const togglePlay = (open: boolean) => { setPlaying(open); try { sessionStorage.setItem("orchestra-play", open ? "open" : "closed"); } catch {} };
+  useEffect(() => {
+    try { setPlaying(sessionStorage.getItem(PLAY_KEY) === "open"); } catch {}
+    const on = (e: Event) => setPlaying(Boolean((e as CustomEvent<boolean>).detail));
+    window.addEventListener(PLAY_EVENT, on);
+    return () => window.removeEventListener(PLAY_EVENT, on);
+  }, []);
+  const togglePlay = (open: boolean) => {
+    setPlay(open);
+    if (open && path !== "/messages") window.location.assign("/messages");
+  };
 
   // The switch keeps the choice on this device for a year; the screens reload to show the other side.
   function chooseView(v: "sandbox" | "live") {
@@ -177,13 +186,16 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   }
 
   // The customer app has its own look: no console tabs or buttons.
+  // Sample customers to play: in Sandbox, or on a client whose records are all sample (the Demo bank and the other demo
+  // clients). Elsewhere the customer app stays a sidebar link.
+  const canPlay = !service.copy && (view === "sandbox" || (Boolean(demo) && !sampleData));
+  // Nothing to play (Live, or a real client): Messages goes back to normal.
+  useEffect(() => { if (me && !canPlay && playing) setPlay(false); }, [me, canPlay, playing]);
+
   if (outside) return <>{children}</>;
   const allowed = (href: string) => { const p = PAGE_PERM[href]; return p === undefined || p === "" || perms.includes(p); };
   const home = TABS.find((t) => perms.includes(t.perm))?.href ?? "/settings";
 
-  // Sample customers to play: in Sandbox, or on a client whose records are all sample (the Demo bank and the other demo
-  // clients). Elsewhere the customer app stays a sidebar link.
-  const canPlay = !service.copy && (view === "sandbox" || (Boolean(demo) && !sampleData));
   const current = TABS.find((x) => x.href === path)?.label ?? (DEV.find((d) => d.href === path)?.label ?? (path === "/try-your-chat" ? "Channels · Test your own chat" : path.startsWith("/settings") ? "Settings" : "Support console"));
 
   return (
@@ -251,7 +263,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
                 </button>
               )}
               {canPlay && (
-                <button type="button" className={`btn play-btn${playing ? " on" : ""}`} aria-pressed={playing} onClick={() => togglePlay(!playing)}>
+                <button type="button" className={`btn play-btn${playing && path === "/messages" ? " on" : ""}`} aria-pressed={playing && path === "/messages"} onClick={() => togglePlay(!(playing && path === "/messages"))}>
                   <Icon name="chat" /><span>Play a customer</span>
                 </button>
               )}
@@ -311,18 +323,6 @@ export default function Frame({ children }: { children: React.ReactNode }) {
               : <div className="empty">Your role ({me.roleName}) doesn&apos;t include this screen. <Link href={home}>Go to your start page</Link>.</div>}
           </main>
         </div>
-        {canPlay && playing && (
-          <aside className="play-panel" aria-label="Play a customer">
-            <header className="play-head">
-              <b>Playing a customer</b>
-              <a className="play-icon" href="/customer" target="_blank" rel="noopener" title="Open in its own tab" aria-label="Open in its own tab"><Icon name="external" /></a>
-              <button type="button" className="play-icon" onClick={() => togglePlay(false)} title="Close" aria-label="Close">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-              </button>
-            </header>
-            <iframe className="play-frame" src="/customer?panel=1" title="The customer's side" />
-          </aside>
-        )}
       </div>
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
