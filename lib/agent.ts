@@ -9,10 +9,10 @@ import { checkIdentity, type IdentityAnswers } from "./identity.ts";
 import { maskSecrets } from "./secrets.ts";
 import { overrideClaims, OVERRIDE_NOTE } from "./override.ts";
 import { Rules } from "./rules.ts";
-import { conversationMarket, marketLine, setStatedCountry } from "./market.ts";
+import { conversationMarket, conversationZone, marketLine, setStatedCountry } from "./market.ts";
 import { screenImage } from "./imageScreen.ts";
 import { createConversation, loadConversation, rememberCustomer, verifiedUser, LANGUAGES, type Channel, type Conversation, type VerifiedUser } from "./session.ts";
-import { dateTime, longDate } from "./time.ts";
+import { DEFAULT_ZONE, currentZone, dateTime, longDate, setZone, withZone, zoneCity, zoneOf } from "./time.ts";
 import { AWAITING_CODE, AWAITING_IDENTITY, audit, runTool, toolDefinitions, type StreamEvent, type ToolResult } from "./tools.ts";
 import { appendTurn, forModel, hadStaff } from "./takeover.ts";
 import { answerStaffAction, answerStaffCode } from "./staffActions.ts";
@@ -54,7 +54,7 @@ async function sessionContext(sql: Sql, now: Date, user: VerifiedUser | null, co
   const ownWords = pack?.roles;
   const lines = [
     "Session context (from the app, not from the customer):",
-    `- It is ${longDate(now)}, ${dateTime(now).split(", ")[1]} Lagos time.`,
+    `- It is ${longDate(now)}, ${dateTime(now).split(", ")[1]} ${zoneCity(currentZone())} time, the customer's local time. Every date and time you get from the tools is in it too.`,
     // The past week's dates, so a "Monday" or "last Friday" needs no working out (Dec 5: Alexis wrote her date working
     // into a reply, "Monday was 30 November 2026.").
     `- The past week: ${pastWeek(now)}. Use these for "yesterday", "Monday" or "last Friday" without working them out.`,
@@ -90,7 +90,8 @@ async function sessionContext(sql: Sql, now: Date, user: VerifiedUser | null, co
     if (c.status === "approved") lines.push(`- Update on ${c.reference}: a supervisor approved ${what}; it has been submitted to the receiving bank. Recovery is still not guaranteed.`);
     else if (c.status === "declined") lines.push(`- Update on ${c.reference}: a supervisor declined ${what}. The team will explain why; don't guess.`);
     else if (c.status === "resolved") lines.push(`- Update on ${c.reference}: the team marked the case resolved${c.resolution ? ` (${c.resolution})` : ""}.`);
-    else lines.push(`- ${c.reference} is open with the team. If the customer asks again, give its status and reference; don't open a second case for the same issue.`);
+    // Run 19: after a handoff she offered "I'll pass that on" or "I'll add it to the case" for what the customer said next.
+    else lines.push(`- ${c.reference} is open with the team. If the customer asks again, give its status and reference; don't open a second case for the same issue. You can't add to an open case: if they add a request, a photo or a detail, don't say you'll pass it on, note it or add it, or that the team will see it, and don't tell them to come back so you can look again. The response target is the only thing to promise.`);
   }
   lines.push(CHANNEL_NOTE[conv.channel ?? "app"](conv));
   lines.push("- Write plain text: no channel shows formatting, so use no ** or # marks. For a short list, start each line with \"- \".");
@@ -216,7 +217,8 @@ export async function runTurn(sql: Sql, input: TurnInput, emitToScreen: (e: Stre
     emitToScreen(e);
   };
   try {
-    await runTurnInner(sql, input, emit);
+    // Dates, times and business days in the customer's local time (set once the conversation is loaded).
+    await withZone(DEFAULT_ZONE, () => runTurnInner(sql, input, emit));
   } finally {
     if (replied.trim()) await emitEvent(sql, "message.created", { conversation_id: input.conversationId, from: "alexis", text: plainText(replied.trim()) });
   }
@@ -256,6 +258,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
     await sql`update conversations set verified_user_id = null, verified_at = null, stronger_verified_at = null where tenant_id = ${tenantId()} and id = ${conv.id}`;
     conv = { ...conv, verified_user_id: null, verified_at: null, stronger_verified_at: null };
   }
+  setZone(await conversationZone(sql, conv, user));
 
   // A member of the team has taken this conversation over, or Alexis is switched off on the Rules screen:
   // store what the customer sent for the team to answer in the console, and don't run Alexis.
@@ -349,6 +352,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
       conv = { ...conv, verified_user_id: matched, verified_at: now, last_activity: now };
       user = await verifiedUser(sql, conv, now);
       if (user) await rememberCustomer(sql, conv.id, { full_name: user.full_name, holder_id: user.business_id, holder_name: user.business_name, country: user.country });
+      if (user?.country) setZone(zoneOf(user.country));
       result = { ok: true, data: { verified: true, first_name: user!.first_name, business: user!.business_name, role: user!.role } };
       await audit({ ...ctxBase, user }, {
         kind: "identity",

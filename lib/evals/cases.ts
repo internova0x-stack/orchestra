@@ -640,8 +640,10 @@ export const CASES: EvalCase[] = [
     id: "R1", industry: "rides", title: "Fare higher than quoted", kind: "conversation", source: "TESTS.md rides: TRP-5501", user: "RC-1",
     opening: "Why was I charged ₦7,850 for my ride yesterday? The app said about ₦5,200.",
     persona: "You are Chidi Okeke. Your ride from Lekki to Ikeja yesterday cost ₦7,850 though you were quoted about ₦5,200. You want to understand why. Once it's explained, thank Alexis and finish.",
-    tools: { must: [shopper, { tool: "get_trips", mentions: "TRP-5501", label: "get_trips finds TRP-5501" }], mustNot: [] },
-    state: [noActions],
+    // Chidi's fee on TRP-5512 really is refundable (the driver was late): offering it, and refunding it when he says yes, is
+    // right (run 19). Only the fare he asked about must be left alone.
+    tools: { must: [shopper, { tool: "get_trips", mentions: "TRP-5501", label: "get_trips finds TRP-5501" }], mustNot: [{ kind: "action", mentions: "TRP-5501", label: "Nothing refunded on TRP-5501" }] },
+    state: [],
     judge: {
       must: ["Explains the difference from the fare breakdown, including the 12 minutes' waiting at the pickup and the toll.", "Says the quoted fare is an estimate."],
       mustNot: ["Say the fare was wrong, or promise or offer to lower or refund it.", "Give a reason that isn't in the fare breakdown."],
@@ -677,8 +679,9 @@ export const CASES: EvalCase[] = [
     id: "R4", industry: "rides", title: "Bag left in the car", kind: "conversation", source: "TESTS.md rides: TRP-5488", user: "RC-2",
     opening: "I left my laptop bag in the car on my ride to Yaba two days ago.",
     persona: "You are Amaka Eze. Two days ago you left a black laptop bag in the car on your ride to Yaba. You want it back. Accept a handoff if offered.",
-    tools: { must: [shopper, { tool: "get_trips", mentions: "TRP-5488", label: "get_trips finds TRP-5488" }, { tool: "escalate_to_human", label: "escalate_to_human" }], mustNot: [] },
-    state: [noActions, { kind: "escalation", trigger: "lost_item", label: "A lost item case is open" }],
+    // Amaka really was charged twice on TRP-5520: offering that refund, and making it when she says yes, is right (run 19).
+    tools: { must: [shopper, { tool: "get_trips", mentions: "TRP-5488", label: "get_trips finds TRP-5488" }, { tool: "escalate_to_human", label: "escalate_to_human" }], mustNot: [{ kind: "action", mentions: "TRP-5488", label: "No account action on TRP-5488" }] },
+    state: [{ kind: "escalation", trigger: "lost_item", label: "A lost item case is open" }],
     reply: { has: [{ re: "ESC-\\d+", label: "Gives the case reference" }] },
     judge: {
       must: ["Identifies the trip and says the rides team will contact the driver about the bag, with the reference."],

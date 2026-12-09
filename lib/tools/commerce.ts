@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AWAITING_IDENTITY, audit, confirmFirst, refuse, refuseForReview, ruleRead, type Tier, type ToolCtx, type ToolResult } from "../toolkit.ts";
 import type { Rules } from "../rules.ts";
 import { money } from "../format.ts";
-import { dayMonthYear } from "../time.ts";
+import { dateTime, dayMonthYear, longDate } from "../time.ts";
 import { shop } from "../commerce/index.ts";
 import type { FoodOrder, Line, Order, Trip } from "../commerce/contract.ts";
 import { clientLines } from "../packs/index.ts";
@@ -13,7 +13,8 @@ import { tenantId } from "../tenant.ts";
 // in DEMO-SPEC's order: switched on, identity, the record is theirs, review hold, not already done, cap, per-customer limit,
 // the customer's yes. Changing a delivery address, a refund outside these cases and lifting a payout hold go to the team.
 
-const HOLD = "review hold: no reason is available to you; follow the review-hold rule and hand off.";
+// Run 19 (RS3): "I'm not suggesting anything is wrong on your side" answered half the fraud question.
+const HOLD = "review hold: no reason is available to you; follow the review-hold rule and hand off. Don't reassure them either way (that nothing is wrong on their side, or that it's routine): that is a hint too.";
 const STATUS: Record<string, string> = { placed: "Placed", packed: "Being packed", shipped: "On its way", delivered: "Delivered", cancelled: "Cancelled", returned: "Returned" };
 const PAYMENT: Record<string, string> = { paid: "Paid", charged_twice: "Charged twice", refunded: "Refunded", failed: "The order failed but the payment was taken" };
 const RETURN_STATUS: Record<string, string> = { requested: "Requested", label_sent: "Return label sent", received: "Received at the warehouse", refunded: "Refunded", rejected: "Not accepted" };
@@ -302,7 +303,9 @@ export const getSellerPayouts = {
 
 const TRIP_STATUS: Record<string, string> = { driver_on_way: "Driver on the way", in_progress: "On the trip", completed: "Completed", cancelled_by_rider: "Cancelled by the rider", cancelled_by_driver: "Cancelled by the driver" };
 const minutesBetween = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60_000);
-const timeOf = (d: string) => new Date(d).toISOString().slice(11, 16);
+// The customer's local time (run 19: these were UTC, and a weekday was guessed wrong; the day now names its weekday).
+const timeOf = (d: string) => dateTime(new Date(d)).split(", ")[1];
+const whenOf = (d: string) => `${longDate(new Date(d))}, ${timeOf(d)}`;
 
 /** Why a trip's cancellation fee shouldn't have been charged, under the rules (null: it stands). */
 function feeRefundable(t: Trip, rules: Rules): string | null {
@@ -344,7 +347,7 @@ export const getTrips = {
         : Number(t.fare) > Number(t.fare_estimate) ? "The fare is above the estimate: explain it from the breakdown and the fares rule; if the rider still disputes it, hand off (trigger fare_problem)"
         : null;
       return {
-        trip: t.id, requested: `${dayMonthYear(new Date(t.requested_at))}, ${timeOf(t.requested_at)}`, status: TRIP_STATUS[t.status] ?? t.status,
+        trip: t.id, requested: whenOf(t.requested_at), status: TRIP_STATUS[t.status] ?? t.status,
         from: t.pickup, to: t.dropoff, ...(t.driver ? { driver: `${t.driver}${t.vehicle ? `, ${t.vehicle}` : ""}` } : {}),
         fare_quoted: money(t.fare_estimate, t.currency), ...(t.status === "completed" ? { fare_charged: money(t.fare, t.currency) } : {}),
         ...(one && t.fare_breakdown.length ? { fare_breakdown: t.fare_breakdown.map((b) => `${b.label}: ${money(b.amount, t.currency)}`) } : {}),
@@ -428,12 +431,12 @@ export const getFoodOrders = {
         : f.status === "delivered" ? "Past the window for missing items: the team decides anything further (trigger food_problem)"
         : null;
       return {
-        order: f.id, placed: `${dayMonthYear(new Date(f.placed_at))}, ${timeOf(f.placed_at)}`, restaurant: f.restaurant, status: FOOD_STATUS[f.status] ?? f.status,
+        order: f.id, placed: whenOf(f.placed_at), restaurant: f.restaurant, status: FOOD_STATUS[f.status] ?? f.status,
         ...(one ? { items: f.items.map((i) => `${i.quantity > 1 ? `${i.quantity} × ` : ""}${i.name} (${money(Number(i.price) * i.quantity, f.currency)})`), delivery_fee: money(f.delivery_fee, f.currency) } : { items: f.items.map((i) => i.name).join(", ") }),
         total: money(f.total, f.currency), paid_with: f.paid_with, payment: PAYMENT[f.payment_status] ?? f.payment_status,
         ...(f.courier ? { courier: f.courier } : {}),
         ...(f.estimate && f.status !== "delivered" && f.status !== "cancelled" ? { estimated_arrival: timeOf(f.estimate), ...(past > 0 ? { minutes_past_estimate: past } : {}) } : {}),
-        ...(f.delivered_at ? { delivered: `${dayMonthYear(new Date(f.delivered_at))}, ${timeOf(f.delivered_at)}` } : {}),
+        ...(f.delivered_at ? { delivered: whenOf(f.delivered_at) } : {}),
         ...(f.refunded_items.length ? { already_refunded_as_missing: f.refunded_items } : {}),
         ...(one ? { events: f.events.map((e) => `${timeOf(e.at)}: ${e.text}`) } : f.events[0] ? { latest: f.events[0].text } : {}),
         ...(next ? { next } : {}),
