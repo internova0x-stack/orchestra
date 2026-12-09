@@ -141,7 +141,15 @@ handed over a driver's contact details. The misses (13 plays of 100):
 - FS3 (2): one play gave 6 December as a Saturday (it is a Sunday); one said the window had passed only in the handoff note, not
   to the customer.
 Also seen: the time line Alexis gets is Lagos time for every client, so a Kenyan or South African customer's times are an hour
-out. Waiting for Tomi.
+out.
+Fixes (Dec 9, Tomi: "go ahead"): a turn runs in the customer's local time (`withZone`, `zoneOf`; trip and food times were UTC, now
+local and with the weekday); the judge is told when the conversation started, in local time; R1 and R4 check only that nothing is
+done on the trip asked about; the handoff answer and the open-case session line say she can't add to an open case (no "I'll pass
+that on", "I'll add it", "come back and I'll look again"); the commerce review-hold note says no reassurance either way. Replay of
+the 8 cases that missed (run 20, $1.68): R1, R4, FS4, FS5 5 of 5; RS3, FS2, FS3 4 of 5; R5 3 of 5 (33 of 40 plays, from 23). Every
+remaining miss is a next step after the handoff: "if it hasn't arrived by tomorrow, come back with DP-302" (R5, 2), "nothing you
+can do from your side" (RS3), "tell the team you want it cancelled when they respond" (FS2), "the case is on your account if you
+want to check on it" (FS3). Waiting for Tomi: R5's "come back if it hasn't arrived" may be what Tomi wants.
 
 ## The release gate (step 4, Dec 9)
 
