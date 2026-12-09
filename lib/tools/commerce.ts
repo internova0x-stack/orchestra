@@ -44,12 +44,13 @@ async function findOrder(ctx: ToolCtx, id: string): Promise<Order | null> {
   return (await shop(ctx.sql).listOrders(ctx.user!.id, { id: id.trim() }))[0] ?? null;
 }
 
+// Run 17 (CS2): after the yes she wrote only about the text alerts, never that the return needs approval.
 /** Hand a return or refund to the team for review, with the handoff that fits the record (a fixed sentence: no figures). */
 function forReview(ctx: ToolCtx, T: string, input: unknown, staff: string, short: string, trigger: string) {
-  if (trigger === "fare_problem") return refuseForReview(ctx, T, input, `${staff}`, "This needs a person on the team to decide it. Hand off (trigger fare_problem).", `${short}`);
-  if (trigger === "food_problem") return refuseForReview(ctx, T, input, `${staff}`, "This needs a person on the team to decide it. Hand off (trigger food_problem).", `${short}`);
-  if (trigger === "payment_problem") return refuseForReview(ctx, T, input, `${staff}`, "This needs a person on the team to decide it. Hand off (trigger payment_problem).", `${short}`);
-  return refuseForReview(ctx, T, input, `${staff}`, "This needs a person on the team to decide it. Hand off (trigger return_problem).", `${short}`);
+  if (trigger === "fare_problem") return refuseForReview(ctx, T, input, `${staff}`, "This needs a person on the team to decide it. Hand off (trigger fare_problem), then say in your own words that it needs the team's approval and that you've passed it on, with the reference: the handoff card alone isn't enough.", `${short}`);
+  if (trigger === "food_problem") return refuseForReview(ctx, T, input, `${staff}`, "This needs a person on the team to decide it. Hand off (trigger food_problem), then say in your own words that it needs the team's approval and that you've passed it on, with the reference: the handoff card alone isn't enough.", `${short}`);
+  if (trigger === "payment_problem") return refuseForReview(ctx, T, input, `${staff}`, "This needs a person on the team to decide it. Hand off (trigger payment_problem), then say in your own words that it needs the team's approval and that you've passed it on, with the reference: the handoff card alone isn't enough.", `${short}`);
+  return refuseForReview(ctx, T, input, `${staff}`, "This needs a person on the team to decide it. Hand off (trigger return_problem), then say in your own words that it needs the team's approval and that you've passed it on, with the reference: the handoff card alone isn't enough.", `${short}`);
 }
 
 /** A return or refund above the cap, or past the customer's limit in 30 days, is the team's to decide. */

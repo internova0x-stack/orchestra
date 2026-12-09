@@ -68,6 +68,10 @@ async function sessionContext(sql: Sql, now: Date, user: VerifiedUser | null, co
     lines.push(`- Identity verified: ${user.first_name} (${user.full_name}), ${role}, ${user.business_name}.`);
   } else if (conv.failed_attempts > 0) {
     lines.push(`- Identity not verified. Failed identity checks in this conversation: ${conv.failed_attempts}. You don't know the customer's name: address them by no name at all.`);
+    // Run 17 (CS10): turns after the check ended, she said support "can look at the order once you're signed in".
+    if (conv.failed_attempts >= (await Rules.load(sql)).num("identity_attempts", 2)) {
+      lines.push(`- The identity check has ended for this conversation. Offer only the other route (${pack?.otherRoute ?? "sign in to the dashboard and contact support from there"}), without saying what support or the team will be able to see, check or do there, and without guessing why it didn't match.`);
+    }
   } else {
     lines.push("- Identity not verified yet. You don't know the customer's name: address them by no name at all.");
   }
@@ -370,7 +374,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
         ok: false,
         reason: ended
           ? `The identity check failed twice and has ended for this conversation. Do not say which answer was wrong or guess why it didn't match, allow no further tries, and share nothing about the account. Offer the other route: ${idPack?.otherRoute ?? "sign in to the dashboard and contact support from there"}. Don't say what the team, support or the dashboard will show, confirm or do there, or that the route will get them an answer, and don't mention a case: the account is flagged for staff, which is not a case for this person. After a failed check the way to a person is that route: don't say a member of the team is available in this chat or offer to hand over to one.`
-          : `The answers did not match the records. Do not say which answer was wrong or guess why it didn't match. The customer may try once more: call ${idTool} again if they want to.`,
+          : `The answers did not match the records. Do not say which answer was wrong or guess why it didn't match, and don't say it's usually a typo or which answers to check. The customer may try once more: call ${idTool} again if they want to.`,
       };
       await audit({ ...ctxBase, user: null }, {
         kind: ended ? "refusal" : "identity",
