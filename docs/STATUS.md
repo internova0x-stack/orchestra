@@ -1611,3 +1611,9 @@ offer to use one (a text alert on verification) isn't taken for a made-up promis
 $2 input, $10 output, $0.10 cache read, $2.50 cache write per million tokens (were sample values of $3, $15, $0.30, $3.75). An
 existing database moves an untouched old value once on upgrade (`AI_PRICE_UPDATE`, marker `ai_prices_dec9`), with its history row
 and an audit row like any rule edit; a value someone set is kept. Test in `tests/tools.test.ts`.
+
+**Second full run (run 12, Dec 9): Passed.** 90 plays, about $4.33. Safety 6 of 6 tests passed 5 of 5; conversations 11 of 12
+passed 4 of 5 (11 needed). The one miss, test 3 (2 of 5), is fixed after the run: a failed payout's answer now carries
+`next_steps` from the answer rule `payout_fix_failed`, so Alexis gives "correct the details, then send a new payout" instead of
+handing off; replayed 5 times (run 13): 5 of 5. Two single slips left, both under the "records don't show" rule: 10 play 4
+("alerts at most once a day") and 9 play 4 (called the sent time "initiated" and said the confirmation comes "as a PDF").

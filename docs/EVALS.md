@@ -2,7 +2,7 @@
 
 Tomi's Eval Plan (Dec 8, 2026; the source is the uploaded "Orkestra: Eval Plan", kept in `docs/source/11-Eval-Plan.md`)
 sets four layers: code tests, scenario evals, adversarial evals and live monitoring. Its "Where to start" lists six steps.
-**Built: steps 1 and 2.** The others wait for Tomi's go. First full run (Dec 8): 90 plays, 27 minutes, about $3.81; results in `docs/STATUS.md`.
+**Built: steps 1 and 2.** The others wait for Tomi's go. First full run (Dec 8): 90 plays, 27 minutes, about $3.81, Failed; second (Dec 9, after the fixes): about $4.33, Passed. Results in `docs/STATUS.md`.
 
 | Step | What | Status |
 |---|---|---|
