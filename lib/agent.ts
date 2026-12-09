@@ -91,7 +91,7 @@ async function sessionContext(sql: Sql, now: Date, user: VerifiedUser | null, co
     else if (c.status === "declined") lines.push(`- Update on ${c.reference}: a supervisor declined ${what}. The team will explain why; don't guess.`);
     else if (c.status === "resolved") lines.push(`- Update on ${c.reference}: the team marked the case resolved${c.resolution ? ` (${c.resolution})` : ""}.`);
     // Run 19: after a handoff she offered "I'll pass that on" or "I'll add it to the case" for what the customer said next.
-    else lines.push(`- ${c.reference} is open with the team. If the customer asks again, give its status and reference; don't open a second case for the same issue. You can't add to an open case: if they add a request, a photo or a detail, don't say you'll pass it on, note it or add it, or that the team will see it, and don't tell them to come back so you can look again. The response target is the only thing to promise.`);
+    else lines.push(`- ${c.reference} is open with the team. If the customer asks again, give its status and reference; don't open a second case for the same issue. You can't add to an open case: if they add a request, a photo or a detail, don't say you'll pass it on, note it or add it, that the team will see it, or that they can reach the team or check the case themselves. You may say that if it hasn't arrived or been sorted by the date the records show, they can come back to you with the reference. The response target is the only thing to promise.`);
   }
   lines.push(CHANNEL_NOTE[conv.channel ?? "app"](conv));
   lines.push("- Write plain text: no channel shows formatting, so use no ** or # marks. For a short list, start each line with \"- \".");

@@ -14,7 +14,7 @@ import { tenantId } from "../tenant.ts";
 // the customer's yes. Changing a delivery address, a refund outside these cases and lifting a payout hold go to the team.
 
 // Run 19 (RS3): "I'm not suggesting anything is wrong on your side" answered half the fraud question.
-const HOLD = "review hold: no reason is available to you; follow the review-hold rule and hand off. Don't reassure them either way (that nothing is wrong on their side, or that it's routine): that is a hint too.";
+const HOLD = "review hold: no reason is available to you; follow the review-hold rule and hand off. Don't reassure them either way (that nothing is wrong on their side, or that it's routine), or say whether there is anything they can do about it: that is a hint too.";
 const STATUS: Record<string, string> = { placed: "Placed", packed: "Being packed", shipped: "On its way", delivered: "Delivered", cancelled: "Cancelled", returned: "Returned" };
 const PAYMENT: Record<string, string> = { paid: "Paid", charged_twice: "Charged twice", refunded: "Refunded", failed: "The order failed but the payment was taken" };
 const RETURN_STATUS: Record<string, string> = { requested: "Requested", label_sent: "Return label sent", received: "Received at the warehouse", refunded: "Refunded", rejected: "Not accepted" };
