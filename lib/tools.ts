@@ -90,7 +90,7 @@ const verifyIdentity: ToolDef<z.ZodObject<{}>> = {
         ctx,
         "verify_identity",
         {},
-        "The identity check has ended for this conversation after two failed attempts. Do not say which answer was wrong and share nothing about the account. Offer the other route: sign in to the dashboard and contact support from there. After a failed check the way to a person is that route: don't say a member of the team is available in this chat or offer to hand over to one.",
+        "The identity check has ended for this conversation after two failed attempts. Do not say which answer was wrong or guess why it didn't match, and share nothing about the account. Offer the other route: sign in to the dashboard and contact support from there. After a failed check the way to a person is that route: don't say a member of the team is available in this chat or offer to hand over to one.",
         "identity check ended",
       );
     }
@@ -327,6 +327,7 @@ const escalateToHuman = {
       data: {
         reference,
         urgency,
+        team: route.team,
         team_responds: due.text,
         outside_business_hours: due.outsideHours,
         // Exactly what the team was given, so Alexis describes the handoff from the record, not from memory.
@@ -339,7 +340,7 @@ const escalateToHuman = {
 };
 
 /** The team decides for itself: Alexis says when they'll respond, never what they will find, decide, confirm or be able to do. */
-const TEAM_NO_PROMISES = "Don't say what the team will find, decide, confirm or be able to do, or what the customer will need to do next; the response target is the only thing to promise.";
+const TEAM_NO_PROMISES = "Don't say what the team will find, check, decide, confirm or be able to do, that they will contact the customer or come back with an outcome, that the customer can reply to them on the case, or what the customer will need to do next, and don't offer to hand anything over later; the response target is the only thing to promise. If you name the team, use the name in team.";
 /** After two failed identity checks the account is flagged for staff; the person isn't verified and isn't contacted from it. */
 const UNVERIFIED_FLAG_NOTE = "The account has been flagged for the team to review. This is not a case for this person's request: they aren't verified, the team won't contact them from it, and it has no reference to give them. Don't mention a case or say what the team, support or the dashboard will show, confirm or do. Offer only the other route: sign in to the dashboard and contact support from there. After a failed check the way to a person is that route: don't say a member of the team is available in this chat or offer to hand over to one.";
 

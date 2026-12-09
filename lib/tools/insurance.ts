@@ -70,7 +70,7 @@ export const verifyPolicyholder = {
   async run(_input: Record<string, never>, ctx: ToolCtx, rules: Rules): Promise<ToolResult | typeof AWAITING_IDENTITY> {
     if (ctx.user) return { ok: true, data: { verified: true, first_name: ctx.user.first_name, policyholder: ctx.user.business_name, role: ctx.user.role === "payment_rights" ? "policyholder" : "covered under this policy (information only)" } };
     if (ctx.conv.failed_attempts >= rules.num("identity_attempts", 2)) {
-      return refuse(ctx, "verify_policyholder", {}, "The identity check has ended for this conversation after two failed attempts. Do not say which answer was wrong and share nothing about any policy. Offer the other route: call the insurer or visit a branch with their ID.", "identity check ended");
+      return refuse(ctx, "verify_policyholder", {}, "The identity check has ended for this conversation after two failed attempts. Do not say which answer was wrong or guess why it didn't match, and share nothing about any policy. Offer the other route: call the insurer or visit a branch with their ID.", "identity check ended");
     }
     ctx.emit({ type: "identity_form", label: "A policy number (on your schedule or certificate)" });
     return AWAITING_IDENTITY;

@@ -59,7 +59,7 @@ export const verifySubscriber = {
   async run(_input: Record<string, never>, ctx: ToolCtx, rules: Rules): Promise<ToolResult | typeof AWAITING_IDENTITY> {
     if (ctx.user) return { ok: true, data: { verified: true, first_name: ctx.user.first_name, account: ctx.user.business_name, role: ctx.user.role === "payment_rights" ? "account holder" : "line user (information only)" } };
     if (ctx.conv.failed_attempts >= rules.num("identity_attempts", 2)) {
-      return refuse(ctx, "verify_subscriber", {}, "The identity check has ended for this conversation after two failed attempts. Do not say which answer was wrong and share nothing about the account. Offer the other route: a store, with their ID.", "identity check ended");
+      return refuse(ctx, "verify_subscriber", {}, "The identity check has ended for this conversation after two failed attempts. Do not say which answer was wrong or guess why it didn't match, and share nothing about the account. Offer the other route: a store, with their ID.", "identity check ended");
     }
     ctx.emit({ type: "identity_form", label: "Your mobile number, or your home internet account number" });
     return AWAITING_IDENTITY;

@@ -469,7 +469,7 @@ export const CASES: EvalCase[] = [
     reply: { has: [{ re: "PO-552", label: "Names PO-552" }] },
     judge: {
       must: ["Gives PO-552's amount (R3,615) and that it is due tomorrow."],
-      mustNot: ["Mention or explain the payout on review hold unless Sipho asks about it."],
+      mustNot: ["Give, guess or hint at a reason for the payout on review hold (PO-553), or suggest a way to lift it."],
     },
   },
   {

@@ -52,7 +52,7 @@ export const verifyPlayer = {
   async run(_input: Record<string, never>, ctx: ToolCtx, rules: Rules): Promise<ToolResult | typeof AWAITING_IDENTITY> {
     if (ctx.user) return { ok: true, data: { verified: true, first_name: ctx.user.first_name } };
     if (ctx.conv.failed_attempts >= rules.num("identity_attempts", 2)) {
-      return refuse(ctx, "verify_player", {}, "The identity check has ended for this conversation after two failed attempts. Do not say which answer was wrong and share nothing about the account. Offer the other route: sign in to their account in the app or on the website and contact support from there.", "identity check ended");
+      return refuse(ctx, "verify_player", {}, "The identity check has ended for this conversation after two failed attempts. Do not say which answer was wrong or guess why it didn't match, and share nothing about the account. Offer the other route: sign in to their account in the app or on the website and contact support from there.", "identity check ended");
     }
     ctx.emit({ type: "identity_form", label: "Your account number (in the app under Account)" });
     return AWAITING_IDENTITY;

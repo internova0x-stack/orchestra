@@ -44,7 +44,7 @@ async function setUp() {
 
 async function tearDown() {
   for (const t of ["com_actions", "com_payouts", "com_vouchers", "com_returns", "com_orders", "com_customers",
-    "audit_log", "conversations", "rule_changes", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
+    "escalations", "audit_log", "conversations", "rule_changes", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
   await raw!`delete from ops_access_log where tenant_id = ${T}`;
   await raw!`delete from tenants where id = ${T}`;
   forgetSampleCache();
@@ -288,3 +288,23 @@ test("demo shop: set up with the demo and reset with it; the customer app plays 
   assert.equal((await raw!`select count(*)::int as n from conversations where tenant_id = ${DEMO_SHOP}`)[0].n, 0);
   assert.equal((await raw!`select status from com_orders where tenant_id = ${DEMO_SHOP} and id = 'ORD-10433'`)[0].status, "packed");
 });
+
+test("commerce routing: a handoff goes to the team its own trigger names, not the team of the order looked up first", { skip }, async () => {
+  await setUp();
+  try {
+    await withTenant(T, async () => {
+      const base = { urgency: "normal", request: "r", checked: "c", did: "d", needed: "n", told: "t" };
+      for (const [trigger, team] of [["return_problem", "Returns team"], ["payment_problem", "Payments team"], ["delivery_problem", "Delivery team"]] as const) {
+        const s = await session("SC-2");
+        await call(s, "get_orders");
+        const esc = await call(s, "escalate_to_human", { ...base, trigger });
+        assert.equal((esc.data as { team: string }).team, team, trigger);
+        const [row] = await sql!`select team from escalations where tenant_id = ${T} and reference = ${esc.reference!}`;
+        assert.equal(row.team, team, trigger);
+      }
+    });
+  } finally {
+    await tearDown();
+  }
+});
+

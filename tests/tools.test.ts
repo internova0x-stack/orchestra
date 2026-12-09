@@ -172,7 +172,10 @@ test("escalations: ESC references, one open case per issue, CMP for complaints",
   const d = c.data as { passed_on: Record<string, string>; note: string };
   assert.deepEqual(d.passed_on, { request: base.request, checked: base.checked, did: base.did, needed: base.needed, told: base.told });
   assert.match(d.note, /only what passed_on holds/);
-  assert.match(d.note, /Don't say what the team will find, decide/);
+  assert.match(d.note, /Don't say what the team will find, check, decide/);
+  assert.match(d.note, /come back with an outcome, that the customer can reply to them on the case/);
+  assert.match(d.note, /use the name in team/);
+  assert.ok((c.data as { team?: string }).team, "the answer names the team the case went to");
   assert.match((again.data as { note: string }).note, /Don't say what the team will find/);
 });
 
