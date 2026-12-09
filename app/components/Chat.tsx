@@ -328,10 +328,10 @@ export default function Chat() {
 
   return (
     <div className="customer-page">
-      <div className="banner" role="note">Demo · sample data · the customer's side</div>
+      <div className="cust-top" role="note"><span>The customer&apos;s side · sample data</span></div>
       <div className="customer-stage">
         <aside className="tester panel" aria-label="Tester controls">
-          <div className="panel-head"><span className="panel-title">Playing the customer</span></div>
+          <h1 className="tester-title">Playing the customer</h1>
           <div className="tester-body">
             <p className="label">{own && client === own.client
               ? `These are ${own.name}'s sample customers, invented for you to explore with. Messages arrive in your support console, where your team can watch Alexis and take over.`
@@ -371,26 +371,26 @@ export default function Chat() {
             </label>
             {payer && (
               <div className="tester-id">
-                <span className="label">What's on their receipt (Alexis checks it)</span>
-                <span>Paid {payer.paid} to {payer.merchant}</span>
-                {payer.details.map((d) => <span key={d}>{d}</span>)}
-                {payer.session && <span>{payer.session}</span>}
+                <span className="tester-id-h">What&apos;s on their receipt (Alexis checks it)</span>
+                <span className="tester-id-row">Paid {payer.paid} to {payer.merchant}</span>
+                {payer.details.map((d) => <span key={d} className="tester-id-row">{d}</span>)}
+                {payer.session && <span className="tester-id-row">{payer.session}</span>}
               </div>
             )}
             {subscriber && (
               <div className="tester-id">
-                <span className="label">Answers for the identity check</span>
-                <span>{subscriber.name}</span>
-                {subscriber.email ? <span>Email {subscriber.email}</span> : <span>Born {subscriber.dob}</span>}
-                <span>{subscriber.idLabel} {subscriber.number}</span>
+                <span className="tester-id-h">Answers for the identity check</span>
+                <span className="tester-id-row"><i>Full name</i><b>{subscriber.name}</b></span>
+                {subscriber.email ? <span className="tester-id-row"><i>Email</i><b>{subscriber.email}</b></span> : <span className="tester-id-row"><i>Date of birth</i><b>{subscriber.dob}</b></span>}
+                <span className="tester-id-row"><i>{subscriber.idLabel}</i><b>{subscriber.number}</b></span>
               </div>
             )}
             {selected && (
               <div className="tester-id">
-                <span className="label">Answers for the identity check</span>
-                <span>{selected.name}</span>
-                <span>Born {selected.dob}</span>
-                <span>{selected.registration}</span>
+                <span className="tester-id-h">Answers for the identity check</span>
+                <span className="tester-id-row"><i>Full name</i><b>{selected.name}</b></span>
+                <span className="tester-id-row"><i>Date of birth</i><b>{selected.dob}</b></span>
+                <span className="tester-id-row"><i>{selected.registration.startsWith("reg.") ? "Registration number" : "Account"}</i><b>{selected.registration.replace(/^reg\. /, "").replace(/^acct /, "")}</b></span>
               </div>
             )}
             <label className="tester-field">
@@ -423,10 +423,12 @@ export default function Chat() {
                 ))}
               </div>
             </div>
-            <button className="btn" onClick={() => startOver()} disabled={busy}>Start a new conversation</button>
-            <button className="btn" onClick={() => setShowTexts((v) => !v)} aria-expanded={showTexts}>
-              Text messages to this customer ({outbox.length})
-            </button>
+            <div className="tester-actions">
+              <button className="btn" onClick={() => startOver()} disabled={busy}>Start a new conversation</button>
+              <button className="btn" onClick={() => setShowTexts((v) => !v)} aria-expanded={showTexts}>
+                Text messages{outbox.length ? ` (${outbox.length})` : ""}
+              </button>
+            </div>
             {showTexts && <Outbox messages={outbox} onOpen={openAlert} />}
             {failures.some((f) => f.user === typingUserId) && (
               <div className="tester-field">
@@ -568,7 +570,10 @@ export default function Chat() {
               if (e.key === "Enter" && !e.shiftKey && channel !== "email") { e.preventDefault(); submit(); }
             }}
           />
-          <button className="btn btn-primary" type="submit" disabled={busy || (!draft.trim() && !attachment)}>Send</button>
+          <button className="btn btn-primary send-btn" type="submit" disabled={busy || (!draft.trim() && !attachment)} aria-label="Send">
+            <span className="send-word">Send</span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" /></svg>
+          </button>
         </form>
         <div className="attach-bar">
           <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(e) => { attachFile(e.target.files?.[0]); e.target.value = ""; }} />

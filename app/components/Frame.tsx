@@ -179,19 +179,25 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className={`app${collapsed ? " sidebar-collapsed" : ""}`}>
       {demo && !sampleData && <div className="banner" role="note">{demo}</div>}
-      {demo && sampleData && (
-        <div className="banner banner-action" role="note">
-          <span>{demo}: invented customers to explore with. Your website chat, support email, API keys and helpdesk stay off until it goes, by itself when you connect your own system{perms.includes("data_erase") ? ", or now" : ""}.</span>
-          {perms.includes("data_erase") && <button type="button" className="btn" onClick={removeSample} disabled={removing}>{removing ? "Removing…" : "Remove sample data"}</button>}
-        </div>
-      )}
       {checksPending === "rejected" && <div className="banner" role="note"><span>Orkestra couldn&apos;t approve your company, so Alexis, your website chat, support email and API keys stay switched off. The reason is in <a href="/settings/organisation#checks">Settings → Organisation</a>.</span></div>}
-      {checksPending === "pending" && !registration?.sent && (
-        <div className="banner banner-action" role="note">
-          {registration?.sent
-            ? <span>Orkestra is reviewing your company. Until it&apos;s approved, Alexis doesn&apos;t answer your customers, and your website chat, support email and API keys don&apos;t work.</span>
-            : <span>{registration?.more ? "Orkestra asked for more about your company." : "Finish registering your company."} {registration ? <b>{registration.given} of {registration.total} given.</b> : null} Until Orkestra approves it, Alexis doesn&apos;t answer your customers, and your website chat, support email and API keys don&apos;t work.</span>}
-          {path !== "/settings/organisation" && <a className="btn" href="/settings/organisation#checks">{registration?.sent ? "See its status" : "Continue registration"}</a>}
+      {((demo && sampleData) || (checksPending === "pending" && !registration?.sent)) && (
+        // Two quiet notes in one strip (Dec 9, Tomi: "Apple level design"): what this console is running on, and what is
+        // left before it can answer real customers. Each is a short headline, one plain sentence and one action.
+        <div className="notes" role="note">
+          {demo && sampleData && (
+            <div className="note-row">
+              <span className="note-dot" aria-hidden="true" />
+              <p className="note-text"><b>Sample data</b><span className="note-long">Invented customers to explore with. Your website chat, support email, API keys and helpdesk stay off {perms.includes("data_erase") ? "while it's on" : "until you connect your own system"}.</span></p>
+              {perms.includes("data_erase") && <button type="button" className="note-btn" onClick={removeSample} disabled={removing}>{removing ? "Removing…" : "Remove sample data"}</button>}
+            </div>
+          )}
+          {checksPending === "pending" && !registration?.sent && (
+            <div className="note-row">
+              <span className="note-dot note-dot-wait" aria-hidden="true" />
+              <p className="note-text"><b>{registration?.more ? "Orkestra asked for more" : "Finish registering"}</b>{registration ? <span className="note-count">{registration.given} of {registration.total} given</span> : null}<span className="note-long">Until Orkestra approves your company, Alexis doesn&apos;t answer real customers.</span></p>
+              {path !== "/settings/organisation" && <a className="note-btn note-btn-primary" href="/settings/organisation#checks">Continue registration</a>}
+            </div>
+          )}
         </div>
       )}
       <div className="shell">

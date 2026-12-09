@@ -38,78 +38,76 @@ export default function BillingPage() {
   if (!b) return <div className="empty">Loading plan and usage…</div>;
   const c = b.currency;
 
+  const conversations = b.usage.resolvedByAlexis + (b.usage.endedUnconfirmed ?? 0) + b.usage.handedOff;
   return (
-    <div className="dash">
-      <div className="dev-row">
-        <label className="picker">
-          <span className="label">Month</span>
+    // Dec 9, Tomi: "Apple level design": a summary with the bill large, then the bill and AI usage as grouped lists, each
+    // line's explanation under its name, the amount on the right.
+    <div className="pu">
+      <div className="pu-bar">
+        <label className="pu-month">
+          <span className="sr-only">Month</span>
           <select value={b.month} onChange={(e) => setMonth(e.target.value)} aria-label="Month">
             {b.months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}
           </select>
         </label>
-        <span className="label">Sample plan: agree the real one with each institution and set it on the <Link href="/rules?category=Billing">Rules screen, Billing</Link>.</span>
+        <p className="pu-hint">Sample plan. The real one is agreed with you and set on <Link href="/rules?category=Billing">Rules, Billing</Link>.</p>
       </div>
 
-      <div className="stat-row stat-row-3" aria-label="This month">
-        <Stat value={fmt(b.invoice.total, c)} label={`Bill for ${monthName(b.month)}`} />
-        <Stat value={b.usage.resolvedByAlexis} label="Resolved by Alexis" />
-        <Stat value={b.usage.handedOff} label="Handed to the team" />
-      </div>
-
-      <div className="dash-grid">
-        <section className="panel" aria-label="The bill">
-          <div className="panel-head"><span className="panel-title">The bill</span></div>
-          <div className="table-wrap">
-            <table className="dash-table">
-              <tbody>
-                <tr><th scope="row">Platform fee</th><td className="label">Console, Rules, routing, drafted replies, APIs; {b.plan.included.toLocaleString("en-GB")} conversations included, each one Alexis finished or handed to the team</td><td>{fmt(b.invoice.platformFee, c)}</td></tr>
-                <tr><th scope="row">Conversations</th><td className="label">{b.usage.resolvedByAlexis + (b.usage.endedUnconfirmed ?? 0) + b.usage.handedOff} in all ({b.usage.resolvedByAlexis} resolved by Alexis, {b.usage.endedUnconfirmed ?? 0} ended without the customer confirming, {b.usage.handedOff} handed to the team), {b.usage.billable} beyond those included, at {fmt(b.plan.perConversation, c)}</td><td>{fmt(b.invoice.conversationCharge, c)}</td></tr>
-                <tr><th scope="row">Helpdesk tickets analysed</th><td className="label">{b.usage.listened} in listen mode at {fmt(b.plan.perListened, c)}</td><td>{fmt(b.invoice.listenCharge, c)}</td></tr>
-                <tr><th scope="row">Total</th><td className="label">{b.usage.other ? `${b.usage.other} other conversations (open, or answered with nothing to resolve) aren't charged` : ""}</td><td><b>{fmt(b.invoice.total, c)}</b></td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section className="panel" aria-label="AI usage">
-          <div className="panel-head"><span className="panel-title">AI usage</span></div>
-          <div className="table-wrap">
-            <table className="dash-table">
-              <tbody>
-                <tr><th scope="row">Model calls</th><td>{b.ai.calls.toLocaleString("en-GB")}</td></tr>
-                <tr><th scope="row">Input tokens</th><td>{tokens(b.ai.inputTokens)}{b.ai.cacheReadTokens ? ` (+${tokens(b.ai.cacheReadTokens)} from the cache)` : ""}</td></tr>
-                <tr><th scope="row">Output tokens</th><td>{tokens(b.ai.outputTokens)}</td></tr>
-                <tr><th scope="row">AI cost</th><td>{fmt(b.ai.cost, c)}{b.plan.bankPaysAi ? " · billed to you by your AI provider, not by Orkestra" : ""}</td></tr>
-                <tr><th scope="row">Per conversation</th><td>{b.ai.perConversation == null ? "–" : fmt(b.ai.perConversation, c)}</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <p className="dash-note label">Measured on every model call (Alexis, staff mode, drafts, translations, policy uploads). The prices per token are samples on the Rules screen.</p>
-        </section>
-      </div>
-
-      <details className="panel orchestra-view" open={inside} onToggle={(e) => setInside((e.target as HTMLDetailsElement).open)}>
-        <summary className="panel-head"><span className="panel-title">Orkestra&apos;s view (for the seller, not the institution)</span></summary>
-        <div className="table-wrap">
-          <table className="dash-table">
-            <tbody>
-              <tr><th scope="row">Revenue this month</th><td>{fmt(b.orchestra.revenue, c)}</td></tr>
-              <tr><th scope="row">AI cost to Orkestra</th><td>{fmt(b.orchestra.aiCost, c)}{b.plan.bankPaysAi ? " (the institution pays its AI provider)" : ""}</td></tr>
-              <tr><th scope="row">Gross margin</th><td><b>{fmt(b.orchestra.margin, c)}</b>{b.orchestra.marginPct == null ? "" : ` · ${b.orchestra.marginPct}%`}</td></tr>
-            </tbody>
-          </table>
+      <section className="pu-summary" aria-label="This month">
+        <div className="pu-hero">
+          <span className="pu-caption">Bill for {monthName(b.month)}</span>
+          <span className="pu-amount">{fmt(b.invoice.total, c)}</span>
         </div>
-        <p className="dash-note label">Before hosting and support costs. In a real deployment this section isn&apos;t shown to the institution.</p>
+        <div className="pu-figure"><span className="pu-caption">Resolved by Alexis</span><span className="pu-num">{b.usage.resolvedByAlexis.toLocaleString("en-GB")}</span></div>
+        <div className="pu-figure"><span className="pu-caption">Handed to the team</span><span className="pu-num">{b.usage.handedOff.toLocaleString("en-GB")}</span></div>
+      </section>
+
+      <div className="pu-grid">
+        <section aria-labelledby="pu-bill">
+          <h2 className="pu-h" id="pu-bill">The bill</h2>
+          <ul className="pu-list">
+            <Line name="Platform fee" note={`Console, Rules, routing, drafted replies and APIs, with ${b.plan.included.toLocaleString("en-GB")} conversations included`} value={fmt(b.invoice.platformFee, c)} />
+            <Line name="Conversations" note={`${conversations.toLocaleString("en-GB")} in all: ${b.usage.resolvedByAlexis} resolved by Alexis, ${b.usage.endedUnconfirmed ?? 0} ended without the customer confirming, ${b.usage.handedOff} handed to the team. ${b.usage.billable} beyond those included, at ${fmt(b.plan.perConversation, c)} each`} value={fmt(b.invoice.conversationCharge, c)} />
+            <Line name="Helpdesk tickets analysed" note={`${b.usage.listened} in listen mode, at ${fmt(b.plan.perListened, c)} each`} value={fmt(b.invoice.listenCharge, c)} />
+            <Line name="Total" note={b.usage.other ? `${b.usage.other} other conversations (open, or with nothing to resolve) aren't charged` : undefined} value={fmt(b.invoice.total, c)} total />
+          </ul>
+        </section>
+
+        <section aria-labelledby="pu-ai">
+          <h2 className="pu-h" id="pu-ai">AI usage</h2>
+          <ul className="pu-list">
+            <Line name="Model calls" value={b.ai.calls.toLocaleString("en-GB")} />
+            <Line name="Input tokens" note={b.ai.cacheReadTokens ? `Plus ${tokens(b.ai.cacheReadTokens)} from the cache` : undefined} value={tokens(b.ai.inputTokens)} />
+            <Line name="Output tokens" value={tokens(b.ai.outputTokens)} />
+            <Line name="AI cost" note={b.plan.bankPaysAi ? "Billed to you by your AI provider, not by Orkestra" : undefined} value={fmt(b.ai.cost, c)} />
+            <Line name="Per conversation" value={b.ai.perConversation == null ? "–" : fmt(b.ai.perConversation, c)} />
+          </ul>
+          <p className="pu-foot">Measured on every model call: Alexis, staff mode, drafts, translations and policy uploads. The prices per token are samples on the Rules screen.</p>
+        </section>
+      </div>
+
+      <details className="pu-more" open={inside} onToggle={(e) => setInside((e.target as HTMLDetailsElement).open)}>
+        <summary>
+          <span>Orkestra&apos;s view</span>
+          <span className="pu-more-note">For the seller, not the institution</span>
+          <svg className="pu-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
+        </summary>
+        <ul className="pu-list">
+          <Line name="Revenue this month" value={fmt(b.orchestra.revenue, c)} />
+          <Line name="AI cost to Orkestra" note={b.plan.bankPaysAi ? "The institution pays its AI provider" : undefined} value={fmt(b.orchestra.aiCost, c)} />
+          <Line name="Gross margin" note={b.orchestra.marginPct == null ? undefined : `${b.orchestra.marginPct}% of revenue`} value={fmt(b.orchestra.margin, c)} total />
+        </ul>
+        <p className="pu-foot">Before hosting and support costs. In a real deployment this section isn&apos;t shown to the institution.</p>
       </details>
     </div>
   );
 }
 
-function Stat({ value, label }: { value: number | string; label: string }) {
+function Line({ name, note, value, total }: { name: string; note?: string; value: string; total?: boolean }) {
   return (
-    <div className="stat">
-      <span className="stat-value">{value}</span>
-      <span className="label">{label}</span>
-    </div>
+    <li className={`pu-row${total ? " pu-total" : ""}`}>
+      <span className="pu-name">{name}{note && <span className="pu-note">{note}</span>}</span>
+      <span className="pu-value">{value}</span>
+    </li>
   );
 }
