@@ -74,7 +74,6 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   const [sampleData, setSampleData] = useState(false);
   // Sandbox or Live (Dec 9, Tomi: "Sandbox as a mode", lib/sandbox.ts): which side of the console this person sees.
   const [view, setView] = useState<"sandbox" | "live" | null>(null);
-  const [removing, setRemoving] = useState(false);
   const [checksPending, setChecksPending] = useState<string | null>(null);
   const [registration, setRegistration] = useState<{ given: number; total: number; sent: boolean; more: boolean } | null>(null);
   const outside = path.startsWith("/customer") || path.startsWith("/back-office") || path.startsWith("/invite/") || path.startsWith("/reset/") || path.startsWith("/get-started") || path.startsWith("/e/") || path.startsWith("/w/") || path === "/try-widget" || path === "/login" || path === "/signin";
@@ -104,14 +103,6 @@ export default function Frame({ children }: { children: React.ReactNode }) {
       }
     }).catch(() => {});
   }, [path, outside]);
-
-  // Remove sample data (lib/sampleData.ts): the sample customers, conversations and cases go; the activity log stays.
-  async function removeSample() {
-    if (!window.confirm("Remove the sample data? The sample customers, conversations and cases are deleted, and your real channels can then be switched on. The activity log is kept.")) return;
-    setRemoving(true);
-    const r = await fetch("/api/sample-data", { method: "POST" }).catch(() => null);
-    if (r?.ok) window.location.reload(); else { setRemoving(false); window.alert("The sample data couldn't be removed. Please try again."); }
-  }
 
   // The switch keeps the choice on this device for a year; the screens reload to show the other side.
   function chooseView(v: "sandbox" | "live") {
@@ -190,24 +181,11 @@ export default function Frame({ children }: { children: React.ReactNode }) {
     <div className={`app${collapsed ? " sidebar-collapsed" : ""}`}>
       {demo && !sampleData && <div className="banner" role="note">{demo}</div>}
       {checksPending === "rejected" && <div className="banner" role="note"><span>Orkestra couldn&apos;t approve your company, so Alexis, your website chat, support email and API keys stay switched off. The reason is in <a href="/settings/organisation#checks">Settings → Organisation</a>.</span></div>}
-      {((demo && sampleData) || (checksPending === "pending" && !registration?.sent)) && (
-        // Two quiet notes in one strip (Dec 9, Tomi: "Apple level design"): what this console is running on, and what is
-        // left before it can answer real customers. Each is a short headline, one plain sentence and one action.
+      {checksPending === "pending" && !registration?.sent && (
+        // What is left before the console can answer real customers: a short headline, one plain sentence and one action
+        // (Dec 9, Tomi: "Apple level design"). Sample data has no note of its own: the Sandbox toggle in the top bar says it
+        // (Tomi: "we can't have two sandbox buttons"); removing it is in Settings → Organisation.
         <div className="notes" role="note">
-          {demo && sampleData && view !== "live" && (
-            <div className="note-row note-row-sandbox">
-              <span className="note-dot" aria-hidden="true" />
-              <p className="note-text"><b>Sandbox</b><span className="note-long">Sample customers to explore with: play them in the customer app and watch them here. Your website chat, support email, API keys and helpdesk stay off {perms.includes("data_erase") ? "while sample data is on" : "until you connect your own system"}.</span></p>
-              {perms.includes("data_erase") && <button type="button" className="note-btn" onClick={removeSample} disabled={removing}>{removing ? "Removing…" : "Remove sample data"}</button>}
-            </div>
-          )}
-          {demo && sampleData && view === "live" && (
-            <div className="note-row">
-              <span className="note-dot note-dot-live" aria-hidden="true" />
-              <p className="note-text"><b>Live</b><span className="note-long">Your real customers. None yet: Alexis answers them once Orkestra approves your company and you connect your own system.</span></p>
-              <button type="button" className="note-btn" onClick={() => chooseView("sandbox")}>Back to Sandbox</button>
-            </div>
-          )}
           {checksPending === "pending" && !registration?.sent && (
             <div className="note-row">
               <span className="note-dot note-dot-wait" aria-hidden="true" />
