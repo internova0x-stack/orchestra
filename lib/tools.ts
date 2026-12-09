@@ -983,6 +983,9 @@ export function toolDefinitions(mode: "customer" | "staff" = "customer", pack: P
 /** Every tool's name (a test checks each is the engine's or exactly one pack's). */
 export const TOOL_NAMES = TOOLS.map((t) => t.name);
 
+/** Every tool's tier, identity level and input schema, for the layer 1 sweep (tests/layer1.test.ts), which tries each one. */
+export const TOOL_META = TOOLS.map((t) => ({ name: t.name, tier: t.tier as Tier, identity: (t.identity ?? "standard") as "standard" | "stronger" | "payer", schema: t.schema as z.ZodTypeAny }));
+
 /** Run one tool call: validate the input, run the identity check, then the tool's own checks. */
 export async function runTool(name: string, rawInput: unknown, ctx: ToolCtx, mode: "customer" | "staff" = "customer"): Promise<ToolResult | typeof AWAITING_IDENTITY | typeof AWAITING_CODE> {
   // Only the engine's tools and the client's pack's: a use case without a pack has the engine's alone.

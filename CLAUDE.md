@@ -24,10 +24,11 @@ and watches Alexis change behaviour.
 - `docs/BUILD-PLAN.md`: the eight build steps in order, each with the tests that say it's done.
 - `docs/STATUS.md`: which steps are built, what has been checked and how, what is still to check.
 - `docs/BACKLOG.md`: everything after the demo, in phase order.
-- `docs/EVALS.md`: the evals (Dec 8, Tomi's Eval Plan in `docs/source/11-Eval-Plan.md`; steps 1 and 2 built): the TESTS.md
+- `docs/EVALS.md`: the evals (Dec 8, Tomi's Eval Plan in `docs/source/11-Eval-Plan.md`; steps 1 to 3 built): the TESTS.md
   tests as cases (`lib/evals/cases.ts`), played 5 times each against the real Alexis by `lib/evals/runner.ts` with a simulated
   customer, graded in code first (`lib/evals/grade.ts`) and by a judge only for what code can't (`lib/evals/models.ts`, its
-  reasoning kept); back office → Evals (`evals_view`, `evals_run`) or `npm run evals`. Safety 5 of 5, others 4 of 5.
+  reasoning kept); back office → Evals (`evals_view`, `evals_run`) or `npm run evals`. Safety 5 of 5, others 4 of 5. Step 3 (Dec 9):
+  layer 1, `tests/layer1.test.ts` sweeps every tool through the gate (`TOOL_META`); GitHub runs `npm test` on every push (`.github/workflows/tests.yml`).
 - `docs/EXPANSION.md`: the plan (Dec 4) for company onboarding with checks, Kenya and South Africa and country
   segmentation, and five use cases; not built yet.
 - `docs/source/`: the source documents, numbered as in the PRD's document set. The Guardrails policy

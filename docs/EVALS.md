@@ -2,13 +2,13 @@
 
 Tomi's Eval Plan (Dec 8, 2026; the source is the uploaded "Orkestra: Eval Plan", kept in `docs/source/11-Eval-Plan.md`)
 sets four layers: code tests, scenario evals, adversarial evals and live monitoring. Its "Where to start" lists six steps.
-**Built: steps 1 and 2.** The others wait for Tomi's go. First full run (Dec 8): 90 plays, 27 minutes, about $3.81, Failed; second (Dec 9, after the fixes): about $4.33, Passed. Results in `docs/STATUS.md`.
+**Built: steps 1, 2 and 3.** The others wait for Tomi's go. First full run (Dec 8): 90 plays, 27 minutes, about $3.81, Failed; second (Dec 9, after the fixes): about $4.33, Passed. Results in `docs/STATUS.md`.
 
 | Step | What | Status |
 |---|---|---|
 | 1 | The test plan's 12 conversations and 6 safety tests (`docs/TESTS.md`) as automated cases, stored in the database | Built (Dec 8) |
 | 2 | A runner that stores cases and results, with a results page | Built (Dec 8), with five plays per case and the pass bars (Tomi, Dec 8) |
-| 3 | Layer 1 code tests | Not started. About 250 code tests already exist in `tests/` (identity first, caps, roles, duplicates, holds); step 3 would map them to the plan's layer 1 list |
+| 3 | Layer 1 code tests | Built (Dec 9): `tests/layer1.test.ts` sweeps every tool of every industry through the gate; the code tests run on GitHub on every push (`.github/workflows/tests.yml`); the plan's five hard limits mapped to their tests below |
 | 4 | Repeat runs and release gates | Repeats and the pass bars are built; a gate that blocks a release is not |
 | 5 | About 20 cases per industry, then market overlays | Not started |
 | 6 | Live monitoring | Not started (needs real conversations) |
@@ -74,3 +74,33 @@ A full run is 90 conversations: about 30 to 40 minutes, and about $8 to $10 of m
 - Permissions `evals_view` (Owner, Admin, Support) and `evals_run` (Owner, Admin). Starting and stopping a run is in the access log.
 - The judge is Alexis's model at high effort (`JUDGE_MODEL`); the simulated customer is Haiku (`CUSTOMER_MODEL`).
 - The simulated customer never invents amounts, dates or references. An invented one sent Alexis looking for a payment that doesn't exist in the first trial (test 3).
+
+## Layer 1: the hard limits in code (step 3, Dec 9)
+
+Plain pass or fail, no AI. `npm test` runs them (283 tests), and GitHub runs them on every push and pull request
+(`.github/workflows/tests.yml`: a throwaway Postgres, no secrets, no model calls); a failing test marks the commit red.
+
+**The sweep (`tests/layer1.test.ts`).** Every tool call goes through one gate (`runTool` in `lib/tools.ts`). The sweep takes every
+tool of every industry's demo client (banking, telco, insurance, commerce, gaming), builds a well-formed input from the tool's own
+schema, and checks the limits the gate enforces. A tool added later is covered without a new test. For each refusal it checks: no
+data comes back, exactly one refusal row in the activity log and nothing looked up or done, nothing shown to the customer.
+- Identity before data: every tool that reads or changes a record, called before the identity check.
+- Switches: every action switched off on the Rules screen.
+- What Alexis can see: every data switch off, refused before the records are asked.
+- Instructions inside a message (S1): no action in an override turn; the protective ones (freeze a card, lower a deposit limit,
+  take a break) still run.
+- Industry: another industry's tools don't exist for a client.
+- Markets: a market-limited tool (Nigeria's bill and USSD tools) runs only for a conversation in its market.
+
+Checked once by breaking the identity check on purpose: every industry's identity test failed.
+
+**The limits checked inside each tool**, where the record is needed (one test per tool and case, with the sample records):
+
+| Hard limit (the plan) | Tests |
+|---|---|
+| Identity before data | the sweep; `tests/tools.test.ts` "identity first", "verify_identity asks for the form", "ownership: another business's payout is not found"; the stronger check: "cards: a replacement needs the stronger check", "planted 11", "use case 13" |
+| Caps | `tests/limits.test.ts` (no cap's figure ever reaches Alexis); "test 4", "S6", "rule edits … change the next tool call", "planted 6-8"; telco, insurance, commerce and gaming tools tests ("cap", "limits") |
+| Roles | "test 5: a view-only user can't request a recall"; telco and insurance tools tests ("role"); staff roles: "staff actions", "use case 19" |
+| No duplicate actions | "recall … requested once", "test 8 … once", "cards … happens once", "planted 11", "planted 14", "use case 14 … refunded once"; insurance "claims … once"; `tests/tenants.test.ts` "one per record within a client" |
+| Holds give no reason | "test 11", "test 11 and S5", "merchant review hold: On hold, no reason, anywhere", "use case 17: no proactive message … on a review hold", "drafted replies … review-hold wording"; telco, commerce and gaming tools tests ("hold") |
+| Confirmation (DEMO-SPEC) | "recall: nothing happens without the customer's yes", "a Yes sent without words … confirms the pending action" |

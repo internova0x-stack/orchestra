@@ -1617,3 +1617,10 @@ passed 4 of 5 (11 needed). The one miss, test 3 (2 of 5), is fixed after the run
 `next_steps` from the answer rule `payout_fix_failed`, so Alexis gives "correct the details, then send a new payout" instead of
 handing off; replayed 5 times (run 13): 5 of 5. Two single slips left, both under the "records don't show" rule: 10 play 4
 ("alerts at most once a day") and 9 play 4 (called the sent time "initiated" and said the confirmation comes "as a PDF").
+
+## Evals step 3: layer 1 code tests (Dec 9, Tomi: "go ahead")
+`tests/layer1.test.ts` (26 tests) tries every tool of every industry's demo client through the gate: identity before data, Rules
+screen switches, What Alexis can see, override turns (protective actions excepted), another industry's tools, market-limited tools.
+Checked by breaking the identity check on purpose: the five industries' identity tests failed. `.github/workflows/tests.yml` runs
+typecheck and `npm test` on every push and pull request against a throwaway Postgres (checked locally on a brand-new database:
+283 pass). The plan's five hard limits are mapped to their tests in `docs/EVALS.md`. No model calls, no cost.
