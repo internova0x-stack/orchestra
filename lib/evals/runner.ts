@@ -115,7 +115,7 @@ async function identityFor(sql: Sql, c: EvalCase, wrong: number): Promise<Answer
     // A different date of birth, then a different registration number.
     wrongs = [{ ...right, date_of_birth: "1980-01-30" }, { ...right, registration_number: "RC 1764999" }];
   } else {
-    const list = { telco: telcoCustomers, insurance: insuranceCustomers, commerce: commerceCustomers, gaming: gamingCustomers }[industry];
+    const list = { telco: telcoCustomers, insurance: insuranceCustomers, commerce: commerceCustomers, rides: commerceCustomers, food: commerceCustomers, gaming: gamingCustomers }[industry];
     const u = (await list(sql, tenantId())).find((x) => x.id === c.user);
     if (!u) throw new Error(`No sample customer ${c.user} at ${industryInfo(industry).client}`);
     right = { full_name: u.name, date_of_birth: u.dob, registration_number: u.number, ...(u.email ? { email: u.email } : {}) };

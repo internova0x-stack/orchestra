@@ -9,13 +9,14 @@ import { longDate } from "../time.ts";
 import type { Usage } from "../usage.ts";
 import type { EvalCase } from "./cases.ts";
 import { JUDGE_ALWAYS, industryInfo, industryOf } from "./cases.ts";
-import { packFor } from "../packs/index.ts";
+import { packFor, withLines } from "../packs/index.ts";
 import type { ActivityRow } from "./grade.ts";
 import { toolDefinitions } from "../tools.ts";
 
 /** What each of Alexis's tools does, in a line, so the judge knows an offer to use one is real, not a made-up promise. */
 function toolList(c: EvalCase): string {
-  return toolDefinitions("customer", packFor(industryInfo(industryOf(c)).useCase))
+  const i = industryInfo(industryOf(c));
+  return toolDefinitions("customer", withLines(packFor(i.useCase), "lines" in i ? i.lines : null))
     .map((t) => t as { name: string; description?: string })
     .map((t) => `- ${t.name}: ${(t.description ?? "").split(/(?<=\.)\s/)[0]}`)
     .join("\n");

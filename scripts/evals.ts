@@ -3,7 +3,7 @@
 //   npm run evals                 every case, 5 times
 //   npm run evals -- 1 S1 S5      just these cases
 //   npm run evals -- --repeats 1  each case once (a quick check, not a result to rely on)
-//   npm run evals -- --industry banking,telco  only these industries' cases (banking, telco, insurance, commerce, gaming)
+//   npm run evals -- --industry banking,telco  only these industries' cases (banking, telco, insurance, commerce, rides, food, gaming)
 //   npm run evals -- --out run.json  also save the whole run (versions, result, every play with its transcript, checks
 //                                    and the judge's reasoning) as a file: the release gate keeps it as the run's record
 // Needs DATABASE_URL and ANTHROPIC_API_KEY. It resets the demo clients' sample data before every play.
