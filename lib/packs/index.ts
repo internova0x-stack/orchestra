@@ -7,7 +7,7 @@ import { TELCO_PACK } from "./telco.ts";
 import { INSURANCE_PACK } from "./insurance.ts";
 import { COMMERCE_PACK } from "./commerce.ts";
 import { GAMING_PACK } from "./gaming.ts";
-export type { DataKind, Pack } from "./types.ts";
+export type { DataKind, Pack, PackLine } from "./types.ts";
 
 // The engine and the packs (Dec 4, docs/EXPANSION.md Part C step 2). The engine is what every use case shares: the chat and
 // its turn loop, identity first, confirmation before actions, caps and approvals, the audit log, no tipping off, the console,
@@ -65,8 +65,40 @@ export async function clientUseCase(sql: Sql, tenant = tenantId()): Promise<stri
 
 /** The current client's pack, or null while its use case has none. */
 export async function clientPack(sql: Sql, tenant = tenantId()): Promise<Pack | null> {
-  return packFor(await clientUseCase(sql, tenant));
+  const [t] = await acrossClients(async () => sql<{ use_case: string; lines: string[] | null }[]>`select use_case, lines from tenants where id = ${tenant}`);
+  return withLines(packFor(t?.use_case ?? "payments_banking"), t?.lines ?? null);
 }
+
+/**
+ * A pack as one client has it: only its business lines' tools, and their instructions after the pack's own (null: every
+ * line). A shop isn't offered the rides tools, and its Alexis isn't told how trips work.
+ */
+export function withLines(pack: Pack | null, lines: readonly string[] | null): Pack | null {
+  if (!pack?.lines) return pack;
+  const chosen = pack.lines.filter((l) => !lines || lines.includes(l.id));
+  const dropped = new Set(pack.lines.filter((l) => !chosen.includes(l)).flatMap((l) => l.tools));
+  return {
+    ...pack,
+    tools: pack.tools.filter((n) => !dropped.has(n)),
+    staffTools: pack.staffTools.filter((n) => !dropped.has(n)),
+    prompts: [...pack.prompts, ...chosen.flatMap((l) => l.prompts)],
+  };
+}
+
+/** The current client's business lines (tenants.lines; null: every line its pack has). */
+export async function clientLines(sql: Sql, tenant = tenantId()): Promise<string[] | null> {
+  const [t] = await acrossClients(async () => sql<{ lines: string[] | null }[]>`select lines from tenants where id = ${tenant}`);
+  return t?.lines ?? null;
+}
+
+/** The business line a rule belongs to, if any (a client without that line doesn't get it). */
+export const lineOfRule = (id: string): string | null => {
+  for (const p of ALL_PACKS()) for (const l of p.lines ?? []) if (l.rules.includes(id)) return l.id;
+  return null;
+};
+
+/** The lines a pack offers, with the line each of its tools belongs to (none: shared by every line). */
+export const lineOfTool = (pack: Pack | null, tool: string): string | null => pack?.lines?.find((l) => l.tools.includes(tool))?.id ?? null;
 
 /**
  * The tools Alexis has for this pack (null: no pack, only the engine's). With the client's markets, a tool that only makes

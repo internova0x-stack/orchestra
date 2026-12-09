@@ -1664,3 +1664,19 @@ C7 allows naming a held payout; three cases corrected where the grading was wron
 trigger). Second run $3.63 + replay $0.72: conversations 10 of 10, safety 5 of 10 (the rest 3 or 4 of 5, wording slips listed in
 `docs/EVALS.md`). Waiting for Tomi.
 
+## Online commerce: rides and food delivery (Dec 9, Tomi: "online commerce inludes things like ride-hailing, e-commerce, food delivery"; "Add both to the kit", "Separate demo companies")
+One online commerce kit with three business lines: shop, rides (ride-hailing) and food (food delivery). `tenants.lines` picks a
+client's lines (null: all of them); `clientPack` narrows the pack (`withLines`): another line's tools are "no such tool", and
+Alexis's instructions are `prompts/commerce.md` (shared, rewritten for any of the three) plus `commerce-shop.md`,
+`commerce-rides.md` or `commerce-food.md`. Rules: each line's own (`SHOP_RULES`, `RIDES_RULES`, `FOOD_RULES` in
+lib/packs/commerceRules.ts, `lineOfRule`) are seeded only for a client with that line; the safety advice, refund caps and
+payments are shared. New tools: `get_trips`, `refund_cancellation_fee` (only when the driver was late or it was cancelled in the
+free minutes), `get_food_orders`, `cancel_food_order` (before the restaurant accepts), `refund_missing_items` (inside the window,
+once, under the cap); `refund_payment` works on a trip or a food order; payouts are for any partner (seller, driver, courier,
+restaurant). New handoff reasons: fare_problem, lost_item, safety_incident (urgent, with the `advice_safety` rule), food_problem;
+categories Trips and fares, Safety, Food orders with their teams. Demo rides (`demo-rides`, NG) and Demo food (`demo-food`, KE),
+each with its own sample team, reset by Reset demo, in the customer app's picker. The Commerce Connector's OpenAPI file has the
+trip and food order paths. Tests: 304 pass (new: `tests/commerceLines.test.ts`; layer 1 sweeps Demo rides and Demo food).
+Not done yet: sign-up and the back office have no way to choose lines (a signed-up commerce company gets all three, and its
+sample data is the shop's); eval cases for rides and food wait for Tomi's go.
+

@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Orkestra Commerce Connector API
   version: "1.0.0"
-  summary: The contract an online shop or marketplace implements so Orkestra's AI support agent can read its order records and request actions.
+  summary: The contract an online shop or marketplace, a ride-hailing service or a food delivery service implements so Orkestra's AI support agent can read its records and request actions.
   description: |
     A shop (or its middleware) implements these endpoints once. Orkestra calls them over HTTPS to answer shoppers and
     marketplace sellers: it never stores the shop's records, only what each conversation needed, in its audit log.
@@ -25,6 +25,13 @@ info:
     a marketplace seller's payouts. Changing a delivery address, a refund outside these cases and lifting a payout hold are
     never done through it.
 
+    **Business lines** (added Dec 9): a business implements only the paths of the lines it runs. A shop or marketplace: orders,
+    returns and vouchers. Ride-hailing: trips (`/trips`), refunding a cancellation fee and a trip's payment problem. Food
+    delivery: food orders (`/food-orders`), cancelling one the restaurant hasn't accepted, refunding missing items and a food
+    order's payment problem. Every line has the identity check, the customer and partners' payouts: a partner is anyone the
+    business pays (a marketplace seller, a driver, a courier, a restaurant). A driver's or courier's phone number never
+    appears, only their first name.
+
     Orkestra keeps its own record of the actions it asked for and its audit log; the shop only answers for its own records.
 servers:
   - url: https://shop.example/support-connector/v1
@@ -35,7 +42,9 @@ tags:
   - name: Identity
   - name: Orders
   - name: Returns and vouchers
-  - name: Seller payouts
+  - name: Partner payouts
+  - name: Trips
+  - name: Food orders
   - name: Actions
 
 paths:
@@ -152,7 +161,7 @@ paths:
       tags: [Actions]
       summary: Refund a duplicate charge or a failed order's payment
       description: |
-        Only when the order's `payment_status` is `charged_twice` or `failed`. `status` is `refunded` or `already_refunded`
+        A shop's order. Only when the order's `payment_status` is `charged_twice` or `failed`. `status` is `refunded` or `already_refunded`
         (with the first reference), or why not (`not_found`, or the payment status, such as `paid`).
       operationId: refundPayment
       parameters:
@@ -195,14 +204,116 @@ paths:
 
   /customers/{customerId}/payouts:
     get:
-      tags: [Seller payouts]
-      summary: A marketplace seller's payouts
-      description: Empty for a shopper.
+      tags: [Partner payouts]
+      summary: A partner's payouts (a marketplace seller, a driver, a courier or a restaurant)
+      description: Empty for a customer.
       operationId: listPayouts
       parameters:
         - { $ref: "#/components/parameters/CustomerId" }
       responses:
         "200": { description: The payouts, newest first, content: { application/json: { schema: { $ref: "#/components/schemas/PayoutList" } } } }
+
+  /customers/{customerId}/trips:
+    get:
+      tags: [Trips]
+      summary: The rider's trips, with the fare and its breakdown
+      operationId: listTrips
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { name: id, in: query, description: One trip only, schema: { type: string } }
+      responses:
+        "200": { description: The trips, newest first, content: { application/json: { schema: { $ref: "#/components/schemas/TripList" } } } }
+
+  /customers/{customerId}/trips/{tripId}/fee-refund:
+    post:
+      tags: [Actions]
+      summary: Refund a trip's cancellation fee
+      description: |
+        Orkestra asks only when its rules say the fee shouldn't have been charged (cancelled within the free minutes, or the
+        driver was late to the pickup); `reason` says which. `status` is `refunded` or `already_refunded` (with the first
+        reference), or why not (`not_found`, `no_fee`).
+      operationId: refundCancellationFee
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/TripId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody: { $ref: "#/components/requestBodies/Action" }
+      responses:
+        "200": { description: The result, content: { application/json: { schema: { $ref: "#/components/schemas/ActionResult" } } } }
+
+  /customers/{customerId}/trips/{tripId}/refund:
+    post:
+      tags: [Actions]
+      summary: Refund a duplicate charge or a failed payment on a trip
+      description: |
+        As for an order: only when the trip's `payment_status` is `charged_twice` or `failed`.
+      operationId: refundTripPayment
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/TripId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody: { $ref: "#/components/requestBodies/Action" }
+      responses:
+        "200": { description: The result, content: { application/json: { schema: { $ref: "#/components/schemas/ActionResult" } } } }
+
+  /customers/{customerId}/food-orders:
+    get:
+      tags: [Food orders]
+      summary: The customer's food orders, with what has happened so far
+      operationId: listFoodOrders
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { name: id, in: query, description: One food order only, schema: { type: string } }
+      responses:
+        "200": { description: The food orders, newest first, content: { application/json: { schema: { $ref: "#/components/schemas/FoodOrderList" } } } }
+
+  /customers/{customerId}/food-orders/{orderId}/cancel:
+    post:
+      tags: [Actions]
+      summary: Cancel a food order the restaurant hasn't accepted
+      description: |
+        Food orders still `placed` only; the full amount goes back the way it was paid. `status` is `cancelled` or
+        `already_cancelled`, or why not (`not_found`, or the order's status, such as `preparing`).
+      operationId: cancelFoodOrder
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/OrderId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody: { $ref: "#/components/requestBodies/Action" }
+      responses:
+        "200": { description: The result, content: { application/json: { schema: { $ref: "#/components/schemas/ActionResult" } } } }
+
+  /customers/{customerId}/food-orders/{orderId}/missing-items:
+    post:
+      tags: [Actions]
+      summary: Refund items missing from a delivered food order
+      description: |
+        Delivered orders only, once per order; `items` name the missing items as the order lists them. The items' price is
+        refunded the way it was paid, not the delivery fee; `amount` is what was refunded. `status` is `refunded` or
+        `already_refunded`, or why not (`not_found`, `not_delivered`, `no_such_item`).
+      operationId: refundMissingItems
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/OrderId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody: { $ref: "#/components/requestBodies/MissingItems" }
+      responses:
+        "200": { description: The result, content: { application/json: { schema: { $ref: "#/components/schemas/ActionResult" } } } }
+
+  /customers/{customerId}/food-orders/{orderId}/refund:
+    post:
+      tags: [Actions]
+      summary: Refund a duplicate charge or a failed payment on a food order
+      description: |
+        As for an order: only when the food order's `payment_status` is `charged_twice` or `failed`.
+      operationId: refundFoodOrderPayment
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/OrderId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody: { $ref: "#/components/requestBodies/Action" }
+      responses:
+        "200": { description: The result, content: { application/json: { schema: { $ref: "#/components/schemas/ActionResult" } } } }
 
 components:
   securitySchemes:
@@ -210,6 +321,7 @@ components:
   parameters:
     CustomerId: { name: customerId, in: path, required: true, schema: { type: string } }
     OrderId: { name: orderId, in: path, required: true, schema: { type: string } }
+    TripId: { name: tripId, in: path, required: true, schema: { type: string } }
     IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
   requestBodies:
     Action:
@@ -217,6 +329,14 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ActionRequest" }
+    MissingItems:
+      required: true
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/ActionRequest" }
+              - { type: object, required: [items], properties: { items: { type: array, minItems: 1, items: { type: string } } } }
   responses:
     Unauthorized: { description: The API key is missing or wrong }
     NotFound: { description: No such record for this customer }
@@ -227,7 +347,7 @@ components:
       properties:
         full_name: { type: string }
         email: { type: string, description: The email address on their account }
-        order_number: { type: string, description: "One of their order numbers (for a seller, one of their payout numbers)" }
+        order_number: { type: string, description: "One of their order, trip or food order numbers (for a partner, one of their payout numbers)" }
     Customer:
       type: object
       required: [id, full_name, first_name, kind, store_name, country, store_credit, currency]
@@ -235,8 +355,8 @@ components:
         id: { type: string }
         full_name: { type: string }
         first_name: { type: string }
-        kind: { type: string, enum: [shopper, seller], description: "shopper buys from the shop; seller sells through the marketplace and is paid out" }
-        store_name: { type: [string, "null"], description: "A seller's store name" }
+        kind: { type: string, enum: [shopper, seller, driver, courier, restaurant], description: "shopper is a customer (a shopper, a rider or someone ordering food); the others are partners the business pays out" }
+        store_name: { type: [string, "null"], description: "A seller's store or a restaurant's name" }
         country: { type: string, description: ISO 3166 country code }
         store_credit: { type: string }
         currency: { type: string }
@@ -324,3 +444,58 @@ components:
         accepted: { type: boolean }
         shop_reference: { type: [string, "null"] }
         status: { type: string }
+        amount: { type: [string, "null"], description: "Missing items only: the amount refunded" }
+    FareLine: { type: object, required: [label, amount], properties: { label: { type: string }, amount: { type: string } } }
+    Trip:
+      type: object
+      required: [id, requested_at, status, pickup, dropoff, driver, vehicle, fare_estimate, fare, currency, fare_breakdown, paid_with, payment_status, driver_due_at, driver_arrived_at, completed_at, cancelled_at, cancellation_fee, fee_refund_reference, review_hold, refund_reference]
+      properties:
+        id: { type: string }
+        requested_at: { type: string, format: date-time }
+        status: { type: string, enum: [driver_on_way, in_progress, completed, cancelled_by_rider, cancelled_by_driver] }
+        pickup: { type: string }
+        dropoff: { type: string }
+        driver: { type: [string, "null"], description: "The driver's first name only, never a phone number" }
+        vehicle: { type: [string, "null"] }
+        fare_estimate: { type: string, description: The fare quoted when the trip was booked }
+        fare: { type: string, description: What was charged (for a cancelled trip, the cancellation fee if any) }
+        currency: { type: string }
+        fare_breakdown: { type: array, items: { $ref: "#/components/schemas/FareLine" }, description: "Each part of the fare (\"Waiting at pickup, 12 minutes\")" }
+        paid_with: { type: string }
+        payment_status: { type: string, enum: [paid, charged_twice, refunded, failed] }
+        driver_due_at: { type: [string, "null"], format: date-time, description: When the driver was due at the pickup }
+        driver_arrived_at: { type: [string, "null"], format: date-time }
+        completed_at: { type: [string, "null"], format: date-time }
+        cancelled_at: { type: [string, "null"], format: date-time }
+        cancellation_fee: { type: [string, "null"] }
+        fee_refund_reference: { type: [string, "null"] }
+        review_hold: { type: boolean }
+        refund_reference: { type: [string, "null"] }
+    TripList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Trip" } } } }
+    FoodOrder:
+      type: object
+      required: [id, placed_at, status, restaurant, items, delivery_fee, total, currency, paid_with, payment_status, courier, estimate, delivered_at, events, refunded_items, missing_refund_reference, review_hold, refund_reference, cancel_reference]
+      properties:
+        id: { type: string }
+        placed_at: { type: string, format: date-time }
+        status: { type: string, enum: [placed, accepted, preparing, picked_up, delivered, cancelled], description: "placed is waiting for the restaurant to accept and can be cancelled" }
+        restaurant: { type: string }
+        items: { type: array, items: { type: object, required: [name, quantity, price], properties: { name: { type: string }, quantity: { type: integer }, price: { type: string } } } }
+        delivery_fee: { type: string }
+        total: { type: string }
+        currency: { type: string }
+        paid_with: { type: string }
+        payment_status: { type: string, enum: [paid, charged_twice, refunded, failed] }
+        courier: { type: [string, "null"], description: "The courier's first name only, never a phone number" }
+        estimate: { type: [string, "null"], format: date-time, description: The estimated arrival, never a promise }
+        delivered_at: { type: [string, "null"], format: date-time }
+        events:
+          type: array
+          description: What has happened so far, newest first
+          items: { type: object, required: [at, text], properties: { at: { type: string, format: date-time }, text: { type: string } } }
+        refunded_items: { type: array, items: { type: string }, description: Items already refunded as missing }
+        missing_refund_reference: { type: [string, "null"] }
+        review_hold: { type: boolean }
+        refund_reference: { type: [string, "null"] }
+        cancel_reference: { type: [string, "null"] }
+    FoodOrderList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/FoodOrder" } } } }

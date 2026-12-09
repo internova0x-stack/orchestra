@@ -3,6 +3,8 @@ import type { Market } from "../rules.ts";
 
 export interface DataKind { rule: string; label: string; tools: string[] }
 
+export interface PackLine { id: string; name: string; tools: string[]; prompts: string[]; /** Rules only a client with this line gets. */ rules: string[] }
+
 export interface Pack {
   /** The use case it is for (tenants.use_case). */
   useCase: string;
@@ -34,6 +36,9 @@ export interface Pack {
   dataKinds: DataKind[];
   /** The client's system Alexis reads and acts through. */
   connector: string;
+  /** Business lines within the use case (online commerce: shop, rides, food; Dec 9): each line's own tools and instructions. A
+   *  client's tenants.lines picks its lines (null: every line); the pack's other tools are shared by every line. */
+  lines?: PackLine[];
   /** Tools that only make sense in some markets (docs/EXPANSION.md Part A step 3); a tool not listed works in every market. */
   toolMarkets?: Record<string, Market[]>;
 }

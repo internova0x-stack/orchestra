@@ -1,5 +1,5 @@
 import { BankApiError } from "../bank/http.ts";
-import type { ComActionRequest, ComActionResult, ComCustomer, CommerceConnector, CustomerCheck, Order, Payout, Return, Voucher } from "./contract.ts";
+import type { ComActionRequest, ComActionResult, ComCustomer, CommerceConnector, CustomerCheck, FoodOrder, Order, Payout, Return, Trip, Voucher } from "./contract.ts";
 
 // The Commerce Connector API over HTTPS (public/openapi/commerce-connector-v1.yaml): Orkestra calls any shop that
 // implements the contract, with the address and key its admin connected on the API page. The key goes in the Authorization
@@ -56,9 +56,14 @@ export function httpShop(baseUrl: string, apiKey: string, fetcher: typeof fetch 
     listOrders: (c, q) => list(call<{ data: Order[] }>("GET", `${cust(c)}/orders`, { query: q })),
     cancelOrder: (c, o, req, key) => act(`${cust(c)}/orders/${seg(o)}/cancel`, req, key),
     startReturn: (c, o, ret, req, key) => act(`${cust(c)}/orders/${seg(o)}/returns`, { ...req, ...ret }, key),
-    refundPayment: (c, o, req, key) => act(`${cust(c)}/orders/${seg(o)}/refund`, req, key),
+    refundPayment: (c, o, req, key, line = "shop") => act(`${cust(c)}/${line === "rides" ? "trips" : line === "food" ? "food-orders" : "orders"}/${seg(o)}/refund`, req, key),
     listReturns: (c) => list(call<{ data: Return[] }>("GET", `${cust(c)}/returns`)),
     listVouchers: async (c) => (await call<{ store_credit: string; currency: string; vouchers: Voucher[] } | null>("GET", `${cust(c)}/vouchers`)) ?? { store_credit: "0", currency: "", vouchers: [] },
     listPayouts: (c) => list(call<{ data: Payout[] }>("GET", `${cust(c)}/payouts`)),
+    listTrips: (c, q) => list(call<{ data: Trip[] }>("GET", `${cust(c)}/trips`, { query: q })),
+    refundCancellationFee: (c, t, req, key) => act(`${cust(c)}/trips/${seg(t)}/fee-refund`, req, key),
+    listFoodOrders: (c, q) => list(call<{ data: FoodOrder[] }>("GET", `${cust(c)}/food-orders`, { query: q })),
+    cancelFoodOrder: (c, o, req, key) => act(`${cust(c)}/food-orders/${seg(o)}/cancel`, req, key),
+    refundMissingItems: (c, o, items, req, key) => act(`${cust(c)}/food-orders/${seg(o)}/missing-items`, { ...req, items }, key),
   };
 }

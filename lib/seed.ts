@@ -7,10 +7,10 @@ import { acrossClients } from "./tenant.ts";
 import { MARKETS } from "./rules.ts";
 import { PRICE_LIST_SEED } from "./pricing.ts";
 import { DOCUMENT_LIST_SEED, USE_CASES } from "./companyDocuments.ts";
-import { ruleInUseCase, useCasesOfRule } from "./packs/index.ts";
+import { lineOfRule, ruleInUseCase, useCasesOfRule } from "./packs/index.ts";
 import { seedTelco } from "./telco/seed.ts";
 import { seedInsurer } from "./insurance/seed.ts";
-import { seedShop } from "./commerce/seed.ts";
+import { seedFood, seedRides, seedShop } from "./commerce/seed.ts";
 import { seedOperator } from "./gaming/seed.ts";
 
 /** The Demo telco's client id (setUpDemoTelco, Part C step 4); the version string makes an upgrade set it up. */
@@ -22,6 +22,9 @@ const DEMO_INSURER_VERSION = "demo-insurer-1";
 /** The Demo shop's client id (setUpDemoShop, Part C step 4 for online commerce). */
 export const DEMO_SHOP = "demo-shop";
 const DEMO_SHOP_VERSION = "demo-shop-1";
+/** Demo rides and Demo food (Dec 9, Tomi: online commerce includes ride-hailing and food delivery; separate demo companies). */
+export const DEMO_RIDES = "demo-rides";
+export const DEMO_FOOD = "demo-food";
 /** The Demo gaming company's client id (setUpDemoGaming, Part C step 4 for gaming and prediction markets). */
 export const DEMO_GAMING = "demo-gaming";
 const DEMO_GAMING_VERSION = "demo-gaming-1";
@@ -240,6 +243,8 @@ async function seedAcross(sql: Sql, now = new Date()) {
     await setUpDemoTelco(tx, now, true);
     await setUpDemoInsurer(tx, now, true);
     await setUpDemoShop(tx, now, true);
+    await setUpDemoRides(tx, now, true);
+    await setUpDemoFood(tx, now, true);
     await setUpDemoGaming(tx, now, true);
   });
 }
@@ -410,9 +415,11 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
           const added: { tenant_id: string; id: string }[] = [];
           for (const r of RULE_SET) {
             const useCases = useCasesOfRule(r, USE_CASES);
+            // A business line's rule (rides, food: lib/packs/commerce.ts) only for a client with that line (or every line).
+            const line = lineOfRule(r.id);
             const ins = await tx<{ tenant_id: string; id: string }[]>`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort)
               select t.id, ${r.id}, ${r.category}, ${r.name}, ${r.kind}, ${r.origin}, ${r.value}, ${r.unit ?? null}, ${r.source_url ?? null}, ${sort++} from tenants t
-              where t.use_case = any(${useCases})
+              where t.use_case = any(${useCases}) and (${line}::text is null or t.lines is null or ${line} = any(t.lines))
               on conflict (tenant_id, id) do nothing returning tenant_id, id`;
             added.push(...ins);
           }
@@ -456,6 +463,8 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
         if (!copy) await setUpDemoTelco(tx, new Date(), false);
         if (!copy) await setUpDemoInsurer(tx, new Date(), false);
         if (!copy) await setUpDemoShop(tx, new Date(), false);
+        if (!copy) await setUpDemoRides(tx, new Date(), false);
+        if (!copy) await setUpDemoFood(tx, new Date(), false);
         if (!copy) await setUpDemoGaming(tx, new Date(), false);
         await tx`insert into app_meta (key, value) values ('markets_seeded', ${MARKETS.map((m) => m.id).join(",")})
           on conflict (key) do update set value = excluded.value`;
@@ -840,26 +849,69 @@ async function setUpDemoInsurer(tx: any, now: Date, reset: boolean) {
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function setUpDemoShop(tx: any, now: Date, reset: boolean) {
-  await tx`insert into tenants (id, name, kind, use_case, sample, hosting, status, markets, country, created_by)
-    values (${DEMO_SHOP}, 'Demo shop', 'other', 'commerce', true, 'shared', 'live', ${["ZA"]}, 'ZA', 'Demo setup')
+  await setUpDemoCommerce(tx, now, reset, { id: DEMO_SHOP, name: "Demo shop", line: "shop", country: "ZA", seed: seedShop, team: [
+    ["shop-naledi", "Naledi Khumalo", "support_agent", "naledi@yourshop.example", ["Customer support", "Delivery team"]],
+    ["shop-johan", "Johan Botha", "supervisor", "johan@yourshop.example", ["Returns team", "Payments team"]],
+    ["shop-ayanda", "Ayanda Zulu", "operations_admin", "ayanda@yourshop.example", []],
+    ["shop-fatima", "Fatima Patel", "compliance", "fatima@yourshop.example", []],
+    ["shop-kagiso", "Kagiso Molefe", "management", "kagiso@yourshop.example", []],
+    ["shop-ruan", "Ruan Pretorius", "it_admin", "ruan@yourshop.example", []],
+  ] });
+}
+
+/** Demo rides (Dec 9): a ride service in Lagos on the online commerce pack, rides line only, its records lib/commerce/seed.ts seedRides. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function setUpDemoRides(tx: any, now: Date, reset: boolean) {
+  await setUpDemoCommerce(tx, now, reset, { id: DEMO_RIDES, name: "Demo rides", line: "rides", country: "NG", seed: seedRides, team: [
+    ["rides-bisi", "Bisi Adeyemi", "support_agent", "bisi@yourrides.example", ["Customer support", "Rides team"]],
+    ["rides-femi", "Femi Ogunleye", "supervisor", "femi@yourrides.example", ["Rides team", "Safety team", "Payments team"]],
+    ["rides-hauwa", "Hauwa Musa", "operations_admin", "hauwa@yourrides.example", []],
+    ["rides-obinna", "Obinna Nwosu", "compliance", "obinna@yourrides.example", []],
+    ["rides-zainab", "Zainab Bello", "management", "zainab@yourrides.example", []],
+    ["rides-seun", "Seun Alabi", "it_admin", "seun@yourrides.example", []],
+  ] });
+}
+
+/** Demo food (Dec 9): a food delivery service in Nairobi on the online commerce pack, food line only (seedFood). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function setUpDemoFood(tx: any, now: Date, reset: boolean) {
+  await setUpDemoCommerce(tx, now, reset, { id: DEMO_FOOD, name: "Demo food", line: "food", country: "KE", seed: seedFood, team: [
+    ["food-njeri", "Njeri Wanjiku", "support_agent", "njeri@yourfood.example", ["Customer support", "Food orders team"]],
+    ["food-kiprop", "Kiprop Kibet", "supervisor", "kiprop@yourfood.example", ["Food orders team", "Payments team", "Delivery team"]],
+    ["food-amina", "Amina Hassan", "operations_admin", "amina@yourfood.example", []],
+    ["food-mutua", "Mutua Musyoka", "compliance", "mutua@yourfood.example", []],
+    ["food-wairimu", "Wairimu Njoroge", "management", "wairimu@yourfood.example", []],
+    ["food-omondi", "Omondi Ouma", "it_admin", "omondi@yourfood.example", []],
+  ] });
+}
+
+/**
+ * One online commerce demo company: live, sample records, its one business line (tenants.lines), its rules and its own sample
+ * team (invented people, one per role; they sign in once an admin gives them a password on the Team page). Reset demo
+ * (reset = true) empties its conversations, cases and actions and reloads its records; an upgrade only adds what is missing.
+ */
+async function setUpDemoCommerce(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  tx: any, now: Date, reset: boolean,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  c: { id: string; name: string; line: string; country: string; seed: (sql: any, tenant: string, now: Date) => Promise<void>; team: [string, string, string, string, string[]][] },
+) {
+  await tx`insert into tenants (id, name, kind, use_case, sample, hosting, status, markets, country, lines, created_by)
+    values (${c.id}, ${c.name}, 'other', 'commerce', true, 'shared', 'live', ${[c.country]}, ${c.country}, ${[c.line]}, 'Demo setup')
     on conflict (id) do nothing`;
+  await tx`update tenants set lines = ${[c.line]} where id = ${c.id} and lines is null`;
   if (reset) {
     const clientTables = new Set((await tx`select table_name from information_schema.columns
       where table_schema = 'public' and column_name = 'tenant_id'`).map((r: { table_name: string }) => r.table_name));
-    for (const t of [...TABLES_TO_WIPE, "com_actions"]) if (clientTables.has(t)) await tx`delete from ${tx(t)} where tenant_id = ${DEMO_SHOP}`;
+    for (const t of [...TABLES_TO_WIPE, "com_actions"]) if (clientTables.has(t)) await tx`delete from ${tx(t)} where tenant_id = ${c.id}`;
   }
-  await seedRulesInto(tx, DEMO_SHOP);
-  const [{ n }] = await tx`select count(*)::int as n from com_customers where tenant_id = ${DEMO_SHOP}`;
-  if (reset || n === 0) await seedShop(tx, DEMO_SHOP, now);
-  // The sample team (invented people), one per role; they sign in once an admin gives them a password (Team page).
-  await tx`insert into staff_users (id, name, role, email, demo, teams, tenant_id) values
-    ('shop-naledi', 'Naledi Khumalo', 'support_agent', 'naledi@yourshop.example', true, '{"Customer support","Delivery team"}', ${DEMO_SHOP}),
-    ('shop-johan', 'Johan Botha', 'supervisor', 'johan@yourshop.example', true, '{"Returns team","Payments team"}', ${DEMO_SHOP}),
-    ('shop-ayanda', 'Ayanda Zulu', 'operations_admin', 'ayanda@yourshop.example', true, '{}', ${DEMO_SHOP}),
-    ('shop-fatima', 'Fatima Patel', 'compliance', 'fatima@yourshop.example', true, '{}', ${DEMO_SHOP}),
-    ('shop-kagiso', 'Kagiso Molefe', 'management', 'kagiso@yourshop.example', true, '{}', ${DEMO_SHOP}),
-    ('shop-ruan', 'Ruan Pretorius', 'it_admin', 'ruan@yourshop.example', true, '{}', ${DEMO_SHOP})
-    on conflict (id) do nothing`;
+  await seedRulesInto(tx, c.id);
+  const [{ n }] = await tx`select count(*)::int as n from com_customers where tenant_id = ${c.id}`;
+  if (reset || n === 0) await c.seed(tx, c.id, now);
+  for (const [id, name, role, email, teams] of c.team) {
+    await tx`insert into staff_users (id, name, role, email, demo, teams, tenant_id) values (${id}, ${name}, ${role}, ${email}, true, ${teams}, ${c.id})
+      on conflict (id) do nothing`;
+  }
 }
 
 /**
@@ -906,8 +958,9 @@ async function seedRulesInto(tx: Sql, tenant: string) {
     const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from rules where tenant_id = ${tenant}`;
     if (n > 0) return;
     // The engine's rules and its use case's pack's (lib/packs/): a use case without a pack starts with the engine's only.
-    const [t] = await tx<{ use_case: string }[]>`select use_case from tenants where id = ${tenant}`;
-    const mine = RULE_SET.filter((r) => ruleInUseCase(r, t?.use_case ?? "payments_banking"));
+    const [t] = await tx<{ use_case: string; lines: string[] | null }[]>`select use_case, lines from tenants where id = ${tenant}`;
+    const mine = RULE_SET.filter((r) => ruleInUseCase(r, t?.use_case ?? "payments_banking"))
+      .filter((r) => { const line = lineOfRule(r.id); return !line || !t?.lines || t.lines.includes(line); });
     const ids = new Set(mine.map((r) => r.id));
     let sort = 0;
     for (const r of mine) {

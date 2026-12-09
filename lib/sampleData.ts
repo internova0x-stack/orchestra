@@ -20,7 +20,7 @@ import { seedOperator } from "./gaming/seed.ts";
 const PACK_TABLES: Record<string, string[]> = {
   telco: ["telco_actions", "telco_line_checks", "telco_outages", "telco_bills", "telco_purchases", "telco_lines", "telco_plans", "telco_subscribers", "telco_accounts"],
   insurance: ["ins_actions", "ins_claims", "ins_premiums", "ins_documents", "ins_wording", "ins_policies", "ins_customers", "ins_holders"],
-  commerce: ["com_actions", "com_payouts", "com_vouchers", "com_returns", "com_orders", "com_customers"],
+  commerce: ["com_actions", "com_payouts", "com_vouchers", "com_returns", "com_orders", "com_trips", "com_food_orders", "com_customers"],
   gaming: ["gam_actions", "gam_bonuses", "gam_bets", "gam_transactions", "gam_players"],
 };
 

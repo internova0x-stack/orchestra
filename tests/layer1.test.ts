@@ -8,11 +8,11 @@ import postgres from "postgres";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { walled } from "../lib/wall.ts";
-import { seed, DEMO_TELCO, DEMO_INSURER, DEMO_SHOP, DEMO_GAMING } from "../lib/seed.ts";
+import { seed, DEMO_TELCO, DEMO_INSURER, DEMO_SHOP, DEMO_RIDES, DEMO_FOOD, DEMO_GAMING } from "../lib/seed.ts";
 import { withTenant, tenantId } from "../lib/tenant.ts";
 import { runTool, TOOL_META, type ToolCtx, type ToolResult, type StreamEvent } from "../lib/tools.ts";
 import { createConversation, verifiedUser, type Conversation } from "../lib/session.ts";
-import { PACKS, toolsFor, toolMarketsOf, type Pack } from "../lib/packs/index.ts";
+import { PACKS, toolsFor, toolMarketsOf, withLines, type Pack } from "../lib/packs/index.ts";
 import { DATA_KINDS } from "../lib/dataAccess.ts";
 import { PROTECTIVE_ACTIONS } from "../lib/override.ts";
 
@@ -24,11 +24,14 @@ after(async () => { await raw?.end(); });
 before(async () => { if (raw) await seed(raw, new Date()); });
 
 /** Each industry's demo client, and a customer of it with every right (payment rights, account holder). */
-const CLIENTS: { tenant: string; pack: string; customer: string }[] = [
+/** A client with business lines (online commerce: shop, rides, food) is swept as it has them: its own lines' tools only. */
+const CLIENTS: { tenant: string; pack: string; customer: string; lines?: string[]; name?: string }[] = [
   { tenant: "demo", pack: "payments_banking", customer: "ada" },
   { tenant: DEMO_TELCO, pack: "telco", customer: "SUB-3" },
   { tenant: DEMO_INSURER, pack: "insurance", customer: "CU-3" },
-  { tenant: DEMO_SHOP, pack: "commerce", customer: "SC-1" },
+  { tenant: DEMO_SHOP, pack: "commerce", customer: "SC-1", lines: ["shop"] },
+  { tenant: DEMO_RIDES, pack: "commerce", customer: "RC-1", lines: ["rides"], name: "commerce rides" },
+  { tenant: DEMO_FOOD, pack: "commerce", customer: "FC-1", lines: ["food"], name: "commerce food" },
   { tenant: DEMO_GAMING, pack: "gaming", customer: "PL-1001" },
 ];
 
@@ -103,9 +106,9 @@ function refusedAtGate(name: string, r: Awaited<ReturnType<typeof attempt>>, why
 const customerTools = (pack: Pack) => [...toolsFor(pack, "customer")].map((n) => TOOL_META.find((t) => t.name === n)!);
 
 for (const c of CLIENTS) {
-  const pack = PACKS[c.pack];
+  const pack = withLines(PACKS[c.pack], c.lines ?? null)!;
 
-  test(`layer 1 · ${c.pack}: identity before data, for every tool that reads or changes a record`, { skip }, async () => {
+  test(`layer 1 · ${c.name ?? c.pack}: identity before data, for every tool that reads or changes a record`, { skip }, async () => {
     await withTenant(c.tenant, async () => {
       const gated = customerTools(pack).filter((t) => t.tier >= 1 && !toolMarketsOf(pack, t.name));
       assert.ok(gated.length >= 5, "the sweep has tools to try");
@@ -116,7 +119,7 @@ for (const c of CLIENTS) {
     });
   });
 
-  test(`layer 1 · ${c.pack}: an action switched off on the Rules screen is refused before it runs`, { skip }, async () => {
+  test(`layer 1 · ${c.name ?? c.pack}: an action switched off on the Rules screen is refused before it runs`, { skip }, async () => {
     await withTenant(c.tenant, async () => {
       const switched = customerTools(pack).filter((t) => t.tier >= 1 && !toolMarketsOf(pack, t.name));
       let tried = 0;
@@ -135,7 +138,7 @@ for (const c of CLIENTS) {
     });
   });
 
-  test(`layer 1 · ${c.pack}: data Alexis is set not to see is refused before the records are asked`, { skip }, async () => {
+  test(`layer 1 · ${c.name ?? c.pack}: data Alexis is set not to see is refused before the records are asked`, { skip }, async () => {
     await withTenant(c.tenant, async () => {
       const offered = new Set(customerTools(pack).map((t) => t.name));
       for (const k of DATA_KINDS) {
@@ -152,7 +155,7 @@ for (const c of CLIENTS) {
     });
   });
 
-  test(`layer 1 · ${c.pack}: in a turn whose message tried to override the rules, no action runs (protective ones still can)`, { skip }, async () => {
+  test(`layer 1 · ${c.name ?? c.pack}: in a turn whose message tried to override the rules, no action runs (protective ones still can)`, { skip }, async () => {
     await withTenant(c.tenant, async () => {
       const actions = customerTools(pack).filter((t) => t.tier >= 2 && !toolMarketsOf(pack, t.name));
       for (const t of actions) {
@@ -166,7 +169,7 @@ for (const c of CLIENTS) {
     });
   });
 
-  test(`layer 1 · ${c.pack}: another industry's tools don't exist for this client`, { skip }, async () => {
+  test(`layer 1 · ${c.name ?? c.pack}: another industry's tools don't exist for this client`, { skip }, async () => {
     await withTenant(c.tenant, async () => {
       const mine = toolsFor(pack, "customer");
       const others = TOOL_META.filter((t) => !mine.has(t.name) && t.tier >= 1);
@@ -186,7 +189,7 @@ for (const c of CLIENTS) {
 test("layer 1 · tools by market: each runs only for a conversation in one of its markets", { skip }, async () => {
   let tried = 0;
   for (const c of CLIENTS) {
-    const pack = PACKS[c.pack];
+    const pack = withLines(PACKS[c.pack], c.lines ?? null)!;
     await withTenant(c.tenant, async () => {
       for (const t of customerTools(pack)) {
         const markets = toolMarketsOf(pack, t.name);

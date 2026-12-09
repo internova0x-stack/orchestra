@@ -43,7 +43,7 @@ async function setUp() {
 }
 
 async function tearDown() {
-  for (const t of ["com_actions", "com_payouts", "com_vouchers", "com_returns", "com_orders", "com_customers",
+  for (const t of ["com_actions", "com_payouts", "com_vouchers", "com_returns", "com_orders", "com_trips", "com_food_orders", "com_customers",
     "escalations", "audit_log", "conversations", "rule_changes", "rule_overrides", "rules"]) await raw!`delete from ${raw!(t)} where tenant_id = ${T}`;
   await raw!`delete from ops_access_log where tenant_id = ${T}`;
   await raw!`delete from tenants where id = ${T}`;
@@ -107,7 +107,7 @@ test("commerce contract: the HTTP client and the served paths match the OpenAPI 
     const paths = [...yaml.matchAll(/^  (\/[^:]+):$/gm)].map((m) => m[1]).sort();
     const served = [...fs.readFileSync(new URL("../lib/commerce/serve.ts", import.meta.url), "utf8").matchAll(/^\/\/ {3}.*$/gm)]
       .flatMap((l) => [...l[0].matchAll(/(?:GET|POST)\s+(\/\S+)/g)].map((m) => m[1]))
-      .map((x) => x.replace(/\{id\}/g, "{customerId}").replace(/\{oid\}/g, "{orderId}"));
+      .map((x) => x.replace(/\{id\}/g, "{customerId}").replace(/\{oid\}/g, "{orderId}").replace(/\{tid\}/g, "{tripId}"));
     assert.deepEqual([...new Set(served)].sort(), paths);
   } finally {
     await tearDown();
@@ -135,7 +135,7 @@ test("commerce client: its rules, Alexis on, the identity check by email, other 
       assert.equal(await checkIdentity(sql!, answers("Sipho Ndlovu", "sipho@ndlovucrafts.example.com", "PO-551")), "SC-4");
       const s = await session(null);
       assert.equal(typeof (await runTool("verify_shopper", {}, s.ctx())), "symbol", "the form is shown");
-      assert.deepEqual(s.events.find((e) => e.type === "identity_form"), { type: "identity_form", label: "One of your order numbers (or, for a seller, a payout number)", second: "email" });
+      assert.deepEqual(s.events.find((e) => e.type === "identity_form"), { type: "identity_form", label: "One of your order or trip numbers (or, for a partner, a payout number)", second: "email" });
       assert.match((await call(s, "get_orders")).reason!, /Run verify_shopper first/);
       const sipho = await session("SC-4");
       assert.deepEqual([sipho.user!.business_name, sipho.user!.personal], ["Ndlovu Crafts", false]);
@@ -219,7 +219,7 @@ test("commerce tools: orders and tracking, cancel, return (window, not returnabl
       const v = (await call(l, "get_vouchers")).data as { store_credit: string; vouchers: Record<string, string>[] };
       assert.match(v.store_credit, /150/);
       assert.deepEqual(v.vouchers.map((x) => `${x.code} ${x.status}`).sort(), ["LOYAL200 Can be used", "WELCOME10 Expired"]);
-      assert.match((await call(l, "get_seller_payouts")).reason!, /isn't a marketplace seller/);
+      assert.match((await call(l, "get_seller_payouts")).reason!, /isn't a partner/);
 
       // Sipho, a marketplace seller: payouts, one on a review hold.
       const s = await session("SC-4");
@@ -255,13 +255,13 @@ test("demo shop: set up with the demo and reset with it; the customer app plays 
   const { DEMO_SHOP } = await import("../lib/seed.ts");
   const { useSampleClient } = await import("../lib/sample.ts");
   const { tenantId, tenantRequest } = await import("../lib/tenant.ts");
-  const { ruleInUseCase } = await import("../lib/packs/index.ts");
+  const { lineOfRule, ruleInUseCase } = await import("../lib/packs/index.ts");
   await seed(raw!, new Date());
   forgetSampleCache();
   const [t] = await raw!`select name, use_case, sample, status, country from tenants where id = ${DEMO_SHOP}`;
   assert.deepEqual({ ...t }, { name: "Demo shop", use_case: "commerce", sample: true, status: "live", country: "ZA" });
   const ids = (await raw!`select id from rules where tenant_id = ${DEMO_SHOP}`).map((r) => r.id).sort();
-  assert.deepEqual(ids, RULE_SET.filter((r) => ruleInUseCase(r, "commerce")).map((r) => r.id).sort());
+  assert.deepEqual(ids, RULE_SET.filter((r) => ruleInUseCase(r, "commerce") && [null, "shop"].includes(lineOfRule(r.id))).map((r) => r.id).sort(), "the shop line's rules and the shared ones, not rides' or food's");
   assert.equal((await raw!`select count(*)::int as n from com_customers where tenant_id = ${DEMO_SHOP}`)[0].n, 4);
   assert.deepEqual((await raw!`select role from staff_users where tenant_id = ${DEMO_SHOP} and demo order by role`).map((r) => r.role),
     ["compliance", "it_admin", "management", "operations_admin", "supervisor", "support_agent"]);

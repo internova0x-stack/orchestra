@@ -30,7 +30,7 @@ import { dataKindOf } from "./dataAccess.ts";
 import { setCustomerCountry } from "./tools/country.ts";
 import { checkPaymentEvidence, checkTransferStatus, getCheckoutPayment, refundCheckoutPayment, resendMerchantNotification } from "./tools/checkout.ts";
 import { changePlan, checkLine, checkNetworkStatus, getBills, getLines, getPlans, getPurchases, refundPurchase, resendPurchase, restartRouter, verifySubscriber } from "./tools/telco.ts";
-import { cancelOrder, getOrders, getReturns, getSellerPayouts, getVouchers, refundPayment, startReturn, verifyShopper } from "./tools/commerce.ts";
+import { cancelFoodOrder, cancelOrder, getFoodOrders, getOrders, getReturns, getSellerPayouts, getTrips, getVouchers, refundCancellationFee, refundMissingItems, refundPayment, startReturn, verifyShopper } from "./tools/commerce.ts";
 import { getBets, getBonuses, getPlayerAccount, getPlayerTransactions, retryWithdrawal, setDepositLimit, startBreak, verifyPlayer } from "./tools/gaming.ts";
 import { getClaims, getPolicies, getPolicyDocuments, getPolicyWording, getPremiums, retryPremium, sendPolicyDocument, setAutoRenew, startClaim, verifyPolicyholder } from "./tools/insurance.ts";
 import { freezeCard, getCard, orderReplacement, unfreezeCard, changeCardSettings } from "./tools/cards.ts";
@@ -193,7 +193,12 @@ const TRIGGERS = {
   return_problem: { urgency: "normal", label: "A return past the window, an item not returnable, a faulty item, or a return over the cap" },
   payment_problem: { urgency: "normal", label: "A charge the shop's records don't show, or a refund over the cap" },
   voucher_problem: { urgency: "normal", label: "A voucher that didn't apply, or an expired one the customer wants honoured" },
-  payout_problem: { urgency: "normal", label: "A marketplace seller's payout that failed, is late or is on hold" },
+  payout_problem: { urgency: "normal", label: "A partner's payout (a seller, driver, courier or restaurant) that failed, is late or is on hold" },
+  // Rides and food delivery (Dec 9, Tomi: online commerce includes ride-hailing and food delivery).
+  fare_problem: { urgency: "normal", label: "A trip's fare the rider disputes, or a cancellation fee that can't be refunded in chat" },
+  lost_item: { urgency: "high", label: "Something left in a driver's vehicle" },
+  safety_incident: { urgency: "urgent", label: "A safety concern on a trip or a delivery" },
+  food_problem: { urgency: "normal", label: "A food order that was wrong, spoiled, missing items past the window, or never arrived" },
   // The gaming and prediction markets pack (Dec 5).
   withdrawal_problem: { urgency: "normal", label: "A withdrawal taking longer than usual, failed again, or over the cap" },
   deposit_problem: { urgency: "normal", label: "A deposit the payment provider took but the balance wasn't credited" },
@@ -317,7 +322,8 @@ const escalateToHuman = {
       return { ok: true, reference, data: { note: UNVERIFIED_FLAG_NOTE } };
     }
     // A scam in progress or a possible takeover: the institution's advice for the customer, given at once (rules advice_*).
-    const adviceRule = input.trigger === "scam_in_progress" ? "advice_scam" : input.trigger === "account_takeover_suspected" ? "advice_account_takeover" : null;
+    const adviceRule = input.trigger === "scam_in_progress" ? "advice_scam" : input.trigger === "account_takeover_suspected" ? "advice_account_takeover"
+      : input.trigger === "safety_incident" ? "advice_safety" : null;
     const advice = adviceRule ? rules.get(adviceRule)?.value ?? null : null;
     if (adviceRule && advice) await ruleRead(ctx, rules, adviceRule);
     ctx.emit({ type: "handoff", reference, urgency, respond: due.text });
@@ -972,6 +978,7 @@ const TOOLS: ToolDef<any>[] = [verifyIdentity, searchKnowledgeBase, escalateToHu
   verifySubscriber, getLines, getPlans, changePlan, getPurchases, resendPurchase, refundPurchase, getBills, checkNetworkStatus, checkLine, restartRouter,
   verifyPolicyholder, getPolicies, getPolicyWording, getPolicyDocuments, sendPolicyDocument, getPremiums, retryPremium, setAutoRenew, startClaim, getClaims,
   verifyShopper, getOrders, cancelOrder, startReturn, refundPayment, getReturns, getVouchers, getSellerPayouts,
+  getTrips, refundCancellationFee, getFoodOrders, cancelFoodOrder, refundMissingItems,
   verifyPlayer, getPlayerAccount, getPlayerTransactions, retryWithdrawal, getBets, getBonuses, setDepositLimit, startBreak];
 
 /** Tool definitions for the model: the engine's and the client's pack's (lib/packs/), for the customer or for the team (staff

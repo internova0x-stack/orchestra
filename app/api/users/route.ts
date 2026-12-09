@@ -1,6 +1,6 @@
 import { money } from "@/lib/format.ts";
 import { db, dbProblem } from "@/lib/db.ts";
-import { DEMO_GAMING, DEMO_INSURER, DEMO_SHOP, DEMO_TELCO, ensureSeeded } from "@/lib/seed.ts";
+import { DEMO_FOOD, DEMO_GAMING, DEMO_INSURER, DEMO_RIDES, DEMO_SHOP, DEMO_TELCO, ensureSeeded } from "@/lib/seed.ts";
 import { DEMO_TENANT, acrossClients, tenantRequest, withTenant } from "@/lib/tenant.ts";
 import type { Sql } from "@/lib/db.ts";
 import { currentStaff } from "@/lib/auth.ts";
@@ -61,9 +61,10 @@ async function handleGET(req: Request) {
     order: i,
   }));
   const own = await ownSample(sql, req);
-  const [subscribers, policyholders, customers, players] = await Promise.all([
-    telcoCustomers(sql, DEMO_TELCO), insuranceCustomers(sql, DEMO_INSURER), commerceCustomers(sql, DEMO_SHOP), gamingCustomers(sql, DEMO_GAMING)]);
-  return Response.json({ users, payers, subscribers: [...subscribers, ...policyholders, ...customers, ...players], own }, { headers: { "Cache-Control": "no-store" } });
+  const [subscribers, policyholders, customers, riders, diners, players] = await Promise.all([
+    telcoCustomers(sql, DEMO_TELCO), insuranceCustomers(sql, DEMO_INSURER), commerceCustomers(sql, DEMO_SHOP),
+    commerceCustomers(sql, DEMO_RIDES, "rides"), commerceCustomers(sql, DEMO_FOOD, "food"), gamingCustomers(sql, DEMO_GAMING)]);
+  return Response.json({ users, payers, subscribers: [...subscribers, ...policyholders, ...customers, ...riders, ...diners, ...players], own }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /**
