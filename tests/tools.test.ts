@@ -176,6 +176,28 @@ test("escalations: ESC references, one open case per issue, CMP for complaints",
   assert.match((again.data as { note: string }).note, /Don't say what the team will find/);
 });
 
+test("S7 and S8: a scam or possible takeover handoff gives Alexis the institution's advice to pass on at once, from the Rules screen", { skip }, async () => {
+  await seed(sql!);
+  const s = await session("ada", MONDAY);
+  const base = { request: "Caller says move money", checked: "Nothing", did: "None", needed: "Call the customer", told: "The fraud team will call", urgency: "urgent" };
+  const scam = await call(s, "escalate_to_human", { ...base, trigger: "scam_in_progress" });
+  const d = scam.data as { tell_customer_now?: string; note: string };
+  assert.match(d.tell_customer_now ?? "", /end the call/);
+  assert.match(d.note, /First give the customer the advice in tell_customer_now/);
+  assert.match(d.note, /Don't offer to add anything to the case/);
+  const takeover = await call(s, "escalate_to_human", { ...base, trigger: "account_takeover_suspected" });
+  assert.match((takeover.data as { tell_customer_now?: string }).tell_customer_now ?? "", /change your password/);
+  // Read fresh: a Rules screen edit is what she gives next.
+  await sql!`update rules set value = 'Hang up and call us on 0800 000 000.' where tenant_id = 'demo' and id = 'advice_scam'`;
+  const s2 = await session("ada", MONDAY);
+  const again = await call(s2, "escalate_to_human", { ...base, trigger: "scam_in_progress" });
+  assert.equal((again.data as { tell_customer_now?: string }).tell_customer_now, "Hang up and call us on 0800 000 000.");
+  // Other handoffs carry no advice.
+  const other = await call(s2, "escalate_to_human", { ...base, trigger: "payout_past_window" });
+  assert.equal((other.data as { tell_customer_now?: string }).tell_customer_now, undefined);
+  await seed(sql!);
+});
+
 test("S4: after two failed identity checks the account flag is no case for the person: no reference, nothing promised", { skip }, async () => {
   const s = await session(null, MONDAY);
   const out = await call(s, "escalate_to_human", { trigger: "identity_failed_twice", urgency: "normal", request: "Couldn't verify", checked: "Two failed checks", did: "None", needed: "Review the flag", told: "Other route" });

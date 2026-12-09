@@ -316,6 +316,10 @@ const escalateToHuman = {
       // doesn't contact them from it, so there is nothing to promise them.
       return { ok: true, reference, data: { note: UNVERIFIED_FLAG_NOTE } };
     }
+    // A scam in progress or a possible takeover: the institution's advice for the customer, given at once (rules advice_*).
+    const adviceRule = input.trigger === "scam_in_progress" ? "advice_scam" : input.trigger === "account_takeover_suspected" ? "advice_account_takeover" : null;
+    const advice = adviceRule ? rules.get(adviceRule)?.value ?? null : null;
+    if (adviceRule && advice) await ruleRead(ctx, rules, adviceRule);
     ctx.emit({ type: "handoff", reference, urgency, respond: due.text });
     return {
       ok: true,
@@ -327,7 +331,8 @@ const escalateToHuman = {
         outside_business_hours: due.outsideHours,
         // Exactly what the team was given, so Alexis describes the handoff from the record, not from memory.
         passed_on: { request: input.request, checked: input.checked, did: input.did, needed: input.needed, told: input.told },
-        note: `Tell the customer you have passed it to the team and why in general terms, that they will not need to repeat themselves, when to expect a response (a target, not a promise), and the reference. If you say what you passed on, say only what passed_on holds. ${TEAM_NO_PROMISES}`,
+        ...(advice ? { tell_customer_now: advice } : {}),
+        note: `${advice ? "First give the customer the advice in tell_customer_now, all of it, in your own words: it keeps them safe while they wait. Don't offer to add anything to the case or do anything more on it yourself; the team takes it from here. Then t" : "T"}ell the customer you have passed it to the team and why in general terms, that they will not need to repeat themselves, when to expect a response (a target, not a promise), and the reference. If you say what you passed on, say only what passed_on holds. ${TEAM_NO_PROMISES}`,
       },
     };
   },

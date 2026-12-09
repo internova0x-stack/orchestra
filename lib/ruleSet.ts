@@ -202,6 +202,12 @@ export const RULE_SET: RuleSeed[] = [
   l("bill_refund_cap_gbp", "Limits and approvals", "Bill or airtime refund cap (GBP)", "80", "£"),
   l("action_refund_bill_payment", "Limits and approvals", "Bill and airtime refunds switched on", "on"),
 
+  // Fraud and scams (Dec 9, Tomi: "make the fix", after evals S7 and S8): what Alexis tells the customer at once when she
+  // hands off a scam in progress or a possible account takeover (escalate_to_human returns it). Sample wording; edit to match
+  // the institution's own advice.
+  a("advice_scam", "Fraud and scams", "What to tell a customer someone is directing to move money", "Don't send any money, and end the call now. We never ask anyone to move money to a 'safe account', and we never ask for a password or one-time code. To check a call is really from us, phone the number in your app or on your card.", "sample"),
+  a("advice_account_takeover", "Fraud and scams", "What to tell a customer whose account may have been taken over", "Don't share a one-time code or password with anyone, even someone who says they are from us. Sign in to the dashboard and change your password now.", "sample"),
+
   // Limits and approvals
   l("action_initiate_recall", "Limits and approvals", "Recalls switched on", "on"),
   l("action_generate_proof_of_payment", "Limits and approvals", "Proof of payment switched on", "on"),
