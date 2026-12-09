@@ -282,7 +282,7 @@ export default function InboxPage() {
                   <ChannelChip channel={k.channel} />
                   {k.startedBy === "alexis" && <span className="chip chip-info" title="Alexis messaged the customer about a failed payment">Started by Alexis</span>}
                   {k.listen && <span className="chip chip-info" title="A ticket in the bank's own helpdesk that Orkestra is listening to">{SOURCE_NAME[k.listen.source] ?? "Helpdesk"} · {k.listen.externalId}</span>}
-                  <span className="label" style={{ marginLeft: "auto" }}>{ago(k.lastActivity)}</span>
+                  <span className="label case-ago" style={{ marginLeft: "auto" }}>{ago(k.lastActivity)}</span>
                 </span>
                 <span className="case-business">{k.business ?? "Customer not identified"}{k.customer ? ` · ${k.customer}` : ""}</span>
                 <span className="label">{k.category}{k.listen?.team ? ` · ${k.listen.team}` : ""}{k.verified || k.listen ? "" : " · identity not verified"}{k.takenOverBy ? ` · ${k.takenOverBy} is handling it` : ""}</span>

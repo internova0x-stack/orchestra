@@ -104,6 +104,12 @@ export default function Frame({ children }: { children: React.ReactNode }) {
     }).catch(() => {});
   }, [path, outside]);
 
+  // Play a customer (Dec 9, Sandbox step 2): the customer app in a panel beside the console, so the team chats as a sample
+  // customer and watches Messages, the activity and the case fill in on the same screen. It stays open from page to page.
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => { try { setPlaying(sessionStorage.getItem("orchestra-play") === "open"); } catch {} }, []);
+  const togglePlay = (open: boolean) => { setPlaying(open); try { sessionStorage.setItem("orchestra-play", open ? "open" : "closed"); } catch {} };
+
   // The switch keeps the choice on this device for a year; the screens reload to show the other side.
   function chooseView(v: "sandbox" | "live") {
     if (v === view) return;
@@ -175,6 +181,9 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   const allowed = (href: string) => { const p = PAGE_PERM[href]; return p === undefined || p === "" || perms.includes(p); };
   const home = TABS.find((t) => perms.includes(t.perm))?.href ?? "/settings";
 
+  // Sample customers to play: in Sandbox, or on a client whose records are all sample (the Demo bank and the other demo
+  // clients). Elsewhere the customer app stays a sidebar link.
+  const canPlay = !service.copy && (view === "sandbox" || (Boolean(demo) && !sampleData));
   const current = TABS.find((x) => x.href === path)?.label ?? (DEV.find((d) => d.href === path)?.label ?? (path === "/try-your-chat" ? "Channels · Test your own chat" : path.startsWith("/settings") ? "Settings" : "Support console"));
 
   return (
@@ -221,7 +230,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
                 ))}
               </ul>
             </>}
-            {!service.copy && <>
+            {!service.copy && !canPlay && <>
               <p className="nav-label">Testing</p>
               <ul className="nav">
                 <li><a className="tab" href="/customer" target="_blank" rel="noopener" title={collapsed ? "Customer app" : undefined}><Icon name="external" /><span className="tab-label">Customer app</span></a></li>
@@ -239,6 +248,11 @@ export default function Frame({ children }: { children: React.ReactNode }) {
                   onClick={() => chooseView(view === "sandbox" ? "live" : "sandbox")} title={view === "sandbox" ? "Showing sample customers. Switch off to see your real ones." : "Showing your real customers. Switch on to see the sample ones."}>
                   <span className="sandbox-toggle-label">Sandbox</span>
                   <span className="sandbox-toggle-track" aria-hidden="true"><span className="sandbox-toggle-knob" /></span>
+                </button>
+              )}
+              {canPlay && (
+                <button type="button" className={`btn play-btn${playing ? " on" : ""}`} aria-pressed={playing} onClick={() => togglePlay(!playing)}>
+                  <Icon name="chat" /><span>Play a customer</span>
                 </button>
               )}
               {perms.includes("demo_reset") && (
@@ -297,6 +311,18 @@ export default function Frame({ children }: { children: React.ReactNode }) {
               : <div className="empty">Your role ({me.roleName}) doesn&apos;t include this screen. <Link href={home}>Go to your start page</Link>.</div>}
           </main>
         </div>
+        {canPlay && playing && (
+          <aside className="play-panel" aria-label="Play a customer">
+            <header className="play-head">
+              <b>Playing a customer</b>
+              <a className="play-icon" href="/customer" target="_blank" rel="noopener" title="Open in its own tab" aria-label="Open in its own tab"><Icon name="external" /></a>
+              <button type="button" className="play-icon" onClick={() => togglePlay(false)} title="Close" aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              </button>
+            </header>
+            <iframe className="play-frame" src="/customer?panel=1" title="The customer's side" />
+          </aside>
+        )}
       </div>
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>

@@ -1784,3 +1784,54 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .sandbox-toggle.on .sandbox-toggle-knob { transform: translateX(16px); background: #fff; }
 .sandbox-toggle:focus-visible { outline: 2px solid var(--brand-500); outline-offset: 2px; }
 @media (max-width: 640px) { .sandbox-toggle { padding-left: 10px; gap: 8px; } }
+
+/* Play a customer (Dec 9, Sandbox step 2): the customer app in a panel beside the console. */
+.play-btn { display: inline-flex; align-items: center; gap: 8px; }
+.play-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.play-btn.on { background: color-mix(in srgb, var(--brand-500) 16%, transparent); border-color: color-mix(in srgb, var(--brand-500) 45%, transparent); color: var(--text-1); }
+.play-panel { flex: none; width: 420px; display: flex; flex-direction: column; border-left: 1px solid var(--edge); background: var(--surface-page); }
+.play-head { flex: none; display: flex; align-items: center; gap: 4px; height: 64px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--edge); }
+.play-head b { flex: 1; font: 600 15px/20px var(--font-sans); letter-spacing: -0.01em; color: var(--text-1); }
+.play-icon { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; }
+.play-icon:hover { background: color-mix(in srgb, var(--text-1) 8%, transparent); color: var(--text-1); }
+.play-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.play-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: var(--surface-page); }
+@media (max-width: 1100px) { .play-panel { width: 380px; } }
+@media (max-width: 899px) {
+  .play-panel { position: fixed; inset: 0; z-index: 60; width: auto; border-left: 0; }
+  .play-btn span { display: none; }
+}
+
+/* The customer app inside that panel (/customer?panel=1): one column, the chat taking the room left. */
+.customer-page.in-panel { height: 100vh; height: 100dvh; min-height: 0; }
+.customer-page.in-panel .customer-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px; max-width: none; }
+.customer-page.in-panel .tester { order: 0; flex: none; width: auto; padding: 14px; border-radius: 16px; max-height: 45%; overflow-y: auto; }
+.customer-page.in-panel .tester-body { gap: 12px; }
+.customer-page.in-panel .tester-field select { min-height: 40px; }
+.customer-page.in-panel .tester-id { padding: 2px 14px; }
+.customer-page.in-panel .tester-more summary { cursor: pointer; color: var(--text-2); font: 500 14px/20px var(--font-sans); list-style: none; display: flex; align-items: center; gap: 6px; }
+.customer-page.in-panel .tester-more summary::-webkit-details-marker { display: none; }
+.customer-page.in-panel .tester-more summary::before { content: "›"; display: inline-block; transition: transform .15s ease; font-size: 16px; }
+.customer-page.in-panel .tester-more[open] summary::before { transform: rotate(90deg); }
+.customer-page.in-panel .tester-more-body { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+.customer-page.in-panel .tester-new { align-self: flex-start; height: 34px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ca-fill-2); color: var(--text-1); font: 500 13.5px/1 var(--font-sans); }
+.customer-page.in-panel .phone { flex: 1; min-height: 0; width: auto; max-width: none; height: auto; border-radius: 20px; box-shadow: 0 0 0 1px var(--edge); }
+.customer-page.in-panel .phone-title { display: none; }
+
+/* Screens follow the room they have, not the window (Dec 9): with the Play a customer panel open, Messages narrows like
+   on a smaller screen, the activity going under the chat instead of squeezing it. */
+.main { container: main / inline-size; }
+@container main (max-width: 1150px) {
+  .cases-grid { grid-template-columns: 290px minmax(0, 1fr); }
+  .watch-grid, .watch-grid.no-activity { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .watch-chat { border-right: 0; border-bottom: 1px solid var(--edge); }
+  .watch-activity .activity-list { max-height: 200px; overflow-y: auto; }
+}
+@container main (max-width: 760px) {
+  .cases-grid { height: auto; grid-template-columns: 1fr; }
+  .cases-grid .case-list { max-height: 320px; }
+}
+.case-ago { white-space: nowrap; }
+.customer-page.in-panel .tester-id-h { padding: 8px 0 4px; }
+.customer-page.in-panel .tester-id-row { padding: 6px 0; font-size: 13.5px; }
+.case-top { flex-wrap: wrap; row-gap: 4px; min-width: 0; }

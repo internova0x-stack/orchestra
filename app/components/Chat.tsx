@@ -90,6 +90,10 @@ export default function Chat() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [takenOverBy, setTakenOverBy] = useState<string | null>(null);
   const [showTexts, setShowTexts] = useState(false);
+  // Inside the console's "Play a customer" panel (/customer?panel=1, Sandbox step 2): a narrow layout, the extra
+  // settings folded away so the chat has the room.
+  const [panel, setPanel] = useState(false);
+  useEffect(() => { setPanel(new URLSearchParams(window.location.search).get("panel") === "1"); }, []);
   const messagesRef = useRef<HTMLDivElement>(null);
   const convRef = useRef(conversationId);
   convRef.current = conversationId;
@@ -327,17 +331,17 @@ export default function Chat() {
   const who = (m: Msg) => (m.staff ? `${m.staff} · Support team` : channel === "email" ? "Alexis, AI support assistant" : "Alexis · AI");
 
   return (
-    <div className="customer-page">
-      <div className="cust-top" role="note"><span>The customer&apos;s side · sample data</span></div>
+    <div className={`customer-page${panel ? " in-panel" : ""}`}>
+      {!panel && <div className="cust-top" role="note"><span>The customer&apos;s side · sample data</span></div>}
       <div className="customer-stage">
         <aside className="tester panel" aria-label="Tester controls">
-          <h1 className="tester-title">Playing the customer</h1>
+          {!panel && <h1 className="tester-title">Playing the customer</h1>}
           <div className="tester-body">
-            <p className="label">{own && client === own.client
+            {!panel && <p className="label">{own && client === own.client
               ? `These are ${own.name}'s sample customers, invented for you to explore with. Messages arrive in your support console, where your team can watch Alexis and take over.`
               : sector
               ? sector.intro
-              : "This is what a bank's customer sees in their app. Messages arrive in the bank's support console, where the team can watch Alexis and take over."}</p>
+              : "This is what a bank's customer sees in their app. Messages arrive in the bank's support console, where the team can watch Alexis and take over."}</p>}
             <label className="tester-field">
               <span className="label">Customer</span>
               <select value={typingUserId} onChange={(e) => { setTypingUserId(e.target.value); startOver(); }} disabled={busy}>
@@ -393,6 +397,8 @@ export default function Chat() {
                 <span className="tester-id-row"><i>{selected.registration.startsWith("reg.") ? "Registration number" : "Account"}</i><b>{selected.registration.replace(/^reg\. /, "").replace(/^acct /, "")}</b></span>
               </div>
             )}
+            {(() => {
+              const more = (<>
             <label className="tester-field">
               <span className="label">Language</span>
               <select value={language} disabled={busy} onChange={(e) => {
@@ -424,7 +430,7 @@ export default function Chat() {
               </div>
             </div>
             <div className="tester-actions">
-              <button className="btn" onClick={() => startOver()} disabled={busy}>Start a new conversation</button>
+              {!panel && <button className="btn" onClick={() => startOver()} disabled={busy}>Start a new conversation</button>}
               <button className="btn" onClick={() => setShowTexts((v) => !v)} aria-expanded={showTexts}>
                 Text messages{outbox.length ? ` (${outbox.length})` : ""}
               </button>
@@ -439,6 +445,12 @@ export default function Chat() {
                 {failureNote && <span className="label" role="status">{failureNote}</span>}
               </div>
             )}
+              </>);
+              return panel ? <>
+                <details className="tester-more"><summary>Language, channel and text messages</summary><div className="tester-more-body">{more}</div></details>
+                <button className="btn tester-new" onClick={() => startOver()} disabled={busy}>Start a new conversation</button>
+              </> : more;
+            })()}
           </div>
         </aside>
 
