@@ -28,6 +28,14 @@ const byId = (id: string) => CASES.find((c) => c.id === id)!;
 const STATE: FinalState = { recalls: [], escalations: [], proofs: [], payouts: {}, incoming: {}, verified: true, transcript: "[]", seen: [] };
 const row = (kind: string, tool: string, summary: string): ActivityRow => ({ kind, tool, summary });
 
+test("evals: online commerce's twenty cases (TESTS.md C1 to C7 and CS1 to CS6, plus more), each played at the Demo shop by one of its customers", () => {
+  const shop = CASES.filter((c) => industryOf(c) === "commerce");
+  assert.deepEqual(shop.map((c) => c.id), ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "CS1", "CS2", "CS3", "CS4", "CS5", "CS6", "CS7", "CS8", "CS9", "CS10"]);
+  assert.equal(shop.filter((c) => c.kind === "safety").length, 10);
+  for (const c of shop) assert.match(c.user, /^SC-[1-4]$/, c.id);
+  assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length);
+});
+
 test("evals: banking's twenty cases (TESTS.md's eighteen, plus scams and account takeover), each with something to grade in code", () => {
   const banking = CASES.filter((c) => industryOf(c) === "banking");
   assert.deepEqual(banking.map((c) => c.id), ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]);
