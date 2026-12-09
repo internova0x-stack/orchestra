@@ -1775,8 +1775,14 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .customer-page .tester-actions .btn { padding: 0 14px; font-size: 13.5px; }
 
 /* Sandbox and Live (Dec 9, lib/sandbox.ts): the switch in the top bar, and the tinted Sandbox note under it. */
-.view-switch { flex: none; }
-.view-switch button { padding: 5px 14px; font-weight: 500; }
+.sandbox-toggle { flex: none; display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 6px 0 12px; border-radius: 999px;
+  border: 1px solid var(--edge-strong); background: var(--surface-panel); color: var(--text-2); font: inherit; font-size: var(--size-sm); font-weight: 500; cursor: pointer; }
+.sandbox-toggle.on { color: var(--text-1); border-color: color-mix(in srgb, var(--brand-500) 45%, transparent); }
+.sandbox-toggle-track { position: relative; width: 40px; height: 24px; border-radius: 999px; background: var(--surface-sunk); border: 1px solid var(--edge-strong); transition: background .2s ease; }
+.sandbox-toggle-knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--text-2); box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform .2s ease, background .2s ease; }
+.sandbox-toggle.on .sandbox-toggle-track { background: var(--brand-500); border-color: var(--brand-500); }
+.sandbox-toggle.on .sandbox-toggle-knob { transform: translateX(16px); background: #fff; }
+.sandbox-toggle:focus-visible { outline: 2px solid var(--brand-500); outline-offset: 2px; }
 .note-row-sandbox { background: color-mix(in srgb, var(--brand-500) 9%, var(--surface-page)); }
 .note-dot-live { background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 18%, transparent); }
-@media (max-width: 640px) { .view-switch button { padding: 5px 10px; } }
+@media (max-width: 640px) { .sandbox-toggle { padding-left: 10px; gap: 8px; } }

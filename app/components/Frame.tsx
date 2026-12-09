@@ -256,10 +256,12 @@ export default function Frame({ children }: { children: React.ReactNode }) {
             <h1 className="page-title">{current}</h1>
             <div className="topbar-right">
               {view && (
-                <div className="int-seg view-switch" role="group" aria-label="Which customers the console shows">
-                  <button type="button" className={view === "sandbox" ? "on" : ""} aria-pressed={view === "sandbox"} onClick={() => chooseView("sandbox")}>Sandbox</button>
-                  <button type="button" className={view === "live" ? "on" : ""} aria-pressed={view === "live"} onClick={() => chooseView("live")}>Live</button>
-                </div>
+                // One toggle (Tomi, Dec 9: "sandbox should be a toggle button"): on shows the sample customers, off the real ones.
+                <button type="button" role="switch" aria-checked={view === "sandbox"} className={`sandbox-toggle${view === "sandbox" ? " on" : ""}`}
+                  onClick={() => chooseView(view === "sandbox" ? "live" : "sandbox")} title={view === "sandbox" ? "Showing sample customers. Switch off to see your real ones." : "Showing your real customers. Switch on to see the sample ones."}>
+                  <span className="sandbox-toggle-label">Sandbox</span>
+                  <span className="sandbox-toggle-track" aria-hidden="true"><span className="sandbox-toggle-knob" /></span>
+                </button>
               )}
               {perms.includes("demo_reset") && (
                 <button className="btn" onClick={reset} disabled={resetting}>
