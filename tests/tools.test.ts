@@ -104,6 +104,7 @@ test("test 3: PO-77310 failed because the recipient's account is closed", { skip
   assert.equal(p.status, "Failed");
   assert.match(String(p.failure_reason), /account is closed/);
   assert.match(String(p.money_back), /don't show whether the amount is back/, "she can't say the money is back from these records");
+  assert.match(String(p.next_steps), /correct the recipient's details.*then send a new payout/i, "the next steps come from the Rules screen's answer");
 });
 
 test("test 4 data: PO-88213 is $14,500 to Northgate Supplies, sent today", { skip }, async () => {

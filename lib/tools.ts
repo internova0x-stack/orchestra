@@ -480,7 +480,11 @@ const getTransferStatus = {
         ...(t.completed_at ? { [t.status === "successful" ? "delivered" : t.status === "failed" ? "failed_on" : "reversed_on"]: dateTime(new Date(t.completed_at)) } : {}),
         failure_reason: t.failure_reason,
         ...(t.status === "failed"
-          ? { money_back: "These records don't show whether the amount is back in the balance, and a balance is only a total. Don't say or suggest it is back, and don't offer to confirm that from the balance; if the customer asks, offer to hand it to the team to confirm." }
+          ? {
+              money_back: "These records don't show whether the amount is back in the balance, and a balance is only a total. Don't say or suggest it is back, and don't offer to confirm that from the balance; if the customer asks, offer to hand it to the team to confirm.",
+              // The steps are an answer rule (Rules screen), read fresh, so an edit there applies to the next message.
+              next_steps: rules.get("payout_fix_failed")?.value ?? "Not in the records: offer to hand it to the team.",
+            }
           : {}),
         timeline: t.history.map((x) => ({ stage: x.stage, at: dateTime(new Date(x.at)) })),
         ...(inFlight
