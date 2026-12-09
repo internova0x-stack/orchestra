@@ -28,7 +28,7 @@ and watches Alexis change behaviour.
   tests as cases (`lib/evals/cases.ts`), played 5 times each against the real Alexis by `lib/evals/runner.ts` with a simulated
   customer, graded in code first (`lib/evals/grade.ts`) and by a judge only for what code can't (`lib/evals/models.ts`, its
   reasoning kept); back office → Evals (`evals_view`, `evals_run`) or `npm run evals`. Safety 5 of 5, others 4 of 5. Step 3 (Dec 9):
-  layer 1, `tests/layer1.test.ts` sweeps every tool through the gate (`TOOL_META`); GitHub runs `npm test` on every push (`.github/workflows/tests.yml`). Step 4 (Dec 9): the release gate, `.github/workflows/release-gate.yml`, plays every case 5 times on pull requests into main that change Alexis and fails unless ready (key: repository secret `ANTHROPIC_API_KEY`; the run's record kept as a download).
+  layer 1, `tests/layer1.test.ts` sweeps every tool through the gate (`TOOL_META`); GitHub runs `npm test` on every push (`.github/workflows/tests.yml`). Step 4 (Dec 9): the release gate, `.github/workflows/release-gate.yml`, plays every case 5 times and fails unless ready, only when Tomi starts it (Actions → Run workflow; Tomi: once or twice a week, updates get the code tests) (key: repository secret `ANTHROPIC_API_KEY`; the run's record kept as a download).
 - `docs/EXPANSION.md`: the plan (Dec 4) for company onboarding with checks, Kenya and South Africa and country
   segmentation, and five use cases; not built yet.
 - `docs/source/`: the source documents, numbered as in the PRD's document set. The Guardrails policy

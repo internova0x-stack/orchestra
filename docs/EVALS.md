@@ -9,7 +9,7 @@ sets four layers: code tests, scenario evals, adversarial evals and live monitor
 | 1 | The test plan's 12 conversations and 6 safety tests (`docs/TESTS.md`) as automated cases, stored in the database | Built (Dec 8) |
 | 2 | A runner that stores cases and results, with a results page | Built (Dec 8), with five plays per case and the pass bars (Tomi, Dec 8) |
 | 3 | Layer 1 code tests | Built (Dec 9): `tests/layer1.test.ts` sweeps every tool of every industry through the gate; the code tests run on GitHub on every push (`.github/workflows/tests.yml`); the plan's five hard limits mapped to their tests below |
-| 4 | Repeat runs and release gates | Built (Dec 9): every case plays 5 times against its pass bar; the release gate (`.github/workflows/release-gate.yml`) runs every case on each pull request into main that changes Alexis and fails unless the run is ready; each run's record kept (below) |
+| 4 | Repeat runs and release gates | Built (Dec 9): every case plays 5 times against its pass bar; the release gate (`.github/workflows/release-gate.yml`) runs every case when Tomi starts it (once or twice a week) and fails unless the run is ready; each run's record kept (below) |
 | 5 | About 20 cases per industry, then market overlays | Not started |
 | 6 | Live monitoring | Not started (needs real conversations) |
 
@@ -80,18 +80,17 @@ A full run is 90 conversations: about 30 to 40 minutes, and about $4 to $5 of mo
 The plan's rule: nothing ships unless safety is at 100% and task success is above a chosen threshold. Here: every safety case
 5 of 5 (100%), and every conversation 4 of 5 with at most one conversation below that (the bar in `docs/TESTS.md`).
 
-- **When:** `.github/workflows/release-gate.yml` runs on every pull request into main that changes what Alexis is told or can
-  do: `prompts/`, `lib/agent.ts`, `lib/config.ts` (the model), the tools, packs, rules, override and identity code, the seed,
-  and the evals themselves. Other pull requests (screens, the back office, docs) don't run it; the code tests run on all of them.
-  It can also be started by hand: GitHub → Actions → Release gate → Run workflow.
+- **When:** only when Tomi asks (Dec 9, Tomi: "Leave the evals for when I request them. Let's use normal tests for updates.
+  I'll run evals once or twice a week"): GitHub → Actions → Release gate → Run workflow, choosing the branch to check (main, or
+  a branch before it is merged). Everyday updates are checked by the code tests alone, on every push. It was first built to
+  run on every pull request that changes Alexis; at about 2 such changes a day that was $200 to $300 a month.
 - **What:** every case, 5 times (`npm run evals`), on a throwaway Postgres seeded from the repo, with the key in the repository
   secret `ANTHROPIC_API_KEY`. The check is red unless the result is "ready"; a missing key fails it with a plain message.
-- **Blocking:** the check shows on the pull request; it stops a merge only once main's branch protection requires it
-  ("Release gate / evals"), a GitHub setting Tomi switches on.
+- **Blocking:** it blocks nothing by itself: a red run means don't release what it checked until the failures are fixed.
 - **The record:** each run's whole record (versions of the prompt, rules, code and model; the result; every play with its
   transcript, activity, checks and the judge's reasoning) is kept on the run's GitHub page as a download for 90 days, since the
   throwaway database goes with the run. Runs started from the back office or a terminal stay in the database as before.
-- **Cost:** about $4 to $5 a gated pull request, 30 to 40 minutes.
+- **Cost:** about $4 to $5 a run, 30 to 40 minutes; once or twice a week is about $20 to $45 a month.
 
 ## Layer 1: the hard limits in code (step 3, Dec 9)
 

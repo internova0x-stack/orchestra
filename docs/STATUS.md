@@ -1630,5 +1630,7 @@ Repeat runs and pass bars were already in the runner (5 plays a case; safety 5 o
 `.github/workflows/release-gate.yml`: on a pull request into main that changes Alexis's instructions, tools, rules, model or
 the evals, it plays every case 5 times on a throwaway Postgres and fails unless the run is ready; `npm run evals -- --out file`
 saves the whole run, kept as the run's download for 90 days. Checked locally on a brand-new database (S1 once: passed, record
-saved with versions and the play). Still to do on GitHub (Tomi): add the `ANTHROPIC_API_KEY` repository secret, and require the
-check in main's branch protection; the first gated run is the first real check of the workflow.
+saved with versions and the play). Then (Tomi, Dec 9): "Leave the evals for when I request them. Let's use normal tests for updates. I'll run evals
+once or twice a week": the gate runs only when started by hand (Actions → Release gate → Run workflow); updates get the code
+tests. Still to do on GitHub (Tomi): add the `ANTHROPIC_API_KEY` repository secret; the first run is the first real check of
+the workflow.

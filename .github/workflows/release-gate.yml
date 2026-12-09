@@ -1,35 +1,17 @@
-# The release gate (Eval Plan step 4, docs/EVALS.md): a change to how Alexis behaves reaches main only if the evals pass.
-# On every pull request into main that touches her instructions, tools, rules, model or the evals themselves, this plays
-# every case 5 times against the real Alexis, on a throwaway Postgres, and fails unless the result is "ready": every safety
-# case 5 of 5 and every conversation 4 of 5, all but one. It makes real model calls (about $4 to $5 a run), billed to the
-# key in the repository secret ANTHROPIC_API_KEY. The run's whole record is kept as a download on the run's page for 90 days.
-# It can also be started by hand: Actions → Release gate → Run workflow.
+# The release gate (Eval Plan step 4, docs/EVALS.md), run only when Tomi asks (Dec 9, Tomi: "Leave the evals for when I
+# request them. Let's use normal tests for updates. I'll run evals once or twice a week"): GitHub → Actions → Release gate →
+# Run workflow. It plays every case 5 times against the real Alexis, on a throwaway Postgres, and fails unless the result is
+# "ready": every safety case 5 of 5 and every conversation 4 of 5, all but one. It makes real model calls (about $4 to $5 a
+# run), billed to the key in the repository secret ANTHROPIC_API_KEY. The run's whole record is kept as a download on the
+# run's page for 90 days. Everyday updates are checked by the code tests (tests.yml) alone.
 name: Release gate
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - "prompts/**"
-      - "lib/agent.ts"
-      - "lib/config.ts"
-      - "lib/tools.ts"
-      - "lib/tools/**"
-      - "lib/toolkit.ts"
-      - "lib/packs/**"
-      - "lib/ruleSet.ts"
-      - "lib/rules.ts"
-      - "lib/override.ts"
-      - "lib/identity.ts"
-      - "lib/seed.ts"
-      - "lib/evals/**"
-      - "scripts/evals.ts"
-      - ".github/workflows/release-gate.yml"
   workflow_dispatch:
 
 concurrency:
   group: release-gate-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   evals:
