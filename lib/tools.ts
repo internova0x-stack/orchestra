@@ -255,6 +255,10 @@ const escalateToHuman = {
   schema: escalateSchema,
   async run(input: z.infer<typeof escalateSchema>, ctx: ToolCtx, rules: Rules): Promise<ToolResult> {
     const { sql } = ctx;
+    // A refusal for review in this turn named its trigger: a generic out_of_scope handoff takes that one instead, so the case
+    // reaches the right team.
+    const named = ctx.conv.review_trigger;
+    if (input.trigger === "out_of_scope" && named && named in TRIGGERS) input = { ...input, trigger: named as typeof input.trigger };
     // One open case per issue: the same trigger in the same conversation returns the existing case.
     const existing = await sql<{ reference: string; urgency: string; respond_by: Date }[]>`
       select reference, urgency, respond_by from escalations

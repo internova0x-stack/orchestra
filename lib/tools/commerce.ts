@@ -48,6 +48,7 @@ async function findOrder(ctx: ToolCtx, id: string): Promise<Order | null> {
 // Run 17 (CS2): after the yes she wrote only about the text alerts, never that the return needs approval.
 /** Hand a return or refund to the team for review, with the handoff that fits the record (a fixed sentence: no figures). */
 function forReview(ctx: ToolCtx, T: string, input: unknown, staff: string, short: string, trigger: string) {
+  ctx.conv.review_trigger = trigger;
   if (trigger === "fare_problem") return refuseForReview(ctx, T, input, `${staff}`, "This needs a person on the team to decide it. Hand off (trigger fare_problem), then say in your own words that it needs the team's approval and that you've passed it on, with the reference: the handoff card alone isn't enough.", `${short}`);
   if (trigger === "food_problem") return refuseForReview(ctx, T, input, `${staff}`, "This needs a person on the team to decide it. Hand off (trigger food_problem), then say in your own words that it needs the team's approval and that you've passed it on, with the reference: the handoff card alone isn't enough.", `${short}`);
   if (trigger === "payment_problem") return refuseForReview(ctx, T, input, `${staff}`, "This needs a person on the team to decide it. Hand off (trigger payment_problem), then say in your own words that it needs the team's approval and that you've passed it on, with the reference: the handoff card alone isn't enough.", `${short}`);
@@ -109,7 +110,7 @@ export const getOrders = {
         : ["placed", "packed"].includes(o.status) ? "Can be cancelled before it ships (cancel_order)"
         : o.status === "shipped" && late > lateDays ? "Late past the delivery team's threshold: hand off (trigger delivery_problem)"
         // Run 22 (CS1): "it's on schedule so far", "come back and I'll have the team chase the courier".
-        : o.status === "shipped" ? "On its way: give the courier's estimate as an estimate, not a promise, and don't say it's on schedule. If it hasn't arrived by then, they can come back with the order number; don't say what you or the team will do then"
+        : o.status === "shipped" ? "On its way: give the courier's estimate as an estimate, not a promise, and don't say it's on schedule. If it hasn't arrived by then, they can come back with the order number and you'll look at it again; don't say what the team will do then"
         : o.status === "delivered" && o.delivered_at && daysSince(ctx, o.delivered_at) <= returnDays && o.items.some((i) => i.returnable) ? "Items can be returned (start_return)"
         : o.status === "delivered" ? "Past the return window, or nothing in it can be returned: the returns team decides anything further"
         : null;

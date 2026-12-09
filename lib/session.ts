@@ -33,6 +33,8 @@ export interface Conversation {
   payer_payment_id?: string | null;
   /** The customer's country before the identity check: passed by the bank's app or website, or said by the customer. */
   stated_country?: string | null;
+  /** In this turn only, not stored: the handoff trigger a refusal for review named (run 22: one capped return went out as out_of_scope). */
+  review_trigger?: string | null;
   stated_country_source?: "app" | "customer" | null;
   /** When the app last asked whether the request is sorted (maybeAskSorted), and the customer's answer (null: none yet). */
   sorted_asked_at?: Date | null;

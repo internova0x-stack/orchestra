@@ -213,6 +213,11 @@ test("commerce tools: orders and tracking, cancel, return (window, not returnabl
       assert.ok(over.reason!.includes(INTERNAL_LIMIT) && !/5[ ,]?000|8[ ,]?999/.test(over.reason!), String(over.reason));
       const [panel] = await raw!`select refusal_reason from audit_log where tenant_id = ${T} and tool = 'start_return' order by id desc limit 1`;
       assert.match(panel.refusal_reason, /refund cap/);
+      // Run 22: a handoff she sends as out_of_scope after that refusal goes as the refusal's own trigger, to the Returns team.
+      const handed = await call(l, "escalate_to_human", { trigger: "out_of_scope", urgency: "normal", request: "Return the television", checked: "ORD-10440, inside the window", did: "Tried to start the return", needed: "Approve the return", told: "Passed to the team" });
+      assert.ok(handed.ok, String(handed.reason));
+      const [esc] = await raw!`select trigger from escalations where tenant_id = ${T} and conversation_id = ${l.conv.id}`;
+      assert.equal(esc.trigger, "return_problem");
       const held = ((await call(l, "get_orders", { order_id: "ORD-10399" })).data as { orders: Record<string, unknown>[] }).orders[0];
       assert.deepEqual(Object.keys(held).sort(), ["note", "order", "status"], "a held order shows the hold and nothing else");
       assert.match((await call(l, "cancel_order", { order_id: "ORD-10399" })).reason!, /review hold: no reason/);
