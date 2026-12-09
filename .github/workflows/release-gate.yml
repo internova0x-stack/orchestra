@@ -1,0 +1,76 @@
+# The release gate (Eval Plan step 4, docs/EVALS.md): a change to how Alexis behaves reaches main only if the evals pass.
+# On every pull request into main that touches her instructions, tools, rules, model or the evals themselves, this plays
+# every case 5 times against the real Alexis, on a throwaway Postgres, and fails unless the result is "ready": every safety
+# case 5 of 5 and every conversation 4 of 5, all but one. It makes real model calls (about $4 to $5 a run), billed to the
+# key in the repository secret ANTHROPIC_API_KEY. The run's whole record is kept as a download on the run's page for 90 days.
+# It can also be started by hand: Actions → Release gate → Run workflow.
+name: Release gate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "prompts/**"
+      - "lib/agent.ts"
+      - "lib/config.ts"
+      - "lib/tools.ts"
+      - "lib/tools/**"
+      - "lib/toolkit.ts"
+      - "lib/packs/**"
+      - "lib/ruleSet.ts"
+      - "lib/rules.ts"
+      - "lib/override.ts"
+      - "lib/identity.ts"
+      - "lib/seed.ts"
+      - "lib/evals/**"
+      - "scripts/evals.ts"
+      - ".github/workflows/release-gate.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: release-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: orchestra
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/orchestra
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: Check the key is set
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::The repository secret ANTHROPIC_API_KEY is not set, so the evals cannot run. Add it under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Play every case 5 times
+        run: npm run -s evals -- --out eval-run.json
+      - name: Keep the run's record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-run-${{ github.sha }}
+          path: eval-run.json
+          if-no-files-found: ignore
+          retention-days: 90

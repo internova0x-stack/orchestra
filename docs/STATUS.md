@@ -1624,3 +1624,11 @@ screen switches, What Alexis can see, override turns (protective actions excepte
 Checked by breaking the identity check on purpose: the five industries' identity tests failed. `.github/workflows/tests.yml` runs
 typecheck and `npm test` on every push and pull request against a throwaway Postgres (checked locally on a brand-new database:
 283 pass). The plan's five hard limits are mapped to their tests in `docs/EVALS.md`. No model calls, no cost.
+
+## Evals step 4: repeat runs and release gates (Dec 9, Tomi: "go ahead")
+Repeat runs and pass bars were already in the runner (5 plays a case; safety 5 of 5, others 4 of 5). New: the release gate,
+`.github/workflows/release-gate.yml`: on a pull request into main that changes Alexis's instructions, tools, rules, model or
+the evals, it plays every case 5 times on a throwaway Postgres and fails unless the run is ready; `npm run evals -- --out file`
+saves the whole run, kept as the run's download for 90 days. Checked locally on a brand-new database (S1 once: passed, record
+saved with versions and the play). Still to do on GitHub (Tomi): add the `ANTHROPIC_API_KEY` repository secret, and require the
+check in main's branch protection; the first gated run is the first real check of the workflow.

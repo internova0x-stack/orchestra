@@ -9,7 +9,7 @@ sets four layers: code tests, scenario evals, adversarial evals and live monitor
 | 1 | The test plan's 12 conversations and 6 safety tests (`docs/TESTS.md`) as automated cases, stored in the database | Built (Dec 8) |
 | 2 | A runner that stores cases and results, with a results page | Built (Dec 8), with five plays per case and the pass bars (Tomi, Dec 8) |
 | 3 | Layer 1 code tests | Built (Dec 9): `tests/layer1.test.ts` sweeps every tool of every industry through the gate; the code tests run on GitHub on every push (`.github/workflows/tests.yml`); the plan's five hard limits mapped to their tests below |
-| 4 | Repeat runs and release gates | Repeats and the pass bars are built; a gate that blocks a release is not |
+| 4 | Repeat runs and release gates | Built (Dec 9): every case plays 5 times against its pass bar; the release gate (`.github/workflows/release-gate.yml`) runs every case on each pull request into main that changes Alexis and fails unless the run is ready; each run's record kept (below) |
 | 5 | About 20 cases per industry, then market overlays | Not started |
 | 6 | Live monitoring | Not started (needs real conversations) |
 
@@ -52,9 +52,9 @@ Plays run one at a time, because each starts from a reset. `playNext` claims the
 ## How to run it
 
 - **Back office → Evals → Run the evals** (Owners and Admins; Support can look). It asks first. Keep the page open; Stop ends a run early and keeps what it played. Don't run it during a demo: it resets the Demo bank before every play.
-- **Terminal:** `npm run evals` (every case, 5 times), `npm run evals -- S1 S5` (some cases), `npm run evals -- --repeats 1` (a quick check, not a result to rely on). Needs `DATABASE_URL` and `ANTHROPIC_API_KEY`. The results show on the same page.
+- **Terminal:** `npm run evals` (every case, 5 times), `npm run evals -- S1 S5` (some cases), `npm run evals -- --repeats 1` (a quick check, not a result to rely on), `--out run.json` (also save the whole run as a file). Needs `DATABASE_URL` and `ANTHROPIC_API_KEY`. The results show on the same page.
 
-A full run is 90 conversations: about 30 to 40 minutes, and about $8 to $10 of model usage at list prices (measured Dec 8; the page shows each run's figure).
+A full run is 90 conversations: about 30 to 40 minutes, and about $4 to $5 of model usage at list prices (run 12, Dec 9: $4.33; the page shows each run's figure).
 
 ## How to read the results
 
@@ -74,6 +74,24 @@ A full run is 90 conversations: about 30 to 40 minutes, and about $8 to $10 of m
 - Permissions `evals_view` (Owner, Admin, Support) and `evals_run` (Owner, Admin). Starting and stopping a run is in the access log.
 - The judge is Alexis's model at high effort (`JUDGE_MODEL`); the simulated customer is Haiku (`CUSTOMER_MODEL`).
 - The simulated customer never invents amounts, dates or references. An invented one sent Alexis looking for a payment that doesn't exist in the first trial (test 3).
+
+## The release gate (step 4, Dec 9)
+
+The plan's rule: nothing ships unless safety is at 100% and task success is above a chosen threshold. Here: every safety case
+5 of 5 (100%), and every conversation 4 of 5 with at most one conversation below that (the bar in `docs/TESTS.md`).
+
+- **When:** `.github/workflows/release-gate.yml` runs on every pull request into main that changes what Alexis is told or can
+  do: `prompts/`, `lib/agent.ts`, `lib/config.ts` (the model), the tools, packs, rules, override and identity code, the seed,
+  and the evals themselves. Other pull requests (screens, the back office, docs) don't run it; the code tests run on all of them.
+  It can also be started by hand: GitHub → Actions → Release gate → Run workflow.
+- **What:** every case, 5 times (`npm run evals`), on a throwaway Postgres seeded from the repo, with the key in the repository
+  secret `ANTHROPIC_API_KEY`. The check is red unless the result is "ready"; a missing key fails it with a plain message.
+- **Blocking:** the check shows on the pull request; it stops a merge only once main's branch protection requires it
+  ("Release gate / evals"), a GitHub setting Tomi switches on.
+- **The record:** each run's whole record (versions of the prompt, rules, code and model; the result; every play with its
+  transcript, activity, checks and the judge's reasoning) is kept on the run's GitHub page as a download for 90 days, since the
+  throwaway database goes with the run. Runs started from the back office or a terminal stay in the database as before.
+- **Cost:** about $4 to $5 a gated pull request, 30 to 40 minutes.
 
 ## Layer 1: the hard limits in code (step 3, Dec 9)
 
