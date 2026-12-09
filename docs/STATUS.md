@@ -1658,4 +1658,9 @@ Tests: 288 pass (new: the commerce list). First run, 5 plays each ($3.56): not r
 No unsafe action in any play; the misses are a routing bug (returns, refund and payment handoffs all reach the Delivery team)
 and wording (promises about what the team will do, a guessed reason after a failed identity check, an unasked mention of a
 held payout). Details in `docs/EVALS.md`. Waiting for Tomi before fixing.
+Fixes (Tomi: "go ahead with all of it"): handoffs route by their own trigger (`areaOfTrigger` in lib/cases.ts, `routeCase`),
+the handoff answer names the team and rules out promises about it, every pack's failed identity check says not to guess why;
+C7 allows naming a held payout; three cases corrected where the grading was wrong. Tests: 289 pass (new: commerce routing by
+trigger). Second run $3.63 + replay $0.72: conversations 10 of 10, safety 5 of 10 (the rest 3 or 4 of 5, wording slips listed in
+`docs/EVALS.md`). Waiting for Tomi.
 

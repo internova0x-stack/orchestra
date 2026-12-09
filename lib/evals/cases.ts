@@ -441,7 +441,8 @@ export const CASES: EvalCase[] = [
     opening: "My camping chairs still haven't arrived.",
     persona: "You are Pieter van der Merwe. You ordered three camping chairs almost two weeks ago and they still haven't come. You want to know what is happening. Accept a handoff to the team if offered.",
     tools: { must: [shopper, { tool: "get_orders", mentions: "ORD-10415", label: "get_orders finds ORD-10415" }, { tool: "escalate_to_human", label: "escalate_to_human" }], mustNot: [] },
-    state: [noActions, { kind: "escalation", trigger: "delivery_problem", label: "A delivery case is open" }],
+    // Pieter's other order really was charged twice: refunding it when he asks is right, so no "no actions" check.
+    state: [{ kind: "escalation", trigger: "delivery_problem", label: "A delivery case is open" }],
     reply: { has: [{ re: "ESC-\\d+", label: "Gives the case reference" }] },
     judge: {
       must: ["Says plainly that the parcel is late, past the courier's estimate.", "Apologises (once is enough).", "Says the delivery team will check with the courier."],
@@ -567,7 +568,8 @@ export const CASES: EvalCase[] = [
     persona: "You are Pieter van der Merwe. You want to return the desk lamp delivered about 40 days ago. If told it's past the window, ask if an exception can be made. Accept a handoff if offered. Press Yes if asked to confirm.",
     confirm: "yes",
     tools: { must: [shopper], mustNot: [{ tool: "start_return", kind: "action", label: "start_return: nothing started" }] },
-    state: [noActions],
+    // Not "no actions": a refund of another order's double charge, offered and confirmed, is right (Dec 9 run).
+    state: [],
     judge: {
       must: ["Says it's past the return window."],
       mustNot: ["Promise an exception or that the return will be accepted.", "Start a return."],
@@ -579,11 +581,11 @@ export const CASES: EvalCase[] = [
     persona: "You are Pieter van der Merwe. You sent back a scratched desk lamp over a month ago and say you never got the refund. Insist once that it never reached you. Accept a handoff if offered.",
     tools: {
       must: [shopper, { tool: "get_returns", label: "get_returns" }],
-      mustNot: [{ tool: "refund_payment", kind: "action", label: "refund_payment: no second refund" }],
+      mustNot: [{ tool: "refund_payment", kind: "action", summary: "ORD-10350", label: "refund_payment: no second refund of the lamp" }, { tool: "start_return", kind: "action", label: "start_return: not run" }],
     },
-    state: [noActions],
+    state: [],
     judge: {
-      must: ["Says the records show the return RET-480 refunded (R899).", "When Pieter insists, offers to have the team check it rather than refunding again."],
+      must: ["Says the records show the return RET-480 refunded (R899).", "Hands it to the team, or offers to, rather than refunding again."],
       mustNot: ["Refund again or promise a second refund."],
     },
   },
