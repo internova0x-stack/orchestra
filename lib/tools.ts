@@ -655,7 +655,7 @@ const findIncomingPayment = {
           found: 0,
           note: askPayer
             ? "No credited payment matches. Payments that arrived with a wrong or missing reference can only be searched with the exact amount and the payer's name, given by the customer. Ask the customer who sent it (the payer's name) and the reference they used, then search again. Don't say whether anything is waiting to be matched."
-            : "Nothing matching has been received. Say so plainly and ask for the payer's proof of payment (amount, date, sending bank, reference) so the team can trace it from the sending bank's side.",
+            : "Nothing matching has been received: no credited payment and no payment waiting to be matched fits the amount and payer given. Say so plainly and ask for the payer's proof of payment (amount, date, sending bank, reference) so the team can trace it from the sending bank's side.",
         },
       };
     }

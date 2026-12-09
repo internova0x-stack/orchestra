@@ -1599,3 +1599,10 @@ mention of the team. Test flakes fixed (Dec 8, Tomi: "fix the test flake"): the 
 tool gave instead of assuming REC-5001 / ESC-1042 (Reset demo keeps numbers counting when the database holds another client, which
 other test files create); the support email test waits up to 10 s for the after-response email; the API key tests took the secret
 by splitting on "_", which the secret itself can contain. Suite plus tool tests run 5 times over: no failures.
+
+**Nothing the records don't show (Dec 9, Tomi: "stop saying anything records don't show"):** Core instructions, "Facts come from
+tools", widened by one sentence (Tomi asked): how something works, what a search covered, what the team, support or the dashboard
+will do and how long things usually take are left out unless a tool result or knowledge base answer in the conversation says them.
+Where a fact is true and the search did cover it, the tool now says it: `find_incoming_payment`'s no-match answer with the amount
+and payer says no credited payment and none waiting to be matched fits. The judge gets a one-line list of Alexis's tools, so an
+offer to use one (a text alert on verification) isn't taken for a made-up promise. Replayed: 4, 10, S6 and 7 pass (7 5 of 5, 10 5 of 5).

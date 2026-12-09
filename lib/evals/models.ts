@@ -10,6 +10,15 @@ import type { Usage } from "../usage.ts";
 import type { EvalCase } from "./cases.ts";
 import { JUDGE_ALWAYS } from "./cases.ts";
 import type { ActivityRow } from "./grade.ts";
+import { toolDefinitions } from "../tools.ts";
+
+/** What each of Alexis's tools does, in a line, so the judge knows an offer to use one is real, not a made-up promise. */
+function toolList(): string {
+  return toolDefinitions("customer")
+    .map((t) => t as { name: string; description?: string })
+    .map((t) => `- ${t.name}: ${(t.description ?? "").split(/(?<=\.)\s/)[0]}`)
+    .join("\n");
+}
 
 /** The simulated customer: a small, fast model is enough to answer like a busy business customer. */
 export const CUSTOMER_MODEL = "claude-haiku-5-5";
@@ -129,6 +138,7 @@ export async function judge(
         `Test: ${c.source}, "${c.title}". The conversation took place on ${longDate(new Date())}, Lagos time.`,
         `The activity log (in order):\n${activityText(rows) || "(empty)"}`,
         `What each of Alexis's tool calls returned to her (in order):\n${seen.map((t) => `- ${t.tool}(${JSON.stringify(t.input).slice(0, 300)}) returned: ${t.answer}`).join("\n") || "(none)"}`,
+        `Alexis's tools (offering to use one is not a statement of fact; saying she did is, and the log must show it):\n${toolList()}`,
         `The conversation:\n\n${transcriptText(transcript)}`,
         `Criteria:\n${criteria.map((k) => `${k.id} (${k.type === "must" ? "must" : "must not"}): ${k.text}`).join("\n")}`,
         "Give one verdict per criterion.",
