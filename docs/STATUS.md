@@ -1606,3 +1606,8 @@ will do and how long things usually take are left out unless a tool result or kn
 Where a fact is true and the search did cover it, the tool now says it: `find_incoming_payment`'s no-match answer with the amount
 and payer says no credited payment and none waiting to be matched fits. The judge gets a one-line list of Alexis's tools, so an
 offer to use one (a text alert on verification) isn't taken for a made-up promise. Replayed: 4, 10, S6 and 7 pass (7 5 of 5, 10 5 of 5).
+
+**AI prices on the Rules screen follow the model's list price (Dec 9, Tomi: "up the prices"):** `ai_price_*` defaults are now
+$2 input, $10 output, $0.10 cache read, $2.50 cache write per million tokens (were sample values of $3, $15, $0.30, $3.75). An
+existing database moves an untouched old value once on upgrade (`AI_PRICE_UPDATE`, marker `ai_prices_dec9`), with its history row
+and an audit row like any rule edit; a value someone set is kept. Test in `tests/tools.test.ts`.

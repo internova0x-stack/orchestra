@@ -336,10 +336,10 @@ export const RULE_SET: RuleSeed[] = [
   l("billing_setup_fee", "Billing", "One-time setup and launch fee (charged once, not monthly)", "1000", "$"),
   l("billing_price_listened", "Billing", "Price per helpdesk ticket analysed in listen mode", "0.10", "$"),
   l("billing_bank_pays_ai", "Billing", "The institution pays its AI provider directly (off: Orkestra's AI account)", "off"),
-  l("ai_price_input", "Billing", "AI price per million input tokens (sample)", "3", "$"),
-  l("ai_price_output", "Billing", "AI price per million output tokens (sample)", "15", "$"),
-  l("ai_price_cache_read", "Billing", "AI price per million cached input tokens read (sample)", "0.30", "$"),
-  l("ai_price_cache_write", "Billing", "AI price per million input tokens written to the cache (sample)", "3.75", "$"),
+  l("ai_price_input", "Billing", "AI price per million input tokens (the model's list price)", "2", "$"),
+  l("ai_price_output", "Billing", "AI price per million output tokens (the model's list price)", "10", "$"),
+  l("ai_price_cache_read", "Billing", "AI price per million cached input tokens read (the model's list price)", "0.10", "$"),
+  l("ai_price_cache_write", "Billing", "AI price per million input tokens written to the cache (the model's list price)", "2.50", "$"),
 
   // Operations (Nov 23): the switch for Alexis herself, and outage mode with the notice customers see.
   l("alexis_enabled", "Operations", "Alexis answers customers (off: every message goes to the team)", "on"),
@@ -448,4 +448,12 @@ export const FIXED_RULES = [
   "No tipping off: the reason for a review hold is never revealed or hinted at",
   "Every lookup, action, refusal and approval is written to the audit log",
   "Alexis always says it is an AI and offers a human",
+];
+
+/** The AI prices before Dec 9 (sample values above the model's list price): an untouched old value is brought up to date once. */
+export const AI_PRICE_UPDATE: { id: string; old: string; value: string }[] = [
+  { id: "ai_price_input", old: "3", value: "2" },
+  { id: "ai_price_output", old: "15", value: "10" },
+  { id: "ai_price_cache_read", old: "0.30", value: "0.10" },
+  { id: "ai_price_cache_write", old: "3.75", value: "2.50" },
 ];

@@ -643,6 +643,28 @@ test("first run: two visitors at once on an empty database seed it exactly once"
   (globalThis as { __orchestraReady?: unknown }).__orchestraReady = undefined;
   await ensureSeeded(sql!);
   assert.equal((await across(async () => sql!`select count(*)::int as n from rule_overrides where market = 'KE' and rule_id = 'kyc_approach'`))[0].n, 0);
+
+  // The AI prices (Dec 9): a value still at the old sample default moves to the model's list price once, logged like any
+  // rule edit; a value someone set is kept.
+  await across(async () => {
+    await sql!`update rules set value = '3' where id = 'ai_price_input' and tenant_id = 'demo'`;
+    await sql!`update rules set value = '12' where id = 'ai_price_output' and tenant_id = 'demo'`;
+    await sql!`delete from app_meta where key = 'ai_prices_dec9'`;
+    await sql!`update app_meta set value = 'older' where key = 'schema_version'`;
+  });
+  (globalThis as { __orchestraReady?: unknown }).__orchestraReady = undefined;
+  await ensureSeeded(sql!);
+  const prices = await across(async () => sql!`select id, value from rules where tenant_id = 'demo' and id in ('ai_price_input', 'ai_price_output') order by id`);
+  assert.deepEqual(prices.map((r) => `${r.id}=${r.value}`), ["ai_price_input=2", "ai_price_output=12"]);
+  const logged = await across(async () => sql!`select summary from audit_log where tenant_id = 'demo' and kind = 'rule_edit' and summary like '%AI price per million input%'`);
+  assert.equal(logged.length, 1);
+  await across(async () => {
+    await sql!`update rules set value = '3' where id = 'ai_price_input' and tenant_id = 'demo'`;
+    await sql!`update app_meta set value = 'older' where key = 'schema_version'`;
+  });
+  (globalThis as { __orchestraReady?: unknown }).__orchestraReady = undefined;
+  await ensureSeeded(sql!);
+  assert.equal((await across(async () => sql!`select value from rules where tenant_id = 'demo' and id = 'ai_price_input'`))[0].value, "3", "only once: a value set back afterwards stays");
   await seed(sql!, MONDAY);
 });
 
@@ -2027,7 +2049,7 @@ test("billing: platform fee plus usage, from the month's conversations and the p
   assert.equal(plan.platformFee, 1500);
   assert.equal(usage.billable, Math.max(0, usage.resolvedByAlexis + usage.handedOff - plan.included), "handovers count against those included too");
   assert.equal(invoice.total, Math.round((1500 + usage.billable * 0.8 + usage.listened * 0.1) * 100) / 100);
-  assert.ok(b.ai.inputTokens >= 1_000_000 && b.ai.cost >= 4.5, "1M input at $3 and 100k output at $15 is $4.50");
+  assert.ok(b.ai.inputTokens >= 1_000_000 && b.ai.cost >= 3, "1M input at $2 and 100k output at $10 is $3.00 (the model's list price)");
   assert.equal(b.orchestra.aiCost, b.ai.cost, "Orkestra's AI account by default");
   await sql!`update rules set value = 'on' where id = 'billing_bank_pays_ai'`;
   assert.equal((await billing(sql!, null, now)).orchestra.aiCost, 0, "the institution pays its AI provider");
