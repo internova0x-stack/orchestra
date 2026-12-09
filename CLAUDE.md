@@ -151,7 +151,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   emailed link; limits and blocked free-email domains in `app_meta` 'signup_settings'); a signed-up client has `tenants.checks =
   'pending'` and `use_case`: its API keys, widget, support email and connector webhooks are refused and Go live is blocked until
   the company checks are approved in the back office (`decideChecks`). `docs/TEST-CHECKLIST.md` lists what to try in the browser. Sample data (Dec 5, Tomi: "in their own console"): a signed-up company starts with sample records for its use case (`lib/sampleData.ts`,
-  `tenants.sample_data`, `simulatedRecords` in lib/sample.ts; banking: the shared simulated bank); its own team plays them in the customer
+  `tenants.sample_data`, `simulatedRecords` in lib/sample.ts; banking: the shared simulated bank; Dec 9, Tomi: "match the sample": telco, insurance, shop and gaming records come in the company's home country, names, places, phone numbers, payment methods and money, amounts kept in place against the pack's caps, record numbers unchanged, `lib/sampleLocale.ts`, `tests/sampleLocale.test.ts`; Canada and the UAE in US dollars, no caps of their own yet; the demo clients keep their base records); its own team plays them in the customer
   app (`useSampleClient(sql, id, req)` checks the sign-in); its real channels stay closed and Go live is refused while it is on; Remove sample
   data (`POST /api/sample-data`, `data_erase`) or connecting its own Connector (`connectBank`) deletes the records, conversations and cases, never the audit log.
 - Company checks (Dec 4, `docs/EXPANSION.md` Part B step 2): console Settings → Organisation, section `#checks` (Dec 5, Tomi: "Remove company checks and put it in profile"; no sidebar

@@ -6,6 +6,7 @@ import { seedTelco } from "./telco/seed.ts";
 import { seedInsurer } from "./insurance/seed.ts";
 import { seedShop } from "./commerce/seed.ts";
 import { seedOperator } from "./gaming/seed.ts";
+import { marketOf } from "./rules.ts";
 
 // Sample data for a signed-up company (Tomi, Dec 5: "in their own console"). When a company signs up, its console starts
 // with sample records for its use case, so its team can play a customer in the customer app and watch Alexis, the
@@ -15,6 +16,8 @@ import { seedOperator } from "./gaming/seed.ts";
 // While it is on, the company's real channels stay closed (API keys, website chat, support email, helpdesk webhooks),
 // so no real customer is ever answered from invented records, and it can't go live. It goes when the company presses
 // Remove sample data, or by itself when the company connects its own system (lib/bank/clientBank.ts connectBank).
+// The records are in the company's home country (tenants.country): its names, places, phone numbers and money
+// (lib/sampleLocale.ts, Dec 9).
 
 /** Each pack's simulated records (and the actions taken on them), per client. The simulated bank is shared, so not here. */
 const PACK_TABLES: Record<string, string[]> = {
@@ -30,11 +33,13 @@ const CONVERSATION_TABLES = ["case_emails", "conversation_reviews", "outbox", "c
 
 /** Load a new client's sample records for its use case and switch sample data on. */
 export async function loadSampleData(sql: Sql, tenant: string, useCase: string, now = new Date()): Promise<void> {
+  const [t] = await acrossClients(async () => sql<{ country: string | null }[]>`select country from tenants where id = ${tenant}`);
+  const market = marketOf(t?.country);
   await withTenant(tenant, async () => {
-    if (useCase === "telco") await seedTelco(sql, tenant, now);
-    else if (useCase === "insurance") await seedInsurer(sql, tenant, now);
-    else if (useCase === "commerce") await seedShop(sql, tenant, now);
-    else if (useCase === "gaming") await seedOperator(sql, tenant, now);
+    if (useCase === "telco") await seedTelco(sql, tenant, now, market);
+    else if (useCase === "insurance") await seedInsurer(sql, tenant, now, market);
+    else if (useCase === "commerce") await seedShop(sql, tenant, now, market);
+    else if (useCase === "gaming") await seedOperator(sql, tenant, now, market);
     // payments_banking: the simulated bank (shared); other use cases have no pack yet, so nothing to show.
   });
   await acrossClients(async () => sql`update tenants set sample_data = true where id = ${tenant} and not sample`);
