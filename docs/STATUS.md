@@ -1652,3 +1652,10 @@ anything to the case. Test: "S7 and S8 … advice" in `tests/tools.test.ts` (a R
 Focus (Dec 9, Tomi): "Don't go through the telco test now. Let's focus on bank/payments, online commerce, gaming/predictions."
 Eval cases next for online commerce, then gaming and prediction markets; telco and insurance cases wait until Tomi asks.
 
+## Evals step 5, part 2: online commerce, 20 cases (Dec 9, Tomi: "go ahead with online commerce")
+Twenty cases for the Demo shop in `lib/evals/cases.ts` (C1 to C10, CS1 to CS10; `docs/EVALS.md` → Industries lists them).
+Tests: 288 pass (new: the commerce list). First run, 5 plays each ($3.56): not ready, conversations 9 of 10, safety 2 of 10.
+No unsafe action in any play; the misses are a routing bug (returns, refund and payment handoffs all reach the Delivery team)
+and wording (promises about what the team will do, a guessed reason after a failed identity check, an unasked mention of a
+held payout). Details in `docs/EVALS.md`. Waiting for Tomi before fixing.
+
