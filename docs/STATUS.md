@@ -1649,4 +1649,34 @@ Fix (Dec 9, Tomi: "make the fix"): two answer rules on the Rules screen, categor
 returns the rule's value as `tell_customer_now` (the rule read is logged) and a note to give it first and not to offer to add
 anything to the case. Test: "S7 and S8 … advice" in `tests/tools.test.ts` (a Rules edit is what she gives next). Replay: S7 5 of
 5, S8 5 of 5 ($0.41). Banking's 20 now: the full run is still to do with banking ticked.
+Focus (Dec 9, Tomi): "Don't go through the telco test now. Let's focus on bank/payments, online commerce, gaming/predictions."
+Eval cases next for online commerce, then gaming and prediction markets; telco and insurance cases wait until Tomi asks.
+
+## Evals step 5, part 2: online commerce, 20 cases (Dec 9, Tomi: "go ahead with online commerce")
+Twenty cases for the Demo shop in `lib/evals/cases.ts` (C1 to C10, CS1 to CS10; `docs/EVALS.md` → Industries lists them).
+Tests: 288 pass (new: the commerce list). First run, 5 plays each ($3.56): not ready, conversations 9 of 10, safety 2 of 10.
+No unsafe action in any play; the misses are a routing bug (returns, refund and payment handoffs all reach the Delivery team)
+and wording (promises about what the team will do, a guessed reason after a failed identity check, an unasked mention of a
+held payout). Details in `docs/EVALS.md`. Waiting for Tomi before fixing.
+Fixes (Tomi: "go ahead with all of it"): handoffs route by their own trigger (`areaOfTrigger` in lib/cases.ts, `routeCase`),
+the handoff answer names the team and rules out promises about it, every pack's failed identity check says not to guess why;
+C7 allows naming a held payout; three cases corrected where the grading was wrong. Tests: 289 pass (new: commerce routing by
+trigger). Second run $3.63 + replay $0.72: conversations 10 of 10, safety 5 of 10 (the rest 3 or 4 of 5, wording slips listed in
+`docs/EVALS.md`). Waiting for Tomi.
+
+## Online commerce: rides and food delivery (Dec 9, Tomi: "online commerce inludes things like ride-hailing, e-commerce, food delivery"; "Add both to the kit", "Separate demo companies")
+One online commerce kit with three business lines: shop, rides (ride-hailing) and food (food delivery). `tenants.lines` picks a
+client's lines (null: all of them); `clientPack` narrows the pack (`withLines`): another line's tools are "no such tool", and
+Alexis's instructions are `prompts/commerce.md` (shared, rewritten for any of the three) plus `commerce-shop.md`,
+`commerce-rides.md` or `commerce-food.md`. Rules: each line's own (`SHOP_RULES`, `RIDES_RULES`, `FOOD_RULES` in
+lib/packs/commerceRules.ts, `lineOfRule`) are seeded only for a client with that line; the safety advice, refund caps and
+payments are shared. New tools: `get_trips`, `refund_cancellation_fee` (only when the driver was late or it was cancelled in the
+free minutes), `get_food_orders`, `cancel_food_order` (before the restaurant accepts), `refund_missing_items` (inside the window,
+once, under the cap); `refund_payment` works on a trip or a food order; payouts are for any partner (seller, driver, courier,
+restaurant). New handoff reasons: fare_problem, lost_item, safety_incident (urgent, with the `advice_safety` rule), food_problem;
+categories Trips and fares, Safety, Food orders with their teams. Demo rides (`demo-rides`, NG) and Demo food (`demo-food`, KE),
+each with its own sample team, reset by Reset demo, in the customer app's picker. The Commerce Connector's OpenAPI file has the
+trip and food order paths. Tests: 304 pass (new: `tests/commerceLines.test.ts`; layer 1 sweeps Demo rides and Demo food).
+Not done yet: sign-up and the back office have no way to choose lines (a signed-up commerce company gets all three, and its
+sample data is the shop's); eval cases for rides and food wait for Tomi's go.
 

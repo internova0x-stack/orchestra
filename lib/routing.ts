@@ -1,5 +1,5 @@
 import type { Sql } from "./db.ts";
-import { ALL_CATEGORIES, categoryOf } from "./cases.ts";
+import { ALL_CATEGORIES, areaOfTrigger, categoryOf } from "./cases.ts";
 import { Rules } from "./rules.ts";
 import { emitEvent } from "./api/webhooks.ts";
 import type { StaffUser } from "./staff.ts";
@@ -32,7 +32,10 @@ export async function routeCase(sql: Sql, conversationId: string | null, trigger
   const tools = conversationId
     ? (await sql<{ tool: string }[]>`select distinct tool from audit_log where tenant_id = ${tenantId()} and conversation_id = ${conversationId} and tool is not null`).map((r) => r.tool)
     : [];
-  const category = categoryOf(tools, [trigger]);
+  // The handoff's own trigger says what the case is about and wins over the tools used to get there (Dec 9, the commerce
+  // evals: a return handed off after looking up the order went to the Delivery team). Messages still sorts a whole
+  // conversation by what Alexis looked into (categoryOf).
+  const category = areaOfTrigger(trigger) ?? categoryOf(tools, [trigger]);
   const team = rules.get(routeRuleId(category))?.value?.trim() || DEFAULT_TEAM;
   return { category, team };
 }

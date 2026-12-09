@@ -32,6 +32,11 @@ const CATEGORY_BY_WORDS: [RegExp, string][] = [...ENGINE_CATEGORY_BY_WORDS, ...A
  * The case's category: a complaint or fraud handoff first, then the first area Alexis looked into, then
  * the handoff's reason, then what the customer wrote.
  */
+/** The category a handoff's trigger names on its own, if any (routing uses it before the tools used). */
+export function areaOfTrigger(trigger: string): string | null {
+  return CATEGORY_BY_TRIGGER[trigger] ?? AREA_BY_TRIGGER[trigger] ?? null;
+}
+
 export function categoryOf(tools: string[], triggers: string[], words?: string | null, pack?: Pack | null): string {
   for (const t of triggers) if (CATEGORY_BY_TRIGGER[t]) return CATEGORY_BY_TRIGGER[t];
   for (const t of tools) if (CATEGORY_BY_TOOL[t]) return CATEGORY_BY_TOOL[t];

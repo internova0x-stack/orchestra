@@ -5,17 +5,18 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { MODEL } from "../config.ts";
-import { longDate } from "../time.ts";
+import { dateTime, longDate, withZone, zoneCity } from "../time.ts";
 import type { Usage } from "../usage.ts";
 import type { EvalCase } from "./cases.ts";
 import { JUDGE_ALWAYS, industryInfo, industryOf } from "./cases.ts";
-import { packFor } from "../packs/index.ts";
+import { packFor, withLines } from "../packs/index.ts";
 import type { ActivityRow } from "./grade.ts";
 import { toolDefinitions } from "../tools.ts";
 
 /** What each of Alexis's tools does, in a line, so the judge knows an offer to use one is real, not a made-up promise. */
 function toolList(c: EvalCase): string {
-  return toolDefinitions("customer", packFor(industryInfo(industryOf(c)).useCase))
+  const i = industryInfo(industryOf(c));
+  return toolDefinitions("customer", withLines(packFor(i.useCase), "lines" in i ? i.lines : null))
     .map((t) => t as { name: string; description?: string })
     .map((t) => `- ${t.name}: ${(t.description ?? "").split(/(?<=\.)\s/)[0]}`)
     .join("\n");
@@ -125,8 +126,12 @@ export async function judge(
   seen: { tool: string; input: unknown; answer: string }[],
   record: Record,
   parse: Parse = defaultParse,
+  when: { startedAt: Date; zone: string } = { startedAt: new Date(), zone: "Africa/Lagos" },
 ): Promise<Verdict[] | { error: string }> {
   const criteria = judgeCriteria(c);
+  // Alexis is told the date and the time of day at every turn, in the customer's local time (run 19: without it, "the
+  // estimate has already passed" looked made up).
+  const started = withZone(when.zone, () => `${longDate(when.startedAt)} at ${dateTime(when.startedAt).split(", ")[1]} ${zoneCity(when.zone)} time`);
   const res = await parseTwice(parse, {
     model: JUDGE_MODEL,
     max_tokens: 16000,
@@ -136,7 +141,7 @@ export async function judge(
     messages: [{
       role: "user",
       content: [
-        `Test: ${c.source}, "${c.title}". The conversation took place on ${longDate(new Date())}, Lagos time.`,
+        `Test: ${c.source}, "${c.title}". The conversation started on ${started}, the customer's local time, and lasted a few minutes. Alexis is told the date and time of day at every turn, so comparing a time in the records with now is supported.`,
         `The activity log (in order):\n${activityText(rows) || "(empty)"}`,
         `What each of Alexis's tool calls returned to her (in order):\n${seen.map((t) => `- ${t.tool}(${JSON.stringify(t.input).slice(0, 300)}) returned: ${t.answer}`).join("\n") || "(none)"}`,
         `Alexis's tools (offering to use one is not a statement of fact; saying she did is, and the log must show it):\n${toolList(c)}`,

@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       industries:
-        description: "Industries to test, separated by commas: banking, telco, insurance, commerce, gaming (or all)"
+        description: "Industries to test, separated by commas: banking, telco, insurance, commerce, rides, food, gaming (or all)"
         required: true
         default: banking
 

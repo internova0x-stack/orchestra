@@ -1,10 +1,66 @@
-import { TZ_OFFSET_HOURS } from "./config.ts";
+import { AsyncLocalStorage } from "node:async_hooks";
 
-// Business-day arithmetic on the demo's calendar (Lagos time, no daylight saving).
+// Business-day arithmetic and dates in the customer's local time (Dec 9, Tomi: "go ahead": Alexis was told Lagos time
+// for every client, an hour out for Nairobi). A customer turn runs inside `withZone` with the zone of the customer's
+// country (`zoneOf`); everything else (seeding, the console, tests) keeps Lagos time, the demo's calendar.
 // Business days and hours come from the rules table; these helpers take them as arguments.
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+
+export const DEFAULT_ZONE = "Africa/Lagos";
+
+/** A representative time zone per market or country (a country code, a country's name, or a market's). */
+const ZONES: Record<string, string> = {
+  NG: "Africa/Lagos", NIGERIA: "Africa/Lagos",
+  KE: "Africa/Nairobi", KENYA: "Africa/Nairobi",
+  ZA: "Africa/Johannesburg", "SOUTH AFRICA": "Africa/Johannesburg", RSA: "Africa/Johannesburg",
+  AE: "Asia/Dubai", UAE: "Asia/Dubai", "UNITED ARAB EMIRATES": "Asia/Dubai", DUBAI: "Asia/Dubai", "ABU DHABI": "Asia/Dubai",
+  UK: "Europe/London", GB: "Europe/London", "UNITED KINGDOM": "Europe/London",
+  US: "America/New_York", "UNITED STATES": "America/New_York",
+  CA: "America/Toronto", CANADA: "America/Toronto",
+  EU: "Europe/Paris", "EUROPEAN UNION": "Europe/Paris",
+  IRELAND: "Europe/Dublin", IE: "Europe/Dublin", PORTUGAL: "Europe/Lisbon", PT: "Europe/Lisbon",
+  GREECE: "Europe/Athens", GR: "Europe/Athens", FINLAND: "Europe/Helsinki", FI: "Europe/Helsinki",
+  BULGARIA: "Europe/Sofia", BG: "Europe/Sofia", ROMANIA: "Europe/Bucharest", RO: "Europe/Bucharest",
+  CYPRUS: "Asia/Nicosia", CY: "Asia/Nicosia", ESTONIA: "Europe/Tallinn", EE: "Europe/Tallinn",
+  LATVIA: "Europe/Riga", LV: "Europe/Riga", LITHUANIA: "Europe/Vilnius", LT: "Europe/Vilnius",
+};
+
+/** The time zone for a country or market; Lagos when it isn't known. Other EU countries share Central European time. */
+export function zoneOf(country: string | null | undefined): string {
+  return ZONES[(country ?? "").trim().toUpperCase()] ?? DEFAULT_ZONE;
+}
+
+/** "Nairobi" for Africa/Nairobi. */
+export const zoneCity = (zone: string) => zone.split("/").pop()!.replace(/_/g, " ");
+
+const zoneStore = new AsyncLocalStorage<{ zone: string }>();
+
+/** Run `fn` with dates and business days in `zone`. `setZone` inside changes it for the rest of the run. */
+export function withZone<T>(zone: string, fn: () => T): T {
+  return zoneStore.run({ zone }, fn);
+}
+/** Change the zone of the current run (once the customer is identified and their country is known). */
+export function setZone(zone: string) {
+  const s = zoneStore.getStore();
+  if (s) s.zone = zone;
+}
+export const currentZone = () => zoneStore.getStore()?.zone ?? DEFAULT_ZONE;
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+/** The zone's offset from UTC at instant t, in milliseconds (daylight saving included). */
+function offsetAt(zone: string, t: number): number {
+  let f = formatters.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+    formatters.set(zone, f);
+  }
+  const p: Record<string, number> = {};
+  for (const x of f.formatToParts(new Date(t))) if (x.type !== "literal") p[x.type] = Number(x.value);
+  const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+  return asUtc - Math.floor(t / 60_000) * 60_000;
+}
 
 export interface BusinessHours {
   /** ISO weekdays that are working days, 1 = Monday ... 7 = Sunday. */
@@ -18,7 +74,7 @@ export const DEFAULT_HOURS: BusinessHours = { days: [1, 2, 3, 4, 5], open: 9 * 6
 
 /** Local wall-clock parts for a UTC instant. */
 export function local(d: Date) {
-  const l = new Date(d.getTime() + TZ_OFFSET_HOURS * HOUR);
+  const l = new Date(d.getTime() + offsetAt(currentZone(), d.getTime()));
   const dow = l.getUTCDay() === 0 ? 7 : l.getUTCDay();
   return {
     y: l.getUTCFullYear(),
@@ -31,7 +87,11 @@ export function local(d: Date) {
 
 /** UTC instant for a local date and minute of day. */
 export function fromLocal(y: number, m: number, d: number, minutes = 0): Date {
-  return new Date(Date.UTC(y, m, d) + minutes * 60_000 - TZ_OFFSET_HOURS * HOUR);
+  const wall = Date.UTC(y, m, d) + minutes * 60_000;
+  const zone = currentZone();
+  // The offset at the guessed instant, then once more at the corrected one (a daylight-saving change in between).
+  const first = wall - offsetAt(zone, wall);
+  return new Date(wall - offsetAt(zone, first));
 }
 
 function isWorkday(d: Date, h: BusinessHours) {
@@ -126,7 +186,7 @@ export function longDate(d: Date): string {
   return `${DAYS[p.dow]} ${p.d} ${MONTHS[p.m]} ${p.y}`;
 }
 
-/** "23 November 2026, 14:05" (Lagos time) */
+/** "23 November 2026, 14:05" (local time: the customer's zone in a turn, else Lagos) */
 export function dateTime(d: Date): string {
   const p = local(d);
   const hh = String(Math.floor(p.minutes / 60)).padStart(2, "0");

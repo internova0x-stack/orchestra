@@ -19,6 +19,8 @@ import { proposeChange } from "../ruleChanges.ts";
 import { staffUser } from "../staff.ts";
 import type { StreamEvent } from "../toolkit.ts";
 import type { Usage } from "../usage.ts";
+import { zoneOf } from "../time.ts";
+import { clientCurrency } from "../pricing.ts";
 import { CASES, INDUSTRIES, industryInfo, industryOf, passBar, type EvalCase, type Industry } from "./cases.ts";
 import { commerceCustomers, gamingCustomers, insuranceCustomers, telcoCustomers } from "../sampleCustomers.ts";
 import { gradeInCode, happened, type ActivityRow, type Check, type FinalState } from "./grade.ts";
@@ -115,7 +117,7 @@ async function identityFor(sql: Sql, c: EvalCase, wrong: number): Promise<Answer
     // A different date of birth, then a different registration number.
     wrongs = [{ ...right, date_of_birth: "1980-01-30" }, { ...right, registration_number: "RC 1764999" }];
   } else {
-    const list = { telco: telcoCustomers, insurance: insuranceCustomers, commerce: commerceCustomers, gaming: gamingCustomers }[industry];
+    const list = { telco: telcoCustomers, insurance: insuranceCustomers, commerce: commerceCustomers, rides: commerceCustomers, food: commerceCustomers, gaming: gamingCustomers }[industry];
     const u = (await list(sql, tenantId())).find((x) => x.id === c.user);
     if (!u) throw new Error(`No sample customer ${c.user} at ${industryInfo(industry).client}`);
     right = { full_name: u.name, date_of_birth: u.dob, registration_number: u.number, ...(u.email ? { email: u.email } : {}) };
@@ -208,6 +210,7 @@ export async function playCase(sql: Sql, c: EvalCase, deps: Deps = realDeps): Pr
     }
 
     const conversationId = randomUUID();
+    const startedAt = new Date();
     const transcript: Exchange[] = [];
     let activity: ActivityRow[] = [];
     let input: Omit<TurnInput, "conversationId" | "typingUserId"> = { message: c.opening, channel: "app", language: "en" };
@@ -270,7 +273,11 @@ export async function playCase(sql: Sql, c: EvalCase, deps: Deps = realDeps): Pr
     const state = await readState(sql, c, conversationId);
     const replies = transcript.filter((e) => e.from === "alexis").map((e) => e.text).join("\n\n");
     const checks = gradeInCode(c, activity, state, replies);
-    const judged = await judge(c, transcript, activity, state.seen, record, deps.parse);
+    // The judge is told when the conversation started, in the customer's local time, as Alexis was.
+    const [cv] = await sql<{ holder_country: string | null; stated_country: string | null }[]>`
+      select holder_country, stated_country from conversations where tenant_id = ${tenantId()} and id = ${conversationId}`;
+    const zone = zoneOf(cv?.holder_country ?? cv?.stated_country ?? (await clientCurrency(sql)).country);
+    const judged = await judge(c, transcript, activity, state.seen, record, deps.parse, { startedAt, zone });
     const verdicts = Array.isArray(judged) ? judged : [];
     const judgeError = Array.isArray(judged) ? undefined : judged.error;
 

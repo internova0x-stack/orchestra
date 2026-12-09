@@ -1240,6 +1240,35 @@ create unique index if not exists com_actions_once on com_actions (tenant_id, ki
 create index if not exists com_actions_customer on com_actions (tenant_id, customer_id, kind, created_at);
 create sequence if not exists com_action_seq start 70001;
 create sequence if not exists com_return_seq start 501;
+-- Business lines (Dec 9, Tomi: online commerce includes ride-hailing and food delivery): a commerce client's lines (null: every
+-- line), the partners paid out (drivers, couriers, restaurants), the simulated trips and food orders for sample clients.
+alter table tenants add column if not exists lines text[];
+alter table com_customers drop constraint if exists com_customers_kind_check;
+alter table com_customers add constraint com_customers_kind_check check (kind in ('shopper','seller','driver','courier','restaurant'));
+create table if not exists com_trips (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, customer_id text not null,
+  requested_at timestamptz not null,
+  status text not null check (status in ('driver_on_way','in_progress','completed','cancelled_by_rider','cancelled_by_driver')),
+  pickup text not null, dropoff text not null, driver text, vehicle text,
+  fare_estimate numeric(14,2) not null, fare numeric(14,2) not null, currency text not null, fare_breakdown jsonb not null default '[]',
+  paid_with text not null, payment_status text not null check (payment_status in ('paid','charged_twice','refunded','failed')),
+  driver_due_at timestamptz, driver_arrived_at timestamptz, completed_at timestamptz, cancelled_at timestamptz,
+  cancellation_fee numeric(14,2), fee_refund_reference text, review_hold boolean not null default false, refund_reference text,
+  primary key (tenant_id, id)
+);
+create table if not exists com_food_orders (
+  tenant_id text not null references tenants(id) on delete cascade, id text not null, customer_id text not null,
+  placed_at timestamptz not null,
+  status text not null check (status in ('placed','accepted','preparing','picked_up','delivered','cancelled')),
+  restaurant text not null, items jsonb not null default '[]', delivery_fee numeric(14,2) not null default 0,
+  total numeric(14,2) not null, currency text not null, paid_with text not null,
+  payment_status text not null check (payment_status in ('paid','charged_twice','refunded','failed')),
+  courier text, estimate timestamptz, delivered_at timestamptz, events jsonb not null default '[]',
+  refunded_items text[] not null default '{}', missing_refund_reference text, review_hold boolean not null default false,
+  refund_reference text, cancel_reference text, primary key (tenant_id, id)
+);
+drop index if exists com_actions_once;
+create unique index if not exists com_actions_once_v2 on com_actions (tenant_id, kind, record_id) where kind in ('cancel','return','refund','fee_refund','missing_refund');
 -- The gaming and prediction markets pack (Dec 5, docs/EXPANSION.md Part C step 3): the simulated operator's records for
 -- sample clients (lib/gaming/seed.ts), and Orkestra's own record of the actions it asked an operator to take (gam_actions).
 create table if not exists gam_players (

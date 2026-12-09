@@ -709,7 +709,7 @@ test("code scan: every query on a client's records names its client, or is one o
     "staff_sessions", "login_attempts", "audit_log", "bank_connectors", "client_invites", "client_onboarding", "case_emails", "team_inboxes", "password_resets", "company_checks", "company_documents",
     "telco_accounts", "telco_subscribers", "telco_plans", "telco_lines", "telco_purchases", "telco_bills", "telco_outages", "telco_line_checks", "telco_actions",
     "ins_holders", "ins_customers", "ins_policies", "ins_wording", "ins_documents", "ins_premiums", "ins_claims", "ins_actions",
-    "com_customers", "com_orders", "com_returns", "com_vouchers", "com_payouts", "com_actions",
+    "com_customers", "com_orders", "com_returns", "com_vouchers", "com_payouts", "com_actions", "com_trips", "com_food_orders",
     "gam_players", "gam_transactions", "gam_bets", "gam_bonuses", "gam_actions", "api_requests", "insight_summaries"];
   // The lookups that find a request's client (or that every client shares), each run inside acrossClients. (Those
   // that read tenant_id to find the client, like the API key and widget key lookups, name it and aren't listed.)

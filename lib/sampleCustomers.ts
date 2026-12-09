@@ -7,7 +7,7 @@ import { withTenant } from "./tenant.ts";
 export interface SampleCustomer {
   id: string;
   client: string;
-  sector: "telco" | "insurance" | "commerce" | "gaming";
+  sector: "telco" | "insurance" | "commerce" | "rides" | "food" | "gaming";
   idLabel: string;
   name: string;
   account: string;
@@ -61,27 +61,38 @@ export async function insuranceCustomers(sql: Sql, tenant: string): Promise<Samp
   }));
 }
 
-// The Demo shop's customers (Part C step 4 for online commerce): its identity check asks for the email on the account and
-// an order number (a seller: a payout number) instead of a date of birth.
-export async function commerceCustomers(sql: Sql, tenant: string): Promise<SampleCustomer[]> {
-  const shoppers = await withTenant(tenant, async () => sql<{ id: string; full_name: string; email: string; kind: string; store_name: string | null; number: string | null; orders: number }[]>`
+// The Demo shop's, Demo rides' and Demo food's customers (Part C step 4 for online commerce; rides and food, Dec 9): the identity
+// check asks for the email on the account and one of their order or trip numbers (a partner: a payout number) instead of a
+// date of birth.
+const PARTNER: Record<string, string> = { seller: "marketplace seller", driver: "driver", courier: "courier", restaurant: "restaurant" };
+export async function commerceCustomers(sql: Sql, tenant: string, sector: "commerce" | "rides" | "food" = "commerce"): Promise<SampleCustomer[]> {
+  const shoppers = await withTenant(tenant, async () => sql<{ id: string; full_name: string; email: string; kind: string; store_name: string | null; number: string | null; orders: number; trips: number; meals: number }[]>`
     select c.id, c.full_name, c.email, c.kind, c.store_name,
       coalesce((select o.id from com_orders o where o.tenant_id = c.tenant_id and o.customer_id = c.id and not o.review_hold order by o.placed_at desc limit 1),
+        (select t.id from com_trips t where t.tenant_id = c.tenant_id and t.customer_id = c.id and not t.review_hold order by t.requested_at desc limit 1),
+        (select f.id from com_food_orders f where f.tenant_id = c.tenant_id and f.customer_id = c.id and not f.review_hold order by f.placed_at desc limit 1),
         (select p.id from com_payouts p where p.tenant_id = c.tenant_id and p.seller_id = c.id and not p.review_hold order by p.due_date limit 1)) as number,
-      (select count(*)::int from com_orders o where o.tenant_id = c.tenant_id and o.customer_id = c.id) as orders
+      (select count(*)::int from com_orders o where o.tenant_id = c.tenant_id and o.customer_id = c.id) as orders,
+      (select count(*)::int from com_trips t where t.tenant_id = c.tenant_id and t.customer_id = c.id) as trips,
+      (select count(*)::int from com_food_orders f where f.tenant_id = c.tenant_id and f.customer_id = c.id) as meals
     from com_customers c where c.tenant_id = ${tenant} order by c.id`).catch(() => []);
-  return shoppers.map((r) => ({
-    id: r.id,
-    client: tenant,
-    sector: "commerce" as const,
-    idLabel: r.kind === "seller" ? "Payout number" : "Order number",
-    name: r.full_name,
-    account: r.kind === "seller" ? `${r.store_name} · marketplace seller` : "Shopper",
-    lines: r.kind === "seller" ? "payouts" : `${r.orders} order${r.orders === 1 ? "" : "s"}`,
-    dob: "",
-    email: r.email,
-    number: r.number ?? "",
-  }));
+  const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
+  return shoppers.map((r) => {
+    const partner = PARTNER[r.kind];
+    const what = [r.orders ? n(r.orders, "order") : "", r.trips ? n(r.trips, "trip") : "", r.meals ? n(r.meals, "food order") : ""].filter(Boolean).join(", ");
+    return {
+      id: r.id,
+      client: tenant,
+      sector,
+      idLabel: partner ? "Payout number" : r.trips ? "Trip number" : "Order number",
+      name: r.full_name,
+      account: partner ? `${r.store_name ? `${r.store_name} · ` : ""}${partner}` : r.trips ? "Rider" : r.meals ? "Customer" : "Shopper",
+      lines: partner ? "payouts" : what || "no orders",
+      dob: "",
+      email: r.email,
+      number: r.number ?? "",
+    };
+  });
 }
 
 // The Demo gaming company's players (Part C step 4 for gaming): full name, date of birth and their account number.

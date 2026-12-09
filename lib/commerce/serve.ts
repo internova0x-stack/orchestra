@@ -7,6 +7,10 @@ import type { ComActionRequest, CommerceConnector } from "./contract.ts";
 //   POST /customers/{id}/orders/{oid}/returns   POST /customers/{id}/orders/{oid}/refund
 //   GET  /customers/{id}/returns                GET  /customers/{id}/vouchers
 //   GET  /customers/{id}/payouts
+//   GET  /customers/{id}/trips                  POST /customers/{id}/trips/{tid}/refund
+//   POST /customers/{id}/trips/{tid}/fee-refund
+//   GET  /customers/{id}/food-orders            POST /customers/{id}/food-orders/{oid}/cancel
+//   POST /customers/{id}/food-orders/{oid}/refund  POST /customers/{id}/food-orders/{oid}/missing-items
 // Every POST but the identity check needs an Idempotency-Key header.
 
 type Reply = { status: number; body: unknown };
@@ -35,13 +39,29 @@ export async function serveShop(c: CommerceConnector, method: string, path: stri
     if (sub === "returns") return { status: 200, body: { data: await c.listReturns(id) } };
     if (sub === "vouchers") return { status: 200, body: await c.listVouchers(id) };
     if (sub === "payouts") return { status: 200, body: { data: await c.listPayouts(id) } };
+    if (sub === "trips") return { status: 200, body: { data: await c.listTrips(id, { id: str(query.get("id")) }) } };
+    if (sub === "food-orders") return { status: 200, body: { data: await c.listFoodOrders(id, { id: str(query.get("id")) }) } };
     return notFound;
   }
-  if (method !== "POST" || sub !== "orders" || !oid || path.length !== 5) return notFound;
+  if (method !== "POST" || !["orders", "trips", "food-orders"].includes(sub) || !oid || path.length !== 5) return notFound;
   if (!idempotencyKey) return { status: 400, body: { error: "idempotency_key_required" } };
   const req = actionBody(body);
   if (!req) return bad;
   const b = body as Record<string, unknown>;
+  if (sub === "trips") {
+    if (act === "refund") return { status: 200, body: await c.refundPayment(id, oid, req, idempotencyKey, "rides") };
+    if (act === "fee-refund") return { status: 200, body: await c.refundCancellationFee(id, oid, req, idempotencyKey) };
+    return notFound;
+  }
+  if (sub === "food-orders") {
+    if (act === "cancel") return { status: 200, body: await c.cancelFoodOrder(id, oid, req, idempotencyKey) };
+    if (act === "refund") return { status: 200, body: await c.refundPayment(id, oid, req, idempotencyKey, "food") };
+    if (act === "missing-items") {
+      if (!Array.isArray(b.items) || !b.items.length || !b.items.every((x) => typeof x === "string")) return bad;
+      return { status: 200, body: await c.refundMissingItems(id, oid, (b.items as string[]).slice(0, 20).map((x) => x.slice(0, 200)), req, idempotencyKey) };
+    }
+    return notFound;
+  }
   if (act === "cancel") return { status: 200, body: await c.cancelOrder(id, oid, req, idempotencyKey) };
   if (act === "refund") return { status: 200, body: await c.refundPayment(id, oid, req, idempotencyKey) };
   if (act === "returns") {

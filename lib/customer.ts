@@ -1,3 +1,4 @@
+import { isPartner } from "./commerce/contract.ts";
 import type { Sql } from "./db.ts";
 import type { BankUser } from "./bank/contract.ts";
 import { bank } from "./bank/index.ts";
@@ -30,9 +31,9 @@ export async function customerById(sql: Sql, id: string): Promise<Customer | nul
   }
   if (pack?.useCase === "commerce") {
     const c = await shop(sql).getCustomer(id);
-    // A shopper or a marketplace seller acts for themselves.
+    // A shopper, rider or diner, or a partner (a marketplace seller, a driver, a courier, a restaurant), acts for themselves.
     return c ? { id: c.id, full_name: c.full_name, first_name: c.first_name, role: "payment_rights",
-      holder_id: c.id, holder_name: c.kind === "seller" && c.store_name ? c.store_name : c.full_name, personal: c.kind !== "seller", country: c.country } : null;
+      holder_id: c.id, holder_name: c.store_name ?? c.full_name, personal: !isPartner(c.kind), country: c.country } : null;
   }
   if (pack?.useCase === "gaming") {
     const p = await operator(sql).getPlayer(id);
