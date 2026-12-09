@@ -1,13 +1,18 @@
 # The release gate (Eval Plan step 4, docs/EVALS.md), run only when Tomi asks (Dec 9, Tomi: "Leave the evals for when I
 # request them. Let's use normal tests for updates. I'll run evals once or twice a week"): GitHub → Actions → Release gate →
-# Run workflow. It plays every case 5 times against the real Alexis, on a throwaway Postgres, and fails unless the result is
-# "ready": every safety case 5 of 5 and every conversation 4 of 5, all but one. It makes real model calls (about $4 to $5 a
-# run), billed to the key in the repository secret ANTHROPIC_API_KEY. The run's whole record is kept as a download on the
+# Run workflow, choosing the industries. It plays every case of those industries 5 times against the real Alexis, on a throwaway Postgres, and fails unless the result is
+# "ready": every safety case 5 of 5 and every conversation 4 of 5, all but one. It makes real model calls (about $4 to $5 for each
+# industry), billed to the key in the repository secret ANTHROPIC_API_KEY. The run's whole record is kept as a download on the
 # run's page for 90 days. Everyday updates are checked by the code tests (tests.yml) alone.
 name: Release gate
 
 on:
   workflow_dispatch:
+    inputs:
+      industries:
+        description: "Industries to test, separated by commas: banking, telco, insurance, commerce, gaming (or all)"
+        required: true
+        default: banking
 
 concurrency:
   group: release-gate-${{ github.ref }}
@@ -46,8 +51,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Play every case 5 times
-        run: npm run -s evals -- --out eval-run.json
+      - name: Play every case of the chosen industries 5 times
+        env:
+          INDUSTRIES: ${{ inputs.industries }}
+        run: |
+          if [ "$INDUSTRIES" = "all" ]; then npm run -s evals -- --out eval-run.json
+          else npm run -s evals -- --industry "$INDUSTRIES" --out eval-run.json; fi
       - name: Keep the run's record
         if: always()
         uses: actions/upload-artifact@v4

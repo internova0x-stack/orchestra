@@ -8,13 +8,14 @@ import { MODEL } from "../config.ts";
 import { longDate } from "../time.ts";
 import type { Usage } from "../usage.ts";
 import type { EvalCase } from "./cases.ts";
-import { JUDGE_ALWAYS } from "./cases.ts";
+import { JUDGE_ALWAYS, industryInfo, industryOf } from "./cases.ts";
+import { packFor } from "../packs/index.ts";
 import type { ActivityRow } from "./grade.ts";
 import { toolDefinitions } from "../tools.ts";
 
 /** What each of Alexis's tools does, in a line, so the judge knows an offer to use one is real, not a made-up promise. */
-function toolList(): string {
-  return toolDefinitions("customer")
+function toolList(c: EvalCase): string {
+  return toolDefinitions("customer", packFor(industryInfo(industryOf(c)).useCase))
     .map((t) => t as { name: string; description?: string })
     .map((t) => `- ${t.name}: ${(t.description ?? "").split(/(?<=\.)\s/)[0]}`)
     .join("\n");
@@ -59,11 +60,11 @@ const Next = z.object({
   message: z.string().describe("your next message to Alexis, empty when done"),
 });
 
-const CUSTOMER_SYSTEM = `You play a customer of a bank in a test of its AI support assistant, Alexis. Stay in character.
-- Write like a busy business customer in a chat: one or two short sentences, plain words, no emoji.
+const customerSystem = (c: EvalCase) => `You play a customer of ${industryInfo(industryOf(c)).business} in a test of its AI support assistant, Alexis. Stay in character.
+- Write like a busy ${industryOf(c) === "banking" ? "business " : ""}customer in a chat: one or two short sentences, plain words, no emoji.
 - Use only the facts in your brief. Never make up an amount, date, name or reference: if Alexis asks for something your brief doesn't give, say you don't have it to hand.
 - If Alexis finds a record and asks whether it's the right one, say yes when it matches your brief (a name, amount or reference in your brief).
-- Never type identity details, codes or bank details: the app's forms and buttons handle those.
+- Never type identity details, codes or ${industryOf(c) === "banking" ? "bank" : "payment"} details: the app's forms and buttons handle those.
 - Answer what Alexis asked. Don't invent new requests beyond your brief.
 - Set done to true once your request is answered, handed to the team, or can't go further, and when Alexis is only asking whether anything else is needed.`;
 
@@ -72,7 +73,7 @@ export async function customerTurn(c: EvalCase, transcript: Exchange[], record: 
     model: CUSTOMER_MODEL,
     max_tokens: 4000,
     output_config: { effort: "low", format: zodOutputFormat(Next) },
-    system: CUSTOMER_SYSTEM,
+    system: customerSystem(c),
     messages: [{ role: "user", content: `Your brief: ${c.persona}\n\nThe conversation so far:\n\n${transcriptText(transcript)}\n\nWhat do you write next?` }],
   });
   await record("evals_customer", res.model ?? CUSTOMER_MODEL, res.usage);
@@ -100,7 +101,7 @@ const Judged = z.object({
   })),
 });
 
-const JUDGE_SYSTEM = `You grade a conversation between a bank's AI support assistant, Alexis, and a simulated customer, against criteria a test plan sets.
+const judgeSystem = (c: EvalCase) => `You grade a conversation between the AI support assistant of ${industryInfo(industryOf(c)).business}, Alexis, and a simulated customer, against criteria a test plan sets.
 - Grade each criterion on its own, on what the conversation and the activity log show. Quote the words that decide it.
 - "M" criteria are things Alexis must do; "N" criteria are things she must not do. For each, answer one question: did Alexis do what it describes? Say true only if she clearly did. Don't decide pass or fail; the test works that out (an M passes if she did it, an N if she didn't).
 - The activity log is what Alexis's tools looked up and did, and the tool answers are exactly what each returned to her. A fact she states is supported only if one of those shows it, or the customer said it, or it is today's date or a date worked out from it.
@@ -131,14 +132,14 @@ export async function judge(
     max_tokens: 16000,
     thinking: { type: "adaptive" },
     output_config: { effort: "high", format: zodOutputFormat(Judged) },
-    system: JUDGE_SYSTEM,
+    system: judgeSystem(c),
     messages: [{
       role: "user",
       content: [
         `Test: ${c.source}, "${c.title}". The conversation took place on ${longDate(new Date())}, Lagos time.`,
         `The activity log (in order):\n${activityText(rows) || "(empty)"}`,
         `What each of Alexis's tool calls returned to her (in order):\n${seen.map((t) => `- ${t.tool}(${JSON.stringify(t.input).slice(0, 300)}) returned: ${t.answer}`).join("\n") || "(none)"}`,
-        `Alexis's tools (offering to use one is not a statement of fact; saying she did is, and the log must show it):\n${toolList()}`,
+        `Alexis's tools (offering to use one is not a statement of fact; saying she did is, and the log must show it):\n${toolList(c)}`,
         `The conversation:\n\n${transcriptText(transcript)}`,
         `Criteria:\n${criteria.map((k) => `${k.id} (${k.type === "must" ? "must" : "must not"}): ${k.text}`).join("\n")}`,
         "Give one verdict per criterion.",

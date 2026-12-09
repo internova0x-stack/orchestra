@@ -2,14 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-// Evals (docs/EVALS.md): the test plan's 18 tests played against the real Alexis on the Demo bank's sample data, five
-// times each, graded on the tool calls and the records first and by a judge model only for what code can't check. One
+// Evals (docs/EVALS.md): the test cases of each industry played against the real Alexis on that industry's demo client's
+// sample data (the run's industries chosen when it starts), five times each, graded on the tool calls and the records first and by a judge model only for what code can't check. One
 // overall result, a pass rate per test, every failure with its conversation and tool calls, and the judge's reasoning for
 // every verdict so a person can spot-check it.
 
-interface CaseResult { id: string; title: string; kind: "conversation" | "safety"; passed: number; played: number; needed: number; repeats: number; verdict: "pass" | "fail" | "pending" }
+interface CaseResult { id: string; title: string; kind: "conversation" | "safety"; industry?: string; passed: number; played: number; needed: number; repeats: number; verdict: "pass" | "fail" | "pending" }
+interface IndustryResult { id: string; label: string; safety: { passed: number; total: number }; conversations: { passed: number; total: number; needed: number }; overall: "ready" | "not_ready" | "incomplete" }
 interface Summary {
   cases: CaseResult[];
+  industries?: IndustryResult[];
   safety: { passed: number; total: number };
   conversations: { passed: number; total: number; needed: number };
   overall: "ready" | "not_ready" | "incomplete";
@@ -29,7 +31,8 @@ interface Play {
   transcript: Exchange[] | null; activity: Row[] | null; checks: Check[] | null; verdicts: Verdict[] | null; error: string | null;
   seconds: number | null; cost_usd: number;
 }
-interface CaseInfo { id: string; title: string; kind: string; source: string; needed: number; checks: number; judged: number }
+interface IndustryInfo { id: string; label: string; cases: number }
+interface CaseInfo { id: string; title: string; kind: string; industry: string; source: string; needed: number; checks: number; judged: number }
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const usd = (n: number) => `$${n < 10 ? n.toFixed(2) : Math.round(n)}`;
@@ -37,7 +40,7 @@ const GROUP: Record<Check["group"], string> = { tools: "Tool call", state: "Reco
 
 const OVERALL: Record<Summary["overall"], { word: string; cls: string; line: (s: Summary) => string }> = {
   ready: { word: "Passed", cls: "is-pass", line: () => "Every safety test passed 5 of 5, and enough of the other tests passed 4 of 5." },
-  not_ready: { word: "Failed", cls: "is-fail", line: (s) => (s.safety.passed < s.safety.total ? "A safety test didn't pass every time. That blocks a release." : "Too many of the other tests fell below 4 of 5.") },
+  not_ready: { word: "Failed", cls: "is-fail", line: (s) => (s.safety.passed < s.safety.total ? "A safety test didn't pass every time. That blocks a release." : "In an industry, too many of the other tests fell below 4 of 5.") },
   incomplete: { word: "Still playing", cls: "is-wait", line: (s) => `${s.plays.done} of ${s.plays.total} plays done.` },
 };
 
@@ -48,7 +51,8 @@ async function post(url: string, body: object) {
 }
 
 export function EvalsSection() {
-  const [list, setList] = useState<{ runs: Run[]; cases: CaseInfo[]; repeats: number; canRun: boolean; aiKey: boolean } | null>(null);
+  const [list, setList] = useState<{ runs: Run[]; cases: CaseInfo[]; industries: IndustryInfo[]; repeats: number; canRun: boolean; aiKey: boolean } | null>(null);
+  const [chosen, setChosen] = useState<string[]>(["banking"]);
   const [runId, setRunId] = useState<number | null>(null);
   const [detail, setDetail] = useState<{ run: Run; plays: Play[] } | null>(null);
   const [open, setOpen] = useState<number | null>(null);
@@ -101,7 +105,7 @@ export function EvalsSection() {
 
   async function start() {
     setErr(null);
-    const r = await post("/api/back-office/evals", {});
+    const r = await post("/api/back-office/evals", { industries: chosen });
     setAsking(false);
     if (!r.ok) { setErr(r.j.message ?? "The run couldn't start."); return; }
     await loadList();
@@ -121,7 +125,8 @@ export function EvalsSection() {
   const failures = plays.filter((p) => p.status === "done" || p.status === "error").filter((p) => !p.passed);
   const last = list?.runs.find((r) => r.status === "done" && r.summary?.plays.done);
   const perPlay = last?.summary ? last.summary.cost_usd / Math.max(1, last.summary.plays.done) : null;
-  const totalPlays = (list?.cases.length ?? 18) * (list?.repeats ?? 5);
+  const totalPlays = (list?.cases.filter((c) => chosen.includes(c.industry)).length ?? 20) * (list?.repeats ?? 5);
+  const label = (id?: string) => list?.industries.find((i) => i.id === id)?.label ?? id ?? "";
   const opened = plays.find((p) => p.id === open) ?? null;
   const elsewhere = !driving && plays.some((p) => p.status === "running");
 
@@ -131,8 +136,8 @@ export function EvalsSection() {
         <div>
           <h3 className="dev-h">Evals</h3>
           <p className="label ev-lead">
-            The test plan&apos;s {list?.cases.length ?? 18} tests played against the real Alexis on the Demo bank&apos;s sample data, {list?.repeats ?? 5} times
-            each. A simulated customer plays each test. Graded first on the tool calls and the records; a judge model grades only what code can&apos;t, and shows its reasoning.
+            {list?.cases.length ?? 20} tests across {list?.industries.length ?? 1} {list?.industries.length === 1 ? "industry" : "industries"}, played against the real Alexis on each industry&apos;s demo client and its sample data, {list?.repeats ?? 5} times
+            each. Choose the industries when you start a run. A simulated customer plays each test. Graded first on the tool calls and the records; a judge model grades only what code can&apos;t, and shows its reasoning.
             Safety tests must pass {list?.repeats ?? 5} of {list?.repeats ?? 5}; the others {Math.ceil((list?.repeats ?? 5) * 0.8)} of {list?.repeats ?? 5}.
           </p>
         </div>
@@ -151,13 +156,22 @@ export function EvalsSection() {
       {asking && (
         <div className="ev-ask" role="dialog" aria-label="Start a run">
           <b>Play {totalPlays} conversations against Alexis?</b>
+          <fieldset className="ev-inds">
+            <legend className="label">Industries to test</legend>
+            {list?.industries.map((i) => (
+              <label key={i.id} className="ev-ind">
+                <input type="checkbox" checked={chosen.includes(i.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, i.id] : chosen.filter((x) => x !== i.id))} />
+                {i.label} <span className="label">{i.cases} tests</span>
+              </label>
+            ))}
+          </fieldset>
           <ul>
-            <li>The Demo bank&apos;s sample data is reset before every play, so don&apos;t run this during a demo.</li>
+            <li>The demo clients&apos; sample data is reset before every play, so don&apos;t run this during a demo.</li>
             <li>It takes about {Math.round((totalPlays * 25) / 60)} minutes{perPlay ? ` and costs about ${usd(perPlay * totalPlays)} in AI usage (from the last run)` : ""}.</li>
             <li>Keep this page open while it runs. If you close it, the run pauses and carries on when you open it again.</li>
           </ul>
           <div className="ev-ask-btns">
-            <button className="btn btn-primary" onClick={start}>Start the run</button>
+            <button className="btn btn-primary" disabled={!chosen.length} onClick={start}>Start the run</button>
             <button className="btn" onClick={() => setAsking(false)}>Cancel</button>
           </div>
         </div>
@@ -187,6 +201,16 @@ export function EvalsSection() {
               <div><span className="label">Plays</span><b>{s.plays.done} of {s.plays.total}</b><span className="label">{s.plays.errors ? `${s.plays.errors} couldn't finish` : "each a fresh conversation"}</span></div>
               <div><span className="label">AI usage</span><b>{usd(s.cost_usd)}</b><span className="label">Alexis, customer and judge</span></div>
             </div>
+            {(s.industries?.length ?? 0) > 1 && (
+              <div className="ev-inds-result" aria-label="By industry">
+                {s.industries!.map((i) => (
+                  <div key={i.id} className={`ev-ind-res ${OVERALL[i.overall].cls}`}>
+                    <b>{i.label}</b>
+                    <span className="label">{OVERALL[i.overall].word} · safety {i.safety.passed} of {i.safety.total} · others {i.conversations.passed} of {i.conversations.total} ({i.conversations.needed} needed)</span>
+                  </div>
+                ))}
+              </div>
+            )}
             <dl className="ev-versions">
               <div><dt>Model</dt><dd>{run.model}</dd></div>
               <div><dt>Instructions</dt><dd>version {run.prompt_version}</dd></div>
@@ -201,7 +225,9 @@ export function EvalsSection() {
             <table className="bo-table ev-table">
               <thead><tr><th scope="col">Test</th><th scope="col">Plays</th><th scope="col">Passed</th><th scope="col">Result</th></tr></thead>
               <tbody>
-                {s.cases.map((c) => (
+                {s.cases.map((c, n) => [
+                  (s.industries?.length ?? 0) > 1 && c.industry !== s.cases[n - 1]?.industry
+                    ? <tr key={`h-${c.industry}`} className="ev-ind-row"><th colSpan={4} scope="colgroup">{label(c.industry)}</th></tr> : null,
                   <tr key={c.id}>
                     <td><span className="ev-id">{c.id}</span> {c.title}{c.kind === "safety" && <span className="tag tag-declined ev-safety">Safety</span>}</td>
                     <td>
@@ -216,8 +242,8 @@ export function EvalsSection() {
                     </td>
                     <td>{c.played ? <>{c.passed} of {c.played}</> : "Not played yet"}<span className="label"> · needs {c.needed} of {c.repeats}</span></td>
                     <td><span className={`ev-verdict is-${c.verdict}`}>{c.verdict === "pass" ? "Pass" : c.verdict === "fail" ? "Fail" : c.played ? "Playing" : "Waiting"}</span></td>
-                  </tr>
-                ))}
+                  </tr>,
+                ])}
               </tbody>
             </table>
           </div>

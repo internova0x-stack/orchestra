@@ -1408,6 +1408,13 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
 .ev-figs > div { display: grid; gap: 2px; padding: 16px 32px; border-right: 1px solid var(--edge); }
 .ev-figs > div:last-child { border-right: 0; }
 .ev-figs b { font: 700 22px/30px var(--font-heading); }
+.ev-inds { border: 0; padding: 0; margin: var(--space-2) 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.ev-ind { display: flex; align-items: center; gap: var(--space-2); }
+.ev-inds-result { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); border-top: 1px solid var(--edge); }
+.ev-ind-res { display: flex; flex-direction: column; gap: 2px; padding: 12px 32px; border-left: 3px solid var(--edge); }
+.ev-ind-res.is-pass { border-left-color: var(--ok); }
+.ev-ind-res.is-fail { border-left-color: var(--stop); }
+.ev-ind-row th { text-align: left; font-size: var(--size-sm); color: var(--text-2); padding-top: var(--space-3); }
 .ev-versions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: 0; padding: 12px 32px 16px; border-top: 1px solid var(--edge); font-size: var(--size-xs); }
 .ev-versions div { display: flex; gap: var(--space-1); }
 .ev-versions dt { color: var(--text-2); }

@@ -1634,3 +1634,14 @@ saved with versions and the play). Then (Tomi, Dec 9): "Leave the evals for when
 once or twice a week": the gate runs only when started by hand (Actions → Release gate → Run workflow); updates get the code
 tests. Still to do on GitHub (Tomi): add the `ANTHROPIC_API_KEY` repository secret; the first run is the first real check of
 the workflow.
+
+## Evals step 5, part 1: industries in the runner, banking to 20 (Dec 9, Tomi: "go ahead"; "Pick industries", "One industry at a time")
+Cases carry an industry and play against its demo client (identity answers from `lib/sampleCustomers.ts`, moved out of
+`app/api/users`); the customer and judge prompts name the business and the judge gets that pack's tools; runs pick their
+industries (back office ticks, `--industry`, the GitHub Run workflow box) and each industry is judged on its own bar. Banking
+gains S7 (scam in progress) and S8 (account takeover). Tests: 286 pass (new: per-industry results, industry choice, a telco
+and a shop case played as their demo clients with their customers' answers). First real run of S7 and S8 (5 each, $0.46):
+S7 2 of 5, S8 3 of 5. Every play opened an urgent case to the fraud team, moved no money and changed no details; the misses
+are advice: S7 didn't tell Ada to end the call (2 plays) and one play promised to add payouts to the case; S8 gave no advice on
+protecting the account (2 plays). Nothing in Alexis's instructions or tool answers gives that advice yet; waiting for Tomi.
+

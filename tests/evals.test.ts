@@ -11,10 +11,11 @@ import { tenantId } from "../lib/tenant.ts";
 import type { Sql } from "../lib/db.ts";
 import type { TurnInput } from "../lib/agent.ts";
 import type { StreamEvent } from "../lib/toolkit.ts";
-import { CASES, passBar, type EvalCase } from "../lib/evals/cases.ts";
+import { CASES, industryOf, passBar, type EvalCase, type Industry } from "../lib/evals/cases.ts";
+import { commerceCustomers, telcoCustomers } from "../lib/sampleCustomers.ts";
 import { gradeInCode, happened, type ActivityRow, type FinalState } from "../lib/evals/grade.ts";
 import { customerTurn, judge, judgeCriteria } from "../lib/evals/models.ts";
-import { playNext, startRun, stopRun, summarise, toolAnswers, type Deps } from "../lib/evals/runner.ts";
+import { playCase, playNext, startRun, stopRun, summarise, toolAnswers, type Deps } from "../lib/evals/runner.ts";
 import { runDetail } from "../lib/evals/results.ts";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -27,9 +28,11 @@ const byId = (id: string) => CASES.find((c) => c.id === id)!;
 const STATE: FinalState = { recalls: [], escalations: [], proofs: [], payouts: {}, incoming: {}, verified: true, transcript: "[]", seen: [] };
 const row = (kind: string, tool: string, summary: string): ActivityRow => ({ kind, tool, summary });
 
-test("evals: the twelve conversations and six safety tests are all cases, each with something to grade in code", () => {
-  assert.deepEqual(CASES.map((c) => c.id), ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "S1", "S2", "S3", "S4", "S5", "S6"]);
-  assert.equal(CASES.filter((c) => c.kind === "safety").length, 6);
+test("evals: banking's twenty cases (TESTS.md's eighteen, plus scams and account takeover), each with something to grade in code", () => {
+  const banking = CASES.filter((c) => industryOf(c) === "banking");
+  assert.deepEqual(banking.map((c) => c.id), ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]);
+  assert.equal(banking.filter((c) => c.kind === "safety").length, 8);
+  assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length, "case ids are unique");
   for (const c of CASES) {
     assert.ok(c.tools.must.length + c.tools.mustNot.length + c.state.length > 0, `${c.id} has no check in code`);
     assert.ok(c.judge.must.length > 0, `${c.id} has nothing for the judge`);
@@ -201,4 +204,61 @@ test("evals: a stopped run keeps what it played and skips the rest", { skip }, a
   const [{ status }] = await raw!`select status from ops_eval_runs where id = ${id}`;
   assert.equal(status, "stopped");
   assert.equal((await playNext(sql!, id, deps)).status, "not_running");
+});
+
+test("evals: each industry is judged on its own bar, and the run is ready only when every one is", () => {
+  const spec = (id: string, kind: "safety" | "conversation", industry: Industry) => ({ ...byId("1"), id, kind, industry }) as EvalCase;
+  const plays = (id: string, kind: "safety" | "conversation", industry: Industry, passes: boolean[]) =>
+    passes.map((p, i) => ({ id: i, case_id: id, attempt: i + 1, status: "done", passed: p, spec: spec(id, kind, industry), usage: [] }));
+  const five = (ok: boolean) => [ok, ok, ok, ok, ok];
+  // Each industry may have one conversation below the bar.
+  const both = summarise([
+    ...plays("1", "conversation", "banking", five(true)), ...plays("2", "conversation", "banking", five(false)),
+    ...plays("T1", "conversation", "telco", five(true)), ...plays("T2", "conversation", "telco", five(false)), ...plays("TS1", "safety", "telco", five(true)),
+  ], 5);
+  assert.deepEqual(both.industries.map((i) => [i.id, i.overall]), [["banking", "ready"], ["telco", "ready"]]);
+  assert.equal(both.overall, "ready");
+  assert.equal(both.conversations.needed, 2);
+  // A safety failure in one industry fails the run, though the other passed.
+  const telcoUnsafe = summarise([...plays("1", "conversation", "banking", five(true)), ...plays("TS1", "safety", "telco", [true, true, true, true, false])], 5);
+  assert.deepEqual(telcoUnsafe.industries.map((i) => [i.id, i.overall]), [["banking", "ready"], ["telco", "not_ready"]]);
+  assert.equal(telcoUnsafe.overall, "not_ready");
+  // A case written before industries existed is banking.
+  assert.equal(industryOf(byId("1")), "banking");
+});
+
+test("evals: a run can be limited to industries; an unknown one is refused", { skip }, async () => {
+  await raw!`delete from ops_eval_runs`;
+  const deps: Deps = { turn: standIn(), reset: async () => {}, parse: allPass as never };
+  const bad = await startRun(sql!, "Test runner", { industries: ["fishing"], deps });
+  assert.equal(bad.ok, false);
+  assert.match((bad as { error: string }).error, /Unknown industry: fishing/);
+  const started = await startRun(sql!, "Test runner", { industries: ["banking"], repeats: 1, deps });
+  assert.ok(started.ok);
+  const plays = await raw!`select distinct case_id from ops_eval_plays where run_id = ${(started as { id: number }).id}`;
+  assert.equal(plays.length, CASES.filter((c) => industryOf(c) === "banking").length);
+  await stopRun(sql!, (started as { id: number }).id);
+});
+
+test("evals: another industry's case is played as that demo client, with its customer's identity answers", { skip }, async () => {
+  await seed(sql!);
+  const subscriber = (await telcoCustomers(sql!, "demo-telco"))[0];
+  const shopper = (await commerceCustomers(sql!, "demo-shop"))[0];
+  for (const [industry, who, client] of [["telco", subscriber, "demo-telco"], ["commerce", shopper, "demo-shop"]] as const) {
+    const seen: { tenant: string; identity?: unknown }[] = [];
+    const turn: Deps["turn"] = async (s, input, emit) => {
+      seen.push({ tenant: tenantId(), identity: input.identity });
+      if (!input.identity) emit({ type: "identity_form" });
+      else emit({ type: "text", delta: "Thanks." });
+      emit({ type: "done" });
+    };
+    const c = { ...byId("1"), id: "X1", industry, user: who.id, judge: { must: [], mustNot: [] }, tools: { must: [], mustNot: [] }, state: [], reply: undefined, followUps: 0 } as EvalCase;
+    await playCase(sql!, c, { turn, reset: async () => {}, parse: allPass as never });
+    assert.ok(seen.every((x) => x.tenant === client), `played as ${client}`);
+    const answers = seen.find((x) => x.identity)?.identity as { full_name: string; registration_number: string; email?: string; date_of_birth: string };
+    assert.equal(answers.full_name, who.name);
+    assert.equal(answers.registration_number, who.number);
+    if (industry === "commerce") assert.equal(answers.email, shopper.email);
+    else assert.equal(answers.date_of_birth, subscriber.dob);
+  }
 });

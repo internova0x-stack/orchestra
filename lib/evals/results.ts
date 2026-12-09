@@ -2,7 +2,7 @@
 
 import type { Sql } from "../db.ts";
 import { acrossClients } from "../tenant.ts";
-import { CASES, passBar } from "./cases.ts";
+import { CASES, INDUSTRIES, industryOf, passBar } from "./cases.ts";
 import { costOf, summarise, type RunSummary, type Tokens } from "./runner.ts";
 
 export interface RunRow {
@@ -41,7 +41,7 @@ export async function runDetail(sql: Sql, id: number) {
       run: { ...run, summary },
       plays: plays.map((p) => ({
         id: p.id, case: p.case_id, attempt: p.attempt, status: p.status, passed: p.passed,
-        title: p.spec.title, kind: p.spec.kind, source: p.spec.source, user: p.spec.user,
+        title: p.spec.title, kind: p.spec.kind, industry: industryOf(p.spec), source: p.spec.source, user: p.spec.user,
         transcript: p.transcript, activity: p.activity, checks: p.checks, verdicts: p.verdicts, error: p.error,
         seconds: p.started_at && p.finished_at ? Math.round((new Date(p.finished_at).getTime() - new Date(p.started_at).getTime()) / 1000) : null,
         cost_usd: costOf((p.usage ?? []) as Tokens[]),
@@ -53,8 +53,13 @@ export async function runDetail(sql: Sql, id: number) {
 /** The cases as the page lists them before any run: what each checks and its pass bar. */
 export function caseList(repeats: number) {
   return CASES.map((c) => ({
-    id: c.id, title: c.title, kind: c.kind, source: c.source, needed: passBar(c.kind, repeats),
+    id: c.id, title: c.title, kind: c.kind, industry: industryOf(c), source: c.source, needed: passBar(c.kind, repeats),
     checks: c.tools.must.length + c.tools.mustNot.length + c.state.length + (c.reply?.has?.length ?? 0) + (c.reply?.lacks?.length ?? 0),
     judged: c.judge.must.length + c.judge.mustNot.length,
   }));
+}
+
+/** The industries that have cases, for choosing what a run plays. */
+export function industryList() {
+  return INDUSTRIES.map((i) => ({ id: i.id, label: i.label, cases: CASES.filter((c) => industryOf(c) === i.id).length })).filter((i) => i.cases > 0);
 }
