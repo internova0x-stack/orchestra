@@ -143,9 +143,15 @@ function RuleRow({ rule, market, marketName, staff, onSaved, onMessage }: { rule
     <>
       <tr className={flash ? "rule-flash" : undefined}>
         <td className="rule-name">
-          {rule.name}
-          {market && rule.overridden && <div><span className="tag tag-market">{marketName}&apos;s own value</span></div>}
-          {!market && rule.markets_with_own > 0 && <div className="label">{rule.markets_with_own} market{rule.markets_with_own === 1 ? " has its" : "s have their"} own value</div>}
+          <span className="rule-title">{rule.name}</span>
+          <span className="rule-meta">
+            <span>{rule.kind === "limit" ? "Limit" : "Answer"}</span>
+            <span>{rule.origin === "sourced" ? "Sourced" : "Sample value"}</span>
+            <span>{rule.updated_by === "Seed" || rule.updated_by === "Standard rule set" ? "Starting value" : `Changed ${when(rule.updated_at)} by ${rule.updated_by}`}</span>
+            {market && rule.overridden && <span className="rule-own">{marketName}&apos;s own value</span>}
+            {!market && rule.markets_with_own > 0 && <span>{rule.markets_with_own} market{rule.markets_with_own === 1 ? " has its" : "s have their"} own value</span>}
+            <button className="rule-link" onClick={() => setOpen((v) => !v)} aria-expanded={open}>{open ? "Hide history" : "History"}</button>
+          </span>
         </td>
         <td className="rule-value">
           {editing ? (
@@ -162,32 +168,25 @@ function RuleRow({ rule, market, marketName, staff, onSaved, onMessage }: { rule
                 aria-label={`New value for ${rule.name}${market ? ` in ${marketName}` : ""}`}
               />
               <div className="rule-edit-buttons">
-                <button className="btn btn-primary" onClick={() => save(draft)} disabled={saving}>{canApprove(staff) ? "Save" : "Send for approval"}</button>
                 <button className="btn" onClick={() => { setEditing(false); setError(null); }}>Cancel</button>
+                <button className="btn btn-primary" onClick={() => save(draft)} disabled={saving}>{canApprove(staff) ? "Save" : "Send for approval"}</button>
               </div>
               {market && <div className="label">Only for customers in {marketName}. The default stays {shown(rule.default_value, rule.unit)}.</div>}
             </div>
           ) : (
             <button className="rule-value-button" onClick={() => (staff ? setEditing(true) : setError("Sign in at the top to change a rule."))} aria-label={`Edit ${rule.name}: ${rule.value}`}>
-              {shown(rule.value, rule.unit)}
+              <span>{shown(rule.value, rule.unit)}</span>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
             </button>
           )}
           {error && <div className="rule-error" role="alert">{error}</div>}
           {market && rule.overridden && !editing && staff && (
-            <button className="copy" onClick={() => save(null)} disabled={saving}>Use the default ({shown(rule.default_value, rule.unit)})</button>
+            <button className="rule-link" onClick={() => save(null)} disabled={saving}>Use the default ({shown(rule.default_value, rule.unit)})</button>
           )}
-        </td>
-        <td>
-          <span className="tag">{rule.kind}</span>{" "}
-          <span className={`tag tag-${rule.origin}`}>{rule.origin === "sourced" ? "Sourced" : "Sample"}</span>
-        </td>
-        <td className="label">
-          {rule.updated_by === "Seed" ? "Starting value" : `${when(rule.updated_at)} · ${rule.updated_by}`}
-          <div><button className="copy" onClick={() => setOpen((v) => !v)} aria-expanded={open}>{open ? "Hide" : "History"}</button></div>
         </td>
       </tr>
       {open && (
-        <tr className="rule-detail-row"><td colSpan={4}><History rule={rule} market={market} staff={staff} onChanged={(m) => { onMessage(m); onSaved(); }} /></td></tr>
+        <tr className="rule-detail-row"><td colSpan={2}><History rule={rule} market={market} staff={staff} onChanged={(m) => { onMessage(m); onSaved(); }} /></td></tr>
       )}
     </>
   );
@@ -434,8 +433,8 @@ function PolicyUpload({ staff, ruleCount, onDone, onReview }: { staff: Staff | n
   return (
     <>
       <input ref={file} type="file" accept="application/pdf,text/plain,.md,.txt,.pdf" hidden onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
-      <button className="btn btn-primary" disabled={!staff} onClick={() => setOpen(true)} title={staff ? "" : "Sign in first"} aria-expanded={open}>Upload a policy document</button>
-      {!open && <p className="label policy-hint">Upload a policy (PDF or text). The AI compares it with these rules and proposes changes for approval; nothing goes live until someone approves it.</p>}
+      <button className="note-btn note-btn-primary rules-upload" disabled={!staff} onClick={() => setOpen(true)} title={staff ? "" : "Sign in first"} aria-expanded={open}>Upload a policy document</button>
+      {!open && <p className="policy-hint">Alexis reads a policy (PDF or text), compares it with these rules and proposes changes. Nothing goes live until someone approves it.</p>}
       {open && (
         <div className="policy-panel panel" role="region" aria-label="Upload a policy document">
           <div className="policy-head">
@@ -583,14 +582,14 @@ export default function RulesPage() {
   return (
     <div className="rules-page">
       <div className="rules-toolbar">
-        <label className="picker">
-          <span className="label">Market</span>
+        <label className="pu-month">
+          <span className="sr-only">Market</span>
           <select value={market} onChange={(e) => setMarket(e.target.value)} aria-label="Market">
             <option value="">All markets (default values)</option>
             {markets.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         </label>
-        <span className="label rules-who">
+        <span className="rules-who">
           {!staff ? "Sign in to change rules." : canApprove(staff) ? "Your changes go live at once." : "Your changes wait for a supervisor's approval."}
         </span>
         <PolicyUpload staff={staff} ruleCount={rules?.length ?? 0} onDone={load}
@@ -601,23 +600,23 @@ export default function RulesPage() {
       <Pending changes={pending} rules={rules ?? []} staff={staff} doc={doc} setDoc={setDoc} onDone={(m) => { setMessage(m); load(); }} />
 
       <div className="rules-grid">
-        <nav className="panel rules-rail" aria-label="Rule categories">
+        <nav className="rules-rail" aria-label="Rule categories">
           {CATEGORIES.map((c) => (
             <button key={c} className="tab" aria-current={category === c ? "page" : undefined} onClick={() => setCategory(c)}>
               {c}
             </button>
           ))}
         </nav>
-        <section className="panel" aria-label={`${category} rules`}>
-          <div className="panel-head"><span className="panel-title">{category}{market ? ` · ${marketName}` : ""}</span>
-            {market && <span className="label">Values for customers in {marketName}. A rule without its own value uses the default.{hidden > 0 ? ` ${hidden} rule${hidden === 1 ? "" : "s"} that only apply in other markets ${hidden === 1 ? "is" : "are"} hidden.` : ""}</span>}</div>
+        <section className="rules-main" aria-label={`${category} rules`}>
+          <div className="rules-head"><h2 className="rules-h">{category}{market ? <span> · {marketName}</span> : ""}</h2>
+            {market && <span className="rules-sub">Values for customers in {marketName}. A rule without its own value uses the default.{hidden > 0 ? ` ${hidden} rule${hidden === 1 ? "" : "s"} that only apply in other markets ${hidden === 1 ? "is" : "are"} hidden.` : ""}</span>}</div>
           <div className="rules-body">
             {problem && <div className="empty">{problem}</div>}
             {rules === null && <div className="empty">Loading the rules…</div>}
             {rules && !problem && (
               <table className="rules-table">
                 <thead>
-                  <tr><th>Rule</th><th>Value</th><th>Kind</th><th>Last changed</th></tr>
+                  <tr><th>Rule</th><th className="rule-value-h">Value</th></tr>
                 </thead>
                 <tbody>
                   {list.map((r) => (

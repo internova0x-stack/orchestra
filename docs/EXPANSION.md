@@ -67,6 +67,10 @@ onboarding checklist worked out from the client's records, and a one-use invite 
    against abuse: sign-ups per address and per hour, free email domains refused for the work email (a rule, so the list can
    change). The back office's "Add client" stays and creates the same kind of account. Tests: sign-up creates a client in
    onboarding; nothing goes live before approval; repeat sign-ups are limited.
+   Sample data in the company's market (Dec 9, Tomi: "yes match the sample"): the telco, insurer, shop and gaming sample
+   records come in the home country chosen here (names, places, phone numbers, payment methods, money), with the same record
+   numbers and situations, each amount in the same place against the pack's cap (`lib/sampleLocale.ts`). Canada and the UAE
+   get US dollars until the packs have caps in their currencies. Banking uses the shared simulated bank, unchanged.
 2. **Company details and documents.** A "Company checks" page in the console for the new client's admin: registered name
    and number, registered address, directors and beneficial owners (name, role, share), the regulator and licence (if any),
    and documents uploaded against a list that depends on the country and use case (samples, to be confirmed):

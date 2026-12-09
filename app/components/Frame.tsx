@@ -48,7 +48,7 @@ const DEV = [
 const PAGE_PERM: Record<string, string> = { ...Object.fromEntries(TABS.map((t) => [t.href, t.perm])), "/": "", "/developers": "api_view", "/developers/connectors": "api_view", "/developers/channels": "api_view", "/developers/webhooks": "api_view", "/developers/resources": "api_view", "/try-your-chat": "api_view", "/account": "", "/settings": "", "/settings/organisation": "", "/settings/team": "team_view", "/settings/notifications": "rules_view" };
 interface Me { id: string; name: string; email: string | null; role: string; roleName: string; must_change: boolean }
 
-import { announceReset } from "./events";
+import { announceReset, PLAY_EVENT, PLAY_KEY, setPlay } from "./events";
 import { LogoMark } from "./Logo";
 
 /** Two letters for a name: "Demo bank" → "DB". */
@@ -72,7 +72,8 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   const [perms, setPerms] = useState<string[]>([]);
   const [demo, setDemo] = useState<string | null>(null);
   const [sampleData, setSampleData] = useState(false);
-  const [removing, setRemoving] = useState(false);
+  // Sandbox or Live (Dec 9, Tomi: "Sandbox as a mode", lib/sandbox.ts): which side of the console this person sees.
+  const [view, setView] = useState<"sandbox" | "live" | null>(null);
   const [checksPending, setChecksPending] = useState<string | null>(null);
   const [registration, setRegistration] = useState<{ given: number; total: number; sent: boolean; more: boolean } | null>(null);
   const outside = path.startsWith("/customer") || path.startsWith("/back-office") || path.startsWith("/invite/") || path.startsWith("/reset/") || path.startsWith("/get-started") || path.startsWith("/e/") || path.startsWith("/w/") || path === "/try-widget" || path === "/login" || path === "/signin";
@@ -88,6 +89,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
       setPerms(j.permissions ?? []);
       setDemo(typeof j.sampleNote === "string" ? j.sampleNote : null);
       setSampleData(j.sampleData === true);
+      setView(j.view === "sandbox" || j.view === "live" ? j.view : null);
       setChecksPending(j.checks === "pending" || j.checks === "rejected" ? j.checks : null);
       setRegistration(j.registration ?? null);
       if (j.me?.must_change && path !== "/settings") window.location.assign("/settings?first=1");
@@ -102,12 +104,26 @@ export default function Frame({ children }: { children: React.ReactNode }) {
     }).catch(() => {});
   }, [path, outside]);
 
-  // Remove sample data (lib/sampleData.ts): the sample customers, conversations and cases go; the activity log stays.
-  async function removeSample() {
-    if (!window.confirm("Remove the sample data? The sample customers, conversations and cases are deleted, and your real channels can then be switched on. The activity log is kept.")) return;
-    setRemoving(true);
-    const r = await fetch("/api/sample-data", { method: "POST" }).catch(() => null);
-    if (r?.ok) window.location.reload(); else { setRemoving(false); window.alert("The sample data couldn't be removed. Please try again."); }
+  // Play a customer (Dec 9, Sandbox step 2; Tomi: "Put the chat in the middle and the activity log on the right side"):
+  // Messages opens with the customer app in its middle column (app/messages/page.tsx follows the played conversation).
+  // From any other screen the button takes the team to Messages. The choice lasts for the browser tab.
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    try { setPlaying(sessionStorage.getItem(PLAY_KEY) === "open"); } catch {}
+    const on = (e: Event) => setPlaying(Boolean((e as CustomEvent<boolean>).detail));
+    window.addEventListener(PLAY_EVENT, on);
+    return () => window.removeEventListener(PLAY_EVENT, on);
+  }, []);
+  const togglePlay = (open: boolean) => {
+    setPlay(open);
+    if (open && path !== "/messages") window.location.assign("/messages");
+  };
+
+  // The switch keeps the choice on this device for a year; the screens reload to show the other side.
+  function chooseView(v: "sandbox" | "live") {
+    if (v === view) return;
+    document.cookie = `console_view=${v}; path=/; max-age=31536000; samesite=lax`;
+    window.location.reload();
   }
 
   // The account menu (top right, Tomi Dec 5): closes on a click outside it or Escape, and on moving to another page.
@@ -170,6 +186,12 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   }
 
   // The customer app has its own look: no console tabs or buttons.
+  // Sample customers to play: in Sandbox, or on a client whose records are all sample (the Demo bank and the other demo
+  // clients). Elsewhere the customer app stays a sidebar link.
+  const canPlay = !service.copy && (view === "sandbox" || (Boolean(demo) && !sampleData));
+  // Nothing to play (Live, or a real client): Messages goes back to normal.
+  useEffect(() => { if (me && !canPlay && playing) setPlay(false); }, [me, canPlay, playing]);
+
   if (outside) return <>{children}</>;
   const allowed = (href: string) => { const p = PAGE_PERM[href]; return p === undefined || p === "" || perms.includes(p); };
   const home = TABS.find((t) => perms.includes(t.perm))?.href ?? "/settings";
@@ -179,19 +201,19 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className={`app${collapsed ? " sidebar-collapsed" : ""}`}>
       {demo && !sampleData && <div className="banner" role="note">{demo}</div>}
-      {demo && sampleData && (
-        <div className="banner banner-action" role="note">
-          <span>{demo}: invented customers to explore with. Your website chat, support email, API keys and helpdesk stay off until it goes, by itself when you connect your own system{perms.includes("data_erase") ? ", or now" : ""}.</span>
-          {perms.includes("data_erase") && <button type="button" className="btn" onClick={removeSample} disabled={removing}>{removing ? "Removing…" : "Remove sample data"}</button>}
-        </div>
-      )}
       {checksPending === "rejected" && <div className="banner" role="note"><span>Orkestra couldn&apos;t approve your company, so Alexis, your website chat, support email and API keys stay switched off. The reason is in <a href="/settings/organisation#checks">Settings → Organisation</a>.</span></div>}
       {checksPending === "pending" && !registration?.sent && (
-        <div className="banner banner-action" role="note">
-          {registration?.sent
-            ? <span>Orkestra is reviewing your company. Until it&apos;s approved, Alexis doesn&apos;t answer your customers, and your website chat, support email and API keys don&apos;t work.</span>
-            : <span>{registration?.more ? "Orkestra asked for more about your company." : "Finish registering your company."} {registration ? <b>{registration.given} of {registration.total} given.</b> : null} Until Orkestra approves it, Alexis doesn&apos;t answer your customers, and your website chat, support email and API keys don&apos;t work.</span>}
-          {path !== "/settings/organisation" && <a className="btn" href="/settings/organisation#checks">{registration?.sent ? "See its status" : "Continue registration"}</a>}
+        // What is left before the console can answer real customers: a short headline, one plain sentence and one action
+        // (Dec 9, Tomi: "Apple level design"). Sample data has no note of its own: the Sandbox toggle in the top bar says it
+        // (Tomi: "we can't have two sandbox buttons"); removing it is in Settings → Organisation.
+        <div className="notes" role="note">
+          {checksPending === "pending" && !registration?.sent && (
+            <div className="note-row">
+              <span className="note-dot note-dot-wait" aria-hidden="true" />
+              <p className="note-text"><b>{registration?.more ? "Orkestra asked for more" : "Finish registering"}</b>{registration ? <span className="note-count">{registration.given} of {registration.total} given</span> : null}<span className="note-long">Until Orkestra approves your company, Alexis doesn&apos;t answer real customers.</span></p>
+              {path !== "/settings/organisation" && <a className="note-btn note-btn-primary" href="/settings/organisation#checks">Continue registration</a>}
+            </div>
+          )}
         </div>
       )}
       <div className="shell">
@@ -220,7 +242,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
                 ))}
               </ul>
             </>}
-            {!service.copy && <>
+            {!service.copy && !canPlay && <>
               <p className="nav-label">Testing</p>
               <ul className="nav">
                 <li><a className="tab" href="/customer" target="_blank" rel="noopener" title={collapsed ? "Customer app" : undefined}><Icon name="external" /><span className="tab-label">Customer app</span></a></li>
@@ -232,6 +254,19 @@ export default function Frame({ children }: { children: React.ReactNode }) {
           <header className="topbar">
             <h1 className="page-title">{current}</h1>
             <div className="topbar-right">
+              {view && (
+                // One toggle (Tomi, Dec 9: "sandbox should be a toggle button"): on shows the sample customers, off the real ones.
+                <button type="button" role="switch" aria-checked={view === "sandbox"} className={`sandbox-toggle${view === "sandbox" ? " on" : ""}`}
+                  onClick={() => chooseView(view === "sandbox" ? "live" : "sandbox")} title={view === "sandbox" ? "Showing sample customers. Switch off to see your real ones." : "Showing your real customers. Switch on to see the sample ones."}>
+                  <span className="sandbox-toggle-label">Sandbox</span>
+                  <span className="sandbox-toggle-track" aria-hidden="true"><span className="sandbox-toggle-knob" /></span>
+                </button>
+              )}
+              {canPlay && (
+                <button type="button" className={`btn play-btn${playing && path === "/messages" ? " on" : ""}`} aria-pressed={playing && path === "/messages"} onClick={() => togglePlay(!(playing && path === "/messages"))}>
+                  <Icon name="chat" /><span>Play a customer</span>
+                </button>
+              )}
               {perms.includes("demo_reset") && (
                 <button className="btn" onClick={reset} disabled={resetting}>
                   {resetting ? "Resetting…" : "Reset demo"}

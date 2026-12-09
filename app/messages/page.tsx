@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DraftButton from "../components/DraftButton";
 import StaffActions from "../components/StaffActions";
 import { StatusChip, UrgencyChip } from "../components/Chat";
-import { RESET_EVENT } from "../components/events";
+import { PLAY_EVENT, PLAY_KEY, RESET_EVENT, setPlay } from "../components/events";
 import { plainText } from "@/lib/plainText";
 
 // Still going: the same list as lib/cases.ts OPEN (Listening tickets aren't Alexis's to finish).
@@ -109,6 +109,29 @@ export default function InboxPage() {
     }
   }
 
+  // Play a customer (Dec 9, Tomi: "Put the chat in the middle and the activity log on the right side"): the customer app
+  // sits between the list and the conversation, and the conversation side follows the chat being played, showing the
+  // team's side only (no second transcript). Choosing another conversation stops following; the next message resumes it.
+  const [playing, setPlaying] = useState(false);
+  const [following, setFollowing] = useState<string | null>(null);
+  const [followLive, setFollowLive] = useState(true);
+  const playingRef = useRef(false);
+  playingRef.current = playing;
+  useEffect(() => {
+    try { setPlaying(sessionStorage.getItem(PLAY_KEY) === "open"); } catch {}
+    const onPlay = (e: Event) => setPlaying(Boolean((e as CustomEvent<boolean>).detail));
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      const d = e.data as { type?: string; conversationId?: unknown };
+      if (d?.type !== "orkestra:playing" || typeof d.conversationId !== "string") return;
+      setFollowing(d.conversationId);
+      setFollowLive(true);
+    };
+    window.addEventListener(PLAY_EVENT, onPlay);
+    window.addEventListener("message", onMessage);
+    return () => { window.removeEventListener(PLAY_EVENT, onPlay); window.removeEventListener("message", onMessage); };
+  }, []);
+
   // A link from the Rules screen or a CRM note (/messages?c=<conversation>) opens that conversation.
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("c");
@@ -129,7 +152,7 @@ export default function InboxPage() {
       setCounts(json.counts);
       if (json.categories) setAllCategories(json.categories);
       // Open the newest conversation on arrival, so a message sent from the customer app shows at once.
-      if (!picked.current && json.cases.length) { picked.current = true; setSelected(json.cases[0].id); }
+      if (!picked.current && !playingRef.current && json.cases.length) { picked.current = true; setSelected(json.cases[0].id); }
     } catch {
       setProblem("Couldn't reach the app's server.");
       setCases([]);
@@ -187,6 +210,26 @@ export default function InboxPage() {
       (!q || [c.customer, c.business, c.firstMessage, c.subject, ...c.references].some((v) => v?.toLowerCase().includes(q))));
   }, [cases, status, category, urgency, channel, reviewed, search]);
 
+  // Follow the played conversation once it reaches the list.
+  const followedArrived = Boolean(following && cases?.some((x) => x.id === following));
+  useEffect(() => {
+    if (playing && followLive && following && followedArrived && selected !== following) { picked.current = true; setSelected(following); }
+  }, [playing, followLive, following, followedArrived, selected]);
+  // While playing, the three columns fill the window to its bottom edge, whatever sits above them.
+  const gridRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    if (!playing) { el.style.removeProperty("--grid-top"); return; }
+    const fit = () => el.style.setProperty("--grid-top", `${Math.round(el.getBoundingClientRect().top + (el.closest(".page")?.scrollTop ?? 0))}px`);
+    fit();
+    window.addEventListener("resize", fit);
+    const t = setTimeout(fit, 500);
+    return () => { window.removeEventListener("resize", fit); clearTimeout(t); };
+  }, [playing, counts === null]);
+  const followMode = playing && followLive;
+  const waitingForPlay = followMode && !followedArrived;
+  const followed = followMode && followedArrived && selected === following;
   const c = cases?.find((x) => x.id === selected) ?? null;
   const takenBy = detail?.takenOverBy ?? null;
   const mine = Boolean(staff && takenBy === staff.name);
@@ -242,7 +285,7 @@ export default function InboxPage() {
         </div>
       )}
 
-      <div className="cases-grid">
+      <div ref={gridRef} className={`cases-grid${playing ? " playing" : ""}`}>
         <section className="panel" aria-label="Conversations">
           <div className="filters">
             <label className="sr-only" htmlFor="case-search">Search</label>
@@ -269,18 +312,20 @@ export default function InboxPage() {
             {problem && <div className="empty">{problem}</div>}
             {cases === null && <div className="empty">Loading conversations…</div>}
             {cases && cases.length === 0 && !problem && (
-              <div className="empty">No conversations yet. Open the customer app (top right), send a message, and it will arrive here.</div>
+              <div className="empty">{typeof document !== "undefined" && /(?:^|;\s*)console_view=live(?:;|$)/.test(document.cookie)
+                ? "No real customers yet. Their conversations arrive here once Alexis is answering them."
+                : "No conversations yet. Choose Play a customer (top right), send a message as the customer, and it arrives here."}</div>
             )}
             {cases && cases.length > 0 && shown.length === 0 && <div className="empty">No conversations match these filters.</div>}
             {shown.map((k) => (
-              <button key={k.id} className="case-row" aria-current={selected === k.id ? "true" : undefined} onClick={() => { picked.current = true; setSelected(k.id); }}>
+              <button key={k.id} className="case-row" aria-current={selected === k.id ? "true" : undefined} onClick={() => { picked.current = true; setSelected(k.id); if (k.id !== following) setFollowLive(false); }}>
                 <span className="case-top">
                   <StatusChip status={k.status} />
                   {k.urgency && <UrgencyChip urgency={k.urgency} />}
                   <ChannelChip channel={k.channel} />
                   {k.startedBy === "alexis" && <span className="chip chip-info" title="Alexis messaged the customer about a failed payment">Started by Alexis</span>}
                   {k.listen && <span className="chip chip-info" title="A ticket in the bank's own helpdesk that Orkestra is listening to">{SOURCE_NAME[k.listen.source] ?? "Helpdesk"} · {k.listen.externalId}</span>}
-                  <span className="label" style={{ marginLeft: "auto" }}>{ago(k.lastActivity)}</span>
+                  <span className="label case-ago" style={{ marginLeft: "auto" }}>{ago(k.lastActivity)}</span>
                 </span>
                 <span className="case-business">{k.business ?? "Customer not identified"}{k.customer ? ` · ${k.customer}` : ""}</span>
                 <span className="label">{k.category}{k.listen?.team ? ` · ${k.listen.team}` : ""}{k.verified || k.listen ? "" : " · identity not verified"}{k.takenOverBy ? ` · ${k.takenOverBy} is handling it` : ""}</span>
@@ -291,8 +336,28 @@ export default function InboxPage() {
           </div>
         </section>
 
+        {playing && (
+          <section className="panel play-col" aria-label="Play a customer">
+            <header className="play-head">
+              <b>Playing a customer</b>
+              <a className="play-icon" href="/customer" target="_blank" rel="noopener" title="Open in its own tab" aria-label="Open in its own tab">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+              </a>
+              <button type="button" className="play-icon" onClick={() => setPlay(false)} title="Close" aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              </button>
+            </header>
+            <iframe className="play-frame" src="/customer?panel=1" title="The customer's side" />
+          </section>
+        )}
+
         <section className="panel" aria-label="Conversation">
-          {!c ? (
+          {waitingForPlay ? (
+            <div className="empty follow-wait">
+              <b>Send a message as the customer</b>
+              <span>The conversation appears here as it arrives: its status, the team&apos;s buttons and what Alexis is doing.</span>
+            </div>
+          ) : !c ? (
             <div className="empty">Choose a conversation to watch it live.</div>
           ) : (
             <>
@@ -302,6 +367,8 @@ export default function InboxPage() {
                   <div className="label">{c.language !== "en" ? `${LANGUAGE_NAME[c.language] ?? c.language} · ` : ""}{CHANNEL_NAME[c.channel]}{c.subject ? ` · “${c.subject}”` : ""} · {c.category} · started {when(c.started)} · identity {c.verified ? "verified" : "not verified"}</div>
                 </div>
                 <span className="inbox-chips">
+                  {followed && <span className="chip chip-follow">Following your chat</span>}
+                  {playing && !followed && following && followedArrived && <button type="button" className="btn btn-link follow-back" onClick={() => setFollowLive(true)}>Back to your chat</button>}
                   <StatusChip status={c.status} />
                   {c.urgency && <UrgencyChip urgency={c.urgency} />}
                   {detail?.handoffs.map((h) => (
@@ -345,9 +412,9 @@ export default function InboxPage() {
               {!detail ? (
                 <div className="empty">Loading…</div>
               ) : (
-                <div className={`watch-grid${showActivity ? "" : " no-activity"}`}>
+                <div className={`watch-grid${followed ? " following" : showActivity ? "" : " no-activity"}`}>
                   <div className="watch-chat">
-                    <div className="history" ref={chatRef} aria-live="polite">
+                    {!followed && <div className="history" ref={chatRef} aria-live="polite">
                       {translation && <div className="chat-notice">English translation for the team. The customer sees the original.</div>}
                       {(translation ?? detail.transcript).map((m, i) => (
                         <div key={i} className={`msg ${m.who === "Customer" ? "msg-in" : "msg-out"}${m.staff ? " msg-staff" : ""}`}>
@@ -358,7 +425,7 @@ export default function InboxPage() {
                       {alexisWorking && (
                         <div className="msg msg-out"><div className="msg-meta">Alexis · AI</div><span className="dots" aria-label="Alexis is replying"><span /><span /><span /></span></div>
                       )}
-                    </div>
+                    </div>}
                     {mine && selected && (
                       <details className="actions-drawer">
                         <summary>Account actions</summary>
@@ -379,7 +446,7 @@ export default function InboxPage() {
                       </div>
                     )}
                   </div>
-                  {showActivity && <div className="watch-activity">
+                  {(showActivity || followed) && <div className="watch-activity">
                     <div className="watch-title">What Alexis is doing</div>
                     <div className="activity-list">
                       {detail.activity.length === 0 && <div className="empty">Nothing looked up or done yet.</div>}

@@ -1,6 +1,7 @@
 import { db } from "@/lib/db.ts";
 import { simulatedRecords } from "@/lib/sample.ts";
 import { hasSampleData } from "@/lib/sampleData.ts";
+import { viewFor } from "@/lib/sandbox.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { currentStaff, PERMISSIONS, ROLE_NAME, canFor, type Permission } from "@/lib/auth.ts";
 import { DEMO_TENANT, acrossClients, tenantRequest } from "@/lib/tenant.ts";
@@ -36,6 +37,8 @@ async function handleGET(req: Request) {
   const sampleNote = demo ? "Demo bank · sample data" : !copyMode() && (await simulatedRecords(sql, me.tenant ?? DEMO_TENANT)) ? `${t?.name ?? "Sample client"} · sample data` : null;
   // A signed-up company exploring with sample data (lib/sampleData.ts): its console offers Remove sample data.
   const sampleData = !demo && !copyMode() && (await hasSampleData(sql));
+  // Sandbox or Live (Dec 9, lib/sandbox.ts): the side this person is looking at, when the company has two.
+  const view = sampleData ? await viewFor(sql, req, me.tenant ?? DEMO_TENANT) : null;
   // Settings → Organisation (Dec 5): where it is, its markets and whether it is live.
   const marketName = (id: string | null) => MARKETS.find((m) => m.id === id)?.name ?? id;
   const organisation = t ? { name: t.name, useCase: USE_CASES.find((u) => u.id === t.use_case)?.name ?? t.use_case,
@@ -46,7 +49,7 @@ async function handleGET(req: Request) {
     const c = await companyChecks(sql, me.tenant);
     registration = { given: c.progress.given, total: c.progress.total, sent: c.status === "submitted", more: c.decision === "more" && c.status === "draft" };
   }
-  return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions, demo, sampleNote, sampleData, dataRegion: { name: region.name, hosting: region.hosting }, checks: t?.checks ?? null, registration, organisation }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ staff: [{ id: me.id, name: me.name, role: me.role }], me: { ...me, roleName: ROLE_NAME[me.role] }, permissions, demo, sampleNote, sampleData, view, dataRegion: { name: region.name, hosting: region.hosting }, checks: t?.checks ?? null, registration, organisation }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const GET = tenantRequest(handleGET);

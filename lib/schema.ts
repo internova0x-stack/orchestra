@@ -1586,6 +1586,10 @@ do $$ begin
   end if;
 exception when others then raise notice 'evals not closed to orchestra_tenant: %', sqlerrm;
 end $$;
+-- Sandbox and Live (Dec 9, Tomi: "Sandbox as a mode"): a conversation with sample records is a sandbox one; the console shows
+-- one side at a time (lib/sandbox.ts). Conversations from before this were with sample records exactly when the client was.
+alter table conversations add column if not exists sandbox boolean not null default false;
+update conversations c set sandbox = true from tenants t where t.id = c.tenant_id and (t.sample or t.sample_data) and not c.sandbox;
 create table if not exists price_list (
   currency text not null,
   plan text not null,

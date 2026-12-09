@@ -1553,3 +1553,321 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
   .ev-convo .is-alexis { margin-left: 0; }
   .ev-table td:first-child { min-width: 180px; }
 }
+
+/* ---------- The console's notes (Dec 9, Tomi: "Apple level design"): sample data and registration ---------- */
+/* One quiet strip above the console instead of two purple bars: a coloured dot, a short headline, one sentence and a pill. */
+.notes { flex: none; display: grid; background: var(--surface-page); border-bottom: 1px solid var(--edge); -webkit-font-smoothing: antialiased; }
+.note-row { display: flex; align-items: center; gap: 12px; padding: 10px var(--space-6); min-height: 52px; }
+.note-row + .note-row { border-top: 1px solid var(--edge); }
+.note-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--brand-500); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-500) 18%, transparent); }
+.note-dot-wait { background: var(--warning-500); box-shadow: 0 0 0 4px color-mix(in srgb, var(--warning-500) 18%, transparent); }
+.note-text { flex: 1; min-width: 0; margin: 0; color: var(--text-2); font: 400 14px/20px var(--font-sans); letter-spacing: -0.006em; }
+.note-text b { color: var(--text-1); font-weight: 600; margin-right: 8px; }
+.note-count { display: inline-block; margin-right: 8px; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--text-1) 8%, transparent); color: var(--text-1); font: 500 12px/20px var(--font-sans); font-variant-numeric: tabular-nums; }
+.note-btn { flex: none; display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text-1) 8%, transparent);
+  color: var(--text-1); font: 500 13px/1 var(--font-sans); letter-spacing: -0.006em; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background .15s; }
+.note-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--text-1) 13%, transparent); }
+.note-btn-primary { background: var(--brand-600); color: var(--on-brand); }
+.note-btn-primary:hover { background: var(--brand-500); }
+.note-btn:disabled { opacity: .6; cursor: default; }
+@media (max-width: 640px) {
+  .note-row { flex-wrap: wrap; padding: 12px var(--space-4); align-items: flex-start; }
+  .note-dot { margin-top: 6px; }
+  .note-text { flex-basis: calc(100% - 20px); }
+  .note-btn { margin-left: 20px; }
+}
+
+/* ---------- Plan and usage (Dec 9, Tomi: "Apple level design") ---------- */
+.pu { --pu-fill: color-mix(in srgb, var(--text-1) 5%, transparent); display: grid; gap: 32px; max-width: 1080px; -webkit-font-smoothing: antialiased; }
+.pu-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.pu-month select { height: 36px; padding: 0 36px 0 14px; border: 0; border-radius: 999px; color: var(--text-1); font: 500 14px/1 var(--font-sans); letter-spacing: -0.01em; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: color-mix(in srgb, var(--text-1) 8%, transparent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23999' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center; }
+.pu-month select:hover { background-color: color-mix(in srgb, var(--text-1) 12%, transparent); }
+.pu-hint { margin: 0; color: var(--text-2); font: 400 13px/18px var(--font-sans); }
+.pu-hint a { color: var(--brand-accent); text-decoration: none; }
+.pu-hint a:hover { text-decoration: underline; }
+.pu-summary { display: grid; grid-template-columns: 1.4fr 1fr 1fr; border-radius: 16px; background: var(--pu-fill); }
+.pu-summary > div { display: grid; align-content: end; gap: 6px; padding: 24px 28px; }
+.pu-summary > div + div { box-shadow: inset 1px 0 0 var(--edge); }
+.pu-caption { color: var(--text-2); font: 400 13px/18px var(--font-sans); letter-spacing: -0.003em; }
+.pu-amount { color: var(--text-1); font: 600 40px/44px var(--font-sans); letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.pu-num { color: var(--text-1); font: 600 28px/34px var(--font-sans); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.pu-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 32px; align-items: start; }
+.pu-h { margin: 0 0 10px 4px; color: var(--text-1); font: 600 17px/22px var(--font-sans); letter-spacing: -0.02em; }
+.pu-list { list-style: none; margin: 0; padding: 0 20px; border-radius: 14px; background: var(--pu-fill); }
+.pu-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 0; min-height: 52px; }
+.pu-row + .pu-row { box-shadow: inset 0 1px 0 var(--edge); }
+.pu-name { display: grid; gap: 2px; color: var(--text-1); font: 400 15px/20px var(--font-sans); letter-spacing: -0.01em; }
+.pu-note { color: var(--text-2); font: 400 13px/18px var(--font-sans); letter-spacing: -0.003em; max-width: 52ch; }
+.pu-value { flex: none; color: var(--text-1); font: 400 15px/20px var(--font-sans); font-variant-numeric: tabular-nums; text-align: right; }
+.pu-total .pu-name, .pu-total .pu-value { font-weight: 600; }
+.pu-foot { margin: 10px 4px 0; color: var(--text-2); font: 400 13px/18px var(--font-sans); }
+.pu-more summary { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 14px; background: var(--pu-fill); cursor: pointer; list-style: none;
+  color: var(--text-1); font: 600 15px/20px var(--font-sans); letter-spacing: -0.01em; }
+.pu-more summary::-webkit-details-marker { display: none; }
+.pu-more summary:hover { background: color-mix(in srgb, var(--text-1) 8%, transparent); }
+.pu-more-note { color: var(--text-2); font: 400 13px/18px var(--font-sans); }
+.pu-chev { margin-left: auto; width: 16px; height: 16px; fill: none; stroke: var(--text-2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.pu-more[open] .pu-chev { transform: rotate(90deg); }
+.pu-more[open] summary { margin-bottom: 12px; }
+@media (max-width: 900px) {
+  .pu-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .pu-summary { grid-template-columns: 1fr 1fr; }
+  .pu-hero { grid-column: 1 / -1; }
+  .pu-summary > div { padding: 18px 20px; }
+  .pu-summary > div + div { box-shadow: inset 0 1px 0 var(--edge); }
+  .pu-summary > div:last-child { box-shadow: inset 0 1px 0 var(--edge), inset 1px 0 0 var(--edge); }
+  .pu-amount { font-size: 34px; line-height: 40px; }
+}
+
+/* ---------- Rules (Dec 9, Tomi: "Apple level design") ---------- */
+/* A pill market picker and one primary pill; the categories as a plain list; each rule one row: its name with a quiet
+   line of details under it, the value on the right as a tappable figure that opens the editor. */
+.rules-page { --rl-fill: color-mix(in srgb, var(--text-1) 5%, transparent); gap: 24px; -webkit-font-smoothing: antialiased; }
+.rules-toolbar { gap: 12px 16px; }
+.rules-who { color: var(--text-2); font: 400 13px/18px var(--font-sans); }
+.rules-upload { height: 36px; padding: 0 16px; font-size: 14px; }
+.rules-upload:disabled { background: color-mix(in srgb, var(--text-1) 8%, transparent); color: var(--text-2); }
+.rules-toolbar .policy-hint { color: var(--text-2); font: 400 13px/18px var(--font-sans); }
+.rules-grid { grid-template-columns: 220px 1fr; gap: 32px; }
+.rules-rail { display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; background: none; overflow-y: auto; }
+.rules-rail .tab { height: 34px; min-height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--text-2);
+  font: 400 14px/20px var(--font-sans); letter-spacing: -0.006em; text-align: left; box-shadow: none; }
+.rules-rail .tab:hover { background: var(--rl-fill); color: var(--text-1); }
+.rules-rail .tab[aria-current="page"] { background: color-mix(in srgb, var(--text-1) 9%, transparent); color: var(--text-1); font-weight: 600; }
+.rules-rail .tab[aria-current="page"]::after { display: none; }
+.rules-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.rules-head { display: grid; gap: 4px; margin: 0 0 12px 4px; }
+.rules-h { margin: 0; color: var(--text-1); font: 600 22px/28px var(--font-sans); letter-spacing: -0.025em; }
+.rules-h span { color: var(--text-2); font-weight: 400; }
+.rules-sub { color: var(--text-2); font: 400 13px/18px var(--font-sans); }
+.rules-main .rules-body { padding: 0; overflow-y: auto; }
+.rules-table { border-collapse: separate; border-spacing: 0; border-radius: 14px; background: var(--rl-fill); overflow: hidden; }
+.rules-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.rules-table td { height: auto; padding: 14px 20px; border: 0; vertical-align: middle; }
+.rules-table tbody tr + tr td { box-shadow: inset 0 1px 0 var(--edge); }
+.rules-table tbody tr:hover { background: none; }
+.rules-table tbody tr.rule-detail-row td { background: color-mix(in srgb, var(--text-1) 3%, transparent); padding-top: 8px; padding-bottom: 16px; box-shadow: none; }
+.rule-name { width: auto; }
+.rule-title { display: block; color: var(--text-1); font: 400 15px/20px var(--font-sans); letter-spacing: -0.01em; }
+.rule-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin-top: 3px; color: var(--text-2); font: 400 13px/18px var(--font-sans); }
+.rule-meta > span + span::before, .rule-meta > .rule-link::before { content: "·"; margin: 0 6px; color: var(--text-2); }
+.rule-own { color: var(--brand-accent); }
+.rule-link { border: 0; padding: 0; background: none; color: var(--brand-accent); font: 400 13px/18px var(--font-sans); cursor: pointer; }
+.rule-link:hover { text-decoration: underline; }
+.rule-value .rule-link { display: block; margin: 6px 0 0 auto; }
+.rule-value .rule-link::before { content: none; }
+.rule-value { width: 38%; text-align: right; }
+.rule-value-button { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; width: auto; max-width: 100%; min-height: 36px; padding: 6px 8px 6px 12px;
+  border: 0; border-radius: 10px; background: none; color: var(--text-1); font: 400 15px/20px var(--font-sans); text-align: right; cursor: pointer; }
+.rule-value-button:hover { border: 0; background: color-mix(in srgb, var(--text-1) 7%, transparent); }
+.rule-value-button svg { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--text-2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.rule-edit { justify-items: end; }
+.rule-edit textarea { min-height: 44px; padding: 11px 14px; border: 1px solid var(--brand-500); border-radius: 10px; background: color-mix(in srgb, var(--text-1) 7%, transparent);
+  box-shadow: 0 0 0 3px var(--brand-100); font: 400 15px/20px var(--font-sans); text-align: left; }
+.rule-edit-buttons .btn { height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text-1) 8%, transparent); font: 500 13px/1 var(--font-sans); }
+.rule-edit-buttons .btn-primary { background: var(--brand-600); color: var(--on-brand); }
+.rules-note { margin: 12px 4px 24px; font: 400 13px/18px var(--font-sans); }
+.fixed-rules { gap: 0; padding: 0 20px; border-radius: 14px; background: var(--rl-fill); }
+.fixed-rules li { padding: 12px 0; border-radius: 0; background: none; opacity: 1; font: 400 14px/20px var(--font-sans); }
+.fixed-rules li + li { box-shadow: inset 0 1px 0 var(--edge); }
+.fixed-rules .tag { background: none; padding: 0; font: 400 13px/18px var(--font-sans); }
+@media (max-width: 899px) {
+  .rules-grid { grid-template-columns: 1fr; gap: 16px; }
+  .rules-rail { flex-direction: row; overflow-x: auto; }
+  .rules-rail .tab { flex: none; border-radius: 999px; }
+  .rules-table, .rules-table tbody, .rules-table tr, .rules-table td { display: block; width: auto; }
+  .rules-table td.rule-value { padding-top: 0; text-align: left; }
+  .rules-table tbody tr + tr td.rule-value { box-shadow: none; }
+  .rule-value-button { padding-left: 0; justify-content: flex-start; text-align: left; color: var(--brand-accent); }
+  .rule-value .rule-link { margin-left: 0; }
+  .rule-edit { justify-items: stretch; }
+}
+
+/* ---------- The customer app (Dec 9, Tomi: "Apple level design") ---------- */
+/* The tester's panel as a quiet grouped card with filled fields; the phone with soft bubbles, pill suggestions and a
+   round send button. Scoped to the customer app, so Messages and the website chat keep their own look. */
+.customer-page { --ca-fill: color-mix(in srgb, var(--text-1) 6%, transparent); --ca-fill-2: color-mix(in srgb, var(--text-1) 10%, transparent); -webkit-font-smoothing: antialiased; }
+.cust-top { flex: none; display: flex; justify-content: center; padding: 14px 16px 0; }
+.cust-top span { padding: 4px 12px; border-radius: 999px; background: var(--ca-fill); color: var(--text-2); font: 500 12px/16px var(--font-sans); letter-spacing: 0; }
+.customer-page .customer-stage { gap: 32px; padding: 24px 16px 40px; }
+.customer-page .tester { width: 380px; padding: 28px 24px; border: 0; border-radius: 20px; background: var(--ca-fill); }
+.tester-title { margin: 0 0 6px; color: var(--text-1); font: 600 22px/28px var(--font-sans); letter-spacing: -0.025em; }
+.customer-page .tester-body { padding: 0; gap: 20px; }
+.customer-page .tester-body > p.label { color: var(--text-2); font: 400 14px/20px var(--font-sans); letter-spacing: -0.006em; }
+.customer-page .tester-field { gap: 8px; }
+.customer-page .tester-field > .label { color: var(--text-1); font: 400 15px/20px var(--font-sans); letter-spacing: -0.01em; }
+.customer-page .tester-field select { min-height: 44px; padding: 0 36px 0 14px; border: 1px solid transparent; border-radius: 12px; color: var(--text-1); font: 400 15px/20px var(--font-sans);
+  -webkit-appearance: none; appearance: none; text-overflow: ellipsis;
+  background: var(--ca-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23999' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center; }
+.customer-page .tester-field select:hover:not(:disabled) { background-color: var(--ca-fill-2); }
+.customer-page .tester-field select:focus { border-color: var(--brand-500); box-shadow: 0 0 0 3px var(--brand-100); outline: none; }
+.customer-page .tester-id { gap: 0; padding: 4px 16px; border-radius: 14px; background: var(--surface-page); font: 400 14px/20px var(--font-sans); }
+.tester-id-h { padding: 10px 0 6px; color: var(--text-2); font: 500 12px/16px var(--font-sans); letter-spacing: 0.01em; text-transform: uppercase; }
+.tester-id-row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; color: var(--text-1); }
+.tester-id-row + .tester-id-row, .tester-id-h + .tester-id-row { box-shadow: inset 0 1px 0 var(--edge); }
+.tester-id-row i { font-style: normal; color: var(--text-2); }
+.tester-id-row b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; user-select: all; }
+.customer-page .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: 10px; background: var(--ca-fill); }
+.customer-page .segmented .btn { height: 32px; min-height: 32px; padding: 0 8px; gap: 6px; border: 0; border-radius: 8px; background: none; color: var(--text-1); font: 500 13px/1 var(--font-sans); box-shadow: none; }
+.customer-page .segmented .btn svg { width: 14px; height: 14px; }
+.customer-page .segmented .btn[aria-checked='true'] { background: var(--surface-float); color: var(--text-1); box-shadow: 0 1px 3px rgba(0, 0, 0, .25), 0 0 0 .5px rgba(0, 0, 0, .1); }
+.tester-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.customer-page .tester-actions .btn, .customer-page .tester-field > .btn { height: 36px; min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--ca-fill-2); color: var(--text-1); font: 500 14px/1 var(--font-sans); letter-spacing: -0.006em; }
+.customer-page .tester-actions .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--text-1) 14%, transparent); }
+/* The phone. */
+.customer-page .phone { border: 0; border-radius: 36px; background: var(--surface-panel); box-shadow: 0 0 0 1px var(--edge), 0 24px 60px rgba(0, 0, 0, .35); overflow: hidden; }
+.customer-page .phone-head { gap: 12px; padding: 20px 20px 14px; border-bottom: 1px solid var(--edge); }
+.customer-page .phone-head .avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(140deg, var(--brand-500), var(--brand-600)); color: var(--on-brand); font: 600 16px/40px var(--font-sans); }
+.customer-page .phone-head .panel-title { font: 600 16px/20px var(--font-sans); letter-spacing: -0.015em; }
+.customer-page .phone-head .label { font: 400 13px/18px var(--font-sans); }
+.customer-page .phone-title { font: 400 13px/18px var(--font-sans); }
+.customer-page .phone .messages { gap: 10px; padding: 20px 16px; }
+.customer-page .msg { padding: 10px 14px; border: 0; border-radius: 20px; font: 400 15px/21px var(--font-sans); letter-spacing: -0.01em; }
+.customer-page .msg-alexis { background: var(--ca-fill-2); border-bottom-left-radius: 6px; }
+.customer-page .msg-customer { background: var(--brand-600); color: var(--on-brand); border-bottom-right-radius: 6px; }
+.customer-page .msg-meta { margin-bottom: 4px; font: 600 12px/16px var(--font-sans); letter-spacing: 0; }
+.customer-page .msg-customer .msg-meta { color: color-mix(in srgb, var(--on-brand) 75%, transparent); }
+.customer-page .msg-staff { box-shadow: inset 0 0 0 1px var(--brand-500); }
+.customer-page .openers { gap: 8px; padding-top: 4px; }
+.customer-page .openers .btn { height: auto; min-height: 36px; padding: 8px 14px; border: 1px solid color-mix(in srgb, var(--brand-500) 45%, transparent); border-radius: 999px; background: none;
+  color: var(--brand-accent); font: 500 14px/18px var(--font-sans); letter-spacing: -0.006em; text-align: left; white-space: normal; }
+.customer-page .openers .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--brand-500) 12%, transparent); }
+.customer-page .phone .composer { align-items: flex-end; gap: 8px; padding: 12px 14px 8px; border-top: 1px solid var(--edge); }
+.customer-page .composer textarea { min-height: 40px; padding: 9px 16px; border: 1px solid var(--edge-strong); border-radius: 20px; background: none; font: 400 15px/20px var(--font-sans); resize: none; }
+.customer-page .composer textarea:focus { border-color: var(--brand-500); outline: none; }
+.customer-page .send-btn { flex: none; width: 40px; height: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+.customer-page .send-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.customer-page .send-btn:disabled { background: var(--ca-fill-2); color: var(--text-2); opacity: 1; }
+.send-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.customer-page .phone .attach-bar { gap: 8px; padding: 4px 14px 16px; }
+.customer-page .attach-bar .btn, .customer-page .attach-bar select { height: 32px; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ca-fill); color: var(--text-2); font: 500 13px/1 var(--font-sans); }
+.customer-page .attach-bar select { padding-right: 30px; -webkit-appearance: none; appearance: none;
+  background: var(--ca-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23999' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center; }
+.customer-page .attach-bar .btn:hover:not(:disabled) { background: var(--ca-fill-2); color: var(--text-1); }
+/* Light theme: the phone's shadow is softer. */
+[data-theme='light'] .customer-page .phone { box-shadow: 0 0 0 1px var(--edge), 0 24px 60px rgba(30, 44, 66, .14); }
+[data-theme='light'] .customer-page .segmented .btn[aria-checked='true'] { background: var(--surface-0); }
+@media (max-width: 899px) {
+  .customer-page .cust-top { padding: 8px 16px; }
+  .customer-page .customer-stage { padding: 0; gap: 0; }
+  .customer-page .tester { width: auto; border-radius: 0; }
+  .customer-page .phone { border-radius: 0; box-shadow: none; height: calc(100dvh - 40px); }
+}
+.rules-toolbar .policy-hint { text-align: left; margin-top: -4px; }
+.rule-meta { white-space: normal; }
+.rule-meta > * { white-space: nowrap; }
+.tester-id-row b { font-variant-numeric: normal; letter-spacing: -0.006em; }
+.customer-page .tester-actions .btn { flex: 0 1 auto; width: auto; }
+.customer-page .attach-bar select { width: auto; max-width: 220px; }
+.rules-upload { margin-left: 0 !important; }
+@media (max-width: 640px) {
+  /* On a phone each note is one line: its headline (and count) beside its button; the sentence is for wider screens. */
+  .note-row { flex-wrap: nowrap; align-items: center; min-height: 48px; padding: 8px var(--space-4); }
+  .note-dot { margin-top: 0; }
+  .note-text { flex-basis: auto; }
+  .note-long { display: none; }
+  .note-btn { margin-left: 0; height: 30px; padding: 0 12px; font-size: 12px; }
+}
+.customer-page .tester-actions .btn { padding: 0 14px; font-size: 13.5px; }
+
+/* Sandbox (Dec 9, lib/sandbox.ts): the one toggle in the top bar. */
+.sandbox-toggle { flex: none; display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 6px 0 12px; border-radius: 999px;
+  border: 1px solid var(--edge-strong); background: var(--surface-panel); color: var(--text-2); font: inherit; font-size: var(--size-sm); font-weight: 500; cursor: pointer; }
+.sandbox-toggle.on { color: var(--text-1); border-color: color-mix(in srgb, var(--brand-500) 45%, transparent); }
+.sandbox-toggle-track { position: relative; width: 40px; height: 24px; border-radius: 999px; background: var(--surface-sunk); border: 1px solid var(--edge-strong); transition: background .2s ease; }
+.sandbox-toggle-knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--text-2); box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform .2s ease, background .2s ease; }
+.sandbox-toggle.on .sandbox-toggle-track { background: var(--brand-500); border-color: var(--brand-500); }
+.sandbox-toggle.on .sandbox-toggle-knob { transform: translateX(16px); background: #fff; }
+.sandbox-toggle:focus-visible { outline: 2px solid var(--brand-500); outline-offset: 2px; }
+@media (max-width: 640px) { .sandbox-toggle { padding-left: 10px; gap: 8px; } }
+
+/* Play a customer (Dec 9): the customer app in the middle of Messages, between the list and the team's side. */
+.play-btn { display: inline-flex; align-items: center; gap: 8px; }
+.play-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.play-btn.on { background: color-mix(in srgb, var(--brand-500) 16%, transparent); border-color: color-mix(in srgb, var(--brand-500) 45%, transparent); color: var(--text-1); }
+.play-head { flex: none; display: flex; align-items: center; gap: 4px; height: 64px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--edge); }
+.play-head b { flex: 1; font: 600 15px/20px var(--font-sans); letter-spacing: -0.01em; color: var(--text-1); }
+.play-icon { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; }
+.play-icon:hover { background: color-mix(in srgb, var(--text-1) 8%, transparent); color: var(--text-1); }
+.play-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.play-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: var(--surface-page); }
+@media (max-width: 899px) { .play-btn span { display: none; } }
+
+/* The customer app inside that panel (/customer?panel=1): one column, the chat taking the room left. */
+.customer-page.in-panel { height: 100vh; height: 100dvh; min-height: 0; }
+.customer-page.in-panel .customer-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px; max-width: none; }
+.customer-page.in-panel .tester { order: 0; flex: none; width: auto; padding: 14px; border-radius: 16px; max-height: 45%; overflow-y: auto; }
+.customer-page.in-panel .tester-body { gap: 12px; }
+.customer-page.in-panel .tester-field select { min-height: 40px; }
+.customer-page.in-panel .tester-id { padding: 2px 14px; }
+.customer-page.in-panel .tester-more summary { cursor: pointer; color: var(--text-2); font: 500 14px/20px var(--font-sans); list-style: none; display: flex; align-items: center; gap: 6px; }
+.customer-page.in-panel .tester-more summary::-webkit-details-marker { display: none; }
+.customer-page.in-panel .tester-more summary::before { content: "›"; display: inline-block; transition: transform .15s ease; font-size: 16px; }
+.customer-page.in-panel .tester-more[open] summary::before { transform: rotate(90deg); }
+.customer-page.in-panel .tester-more-body { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+.customer-page.in-panel .tester-new { align-self: flex-start; height: 34px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ca-fill-2); color: var(--text-1); font: 500 13.5px/1 var(--font-sans); }
+.customer-page.in-panel .phone { flex: 1; min-height: 0; width: auto; max-width: none; height: auto; border-radius: 20px; box-shadow: 0 0 0 1px var(--edge); }
+.customer-page.in-panel .phone-title { display: none; }
+
+/* Screens follow the room they have, not the window (Dec 9): with the Play a customer panel open, Messages narrows like
+   on a smaller screen, the activity going under the chat instead of squeezing it. */
+.main { container: main / inline-size; }
+@container main (max-width: 1150px) {
+  .cases-grid { grid-template-columns: 290px minmax(0, 1fr); }
+  .watch-grid, .watch-grid.no-activity { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .watch-chat { border-right: 0; border-bottom: 1px solid var(--edge); }
+  .watch-activity .activity-list { max-height: 200px; overflow-y: auto; }
+}
+@container main (max-width: 760px) {
+  .cases-grid { height: auto; grid-template-columns: 1fr; }
+  .cases-grid .case-list { max-height: 320px; }
+}
+.case-ago { white-space: nowrap; }
+.customer-page.in-panel .tester-id-h { padding: 8px 0 4px; }
+.customer-page.in-panel .tester-id-row { padding: 6px 0; font-size: 13.5px; }
+.case-top { flex-wrap: wrap; row-gap: 4px; min-width: 0; }
+
+/* Messages while playing a customer (Dec 9, Tomi: "Put the chat in the middle and the activity log on the right side"). */
+.cases-grid.playing { grid-template-columns: 300px 400px minmax(0, 1fr); height: calc(100dvh - var(--grid-top, 260px) - 24px); min-height: 520px; }
+.play-col { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+.play-col .play-head { height: 56px; }
+.chip-follow { background: color-mix(in srgb, var(--brand-500) 16%, transparent); color: var(--text-1); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-500) 45%, transparent); }
+.follow-back { padding: 0 4px; }
+.follow-wait { display: flex; flex-direction: column; gap: 6px; max-width: 360px; margin: auto; text-align: center; }
+.follow-wait b { color: var(--text-1); font: 600 15px/20px var(--font-sans); }
+.watch-grid.following { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.watch-grid.following .watch-activity { order: 0; }
+.watch-grid.following .watch-chat { order: 1; border-right: 0; border-bottom: 0; border-top: 1px solid var(--edge); }
+.watch-grid.following .watch-activity .activity-list { flex: 1; max-height: none; overflow-y: auto; }
+/* The identity answers fold away in the narrow customer column; elsewhere they stay open with no marker. */
+summary.tester-id-h { list-style: none; }
+summary.tester-id-h::-webkit-details-marker { display: none; }
+.customer-page.in-panel summary.tester-id-h { cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.customer-page.in-panel summary.tester-id-h::before { content: "›"; display: inline-block; transition: transform .15s ease; font-size: 15px; }
+.customer-page.in-panel details.tester-id[open] summary.tester-id-h::before { transform: rotate(90deg); }
+.customer-page.in-panel details.tester-id:not([open]) summary.tester-id-h { padding-bottom: 8px; }
+@container main (max-width: 1150px) { .cases-grid.playing { grid-template-columns: 250px 360px minmax(0, 1fr); } }
+@container main (max-width: 900px) {
+  .cases-grid.playing { height: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: auto; }
+  .cases-grid.playing > .play-col, .cases-grid.playing > section:last-child { height: 640px; }
+  .cases-grid.playing > section:first-child { grid-column: 1 / -1; order: 3; }
+}
+@container main (max-width: 640px) {
+  .cases-grid.playing { grid-template-columns: minmax(0, 1fr); }
+  .cases-grid.playing > .play-col { height: 600px; }
+  .cases-grid.playing > section:last-child { height: 560px; }
+}
+/* While playing: another conversation on the right stacks its transcript over the activity; the customer column stays compact. */
+.cases-grid.playing .watch-grid:not(.following) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.cases-grid.playing .watch-grid:not(.following) .watch-chat { border-right: 0; border-bottom: 1px solid var(--edge); }
+.cases-grid.playing .watch-grid:not(.following) .watch-activity .activity-list { max-height: 180px; overflow-y: auto; }
+.customer-page.in-panel .tester-body > .tester-new { width: auto; justify-self: start; min-height: 32px; height: 32px; padding: 0 14px; }
+.customer-page.in-panel .tester { padding: 10px 12px; }
+.customer-page.in-panel .tester-body { padding: 0; gap: 10px; }
+.customer-page.in-panel .phone-head { padding: 10px 14px; }
+.customer-page.in-panel .phone .attach-bar { flex-wrap: nowrap; padding: 0 12px 12px; }
+.customer-page.in-panel .phone .attach-bar select { min-width: 0; flex: 1; }

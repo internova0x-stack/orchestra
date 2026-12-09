@@ -3,6 +3,7 @@
 
 import type { Sql } from "./db.ts";
 import { withTenant } from "./tenant.ts";
+import { localNumber } from "./sampleLocale.ts";
 
 export interface SampleCustomer {
   id: string;
@@ -34,7 +35,7 @@ export async function telcoCustomers(sql: Sql, tenant: string): Promise<SampleCu
     account: r.business ? `${r.account} · ${r.role === "owner" ? "account owner" : "line user"}` : "Personal",
     lines: (r.scene ?? "").replace("broadband", "home internet"),
     dob: r.dob,
-    number: r.number.replace(/^\+254(\d{3})(\d{3})(\d{3})$/, "0$1 $2 $3"),
+    number: localNumber(r.number),
   }));
 }
 

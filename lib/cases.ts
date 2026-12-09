@@ -1,3 +1,4 @@
+import { sideOf, sideOfConversation } from "./sandbox.ts";
 import type { Sql } from "./db.ts";
 import { SESSION_IDLE_MINUTES } from "./config.ts";
 import { tenantId } from "./tenant.ts";
@@ -143,11 +144,12 @@ export async function listCases(sql: Sql, now = new Date(), opts: { since?: Date
       left join conversation_reviews rv on rv.tenant_id = c.tenant_id and rv.conversation_id = c.id
     where c.tenant_id = ${tenantId()} and c.mode = 'customer' and (jsonb_array_length(c.messages) > 0 or (c.origin = 'alexis' and (c.proactive->>'delivered')::boolean))
       ${opts.since ? sql`and c.created_at >= ${opts.since}` : sql``}
+      ${sideOf(sql)}
     order by c.last_activity desc
     limit ${opts.since ? 5000 : 300}`;
   const handoffs = await sql<(Handoff & { conversation_id: string; trigger: string })[]>`
     select reference, conversation_id, urgency, status, action, trigger, created_at from escalations
-    where tenant_id = ${tenantId()} and conversation_id is not null`;
+    where tenant_id = ${tenantId()} and conversation_id is not null ${sideOfConversation(sql, "conversation_id")}`;
   const byConv = new Map<string, (Handoff & { trigger: string })[]>();
   for (const h of handoffs) byConv.set(h.conversation_id, [...(byConv.get(h.conversation_id) ?? []), h]);
 

@@ -22,6 +22,12 @@ export async function simulatedRecords(sql: Sql, tenant = tenantId()): Promise<b
   return f.sample || f.sampleData;
 }
 
+/** Whether a client is a signed-up company exploring with sample data (not a sample business). Cached 30 seconds. */
+export async function exploringWithSampleData(sql: Sql, tenant = tenantId()): Promise<boolean> {
+  const f = await flags(sql, tenant);
+  return f.sampleData && !f.sample;
+}
+
 async function flags(sql: Sql, tenant: string): Promise<{ sample: boolean; sampleData: boolean }> {
   const hit = sampleCache.get(tenant);
   if (hit && Date.now() - hit.at < 30_000) return hit;

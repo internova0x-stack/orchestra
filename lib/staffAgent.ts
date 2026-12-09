@@ -1,3 +1,4 @@
+import { opensInSandbox } from "./sandbox.ts";
 import fs from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -42,8 +43,8 @@ export async function runStaffTurn(
   if (!conv) {
     // The staff member works on the case's customer, whose identity was verified in the original chat.
     const rows = await sql<Conversation[]>`
-      insert into conversations (tenant_id, id, mode, staff_id, case_reference, verified_user_id, verified_at, last_activity)
-      values (${tenantId()}, ${input.sessionId}, 'staff', ${staff.id}, ${kase.reference}, ${kase.user_id}, ${kase.user_id ? now : null}, ${now}) returning *`;
+      insert into conversations (tenant_id, id, mode, staff_id, case_reference, verified_user_id, verified_at, last_activity, sandbox)
+      values (${tenantId()}, ${input.sessionId}, 'staff', ${staff.id}, ${kase.reference}, ${kase.user_id}, ${kase.user_id ? now : null}, ${now}, ${await opensInSandbox(sql)}) returning *`;
     conv = rows[0];
   }
   if ((conv as unknown as { mode: string }).mode !== "staff" || (conv as unknown as { case_reference: string }).case_reference !== kase.reference) {

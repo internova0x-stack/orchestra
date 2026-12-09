@@ -1,3 +1,4 @@
+import { sideOfConversation } from "../sandbox.ts";
 import type { Sql } from "../db.ts";
 import { listCases, type CaseRow } from "../cases.ts";
 import { acrossClients, DEMO_TENANT, tenantId, withTenant } from "../tenant.ts";
@@ -165,7 +166,7 @@ async function periodRecords(sql: Sql, cutoff: Date, prevStart: Date, now: Date)
   const rows = await listCases(sql, now, { since: prevStart });
   const audit = await sql<AuditCount[]>`
     select kind, tool, coalesce(refusal_reason, summary) as reason, created_at >= ${cutoff} as current, count(*)::int as n, max(created_at) as last
-    from audit_log where tenant_id = ${tenantId()} and kind in ('error', 'refusal') and created_at >= ${prevStart}
+    from audit_log where tenant_id = ${tenantId()} and kind in ('error', 'refusal') and created_at >= ${prevStart} ${sideOfConversation(sql, "conversation_id")}
     group by 1, 2, 3, 4`;
   const api = await sql<ApiCount[]>`
     select endpoint, status, at >= ${cutoff} as current, count(*)::int as n, count(*) filter (where status >= 400)::int as failed, max(at) as last
@@ -173,11 +174,11 @@ async function periodRecords(sql: Sql, cutoff: Date, prevStart: Date, now: Date)
     group by 1, 2, 3`;
   const handoffs = await sql<PeriodRecords["handoffs"]>`
     select trigger, created_at >= ${cutoff} as current, count(*)::int as n
-    from escalations where tenant_id = ${tenantId()} and created_at >= ${prevStart} group by 1, 2`;
+    from escalations where tenant_id = ${tenantId()} and created_at >= ${prevStart} ${sideOfConversation(sql, "conversation_id")} group by 1, 2`;
   const needHelp = await sql<PeriodRecords["needHelp"]>`
     select distinct conversation_id, bool_or(created_at >= ${cutoff}) as current
     from audit_log where tenant_id = ${tenantId()} and tool = 'sorted_check' and summary = 'customer said they still need help'
-      and created_at >= ${prevStart} and conversation_id is not null group by 1`;
+      and created_at >= ${prevStart} and conversation_id is not null ${sideOfConversation(sql, "conversation_id")} group by 1`;
   const webhooks = await sql<PeriodRecords["webhooks"]>`
     select e.url, d.event, d.created_at >= ${cutoff} as current, count(*)::int as n,
       (array_agg(d.last_status order by d.created_at desc))[1] as last_status

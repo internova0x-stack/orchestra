@@ -234,7 +234,7 @@ export function CompanyForm({ api, reviewer = false, registration = false, embed
 
       <section className="cf-section">
       <h3 className="cf-h" id="documents">Documents</h3>
-      <p className="cf-foot">{c.country ? `What we need for your market and use case${c.useCase ? ` (${c.useCase.toLowerCase()})` : ""}. ` : ""}PDF, JPEG or PNG, up to 4 MB each.</p>
+      <p className="cf-foot">{c.country ? `What we need for your market and use case${c.useCase ? ` (${c.useCase.charAt(0).toLowerCase() + c.useCase.slice(1)})` : ""}. ` : ""}PDF, JPEG or PNG, up to 4 MB each.</p>
       {/* Documents (Dec 9, Tomi: "Apple level design"): an inset grouped list, one row per document: an icon, the name,
           a quiet line saying what is there, and a tinted pill to upload. Styles: `.docs-*` in globals.css. */}
       <ul className="docs-list">

@@ -69,8 +69,8 @@ export default function OrganisationSettings() {
         </SetCard>
       )}
       {who.sampleData && (
-        <SetCard title="Sample data">
-          <p className="label">Your console has invented customers and conversations to explore with. Your website chat, support email, API keys and helpdesk stay off until it goes. It goes by itself when you connect your own system in Developers → Connectors.</p>
+        <SetCard id="sample-data" title="Sample data">
+          <p className="label">Your console has sample customers to explore with: turn on Sandbox at the top of any screen to see their conversations. Your website chat, support email, API keys and helpdesk stay off while it's here. It goes by itself when you connect your own system in Developers → Connectors, or you can remove it now; the Sandbox toggle goes with it.</p>
           {can("data_erase")
             ? <div className="dev-row"><button className="btn int-danger" onClick={removeSample} disabled={removing}>{removing ? "Removing…" : "Remove sample data"}</button></div>
             : <p className="label">An operations admin can remove it.</p>}
