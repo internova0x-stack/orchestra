@@ -1,3 +1,4 @@
+import { opensInSandbox } from "./sandbox.ts";
 import { customerById } from "./customer.ts";
 import type { Sql } from "./db.ts";
 import type { Role } from "./auth.ts";
@@ -87,8 +88,8 @@ export async function loadConversation(sql: Sql, id: string): Promise<Conversati
 
 export async function createConversation(sql: Sql, id: string, typingUserId: string | null, channel: Channel = "app", subject: string | null = null): Promise<Conversation> {
   const rows = await sql<Conversation[]>`
-    insert into conversations (tenant_id, id, typing_user_id, channel, email_subject)
-    values (${tenantId()}, ${id}, ${typingUserId}, ${channel}, ${channel === "email" ? subject : null}) returning *`;
+    insert into conversations (tenant_id, id, typing_user_id, channel, email_subject, sandbox)
+    values (${tenantId()}, ${id}, ${typingUserId}, ${channel}, ${channel === "email" ? subject : null}, ${await opensInSandbox(sql)}) returning *`;
   if (typingUserId) await rememberCustomer(sql, id, await customerById(sql, typingUserId).catch(() => null));
   return rows[0];
 }

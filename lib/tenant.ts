@@ -26,7 +26,7 @@ export function isDemoClient(): boolean {
 
 const ID = /^[a-z0-9][a-z0-9-]{1,39}$/;
 
-interface Scope { tenant: string; source: string | null; fixed: boolean }
+interface Scope { tenant: string; source: string | null; fixed: boolean; view?: "sandbox" | "live" | null }
 const store = new AsyncLocalStorage<Scope>();
 
 /** Run `fn` for one client: every `tenantId()` read inside it, however deep, returns that client. */
@@ -43,6 +43,18 @@ export function tenantId(): string {
 /** How the current request's client was worked out ("sign-in", "API key", …), or null while it is the default. */
 export function tenantSource(): string | null {
   return store.getStore()?.source ?? null;
+}
+
+/**
+ * Which side of a signed-up company's console the signed-in person is looking at (lib/sandbox.ts): "sandbox" (conversations
+ * with sample records) or "live" (real customers); null when there is only one side, so nothing is left out.
+ */
+export function consoleView(): "sandbox" | "live" | null {
+  return store.getStore()?.view ?? null;
+}
+export function setConsoleView(view: "sandbox" | "live" | null): void {
+  const s = store.getStore();
+  if (s) s.view = view;
 }
 
 /**

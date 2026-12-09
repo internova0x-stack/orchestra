@@ -1,3 +1,4 @@
+import { sideOfConversation } from "@/lib/sandbox.ts";
 import { applyRetention } from "@/lib/privacy.ts";
 import { requirePermission } from "@/lib/auth.ts";
 import { db } from "@/lib/db.ts";
@@ -25,7 +26,7 @@ async function handleGET(req: Request) {
     select e.reference, e.urgency, e.status, e.created_at, e.summary->>'why' as trigger, c.holder_name as business, e.action,
       e.team, e.assigned_to, e.respond_by, e.overdue_at is not null as overdue
     from escalations e left join conversations c on c.tenant_id = e.tenant_id and c.id = e.conversation_id
-    where e.tenant_id = ${tenantId()}
+    where e.tenant_id = ${tenantId()} ${sideOfConversation(sql, "e.conversation_id")}
     order by (e.status = 'open') desc, (e.status = 'open' and e.overdue_at is not null and e.assigned_to is null) desc, e.created_at desc limit 100`;
   const [me] = await sql<{ teams: string[] }[]>`select teams from staff_users where tenant_id = ${tenantId()} and id = ${viewer.id}`;
   // The two switches about how the team works cases, shown on the Cases screen (Nov 30).

@@ -1,3 +1,4 @@
+import { opensInSandbox } from "./sandbox.ts";
 import { rememberCustomer } from "./session.ts";
 import { randomUUID } from "node:crypto";
 import type { Sql } from "./db.ts";
@@ -131,8 +132,8 @@ export async function notifyFailure(sql: Sql, type: FailureType, data: Record<st
   const held = quietUntil(now, rules);
   const id = randomUUID();
   const text = `Hi ${user.first_name}, this is Alexis, the AI assistant at your bank. ${out.text}`;
-  await sql`insert into conversations (tenant_id, id, typing_user_id, channel, origin, proactive)
-    values (${tenantId()}, ${id}, ${user.id}, 'app', 'alexis', ${sql.json({ type, ref: out.ref, text, send_at: (held ?? now).toISOString(), delivered: !held } as never)})`;
+  await sql`insert into conversations (tenant_id, id, typing_user_id, channel, origin, proactive, sandbox)
+    values (${tenantId()}, ${id}, ${user.id}, 'app', 'alexis', ${sql.json({ type, ref: out.ref, text, send_at: (held ?? now).toISOString(), delivered: !held } as never)}, ${await opensInSandbox(sql)})`;
   await rememberCustomer(sql, id, user);
   await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary)
     values (${tenantId()}, ${id}, ${`proactive-${id}`}, 'action', 'proactive_message', ${`proactive_message · ${type} · ${out.ref} · ${held ? `held for quiet hours until ${held.toISOString().slice(11, 16)} UTC` : "sent"}`})`;

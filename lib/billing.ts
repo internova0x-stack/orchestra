@@ -1,3 +1,4 @@
+import { sideOfConversation } from "./sandbox.ts";
 import type { Sql } from "./db.ts";
 import { listCases, type CaseRow } from "./cases.ts";
 import { buildDashboard } from "./dashboard.ts";
@@ -86,7 +87,7 @@ export async function billing(sql: Sql, month?: string | null, now = new Date())
   const [u] = await sql<{ calls: number; i: string; o: string; cr: string; cw: string }[]>`
     select count(*)::int as calls, coalesce(sum(input_tokens),0)::text as i, coalesce(sum(output_tokens),0)::text as o,
       coalesce(sum(cache_read_tokens),0)::text as cr, coalesce(sum(cache_write_tokens),0)::text as cw
-    from ai_usage where tenant_id = ${tenantId()} and created_at >= ${start} and created_at < ${end}`;
+    from ai_usage where tenant_id = ${tenantId()} and created_at >= ${start} and created_at < ${end} ${sideOfConversation(sql, "conversation_id")}`;
   const rules = await Rules.load(sql);
   const { currency: code } = await clientCurrency(sql);
   const rate = await usdRate(sql, code);

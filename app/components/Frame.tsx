@@ -72,6 +72,8 @@ export default function Frame({ children }: { children: React.ReactNode }) {
   const [perms, setPerms] = useState<string[]>([]);
   const [demo, setDemo] = useState<string | null>(null);
   const [sampleData, setSampleData] = useState(false);
+  // Sandbox or Live (Dec 9, Tomi: "Sandbox as a mode", lib/sandbox.ts): which side of the console this person sees.
+  const [view, setView] = useState<"sandbox" | "live" | null>(null);
   const [removing, setRemoving] = useState(false);
   const [checksPending, setChecksPending] = useState<string | null>(null);
   const [registration, setRegistration] = useState<{ given: number; total: number; sent: boolean; more: boolean } | null>(null);
@@ -88,6 +90,7 @@ export default function Frame({ children }: { children: React.ReactNode }) {
       setPerms(j.permissions ?? []);
       setDemo(typeof j.sampleNote === "string" ? j.sampleNote : null);
       setSampleData(j.sampleData === true);
+      setView(j.view === "sandbox" || j.view === "live" ? j.view : null);
       setChecksPending(j.checks === "pending" || j.checks === "rejected" ? j.checks : null);
       setRegistration(j.registration ?? null);
       if (j.me?.must_change && path !== "/settings") window.location.assign("/settings?first=1");
@@ -108,6 +111,13 @@ export default function Frame({ children }: { children: React.ReactNode }) {
     setRemoving(true);
     const r = await fetch("/api/sample-data", { method: "POST" }).catch(() => null);
     if (r?.ok) window.location.reload(); else { setRemoving(false); window.alert("The sample data couldn't be removed. Please try again."); }
+  }
+
+  // The switch keeps the choice on this device for a year; the screens reload to show the other side.
+  function chooseView(v: "sandbox" | "live") {
+    if (v === view) return;
+    document.cookie = `console_view=${v}; path=/; max-age=31536000; samesite=lax`;
+    window.location.reload();
   }
 
   // The account menu (top right, Tomi Dec 5): closes on a click outside it or Escape, and on moving to another page.
@@ -184,11 +194,18 @@ export default function Frame({ children }: { children: React.ReactNode }) {
         // Two quiet notes in one strip (Dec 9, Tomi: "Apple level design"): what this console is running on, and what is
         // left before it can answer real customers. Each is a short headline, one plain sentence and one action.
         <div className="notes" role="note">
-          {demo && sampleData && (
-            <div className="note-row">
+          {demo && sampleData && view !== "live" && (
+            <div className="note-row note-row-sandbox">
               <span className="note-dot" aria-hidden="true" />
-              <p className="note-text"><b>Sample data</b><span className="note-long">Invented customers to explore with. Your website chat, support email, API keys and helpdesk stay off {perms.includes("data_erase") ? "while it's on" : "until you connect your own system"}.</span></p>
+              <p className="note-text"><b>Sandbox</b><span className="note-long">Sample customers to explore with: play them in the customer app and watch them here. Your website chat, support email, API keys and helpdesk stay off {perms.includes("data_erase") ? "while sample data is on" : "until you connect your own system"}.</span></p>
               {perms.includes("data_erase") && <button type="button" className="note-btn" onClick={removeSample} disabled={removing}>{removing ? "Removing…" : "Remove sample data"}</button>}
+            </div>
+          )}
+          {demo && sampleData && view === "live" && (
+            <div className="note-row">
+              <span className="note-dot note-dot-live" aria-hidden="true" />
+              <p className="note-text"><b>Live</b><span className="note-long">Your real customers. None yet: Alexis answers them once Orkestra approves your company and you connect your own system.</span></p>
+              <button type="button" className="note-btn" onClick={() => chooseView("sandbox")}>Back to Sandbox</button>
             </div>
           )}
           {checksPending === "pending" && !registration?.sent && (
@@ -238,6 +255,12 @@ export default function Frame({ children }: { children: React.ReactNode }) {
           <header className="topbar">
             <h1 className="page-title">{current}</h1>
             <div className="topbar-right">
+              {view && (
+                <div className="int-seg view-switch" role="group" aria-label="Which customers the console shows">
+                  <button type="button" className={view === "sandbox" ? "on" : ""} aria-pressed={view === "sandbox"} onClick={() => chooseView("sandbox")}>Sandbox</button>
+                  <button type="button" className={view === "live" ? "on" : ""} aria-pressed={view === "live"} onClick={() => chooseView("live")}>Live</button>
+                </div>
+              )}
               {perms.includes("demo_reset") && (
                 <button className="btn" onClick={reset} disabled={resetting}>
                   {resetting ? "Resetting…" : "Reset demo"}

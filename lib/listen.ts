@@ -1,3 +1,4 @@
+import { opensInSandbox } from "./sandbox.ts";
 import { customerById } from "./customer.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
@@ -183,8 +184,8 @@ export async function ingestInteraction(sql: Sql, input: InteractionIn, opts: { 
   if (existing) {
     await sql`update conversations set messages = ${sql.json(messages as never)}, listen = ${sql.json(state as never)}, last_activity = ${now} where tenant_id = ${tenantId()} and id = ${id}`;
   } else {
-    await sql`insert into conversations (tenant_id, id, typing_user_id, channel, origin, listen, messages, last_activity, created_at)
-      values (${tenantId()}, ${id}, ${state.match?.user_id ?? null}, 'helpdesk', 'listen', ${sql.json(state as never)}, ${sql.json(messages as never)}, ${now}, ${now})`;
+    await sql`insert into conversations (tenant_id, id, typing_user_id, channel, origin, listen, messages, last_activity, created_at, sandbox)
+      values (${tenantId()}, ${id}, ${state.match?.user_id ?? null}, 'helpdesk', 'listen', ${sql.json(state as never)}, ${sql.json(messages as never)}, ${now}, ${now}, ${await opensInSandbox(sql)})`;
   }
   await sql`insert into audit_log (tenant_id, conversation_id, tool_use_id, kind, tool, summary)
     values (${tenantId()}, ${id}, ${`listen-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`}, 'lookup', 'listen',

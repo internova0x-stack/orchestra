@@ -269,7 +269,9 @@ export default function InboxPage() {
             {problem && <div className="empty">{problem}</div>}
             {cases === null && <div className="empty">Loading conversations…</div>}
             {cases && cases.length === 0 && !problem && (
-              <div className="empty">No conversations yet. Open the customer app (top right), send a message, and it will arrive here.</div>
+              <div className="empty">{typeof document !== "undefined" && /(?:^|;\s*)console_view=live(?:;|$)/.test(document.cookie)
+                ? "No real customers yet. Their conversations arrive here once Alexis is answering them."
+                : "No conversations yet. Open the customer app (in the sidebar, under Testing), send a message, and it will arrive here."}</div>
             )}
             {cases && cases.length > 0 && shown.length === 0 && <div className="empty">No conversations match these filters.</div>}
             {shown.map((k) => (

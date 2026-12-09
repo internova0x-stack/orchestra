@@ -1,3 +1,4 @@
+import { sideOf, sideOfConversation } from "../sandbox.ts";
 import type { Sql } from "../db.ts";
 import { listCases, type CaseRow } from "../cases.ts";
 import { Rules } from "../rules.ts";
@@ -135,7 +136,7 @@ export async function warningsFor(sql: Sql, opts: { client: string; live: boolea
   const out: EarlyWarning[] = [];
   // Full weeks of usual level the client has had, from the later of when it was added and its first conversation (a client
   // added long ago that started last week has no usual level yet): 10 days gives one, more than 5 weeks gives four.
-  const [first] = await sql<{ at: Date | null }[]>`select min(created_at) as at from conversations where tenant_id = ${tenantId()}`;
+  const [first] = await sql<{ at: Date | null }[]>`select min(created_at) as at from conversations c where c.tenant_id = ${tenantId()} ${sideOf(sql)}`;
   const startedAt = Math.max(opts.createdAt ? new Date(opts.createdAt).getTime() : 0, first?.at ? new Date(first.at).getTime() : now.getTime());
   const age = Math.floor((now.getTime() - startedAt) / WEEK) - 1;
   const usable = Math.max(0, Math.min(4, age));
@@ -151,7 +152,7 @@ export async function warningsFor(sql: Sql, opts: { client: string; live: boolea
     }
     // Errors, connector failures, webhook and API failures rising.
     const audit = await sql<{ tool: string | null; summary: string | null; created_at: Date }[]>`
-      select tool, summary, created_at from audit_log where tenant_id = ${tenantId()} and kind = 'error' and created_at >= ${new Date(now.getTime() - 5 * WEEK)}`;
+      select tool, summary, created_at from audit_log where tenant_id = ${tenantId()} and kind = 'error' and created_at >= ${new Date(now.getTime() - 5 * WEEK)} ${sideOfConversation(sql, "conversation_id")}`;
     const isConnector = (a: { tool: string | null; summary: string | null }) => !!a.tool && a.summary === `${a.tool} · error`;
     const conn = countByWeek(audit.filter(isConnector), (a) => a.created_at, () => "c", () => "", now)[0];
     if (conn) {
@@ -202,12 +203,12 @@ export async function warningsFor(sql: Sql, opts: { client: string; live: boolea
   // Deadlines: open cases nobody has picked up whose time left is less than the time this client usually takes to pick one
   // up (the median over the last 30 days, from 5 or more cases), or, without that history, less than a quarter of their window.
   const open = await sql<{ reference: string; created_at: Date; respond_by: Date }[]>`
-    select reference, created_at, respond_by from escalations where tenant_id = ${tenantId()} and status = 'open'
+    select reference, created_at, respond_by from escalations where tenant_id = ${tenantId()} and status = 'open' ${sideOfConversation(sql, "conversation_id")}
       and assigned_to is null and overdue_at is null and respond_by is not null and respond_by > ${now} order by respond_by`;
   if (open.length) {
     const picked = await sql<{ mins: number }[]>`
       select extract(epoch from (assigned_at - created_at)) / 60 as mins from escalations
-      where tenant_id = ${tenantId()} and assigned_at is not null and created_at >= ${new Date(now.getTime() - 30 * 86_400_000)}`;
+      where tenant_id = ${tenantId()} and assigned_at is not null and created_at >= ${new Date(now.getTime() - 30 * 86_400_000)} ${sideOfConversation(sql, "conversation_id")}`;
     const mins = picked.map((p) => Number(p.mins)).filter((n) => n >= 0).sort((a, b) => a - b);
     const median = mins.length >= 5 ? mins[Math.floor(mins.length / 2)] : null;
     const late = open.filter((c) => {

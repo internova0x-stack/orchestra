@@ -1773,3 +1773,10 @@ h1, h2, h3, h4, .page-title, .panel-title, .workspace-name, .wordmark, .dev-h, .
   .note-btn { margin-left: 0; height: 30px; padding: 0 12px; font-size: 12px; }
 }
 .customer-page .tester-actions .btn { padding: 0 14px; font-size: 13.5px; }
+
+/* Sandbox and Live (Dec 9, lib/sandbox.ts): the switch in the top bar, and the tinted Sandbox note under it. */
+.view-switch { flex: none; }
+.view-switch button { padding: 5px 14px; font-weight: 500; }
+.note-row-sandbox { background: color-mix(in srgb, var(--brand-500) 9%, var(--surface-page)); }
+.note-dot-live { background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 18%, transparent); }
+@media (max-width: 640px) { .view-switch button { padding: 5px 10px; } }

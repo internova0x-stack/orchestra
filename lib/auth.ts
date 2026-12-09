@@ -1,3 +1,4 @@
+import { useConsoleView } from "./sandbox.ts";
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { Sql } from "./db.ts";
@@ -222,6 +223,8 @@ export async function requirePermission(sql: Sql, req: Request, p: Permission): 
   if (s.must_two_factor) return Response.json({ ok: false, error: "two_factor", message: "Your company requires two-factor sign-in. Set it up on your account page first." }, { status: 403 });
   if (s.must_change && p !== "rules_view") return Response.json({ ok: false, error: "change_password", message: "Choose a new password first (your account page)." }, { status: 403 });
   if (!canFor(s, p)) return Response.json({ ok: false, error: "not_allowed", message: `Your role (${ROLE_NAME[s.role]}) doesn't include this.` }, { status: 403 });
+  // Sandbox or Live (lib/sandbox.ts): the side of the console this person is looking at, for the rest of the request.
+  await useConsoleView(sql, req, s.tenant);
   return s;
 }
 
