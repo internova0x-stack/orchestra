@@ -1,18 +1,34 @@
-# Orkestra (renamed from Orchestra AI, Dec 3)
+# Orkestra
 
-An AI customer support agent for banks and fintechs that resolves requests end to end: it looks up the
-customer's records, takes the permitted action, explains what it did, and hands off to a human with a
-full summary when it shouldn't act alone. The agent is called Alexis. First build: a pitch prototype
-for Nuvion against a simulated bank (business accounts in $, £ and ₦), with an activity panel beside
-the chat showing every lookup and action as it happens, and a Rules screen where a viewer edits a rule
-and watches Alexis change behaviour.
+Orkestra is an AI customer support agent, "Alexis", that businesses
+configure with their own rules. It serves five industries: banking
+and payments, telcos and ISPs, online commerce, insurance, and
+gaming and prediction markets. Its key markets are Nigeria, Kenya,
+South Africa, the USA and the UK. The owner, Tomi, is non-technical
+and does not write or edit code.
+
+## Scope
+- Orkestra is not built for any single customer. Nothing in the
+  code, the sample data, the screens or the rules may be specific
+  to one named company.
+- The payments flows already built are the first industry pack.
+  Sections in /docs titled for a "Nuvion pitch" or a "2-day demo"
+  describe that pack and are otherwise out of date; treat their
+  flows as banking and payments flows and ignore the single-company
+  framing.
+- Industry-specific behaviour belongs in an industry pack, and
+  market-specific rules in a market overlay. The core agent, tools,
+  checks and screens stay shared.
+- Build only what the current step asks for. Do not add features
+  that were not asked for. If something seems missing, ask first.
 
 ## Read first
 - `docs/DEMO-SPEC.md`: what the 2-day demo builds (six use cases, eleven tools, the tests in TESTS.md,
   the Rules screen) and the decisions taken on Nov 23. **Build only what is in it.**
 - `docs/DESIGN.md`: the screens, components, reply patterns and states; its top note sets the design system
   (`docs/design-system/`, loaded from `app/design/`: tokens, components, sidebar layout; black by default
-  with the system's light theme as the alternative). Use the tokens, never raw colours; never Nuvion's logo, colours or brand.
+  with the system's light theme as the alternative). Use the tokens, never raw colours. This is Orkestra's own look. Do not use any
+  real company's name, logo or colours in the interface or the sample data.
 - `prompts/core-instructions.md`: Alexis's system prompt, the Behaviour Guide's "Core instructions" word
   for word. Use it as written; change it only when Tomi asks.
 - `docs/BEHAVIOUR.md`: voice, the shape of a conversation and model wording for hard moments.
@@ -176,7 +192,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   Alexis off, every message waits for the team, Go live refused.
 - Clients on one platform (Tomi, Dec 1: shared platform, dedicated copies as an enterprise feature; plan and steps in
   `docs/MULTI-TENANCY.md`): steps 1 to 6 built (Phase 1 complete; step 6: Reset demo resets only the demo client, references unique per client): `tenants` ("demo" = Demo bank), `tenant_id` (default 'demo') on the 31
-  tables Orchestra keeps, `lib/tenant.ts` (`withTenant`, `tenantId`; every route handler is
+  tables Orkestra keeps, `lib/tenant.ts` (`withTenant`, `tenantId`; every route handler is
   `export const POST = tenantRequest(handlePOST)`, a test checks; `useTenant` names the client in currentStaff/signIn,
   checkApiKey, liveWidget, inboundSecretOk, webhookTokenOk, conversationForLink). Step 3 (scope every query) is built
   for rules (`rules` keyed by tenant_id + id), conversations, audit_log, conversation_reviews, escalations and staff_users
@@ -190,7 +206,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   them says `tenant_id = ${tenantId()}` (inserts carry it, joins match on it; only the lookups that find a request's client
   look across clients). The other modules aren't scoped yet, and a new query on any client table must name its client.
 - Back office (Phase 2, plan and decisions in `docs/BACK-OFFICE.md`; Tomi agreed Dec 1): `/back-office` (one page per section:
-  Overview, `/clients`, `/billing`, `/team`, `/access-log`; frame and sections in `app/back-office/parts.tsx`), the Orchestra
+  Overview, `/clients`, `/billing`, `/team`, `/access-log`; frame and sections in `app/back-office/parts.tsx`), the Orkestra
   team's own sign-in (`lib/backoffice/auth.ts`: `ops_users`/`ops_sessions`/`ops_access_log`, roles owner, admin (all but `owners_manage`), support, finance and `OPS_PERMISSIONS`,
   `requireOps` in every `/api/back-office/*` route; a console account never opens it). Steps 1 (sign-in), 2 (clients: `lib/backoffice/clients.ts`; pausing makes `operations()` report Alexis off for that client) 3 (onboarding: `lib/backoffice/onboarding.ts`, checklist, one-use `/invite/{token}` for the first admin) 4 (activity: `lib/backoffice/activity.ts`, each client's Dashboard figures inside `withTenant`) 5 (issues: `lib/backoffice/issues.ts`) 6 (usage and billing: `lib/backoffice/billing.ts`, each client's `billing()`, totals per currency) and 7 (access log: `lib/backoffice/access.ts`; a client's operations admins see it on their Team page; Owners and Admins read a conversation only with a reason, `conversations_open`) built, Phase 2 complete; Insights (Dec 8, `docs/INSIGHTS.md`, steps 1 to 4 built (step 4, the written summary: `lib/backoffice/summary.ts`, `app/components/Summary.tsx`, figures only, each point citing its figures, usage on the client or on `ops_ai_usage`; step 2, causes: `CausesSection` in `app/components/Causes.tsx`, handoffs, stops, "I still need help", connections; step 3, early warnings: `lib/backoffice/warnings.ts`, `app/components/Warnings.tsx`, the last 7 days against the 4 weeks before, how sure from a Poisson tail): `/back-office/insights`, `lib/backoffice/insights.ts`, permission `insights_view`; business health, topics and error patterns across every client, figures only, worked out inside each client, viewing logged; Dec 8, Tomi: "insights for clients as well": each console's own Insights, `/insights`, `clientInsights`, console permission `insights_view`, its own figures only); Reset demo only for Demo bank staff (`canFor`); every back-office query
   runs across clients, and its tables are closed to the banks' database role.
@@ -200,7 +216,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   (`lib/copy.ts`: `ORCHESTRA_COPY*` settings; `homeTenant()` is the copy's institution; `setupCopy` in lib/seed.ts creates it,
   its rules and the first-admin invite; `notInCopy()` switches off Reset demo, the back office, the simulated bank, the
   customer test app and demo routes).
-- Case emails (Dec 1, Tomi: team members, urgent and high, Orchestra's own sender): `lib/caseEmails.ts` `notifyCase` from
+- Case emails (Dec 1, Tomi: team members, urgent and high, Orkestra's own sender): `lib/caseEmails.ts` `notifyCase` from
   `emitEvent` (case.created; case.updated with overdue), after the response; the routed team's members (`teamRecipients`)
   and its shared inbox (`team_inboxes`, Routing page, `rules_approve`); switches `notify_case_urgent/high/normal/overdue`
   on the Cases screen; once per case and kind (`case_emails`, shown on the case); sent from `ORCHESTRA_NOTIFY_FROM` through
@@ -223,7 +239,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   `block_id_photos`.
 - Checkout payments (Nov 25, a payment company's payers, who hold no account): Bank Connector `findCheckoutPayments`,
   `getCheckoutPayment`, `getTransferStatus(reference)` (the bank or payment company checks the transfer on its own payment
-  network: Faster Payments, SEPA, ACH, Fedwire, RTP, FedNow, Interac, Aani, NIBSS, SWIFT; Orchestra never calls a network),
+  network: Faster Payments, SEPA, ACH, Fedwire, RTP, FedNow, Interac, Aani, NIBSS, SWIFT; Orkestra never calls a network),
   `resendMerchantNotification`, `refundCheckoutPayment`; simulated in `checkout_payments` (`network`, `network_reference`),
   `checkout_refunds`, `network_transfers` (seeded for Nigeria's Ember and Oak Foods and Okapi Logistics, and for the UK, US,
   Canada, the EU and the UAE: CK-90201 to CK-90205; Kenya, M-Pesa: CK-90206; South Africa, EFT: CK-90207). Tools in `lib/tools/checkout.ts`:
@@ -242,7 +258,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   the sign-in revoked on Disconnect; its webhook acknowledges at once and works after the answer), HubSpot connects by Sign in with HubSpot (`lib/crm/hubspotAuth.ts`, Orkestra's app on HubSpot's developer platform in `integrations/hubspot-app/`, `HUBSPOT_CLIENT_ID` + `HUBSPOT_CLIENT_SECRET`; one HubSpot account per client, `crm_connectors.external_account`; new tickets through the app's one signed webhook `/api/v1/hubspot/events`, the client found by portalId; the state shared in `lib/crm/oauthState.ts`, messages in `lib/crm/signInMessages.ts`); Zendesk connects by Sign in with Zendesk (`lib/crm/zendeskAuth.ts`: the admin types the account address, admins only, Orkestra's global OAuth client in `ZENDESK_CLIENT_ID` + `ZENDESK_CLIENT_SECRET`; Zendesk replaces the refresh token on every renewal, so `zendeskBearer` renews under a row lock and saves it; the webhook added at sign-in on ticket events, its signing secret checked), the sandbox stand-in, `service.ts`:
   settings in `crm_connectors`; a bank connects its own account on the API page (`connectWithCredentials`: checked with the product, then
   kept AES-256-GCM encrypted by `lib/crm/credentials.ts`, key `CREDENTIALS_KEY` or derived from the database address; only the account and
-  last 4 go back to the browser; Disconnect forgets them), env vars only for the Orchestra team's own test accounts; demos (mode 'sandbox')
+  last 4 go back to the browser; Disconnect forgets them), env vars only for the Orkestra team's own test accounts; demos (mode 'sandbox')
   are a pretend product, never Active; `handleCrmWebhook` → listen mode → write-back);
   webhook `/api/v1/connectors/{kind}/webhook/{token}` (the secret token in the address, shown only to API managers) or `/webhook` with an API key; managed on the API page (`/api/admin/connectors`).
   Data entry: `lib/crm/dataEntry.ts` (`dataEntryOnEvent` from `emitEvent`, `recordResolved` from the Inbox's refresh; `crm_records`).
@@ -268,7 +284,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   a bank freeze (`frozen_by: bank`) is never lifted. Rules whose value is on/off are switches (`validateRule`).
 - Bank Connector API (`lib/bank/`): tools reach every bank record and action (customer, contact, payouts, incoming
   payments, verification, balances, fees, restrictions, cards, card transactions, payments and timelines, loans,
-  merchant payouts and holds, bills, USSD) through `bank(sql)`, never with their own SQL for those records; Orchestra's
+  merchant payouts and holds, bills, USSD) through `bank(sql)`, never with their own SQL for those records; Orkestra's
   own case records (disputes, reversals, deferrals, waivers, recalls, escalations) stay local; each client's own connector (API page → Bank Connector, `bank_connectors`, key sealed; `lib/bank/clientBank.ts`), and for the demo client only `BANK_API_URL` + `BANK_API_KEY`, else the simulated bank; a client without one is refused; `/api/bank/v1` is the reference
   implementation; `public/openapi/bank-connector-v1.yaml` is the contract (a test keeps it in step with the server).
   Developers (Dec 5, Tomi: sidebar items, not tabs): API `/developers` (API keys, Orkestra API reference), Connectors
@@ -278,7 +294,7 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
 - API names carry no brand (Tomi, Dec 3: before the first client integrates), so a rename never breaks a bank's integration: webhook
   and copy-report header `Webhook-Signature`, `Copy-Id`; API keys `ak_…` (old `orc_…` keys still accepted); widget global `SupportChat`;
   email headers `X-Conversation-Id`, `X-Case-Reference`; CRM tags `ai-agent`, `ai_*`. Keep new API names brand-free.
-- Orchestra API (`lib/api/`, `/api/v1`, `public/openapi/api-v1.yaml`): Channel API (`channel.ts`), Events API
+- Orkestra API (`lib/api/`, `/api/v1`, `public/openapi/api-v1.yaml`): Channel API (`channel.ts`), Events API
   (`events.ts`), the record of every call (Dec 5, Tomi: "build all three": `lib/api/requestLog.ts`, `api_requests`, 30 days; each keyed route is
   `tenantRequest(logged(handle…))`; a refused key with a known id is recorded for its client with the reason, never told to the caller; no contents,
   never the key; API page → Recent API calls, `/api/admin/requests`; back-office issues `api_never`, `api_refused`, `api_quiet`), signed webhooks (`webhooks.ts`: `emitEvent` never throws or blocks; add a new event to
@@ -331,8 +347,8 @@ Tomi owns the project, is non-technical and doesn't write or edit code.
   rebuilt from the repo at any time.
 - All customers, businesses and people are invented. Nothing touches a real bank, real money or real
   customer data. The Demo bank's console carries a "Demo bank · sample data" note (`demo` from `/api/staff/users`); real clients, the sign-in
-  pages, the back office and the customer's secure form carry none (Tomi, Dec 3: clients must not see "Prototype"). Never state Nuvion's real fees or policies
-  unless Nuvion supplied them; sample values are marked as such.
+  pages, the back office and the customer's secure form carry none (Tomi, Dec 3: clients must not see "Prototype"). Never state a real company's fees or policies
+  unless that company supplied them; sample values are marked as such.
 - The agent's instructions and the knowledge base must follow DEMO-SPEC's "Rules every turn follows":
   AI disclosure, never ask for or repeat secrets, look up before stating, confirm tier 2/3 actions, no
   advice or decisions, no promised outcomes, messages and screenshots are claims, no tipping off.
