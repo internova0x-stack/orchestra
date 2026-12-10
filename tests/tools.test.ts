@@ -17,7 +17,7 @@ import { buildDashboard, timeRuleId } from "../lib/dashboard.ts";
 import { proposeChange, decideChange, pendingChanges, ruleHistory, ruleImpact, isBig, proposeConflict, resolveConflict, decideMany } from "../lib/ruleChanges.ts";
 import { RULE_SET } from "../lib/ruleSet.ts";
 import { MARKETS, marketOf } from "../lib/rules.ts";
-import { conversationMarket, marketLine } from "../lib/market.ts";
+import { conversationMarket, conversationZone, marketLine } from "../lib/market.ts";
 import { openConversation } from "../lib/api/channel.ts";
 import { appendTurn, forModel, takeOver, handBack, staffReply, customerView } from "../lib/takeover.ts";
 import { runTurn, operations, pastWeek } from "../lib/agent.ts";
@@ -2711,6 +2711,16 @@ test("markets: before the identity check the app's or the customer's country ste
   const signedIn = await openConversation(sql!, { channel: "app", country: "Germany", verified_user_id: "ada" });
   const [row2] = await sql!<{ stated_country: string | null }[]>`select stated_country from conversations where id = ${(signedIn as { conversation_id: string }).conversation_id}`;
   assert.equal(row2.stated_country, null);
+
+  // The customer's own time zone (Dec 10): kept when real, used where the country has several.
+  const us = await openConversation(sql!, { channel: "app", country: "United States", time_zone: "America/Chicago" });
+  const [conv] = await sql!<Conversation[]>`select * from conversations where id = ${(us as { conversation_id: string }).conversation_id}`;
+  assert.equal(conv.time_zone, "America/Chicago");
+  assert.equal(await conversationZone(sql!, conv, null), "America/Chicago");
+  const bad = await openConversation(sql!, { channel: "app", country: "United States", time_zone: "Nowhere/Land" });
+  const [conv2] = await sql!<Conversation[]>`select * from conversations where id = ${(bad as { conversation_id: string }).conversation_id}`;
+  assert.equal(conv2.time_zone, null);
+  assert.equal(await conversationZone(sql!, conv2, null), "America/New_York");
 });
 
 test("payouts can't be watched: an in-flight payout says when to check back instead", { skip }, async () => {

@@ -4,7 +4,7 @@ import { bank } from "./bank/index.ts";
 import { MARKETS, marketOf, type Market } from "./rules.ts";
 import { tenantId } from "./tenant.ts";
 import { clientCurrency } from "./pricing.ts";
-import { zoneOf } from "./time.ts";
+import { cleanZone, zoneIn } from "./time.ts";
 
 // Which market's rules apply to a conversation (Tomi, Nov 27: "ask for which country the user is from, and then deal
 // with the user based on their location"). The records decide wherever there are records; what the customer says
@@ -73,5 +73,13 @@ export async function setStatedCountry(sql: Sql, conversationId: string, country
  *  said, else the client's home country (Lagos when none is known). */
 export async function conversationZone(sql: Sql, conv: Conversation, user: VerifiedUser | null): Promise<string> {
   const country = user?.country ?? conv.stated_country ?? (await clientCurrency(sql)).country;
-  return zoneOf(country);
+  return zoneIn(country, conv.time_zone);
+}
+
+/** Keep the customer's own time zone, as their browser or the client's app gave it, when it is a real one. */
+export async function setTimeZone(sql: Sql, conversationId: string, zone: unknown): Promise<string | null> {
+  const z = cleanZone(zone);
+  if (!z) return null;
+  await sql`update conversations set time_zone = ${z} where tenant_id = ${tenantId()} and id = ${conversationId}`;
+  return z;
 }

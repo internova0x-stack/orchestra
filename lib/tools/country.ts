@@ -3,7 +3,7 @@ import { audit, refuse, type Tier, type ToolCtx, type ToolResult } from "../tool
 import type { Rules } from "../rules.ts";
 import { MARKETS, marketOf } from "../rules.ts";
 import { conversationMarket, marketName, setStatedCountry } from "../market.ts";
-import { setZone, zoneOf } from "../time.ts";
+import { setZone, zoneIn } from "../time.ts";
 
 // set_customer_country (Tomi, Nov 27): before the identity check, the customer says which country they bank in, so
 // general answers use that market's rules. Only for general answers: once verified (or matched to a payment), the
@@ -30,7 +30,7 @@ export const setCustomerCountry = {
     const name = await setStatedCountry(ctx.sql, ctx.conv.id, input.country, "customer");
     ctx.conv.stated_country = name;
     ctx.conv.stated_country_source = "customer";
-    setZone(zoneOf(name));
+    setZone(zoneIn(name, ctx.conv.time_zone));
     const data = { country: name, market: marketName(m), note: "General answers now use this market's rules. Not verified: their records decide after the identity check." };
     await audit(ctx, { kind: "lookup", tool: T, summary: `${T} · ${name} (${marketName(m)}) · said by the customer, not verified`, input, result: data });
     return { ok: true, data };

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GREETINGS, LANGUAGE_NAMES, openersFor } from "@/lib/greeting";
 import { RESET_CHANNEL } from "./events";
 import { drawSample, readImage, type Attachment, type Sample } from "./screenshots";
-import { ChoiceCard, CodeForm, SortedButtons, IdentityForm, PaymentCard, ProofCard, UrgencyChip, applyEvent, closeForms, mergeView, takeoverNotice, type IdentityFormAnswers, type Msg, type TeamView } from "./chatParts";
+import { browserZone, ChoiceCard, CodeForm, SortedButtons, IdentityForm, PaymentCard, ProofCard, UrgencyChip, applyEvent, closeForms, mergeView, takeoverNotice, type IdentityFormAnswers, type Msg, type TeamView } from "./chatParts";
 import { plainText } from "@/lib/plainText";
 
 export { StatusChip, UrgencyChip } from "./chatParts";
@@ -270,7 +270,7 @@ export default function Chat() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ conversationId, typingUserId: typingUserId.startsWith("payer:") ? null : picked ? picked[2] : typingUserId, ...(client ? { client } : {}), channel, language, ...(appCountry ? { country: appCountry } : {}), ...(channel === "email" && subject.trim() ? { subject: subject.trim() } : {}), ...body }),
+        body: JSON.stringify({ conversationId, typingUserId: typingUserId.startsWith("payer:") ? null : picked ? picked[2] : typingUserId, ...(client ? { client } : {}), channel, language, ...(appCountry ? { country: appCountry } : {}), time_zone: browserZone(), ...(channel === "email" && subject.trim() ? { subject: subject.trim() } : {}), ...body }),
       });
       if (!res.ok || !res.body) {
         const json = await res.json().catch(() => ({}));

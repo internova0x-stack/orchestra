@@ -342,3 +342,13 @@ export function SortedButtons({ disabled, onAnswer }: { disabled: boolean; onAns
     </div>
   );
 }
+
+/** The customer's own time zone from their browser (`America/Chicago`), sent when a chat starts; Alexis uses it only where
+ *  their country has several (the USA, Canada). */
+export function browserZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}

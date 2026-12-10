@@ -27,6 +27,53 @@ const ZONES: Record<string, string> = {
   LATVIA: "Europe/Riga", LV: "Europe/Riga", LITHUANIA: "Europe/Vilnius", LT: "Europe/Vilnius",
 };
 
+/**
+ * Countries with more than one time zone (Dec 10, Tomi: "time zones next"): the customer's own zone, from their browser or
+ * the client's app, is used when it is one of their country's; otherwise the representative zone above.
+ */
+const COUNTRY_ZONES: Record<string, string[]> = {
+  "America/New_York": [
+    "America/New_York", "America/Detroit", "America/Kentucky/Louisville", "America/Kentucky/Monticello", "America/Indiana/Indianapolis",
+    "America/Indiana/Vincennes", "America/Indiana/Winamac", "America/Indiana/Marengo", "America/Indiana/Petersburg", "America/Indiana/Vevay",
+    "America/Chicago", "America/Indiana/Tell_City", "America/Indiana/Knox", "America/Menominee", "America/North_Dakota/Center",
+    "America/North_Dakota/New_Salem", "America/North_Dakota/Beulah", "America/Denver", "America/Boise", "America/Phoenix",
+    "America/Los_Angeles", "America/Anchorage", "America/Juneau", "America/Sitka", "America/Metlakatla", "America/Yakutat", "America/Nome",
+    "America/Adak", "Pacific/Honolulu", "America/Puerto_Rico",
+  ],
+  "America/Toronto": [
+    "America/Toronto", "America/St_Johns", "America/Halifax", "America/Glace_Bay", "America/Moncton", "America/Goose_Bay", "America/Iqaluit",
+    "America/Winnipeg", "America/Rankin_Inlet", "America/Resolute", "America/Regina", "America/Swift_Current", "America/Edmonton",
+    "America/Cambridge_Bay", "America/Inuvik", "America/Vancouver", "America/Whitehorse", "America/Dawson", "America/Dawson_Creek",
+    "America/Fort_Nelson", "America/Creston", "America/Atikokan", "America/Blanc-Sablon",
+  ],
+};
+/** Old names browsers still report for the same zones. */
+const ZONE_ALIASES: Record<string, string> = {
+  "US/Eastern": "America/New_York", "US/Central": "America/Chicago", "US/Mountain": "America/Denver", "US/Arizona": "America/Phoenix",
+  "US/Pacific": "America/Los_Angeles", "US/Alaska": "America/Anchorage", "US/Hawaii": "Pacific/Honolulu", "America/Indianapolis": "America/Indiana/Indianapolis",
+  "America/Louisville": "America/Kentucky/Louisville", "Canada/Eastern": "America/Toronto", "Canada/Central": "America/Winnipeg",
+  "Canada/Mountain": "America/Edmonton", "Canada/Pacific": "America/Vancouver", "Canada/Atlantic": "America/Halifax",
+  "Canada/Newfoundland": "America/St_Johns", "America/Montreal": "America/Toronto",
+};
+
+/** A time zone name as given by a browser or an app, if it is a real one (`America/Chicago`); null otherwise. */
+export function cleanZone(zone: unknown): string | null {
+  if (typeof zone !== "string" || !zone.trim() || zone.length > 60) return null;
+  const z = ZONE_ALIASES[zone.trim()] ?? zone.trim();
+  try {
+    return new Intl.DateTimeFormat("en-GB", { timeZone: z }).resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+}
+
+/** The customer's time zone: their own when it lies in their country (the USA and Canada have several), else the country's. */
+export function zoneIn(country: string | null | undefined, own: string | null | undefined): string {
+  const base = zoneOf(country);
+  const z = cleanZone(own);
+  return z && COUNTRY_ZONES[base]?.includes(z) ? z : base;
+}
+
 /** The time zone for a country or market; Lagos when it isn't known. Other EU countries share Central European time. */
 export function zoneOf(country: string | null | undefined): string {
   return ZONES[(country ?? "").trim().toUpperCase()] ?? DEFAULT_ZONE;

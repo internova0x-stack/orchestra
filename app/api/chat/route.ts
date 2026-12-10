@@ -36,6 +36,7 @@ async function handlePOST(req: Request) {
     subject?: string;
     language?: string;
     country?: string;
+    time_zone?: string;
     client?: string;
   } | null;
   if (!body?.conversationId || !UUID.test(body.conversationId)) {
@@ -68,6 +69,7 @@ async function handlePOST(req: Request) {
             subject: typeof body.subject === "string" ? body.subject.slice(0, 200) : undefined,
             language: typeof body.language === "string" ? body.language.slice(0, 8) : undefined,
             country: typeof body.country === "string" ? body.country.slice(0, 60) : undefined,
+            timeZone: typeof body.time_zone === "string" ? body.time_zone.slice(0, 60) : undefined,
           },
           emit,
         );
