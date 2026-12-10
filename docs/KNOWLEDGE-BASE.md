@@ -16,7 +16,8 @@ Each rule: `category`, `name`, `value`, `kind` (answer | limit), `origin` (sourc
 
 **No real company is named (owner, Nov 23; Scope, Dec 10).** Rule values say "the platform", never a company's
 name. The `source_url` column is empty for the seeded rules (Dec 10: the source links were taken out) and is never
-shown on the Rules screen (a "Sourced" tag instead) or returned to the model by `search_knowledge_base`.
+shown on the Rules screen or returned to the model by `search_knowledge_base`. The Rules screen labels every
+rule "Sample value", sourced or not (Tomi, Dec 10): no source is named, so "Sourced" claimed more than it showed.
 
 ## Platform (sourced)
 

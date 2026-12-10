@@ -1703,3 +1703,4 @@ Test: "caps by currency" in `tests/tools.test.ts`. Still open from the check (To
 country (gaming and food payouts say M-Pesa, the shop says instant EFT), gaming's age (18) and helpline placeholder, no eval
 cases for telco, insurance or gaming and none in the USA or UK, US and UK sign-up documents generic, UK billed in dollars, the
 USA on New York time only, banking sample customers mostly Nigerian.
+Relabelled (Dec 10, Tomi: "relabel as sample value"): the Rules screen shows every rule as "Sample value" (`app/rules/page.tsx`).
