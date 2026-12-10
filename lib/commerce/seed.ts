@@ -18,7 +18,7 @@ import { sampleLocale } from "../sampleLocale.ts";
 //   processing, PO-553 on a review hold.
 // A signed-up company in another market gets the same people and situations in its own country and money (lib/sampleLocale.ts).
 
-export async function seedShop(sql: Sql, tenant: string, now = new Date(), market?: Market | null) {
+export async function seedShop(sql: Sql, tenant: string, now = new Date(), market?: Market | null, clear = true) {
   const L = sampleLocale("commerce", market), m = L.m;
   const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
   const day = (days: number) => new Date(now.getTime() + days * 86_400_000).toISOString().slice(0, 10);
@@ -27,7 +27,7 @@ export async function seedShop(sql: Sql, tenant: string, now = new Date(), marke
   const sum = (items: { price: string; quantity: number }[]) => { const t = Math.round(items.reduce((n, i) => n + Number(i.price) * i.quantity, 0) * 100) / 100; return Number.isInteger(t) ? String(t) : t.toFixed(2); };
   const track = (code: string) => code.replace(/ZA$/, L.iso);
   await withTenant(tenant, async () => {
-    await clearShop(sql, tenant);
+    if (clear) await clearShop(sql, tenant);
     await sql`insert into com_customers ${sql(L.t([
       { tenant_id: tenant, id: "SC-1", full_name: "Thandi Mokoena", first_name: "Thandi", email: "thandi.mokoena@example.com", country: L.country, kind: "shopper", store_name: null, store_credit: m("0"), currency: L.currency },
       { tenant_id: tenant, id: "SC-2", full_name: "Pieter van der Merwe", first_name: "Pieter", email: "pieter.vdm@example.com", country: L.country, kind: "shopper", store_name: null, store_credit: m("0"), currency: L.currency },
@@ -91,21 +91,23 @@ async function clearShop(sql: Sql, tenant: string) {
 // - Ngozi Adebayo, ngozi.adebayo@example.com: TRP-5530, an airport trip at ₦38,500 against a ₦21,000 estimate (a fare review:
 //   the team); TRP-5531 on a review hold.
 // - Tunde Bakare, tunde.bakare@example.com: drives for the service; payouts DP-301 paid, DP-302 being paid, DP-303 on a review hold.
-export async function seedRides(sql: Sql, tenant: string, now = new Date()) {
+export async function seedRides(sql: Sql, tenant: string, now = new Date(), market?: Market | null, clear = true) {
+  const L = sampleLocale("rides", market), m = L.m;
   const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
   const day = (days: number) => new Date(now.getTime() + days * 86_400_000).toISOString().slice(0, 10);
   const H = 60, D = 1440;
-  const fare = (...lines: [string, number][]) => sql.json(lines.map(([label, amount]) => ({ label, amount: amount.toFixed(2) })) as never);
-  const trip = (r: Record<string, unknown>) => ({ currency: "NGN", payment_status: "paid", driver_due_at: null, driver_arrived_at: null,
-    completed_at: null, cancelled_at: null, cancellation_fee: null, fee_refund_reference: null, review_hold: false, refund_reference: null, ...r });
+  const fare = (...lines: [string, number][]) => sql.json(L.t(lines.map(([label, amount]) => ({ label, amount: Number(m(amount)).toFixed(2) }))) as never);
+  const trip = (r: Record<string, unknown>) => ({ currency: L.currency, payment_status: "paid", driver_due_at: null, driver_arrived_at: null,
+    completed_at: null, cancelled_at: null, cancellation_fee: null, fee_refund_reference: null, review_hold: false, refund_reference: null, ...L.t(r),
+    fare_estimate: m(r.fare_estimate as string), fare: m(r.fare as string), ...(r.cancellation_fee ? { cancellation_fee: m(r.cancellation_fee as string) } : {}), fare_breakdown: r.fare_breakdown as never });
   await withTenant(tenant, async () => {
-    await clearShop(sql, tenant);
-    await sql`insert into com_customers ${sql([
+    if (clear) await clearShop(sql, tenant);
+    await sql`insert into com_customers ${sql(L.t([
       { tenant_id: tenant, id: "RC-1", full_name: "Chidi Okeke", first_name: "Chidi", email: "chidi.okeke@example.com", country: "NG", kind: "shopper", store_name: null, store_credit: "0", currency: "NGN" },
       { tenant_id: tenant, id: "RC-2", full_name: "Amaka Eze", first_name: "Amaka", email: "amaka.eze@example.com", country: "NG", kind: "shopper", store_name: null, store_credit: "0", currency: "NGN" },
       { tenant_id: tenant, id: "RC-3", full_name: "Ngozi Adebayo", first_name: "Ngozi", email: "ngozi.adebayo@example.com", country: "NG", kind: "shopper", store_name: null, store_credit: "0", currency: "NGN" },
       { tenant_id: tenant, id: "RC-4", full_name: "Tunde Bakare", first_name: "Tunde", email: "tunde.bakare@example.com", country: "NG", kind: "driver", store_name: null, store_credit: "0", currency: "NGN" },
-    ])}`;
+    ]).map((c) => ({ ...c, country: L.country, currency: L.currency })))}`;
     await sql`insert into com_trips ${sql([
       trip({ id: "TRP-5501", customer_id: "RC-1", requested_at: ago(D + 3 * H), status: "completed", pickup: "Admiralty Way, Lekki Phase 1", dropoff: "Isaac John Street, Ikeja GRA",
         driver: "Emeka", vehicle: "Toyota Corolla, grey", fare_estimate: "5200", fare: "7850", paid_with: "card ending 3318",
@@ -131,11 +133,11 @@ export async function seedRides(sql: Sql, tenant: string, now = new Date()) {
         driver: "Musa", vehicle: "Hyundai Elantra, white", fare_estimate: "3900", fare: "3900", paid_with: "card ending 0457", review_hold: true,
         fare_breakdown: fare(["Base fare", 600], ["Distance, 9.4 km", 2350], ["Time, 32 minutes", 950]), completed_at: ago(6 * H - 40) }),
     ].map((r) => ({ tenant_id: tenant, ...r })))}`;
-    await sql`insert into com_payouts ${sql([
+    await sql`insert into com_payouts ${sql(L.t([
       { tenant_id: tenant, id: "DP-301", seller_id: "RC-4", amount: "86400", currency: "NGN", period: "Trips in the week before last", status: "paid", due_date: day(-7), paid_at: new Date(now.getTime() - 7 * 86_400_000), failure: null, review_hold: false },
       { tenant_id: tenant, id: "DP-302", seller_id: "RC-4", amount: "92150", currency: "NGN", period: "Trips last week", status: "processing", due_date: day(1), paid_at: null, failure: null, review_hold: false },
       { tenant_id: tenant, id: "DP-303", seller_id: "RC-4", amount: "140000", currency: "NGN", period: "Bonus for trips in November", status: "scheduled", due_date: day(1), paid_at: null, failure: null, review_hold: true },
-    ])}`;
+    ]).map((p) => ({ ...p, amount: m(p.amount), currency: L.currency })))}`;
   });
 }
 
@@ -149,24 +151,25 @@ export async function seedRides(sql: Sql, tenant: string, now = new Date()) {
 //   the team); FD-8805 on a review hold.
 // - Achieng Otieno, achieng.otieno@example.com: delivers for the service; payouts CP-201 paid, CP-202 being paid, CP-203 failed.
 // - Baraka Mwangi, baraka@savannagrill.example.com: Savanna Grill's owner; payouts RP-401 paid, RP-402 on a review hold.
-export async function seedFood(sql: Sql, tenant: string, now = new Date()) {
+export async function seedFood(sql: Sql, tenant: string, now = new Date(), market?: Market | null, clear = true) {
+  const L = sampleLocale("food", market), m = L.m;
   const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
   const day = (days: number) => new Date(now.getTime() + days * 86_400_000).toISOString().slice(0, 10);
   const D = 1440;
-  const items = (...l: [string, number, number?][]) => sql.json(l.map(([name, price, quantity]) => ({ name, quantity: quantity ?? 1, price: price.toFixed(2) })) as never);
+  const items = (...l: [string, number, number?][]) => sql.json(L.t(l.map(([name, price, quantity]) => ({ name, quantity: quantity ?? 1, price: Number(m(price)).toFixed(2) }))) as never);
   const ev = (minutes: number, text: string) => ({ at: ago(minutes).toISOString(), text });
-  const order = (r: Record<string, unknown>) => ({ currency: "KES", delivery_fee: "150", payment_status: "paid", courier: null, estimate: null,
-    delivered_at: null, refunded_items: [], missing_refund_reference: null, review_hold: false, refund_reference: null, cancel_reference: null, ...r,
-    events: sql.json((r.events ?? []) as never) });
+  const order = (r: Record<string, unknown>) => ({ currency: L.currency, delivery_fee: m("150"), payment_status: "paid", courier: null, estimate: null,
+    delivered_at: null, refunded_items: [], missing_refund_reference: null, review_hold: false, refund_reference: null, cancel_reference: null, ...L.t(r),
+    total: m(r.total as string), ...(r.delivery_fee ? { delivery_fee: m(r.delivery_fee as string) } : {}), items: r.items as never, events: sql.json(L.t(r.events ?? []) as never) });
   await withTenant(tenant, async () => {
-    await clearShop(sql, tenant);
-    await sql`insert into com_customers ${sql([
+    if (clear) await clearShop(sql, tenant);
+    await sql`insert into com_customers ${sql(L.t([
       { tenant_id: tenant, id: "FC-1", full_name: "Wanjiru Kamau", first_name: "Wanjiru", email: "wanjiru.kamau@example.com", country: "KE", kind: "shopper", store_name: null, store_credit: "0", currency: "KES" },
       { tenant_id: tenant, id: "FC-2", full_name: "Otieno Odhiambo", first_name: "Otieno", email: "otieno.odhiambo@example.com", country: "KE", kind: "shopper", store_name: null, store_credit: "0", currency: "KES" },
       { tenant_id: tenant, id: "FC-3", full_name: "Faith Wambui", first_name: "Faith", email: "faith.wambui@example.com", country: "KE", kind: "shopper", store_name: null, store_credit: "0", currency: "KES" },
       { tenant_id: tenant, id: "FC-4", full_name: "Achieng Otieno", first_name: "Achieng", email: "achieng.otieno@example.com", country: "KE", kind: "courier", store_name: null, store_credit: "0", currency: "KES" },
       { tenant_id: tenant, id: "FC-5", full_name: "Baraka Mwangi", first_name: "Baraka", email: "baraka@savannagrill.example.com", country: "KE", kind: "restaurant", store_name: "Savanna Grill", store_credit: "0", currency: "KES" },
-    ])}`;
+    ]).map((c) => ({ ...c, country: L.country, currency: L.currency })))}`;
     await sql`insert into com_food_orders ${sql([
       order({ id: "FD-8801", customer_id: "FC-1", placed_at: ago(85), status: "delivered", restaurant: "Savanna Grill", total: "2080", paid_with: "M-Pesa",
         items: items(["Chicken burger", 750, 2], ["Masala fries", 250], ["Passion juice", 180]), courier: "Brian", estimate: ago(40), delivered_at: ago(35),
@@ -188,13 +191,25 @@ export async function seedFood(sql: Sql, tenant: string, now = new Date()) {
       order({ id: "FD-8805", customer_id: "FC-3", placed_at: ago(50), status: "placed", restaurant: "Savanna Grill", total: "3900", paid_with: "card ending 2093",
         items: items(["Family platter", 3750]), review_hold: true }),
     ].map((r) => ({ tenant_id: tenant, ...r })))}`;
-    await sql`insert into com_payouts ${sql([
+    await sql`insert into com_payouts ${sql(L.t([
       { tenant_id: tenant, id: "CP-201", seller_id: "FC-4", amount: "9850", currency: "KES", period: "Deliveries in the week before last", status: "paid", due_date: day(-7), paid_at: new Date(now.getTime() - 7 * 86_400_000), failure: null, review_hold: false },
       { tenant_id: tenant, id: "CP-202", seller_id: "FC-4", amount: "11240", currency: "KES", period: "Deliveries last week", status: "processing", due_date: day(1), paid_at: null, failure: null, review_hold: false },
       { tenant_id: tenant, id: "CP-203", seller_id: "FC-4", amount: "2600", currency: "KES", period: "Tips last week", status: "failed", due_date: day(-2), paid_at: null, failure: "The M-Pesa number on the account didn't accept the payment", review_hold: false },
       { tenant_id: tenant, id: "RP-401", seller_id: "FC-5", amount: "184300", currency: "KES", period: "Orders in the week before last", status: "paid", due_date: day(-7), paid_at: new Date(now.getTime() - 7 * 86_400_000), failure: null, review_hold: false },
       { tenant_id: tenant, id: "RP-402", seller_id: "FC-5", amount: "212000", currency: "KES", period: "Orders last week", status: "scheduled", due_date: day(1), paid_at: null, failure: null, review_hold: true },
-    ])}`;
+    ]).map((p) => ({ ...p, amount: m(p.amount), currency: L.currency })))}`;
   });
 }
 
+
+/**
+ * A signed-up online commerce company's sample records (Dec 10, Tomi: "yes go ahead"): one set per business line it chose
+ * (tenants.lines; null: all three), in its own market. The lines' records never share a number (SC-, RC-, FC-; ORD-, TRP-, FD-).
+ */
+export async function seedCommerceLines(sql: Sql, tenant: string, lines: readonly string[] | null, now = new Date(), market?: Market | null) {
+  const want = (l: string) => !lines || lines.includes(l);
+  await withTenant(tenant, () => clearShop(sql, tenant));
+  if (want("shop")) await seedShop(sql, tenant, now, market, false);
+  if (want("rides")) await seedRides(sql, tenant, now, market, false);
+  if (want("food")) await seedFood(sql, tenant, now, market, false);
+}

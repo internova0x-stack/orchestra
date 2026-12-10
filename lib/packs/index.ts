@@ -85,6 +85,23 @@ export function withLines(pack: Pack | null, lines: readonly string[] | null): P
   };
 }
 
+/** The business lines a use case offers (the online commerce kit's shop, rides and food), for sign-up and the back office. */
+export const linesOf = (useCase: string | null | undefined) => (packFor(useCase)?.lines ?? []).map((l) => ({ id: l.id, name: l.name }));
+
+/**
+ * The lines a company chose (Dec 10): at least one of its use case's lines; all of them is stored as null (every line, as the
+ * demo clients and older clients have it). A use case without lines takes none.
+ */
+export function cleanLines(useCase: string, chosen: unknown): { ok: true; lines: string[] | null } | { ok: false; error: string } {
+  const offered = linesOf(useCase).map((l) => l.id);
+  if (!offered.length) return { ok: true, lines: null };
+  if (chosen === undefined || chosen === null) return { ok: true, lines: null };
+  const list = Array.isArray(chosen) ? [...new Set(chosen.map(String))] : [];
+  if (!list.length) return { ok: false, error: "Choose at least one of your business lines." };
+  if (list.some((l) => !offered.includes(l))) return { ok: false, error: "That isn't one of the business lines on offer." };
+  return { ok: true, lines: list.length === offered.length ? null : offered.filter((l) => list.includes(l)) };
+}
+
 /** The current client's business lines (tenants.lines; null: every line its pack has). */
 export async function clientLines(sql: Sql, tenant = tenantId()): Promise<string[] | null> {
   const [t] = await acrossClients(async () => sql<{ lines: string[] | null }[]>`select lines from tenants where id = ${tenant}`);

@@ -1677,6 +1677,17 @@ restaurant). New handoff reasons: fare_problem, lost_item, safety_incident (urge
 categories Trips and fares, Safety, Food orders with their teams. Demo rides (`demo-rides`, NG) and Demo food (`demo-food`, KE),
 each with its own sample team, reset by Reset demo, in the customer app's picker. The Commerce Connector's OpenAPI file has the
 trip and food order paths. Tests: 304 pass (new: `tests/commerceLines.test.ts`; layer 1 sweeps Demo rides and Demo food).
-Not done yet: sign-up and the back office have no way to choose lines (a signed-up commerce company gets all three, and its
-sample data is the shop's); eval cases for rides and food wait for Tomi's go.
+Not done yet: eval cases for rides and food wait for Tomi's go.
+
+### Business lines at sign-up (Dec 10, Tomi: "yes go ahead")
+The sign-up form asks an online commerce company which lines it runs ("Your business lines": Online shop, Ride-hailing, Food
+delivery; at least one; `linesOf`, `cleanLines` in lib/packs/index.ts; kept on `signups.lines`, given to `tenants.lines`, all
+three = null). The client gets only those lines' rules (`seedClientRules`) and sample customers (`seedCommerceLines` in
+lib/commerce/seed.ts); rides and food records are now localised like the shop's (`sampleLocale("rides"|"food", market)`:
+names, streets, dishes, drivers and couriers, money against the commerce caps). The back office's Clients page sets lines on
+Add client and changes them on a client (`editClient`: a new line's missing rules are added, `addMissingRules` in lib/seed.ts,
+and its sample records loaded). Checked in the browser: a UK company with ride-hailing and food delivery sees riders and food
+customers in pounds with London streets, and Rules shows Rides and Food delivery with no shop categories. Tests:
+`tests/signupLines.test.ts`. Still the same: the customer app's picker lists the company's own sample customers first,
+then the demo clients' examples.
 

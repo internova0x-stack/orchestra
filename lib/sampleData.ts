@@ -4,7 +4,7 @@ import { forgetSampleCache } from "./sample.ts";
 import { forgetBankCache } from "./bank/clientBank.ts";
 import { seedTelco } from "./telco/seed.ts";
 import { seedInsurer } from "./insurance/seed.ts";
-import { seedShop } from "./commerce/seed.ts";
+import { seedCommerceLines } from "./commerce/seed.ts";
 import { seedOperator } from "./gaming/seed.ts";
 import { marketOf } from "./rules.ts";
 
@@ -33,12 +33,13 @@ const CONVERSATION_TABLES = ["case_emails", "conversation_reviews", "outbox", "c
 
 /** Load a new client's sample records for its use case and switch sample data on. */
 export async function loadSampleData(sql: Sql, tenant: string, useCase: string, now = new Date()): Promise<void> {
-  const [t] = await acrossClients(async () => sql<{ country: string | null }[]>`select country from tenants where id = ${tenant}`);
+  const [t] = await acrossClients(async () => sql<{ country: string | null; lines: string[] | null }[]>`select country, lines from tenants where id = ${tenant}`);
   const market = marketOf(t?.country);
   await withTenant(tenant, async () => {
     if (useCase === "telco") await seedTelco(sql, tenant, now, market);
     else if (useCase === "insurance") await seedInsurer(sql, tenant, now, market);
-    else if (useCase === "commerce") await seedShop(sql, tenant, now, market);
+    // An online commerce company: the records of each business line it chose (shop, rides, food; none chosen: all three).
+    else if (useCase === "commerce") await seedCommerceLines(sql, tenant, t?.lines ?? null, now, market);
     else if (useCase === "gaming") await seedOperator(sql, tenant, now, market);
     // payments_banking: the simulated bank (shared); other use cases have no pack yet, so nothing to show.
   });
