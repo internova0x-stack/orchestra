@@ -2,7 +2,7 @@ import { customerById } from "../customer.ts";
 import { randomUUID } from "node:crypto";
 import type { Sql } from "../db.ts";
 import { runTurn, type TurnInput } from "../agent.ts";
-import { setStatedCountry } from "../market.ts";
+import { setStatedCountry, setTimeZone } from "../market.ts";
 import { transcriptOf } from "../cases.ts";
 import { GREETINGS } from "../greeting.ts";
 import { CHANNELS, LANGUAGES, createConversation, rememberCustomer, type Channel } from "../session.ts";
@@ -31,7 +31,7 @@ export interface ChannelReply {
 
 export async function openConversation(
   sql: Sql,
-  input: { channel?: string; verified_user_id?: string; external_ref?: string; language?: string; subject?: string; origin?: "widget"; via?: string; country?: string },
+  input: { channel?: string; verified_user_id?: string; external_ref?: string; language?: string; subject?: string; origin?: "widget"; via?: string; country?: string; time_zone?: string },
 ): Promise<{ conversation_id: string; greeting: string | null } | { error: string }> {
   const channel: Channel = CHANNELS.includes(input.channel as Channel) ? (input.channel as Channel) : "app";
   const id = randomUUID();
@@ -56,6 +56,8 @@ export async function openConversation(
   }
   // Where the customer is, as the bank's app or website knows it before sign-in: steers general answers only.
   if (!verified) await setStatedCountry(sql, id, input.country, "app");
+  // The customer's own time zone (Dec 10): where their country has several (the USA, Canada), dates and times are theirs.
+  await setTimeZone(sql, id, input.time_zone);
   return { conversation_id: id, greeting: channel === "email" ? null : GREETINGS[language] ?? GREETINGS.en };
 }
 

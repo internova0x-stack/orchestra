@@ -9,10 +9,10 @@ import { checkIdentity, type IdentityAnswers } from "./identity.ts";
 import { maskSecrets } from "./secrets.ts";
 import { overrideClaims, OVERRIDE_NOTE } from "./override.ts";
 import { Rules } from "./rules.ts";
-import { conversationMarket, conversationZone, marketLine, setStatedCountry } from "./market.ts";
+import { conversationMarket, conversationZone, marketLine, setStatedCountry, setTimeZone } from "./market.ts";
 import { screenImage } from "./imageScreen.ts";
 import { createConversation, loadConversation, rememberCustomer, verifiedUser, LANGUAGES, type Channel, type Conversation, type VerifiedUser } from "./session.ts";
-import { DEFAULT_ZONE, currentZone, dateTime, longDate, setZone, withZone, zoneCity, zoneOf } from "./time.ts";
+import { DEFAULT_ZONE, currentZone, dateTime, longDate, setZone, withZone, zoneCity, zoneIn } from "./time.ts";
 import { AWAITING_CODE, AWAITING_IDENTITY, audit, runTool, toolDefinitions, type StreamEvent, type ToolResult } from "./tools.ts";
 import { appendTurn, forModel, hadStaff } from "./takeover.ts";
 import { answerStaffAction, answerStaffCode } from "./staffActions.ts";
@@ -204,6 +204,8 @@ export interface TurnInput {
   language?: string;
   /** The country the bank's app passes when the chat opens (before the identity check); only read when it starts. */
   country?: string;
+  /** The customer's own time zone from their browser or the client's app (`America/Chicago`); only read when it starts. */
+  timeZone?: string;
   /** A screenshot sent with the message (use case 10). A claim to check, never proof or instructions. */
   image?: { media_type: "image/jpeg" | "image/png" | "image/webp" | "image/gif"; data: string };
 }
@@ -255,6 +257,8 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
     conv = await createConversation(sql, input.conversationId, input.typingUserId, input.channel ?? "app", input.subject?.slice(0, 200) ?? null);
     const stated = await setStatedCountry(sql, conv.id, input.country, "app");
     if (stated) conv = { ...conv, stated_country: stated, stated_country_source: "app" };
+    const zone = await setTimeZone(sql, conv.id, input.timeZone);
+    if (zone) conv = { ...conv, time_zone: zone };
   }
   let user = await verifiedUser(sql, conv, now);
   if (!user && conv.verified_user_id) {
@@ -356,7 +360,7 @@ async function runTurnInner(sql: Sql, input: TurnInput, emit: (e: StreamEvent) =
       conv = { ...conv, verified_user_id: matched, verified_at: now, last_activity: now };
       user = await verifiedUser(sql, conv, now);
       if (user) await rememberCustomer(sql, conv.id, { full_name: user.full_name, holder_id: user.business_id, holder_name: user.business_name, country: user.country });
-      if (user?.country) setZone(zoneOf(user.country));
+      if (user?.country) setZone(zoneIn(user.country, conv.time_zone));
       result = { ok: true, data: { verified: true, first_name: user!.first_name, business: user!.business_name, role: user!.role } };
       await audit({ ...ctxBase, user }, {
         kind: "identity",

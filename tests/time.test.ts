@@ -52,3 +52,24 @@ test("dates and times follow the customer's zone inside a turn", async () => {
     assert.equal(local(back).minutes, 9 * 60);
   });
 });
+
+// Dec 10 (Tomi: "time zones next"): the USA and Canada have several zones; the customer's own is used when it is in their country.
+test("the customer's own zone is used where their country has several", async () => {
+  const { zoneIn, cleanZone, withZone, dateTime, zoneCity } = await import("../lib/time.ts");
+  assert.equal(zoneIn("US", "America/Los_Angeles"), "America/Los_Angeles");
+  assert.equal(zoneIn("United States", "US/Central"), "America/Chicago");
+  assert.equal(zoneIn("US", "Pacific/Honolulu"), "Pacific/Honolulu");
+  assert.equal(zoneIn("Canada", "America/Vancouver"), "America/Vancouver");
+  // A zone outside the country (a tester in Lagos playing a US customer), a made-up one or none: the country's own.
+  assert.equal(zoneIn("US", "Africa/Lagos"), "America/New_York");
+  assert.equal(zoneIn("US", "Mars/Olympus"), "America/New_York");
+  assert.equal(zoneIn("US", null), "America/New_York");
+  assert.equal(zoneIn("Canada", "America/Chicago"), "America/Toronto");
+  // Single-zone countries keep theirs whatever the browser says.
+  assert.equal(zoneIn("KE", "America/Chicago"), "Africa/Nairobi");
+  assert.equal(cleanZone("Not/AZone"), null);
+  assert.equal(cleanZone(42), null);
+  const t = new Date(Date.UTC(2026, 11, 7, 18, 0));
+  assert.equal(withZone(zoneIn("US", "America/Los_Angeles"), () => dateTime(t)), "7 December 2026, 10:00");
+  assert.equal(zoneCity(zoneIn("US", "America/Los_Angeles")), "Los Angeles");
+});

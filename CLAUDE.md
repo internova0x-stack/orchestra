@@ -155,7 +155,8 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   those markets (`toolsFor(pack, mode, markets)`, `clientMarkets`) and refused in `runTool` for a conversation in another market.
   Local time (Dec 9, after eval run 19): a customer turn runs in the time zone of the customer's country (`withZone`, `zoneOf` in
   lib/time.ts; `conversationZone` in lib/market.ts: records, else stated country, else the client's home country), so the session line, tool
-  dates and response targets are theirs; outside a turn (seed, console, tests) dates stay in Lagos time.
+  dates and response targets are theirs; where the country has several zones (the USA, Canada; Dec 10) the customer's own, `conversations.time_zone` from
+  their browser (customer app, website chat) or `time_zone` on `POST /api/v1/conversations`, is used when it lies in that country (`zoneIn`); outside a turn (seed, console, tests) dates stay in Lagos time.
   Rules by market (Nov 30): `RULE_MARKETS` in `lib/ruleSet.ts` (Nigeria's own rules and naira caps; `limits_standard`
   elsewhere) → `rules.markets` (set on every upgrade); the Rules screen with a market chosen leaves out other markets' rules
   and empty categories (`hidden` count); Alexis's tools still read every rule. Banking caps by currency (Dec 10, market gap

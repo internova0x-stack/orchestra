@@ -75,7 +75,23 @@ export const USERS: User[] = [
   { id: "tidewater-viewer", business_id: "tidewater", full_name: "Jack Moreno", first_name: "Jack", date_of_birth: "1994-12-01", role: "view_only" },
   { id: "kemi", business_id: "ember", full_name: "Kemi Balogun", first_name: "Kemi", date_of_birth: "1983-07-19", role: "payment_rights" },
   { id: "ember-viewer", business_id: "ember", full_name: "Daniel Osei", first_name: "Daniel", date_of_birth: "1997-01-05", role: "view_only" },
+  // Every market's business has someone to play (Dec 10, Tomi: "banking sample customers next"): invented people.
+  { id: "claire", business_id: "maple", full_name: "Claire Gagnon", first_name: "Claire", date_of_birth: "1986-10-04", role: "payment_rights" },
+  { id: "jonas", business_id: "nordlicht", full_name: "Jonas Weber", first_name: "Jonas", date_of_birth: "1981-05-16", role: "payment_rights" },
+  { id: "layla", business_id: "dunepalm", full_name: "Layla Mansour", first_name: "Layla", date_of_birth: "1990-08-29", role: "payment_rights" },
+  { id: "kiprotich", business_id: "acacia", full_name: "Brian Kiprotich", first_name: "Brian", date_of_birth: "1988-01-22", role: "payment_rights" },
+  { id: "acacia-viewer", business_id: "acacia", full_name: "Faith Wambui", first_name: "Faith", date_of_birth: "1997-03-11", role: "view_only" },
+  { id: "naidoo", business_id: "protea", full_name: "Kavitha Naidoo", first_name: "Kavitha", date_of_birth: "1984-09-07", role: "payment_rights" },
+  { id: "protea-viewer", business_id: "protea", full_name: "Lwazi Khumalo", first_name: "Lwazi", date_of_birth: "1995-11-30", role: "view_only" },
 ];
+
+/** A sample phone number in a business's country (invented; the UK's from Ofcom's drama range). */
+const PHONE_PREFIX: Record<string, string> = {
+  "United Kingdom": "+44 7700 90", Nigeria: "+234 803 555 ", "United States": "+1 202 555 0", Canada: "+1 416 555 0",
+  Germany: "+49 30 5555 ", "United Arab Emirates": "+971 50 555 ", Kenya: "+254 712 555 ", "South Africa": "+27 82 555 ",
+};
+
+const PERSONAL_COUNTRY: Record<string, string> = { NGN: "Nigeria", GBP: "United Kingdom", USD: "United States", KES: "Kenya", ZAR: "South Africa" };
 
 /**
  * Personal (retail) customers for the use cases after the demo (Tools and Data Spec, "Planted cases for
@@ -87,6 +103,9 @@ export const PERSONAL = [
   { id: "grace", name: "Grace Mensah", dob: "1990-02-27", account: "GB82 WEST 1234 5698 7654 32", currency: "GBP", tier: null, phone: "+44 7700 900461", email: "grace.mensah@example.com", note: "Genuine duplicate, unrecognised merchant, waiver already used" },
   { id: "david", name: "David Park", dob: "1983-12-19", account: "US64 0210 0002 7700 1234", currency: "USD", tier: null, phone: "+1 202 555 0193", email: "david.park@example.com", note: "Transfers: late, failed and reversed, above the cap; KYC document rejected" },
   { id: "amara", name: "Amara Nwosu", dob: "1995-06-08", account: "3011223344", currency: "NGN", tier: 2, phone: "+234 809 555 0118", email: "amara.nwosu@example.com", note: "Wrong recipient, airtime not delivered, USSD transfer" },
+  // Kenya and South Africa (Dec 10, Tomi: "banking sample customers next").
+  { id: "wanjiku", name: "Wanjiku Mwangi", dob: "1992-05-18", account: "1102847399215", currency: "KES", tier: null, phone: "+254 712 555 0164", email: "wanjiku.mwangi@example.com", note: "A duplicate where one is a pending hold" },
+  { id: "sipho", name: "Sipho Dlamini", dob: "1987-02-09", account: "62014478903", currency: "ZAR", tier: null, phone: "+27 82 555 0139", email: "sipho.dlamini@example.com", note: "An unrecognised statement name, a declined online payment" },
 ] as const;
 
 interface Transfer {
@@ -328,7 +347,7 @@ async function seedInto(tx: any, now: Date) {
     }
     for (const c of PERSONAL) {
       await tx`insert into businesses (id, name, country, kind, account_number, kyc_tier, verification_status)
-        values (${c.id}, ${c.name + " (personal)"}, ${c.currency === "NGN" ? "Nigeria" : c.currency === "GBP" ? "United Kingdom" : "United States"},
+        values (${c.id}, ${c.name + " (personal)"}, ${PERSONAL_COUNTRY[c.currency]},
                 'personal', ${c.account}, ${c.tier}, ${c.id === "david" ? "failed" : "approved"})`;
       await tx`insert into business_users (id, business_id, full_name, first_name, date_of_birth, role, phone, email)
         values (${c.id}, ${c.id}, ${c.name}, ${c.name.split(" ")[0]}, ${c.dob}, 'payment_rights', ${c.phone}, ${c.email})`;
@@ -356,7 +375,8 @@ async function seedInto(tx: any, now: Date) {
     await tx`update business_users set login_locked = 'failed_logins' where id = 'emeka'`;
     for (const u of USERS) {
       const digits = String(Math.abs([...u.id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7))).slice(-4).padStart(4, "0");
-      await tx`update business_users set phone = ${"+44 7700 90" + digits}, email = ${u.first_name.toLowerCase() + "@" + u.business_id + ".example.com"} where id = ${u.id}`;
+      const country = BUSINESSES.find((b) => b.id === u.business_id)!.country;
+      await tx`update business_users set phone = ${(PHONE_PREFIX[country] ?? "+44 7700 90") + digits}, email = ${u.first_name.toLowerCase() + "@" + u.business_id + ".example.com"} where id = ${u.id}`;
     }
 
     const balances: [string, string, number][] = [
@@ -365,6 +385,8 @@ async function seedInto(tx: any, now: Date) {
       ["harbour", "NGN", 0], ["northfield", "USD", 96420.3], ["okapi", "NGN", 18450000], ["okapi", "USD", 7300],
       ["saltmarsh", "GBP", 0], ["tidewater", "USD", 152300.75], ["tidewater", "GBP", 8800], ["ember", "NGN", 6230000],
       ["chioma", "NGN", 184250.5], ["emeka", "NGN", 942100], ["grace", "GBP", 2310.44], ["david", "USD", 5870.12], ["amara", "NGN", 61300],
+      ["maple", "CAD", 41200.5], ["maple", "USD", 9800], ["nordlicht", "EUR", 58340.2], ["dunepalm", "AED", 212500], ["dunepalm", "USD", 18400],
+      ["acacia", "KES", 3846200], ["protea", "ZAR", 486750.35], ["wanjiku", "KES", 86420.5], ["sipho", "ZAR", 14380.9],
     ];
     for (const [business_id, currency, amount] of balances) {
       await tx`insert into balances (business_id, currency, amount) values (${business_id}, ${currency}, ${amount})`;
@@ -562,6 +584,8 @@ async function seedCards(tx: any, now: Date) {
     { id: "CARD-3307", holder_id: "grace", last4: "3307", currency: "GBP", daily_limit: 1500, delivery_address: "Flat 4, 22 Pratt Street, Camden, London", online_payments: false },
     { id: "CARD-9902", holder_id: "david", last4: "9902", currency: "USD", daily_limit: 2500, delivery_address: "418 Elm Street, Arlington, Virginia" },
     { id: "CARD-5150", holder_id: "amara", last4: "5150", currency: "NGN", daily_limit: 300000, delivery_address: "9 Ogui Road, Enugu" },
+    { id: "CARD-6624", holder_id: "wanjiku", last4: "6624", currency: "KES", daily_limit: 150000, delivery_address: "Apartment 7B, Riverside Drive, Westlands, Nairobi" },
+    { id: "CARD-8185", holder_id: "sipho", last4: "8185", currency: "ZAR", daily_limit: 20000, delivery_address: "41 Jan Smuts Avenue, Parktown, Johannesburg", online_payments: false },
   ];
   for (const c of cards) {
     // Grace's card has online payments switched off (planted: why her online payment was declined).
@@ -592,6 +616,14 @@ async function seedCards(tx: any, now: Date) {
     ["TX-90035", "grace", "CARD-3307", "RIVERSIDE FLORIST", "Riverside Florist", "Online, London", "web", 64, "GBP", "declined", "Online payments are switched off on this card", at(50)],
     ["TX-90041", "david", "CARD-9902", "GROCERY OUTLET", "Grocery Outlet", "Arlington, VA", "card", 63.12, "USD", "settled", null, at(30)],
     ["TX-90051", "amara", "CARD-5150", "SPAR ENUGU", "Spar, Enugu", "Enugu", "POS", 15200, "NGN", "settled", null, at(28)],
+    // Kenya (Dec 10): Wanjiku's duplicate, one of them a pending hold that drops off.
+    ["TX-90061", "wanjiku", "CARD-6624", "GREENLEAF MKT WESTLANDS", "Greenleaf Market, Westlands", "Westlands, Nairobi", "POS", 6480, "KES", "settled", null, at(30)],
+    ["TX-90062", "wanjiku", "CARD-6624", "GREENLEAF MKT WESTLANDS", "Greenleaf Market, Westlands", "Westlands, Nairobi", "POS", 6480, "KES", "pending", null, at(29.95)],
+    ["TX-90063", "wanjiku", "CARD-6624", "MATATU PAY NBO", "Matatu Pay (bus fares)", "Nairobi", "card", 350, "KES", "settled", null, at(12)],
+    // South Africa (Dec 10): Sipho's unrecognised statement name and an online payment declined (online payments off).
+    ["TX-90071", "sipho", "CARD-8185", "PAYGW*KLPS 8821 JHB", "Kloofsig Padel Club (court booking, paid through a payment gateway)", "Online, Johannesburg", "web", 450, "ZAR", "settled", null, at(34)],
+    ["TX-90072", "sipho", "CARD-8185", "HIGHVELD GROCERS", "Highveld Grocers, Parktown", "Johannesburg", "card", 912.4, "ZAR", "settled", null, at(22)],
+    ["TX-90073", "sipho", "CARD-8185", "SUNBIRD TICKETS", "Sunbird Tickets", "Online, Cape Town", "web", 780, "ZAR", "declined", "Online payments are switched off on this card", at(46)],
   ];
   for (const r of rows) {
     await tx`insert into transactions (id, holder_id, card_id, descriptor, merchant_name, location, channel, amount, currency, status, decline_reason, at)

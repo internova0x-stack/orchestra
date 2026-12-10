@@ -1727,3 +1727,15 @@ Responsible Gambling Programme 0800 006 008, each checked against its own or a g
 in most states, set by the state). Kenya and Nigeria keep the default (18, helpline placeholder) until Tomi confirms a national
 helpline: reported but not confirmed from an official source were Kenya's Ministry of Health line 719 and Nigeria's ARGN line
 0800-0043-84357. Existing databases get the values once (`gaming_market_dec10`). Test: `tests/localWording.test.ts`.
+US and Canadian time zones (Dec 10, Tomi: "time zones next"): the USA ran on New York time only. A conversation now keeps the
+customer's own time zone (`conversations.time_zone`): the customer app and the website chat send the browser's, and the Channel API
+takes `time_zone` on `POST /api/v1/conversations` (OpenAPI updated). Where the customer's country has several zones (the USA,
+Canada), Alexis's dates, times and response targets are in theirs when it lies in that country (`zoneIn`, `cleanZone` in
+lib/time.ts); otherwise, and in every single-zone country, the country's own. Tests: `tests/time.test.ts`, `tests/tools.test.ts`.
+Banking sample customers in every market (Dec 10, Tomi: "banking sample customers next"): personal customers in Kenya (Wanjiku
+Mwangi, KES: a duplicate where one is a pending hold) and South Africa (Sipho Dlamini, ZAR: an unrecognised statement name, an
+online payment declined with online payments off), with balances, cards and card transactions; someone to play for the Canadian,
+German, Emirati, Kenyan and South African businesses (Claire Gagnon, Jonas Weber, Layla Mansour, Brian Kiprotich and Faith Wambui,
+Kavitha Naidoo and Lwazi Khumalo) with balances in their own money; business users' phone numbers in their business's country
+(`PHONE_PREFIX`), no longer UK numbers for everyone. All invented. An existing database gets them at the next Reset demo. Test:
+"sample customers" in `tests/tools.test.ts`.

@@ -34,6 +34,8 @@ export interface Conversation {
   payer_payment_id?: string | null;
   /** The customer's country before the identity check: passed by the bank's app or website, or said by the customer. */
   stated_country?: string | null;
+  /** The customer's own time zone as their browser or the client's app gave it (`America/Chicago`); used where the country has several. */
+  time_zone?: string | null;
   /** In this turn only, not stored: the handoff trigger a refusal for review named (run 22: one capped return went out as out_of_scope). */
   review_trigger?: string | null;
   stated_country_source?: "app" | "customer" | null;

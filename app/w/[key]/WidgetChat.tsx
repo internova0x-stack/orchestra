@@ -5,7 +5,7 @@ import { GREETINGS } from "@/lib/greeting";
 import { readImage, type Attachment } from "../../components/screenshots";
 import { plainText } from "@/lib/plainText";
 import {
-  ChoiceCard, CodeForm, IdentityForm, SortedButtons, PaymentCard, ProofCard, UrgencyChip,
+  browserZone, ChoiceCard, CodeForm, IdentityForm, SortedButtons, PaymentCard, ProofCard, UrgencyChip,
   applyEvent, closeForms, mergeView, newId, readTurn, takeoverNotice, type IdentityFormAnswers, type Msg, type TeamView,
 } from "../../components/chatParts";
 
@@ -71,7 +71,7 @@ export default function WidgetChat({ widgetKey, title, colour, origins }: Props)
         return;
       }
     }
-    const r = await fetch(`${api}/start`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, language, country }) }).catch(() => null);
+    const r = await fetch(`${api}/start`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, language, country, time_zone: browserZone() }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     if (r?.status === 401 && token) {
       // The page's sign-in couldn't be confirmed: carry on as a guest; Alexis checks who they are as usual.
