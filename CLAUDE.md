@@ -158,7 +158,9 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   dates and response targets are theirs; outside a turn (seed, console, tests) dates stay in Lagos time.
   Rules by market (Nov 30): `RULE_MARKETS` in `lib/ruleSet.ts` (Nigeria's own rules and naira caps; `limits_standard`
   elsewhere) → `rules.markets` (set on every upgrade); the Rules screen with a market chosen leaves out other markets' rules
-  and empty categories (`hidden` count); Alexis's tools still read every rule.
+  and empty categories (`hidden` count); Alexis's tools still read every rule. Banking caps by currency (Dec 10, market gap
+  check): USD, GBP, NGN, KES and ZAR for recalls, disputes, reversals, waivers, card fee and limit, staff limits; `Rules.cap(id)`
+  is null when a currency has none, and the tool then sends the case to the team (never "no limit").
 - Home country and price (Dec 4, `docs/EXPANSION.md` Part A step 2): `tenants.country` (one of the client's markets) sets the
   billing currency (`lib/pricing.ts`: NG naira, KE shillings, ZA rand, else dollars); `price_list` (Starter, Growth, Scale per
   currency, sample values) sets a listed plan's Billing rules through `proposeChange`; AI cost converted at the list's rate.

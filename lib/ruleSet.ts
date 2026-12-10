@@ -133,6 +133,8 @@ export const RULE_SET: RuleSeed[] = [
   l("replacement_fee_usd", "Cards", "Replacement card fee (USD)", "5", "$"),
   l("replacement_fee_gbp", "Cards", "Replacement card fee (GBP)", "5", "£"),
   l("replacement_fee_ngn", "Cards", "Replacement card fee (NGN)", "1000", "₦"),
+  l("replacement_fee_kes", "Cards", "Replacement card fee (KES)", "650", "KSh"),
+  l("replacement_fee_zar", "Cards", "Replacement card fee (ZAR)", "90", "R"),
 
   // Card controls (Tomi, Nov 23: "give configuration ability where applicable"). Each institution decides
   // whether Alexis may unfreeze cards and change settings, what needs the one-time code, and the highest
@@ -146,6 +148,8 @@ export const RULE_SET: RuleSeed[] = [
   l("card_limit_max_usd", "Cards", "Highest daily card limit Alexis can set (USD)", "10000", "$"),
   l("card_limit_max_gbp", "Cards", "Highest daily card limit Alexis can set (GBP)", "8000", "£"),
   l("card_limit_max_ngn", "Cards", "Highest daily card limit Alexis can set (NGN)", "1000000", "₦"),
+  l("card_limit_max_kes", "Cards", "Highest daily card limit Alexis can set (KES)", "1300000", "KSh"),
+  l("card_limit_max_zar", "Cards", "Highest daily card limit Alexis can set (ZAR)", "180000", "R"),
 
   // Failed payments and reversals (Nigeria, from the Guardrails' market pack; to verify against current CBN rules)
   a("reversal_atm_own", "Reversals", "Failed ATM withdrawal at the customer's own bank", "Reversal should be instant; if that fails, a manual reversal within 24 hours", "sample"),
@@ -207,24 +211,34 @@ export const RULE_SET: RuleSeed[] = [
   l("recall_cap_usd", "Limits and approvals", "Recall cap before human approval (USD)", "10000", "$"),
   l("recall_cap_gbp", "Limits and approvals", "Recall cap before human approval (GBP)", "8000", "£"),
   l("recall_cap_ngn", "Limits and approvals", "Recall cap before human approval (NGN)", "10000000", "₦"),
+  l("recall_cap_kes", "Limits and approvals", "Recall cap before human approval (KES)", "1250000", "KSh"),
+  l("recall_cap_zar", "Limits and approvals", "Recall cap before human approval (ZAR)", "175000", "R"),
   l("recall_limit", "Limits and approvals", "Recalls per customer before a human reviews", "3", "per 30 days"),
   l("recall_cap_personal_usd", "Limits and approvals", "Recall cap for personal accounts (USD)", "1000", "$"),
   l("recall_cap_personal_gbp", "Limits and approvals", "Recall cap for personal accounts (GBP)", "800", "£"),
   l("recall_cap_personal_ngn", "Limits and approvals", "Recall cap for personal accounts (NGN)", "500000", "₦"),
+  l("recall_cap_personal_kes", "Limits and approvals", "Recall cap for personal accounts (KES)", "125000", "KSh"),
+  l("recall_cap_personal_zar", "Limits and approvals", "Recall cap for personal accounts (ZAR)", "17500", "R"),
   l("identity_attempts", "Limits and approvals", "Failed identity checks before the check ends", "2", "per conversation"),
   l("reset_link_limit", "Limits and approvals", "Password reset links per customer", "3", "per 24 hours"),
   l("dispute_cap_usd", "Limits and approvals", "Dispute cap before human approval (USD)", "500", "$"),
   l("dispute_cap_gbp", "Limits and approvals", "Dispute cap before human approval (GBP)", "400", "£"),
   l("dispute_cap_ngn", "Limits and approvals", "Dispute cap before human approval (NGN)", "250000", "₦"),
+  l("dispute_cap_kes", "Limits and approvals", "Dispute cap before human approval (KES)", "65000", "KSh"),
+  l("dispute_cap_zar", "Limits and approvals", "Dispute cap before human approval (ZAR)", "9000", "R"),
   l("dispute_limit", "Limits and approvals", "Disputes per customer before a human reviews", "3", "per 90 days"),
   l("replacement_limit", "Limits and approvals", "Replacement cards per customer", "2", "per 12 months"),
   l("reversal_cap_usd", "Limits and approvals", "Reversal cap before human approval (USD)", "1000", "$"),
   l("reversal_cap_gbp", "Limits and approvals", "Reversal cap before human approval (GBP)", "800", "£"),
   l("reversal_cap_ngn", "Limits and approvals", "Reversal cap before human approval (NGN)", "500000", "₦"),
+  l("reversal_cap_kes", "Limits and approvals", "Reversal cap before human approval (KES)", "125000", "KSh"),
+  l("reversal_cap_zar", "Limits and approvals", "Reversal cap before human approval (ZAR)", "17500", "R"),
   l("action_request_reversal", "Limits and approvals", "Reversal requests switched on", "on"),
   l("waiver_cap_usd", "Limits and approvals", "Fee waiver cap (USD)", "35", "$"),
   l("waiver_cap_gbp", "Limits and approvals", "Fee waiver cap (GBP)", "25", "£"),
   l("waiver_cap_ngn", "Limits and approvals", "Fee waiver cap (NGN)", "2000", "₦"),
+  l("waiver_cap_kes", "Limits and approvals", "Fee waiver cap (KES)", "4500", "KSh"),
+  l("waiver_cap_zar", "Limits and approvals", "Fee waiver cap (ZAR)", "600", "R"),
   l("waiver_limit", "Limits and approvals", "Goodwill fee waivers per customer", "1", "per 12 months"),
   l("action_waive_fee", "Limits and approvals", "Fee waivers switched on", "on"),
   l("action_request_deferral", "Limits and approvals", "Loan deferral requests switched on", "on"),
@@ -305,9 +319,13 @@ export const RULE_SET: RuleSeed[] = [
   l("staff_agent_limit_usd", "Staff actions", "Highest amount a support agent can act on alone (USD)", "2000", "$"),
   l("staff_agent_limit_gbp", "Staff actions", "Highest amount a support agent can act on alone (GBP)", "1500", "£"),
   l("staff_agent_limit_ngn", "Staff actions", "Highest amount a support agent can act on alone (NGN)", "1000000", "₦"),
+  l("staff_agent_limit_kes", "Staff actions", "Highest amount a support agent can act on alone (KES)", "250000", "KSh"),
+  l("staff_agent_limit_zar", "Staff actions", "Highest amount a support agent can act on alone (ZAR)", "35000", "R"),
   l("staff_dual_limit_usd", "Staff actions", "Above this, a second supervisor must approve (USD)", "10000", "$"),
   l("staff_dual_limit_gbp", "Staff actions", "Above this, a second supervisor must approve (GBP)", "8000", "£"),
   l("staff_dual_limit_ngn", "Staff actions", "Above this, a second supervisor must approve (NGN)", "5000000", "₦"),
+  l("staff_dual_limit_kes", "Staff actions", "Above this, a second supervisor must approve (KES)", "1250000", "KSh"),
+  l("staff_dual_limit_zar", "Staff actions", "Above this, a second supervisor must approve (ZAR)", "175000", "R"),
 
   // Listen mode (Nov 23, lib/listen.ts): tickets and emails from the bank's own helpdesk, categorised, routed,
   // looked up and answered in draft for the team. Never acts on the account or tells the sender anything (fixed).
@@ -433,6 +451,9 @@ export const RULE_MARKETS: Record<string, Market[]> = {
     "reversal_cap_ngn", "checkout_refund_cap_ngn",
   ].map((id) => [id, NG])),
   limits_standard: ["US", "UK", "CA", "EU", "AE", "KE", "ZA"],
+  // Kenya's and South Africa's own caps (Dec 10, market gap check): shillings in Kenya, rand in South Africa.
+  ...Object.fromEntries(["replacement_fee_kes", "card_limit_max_kes", "recall_cap_kes", "recall_cap_personal_kes", "dispute_cap_kes", "reversal_cap_kes", "waiver_cap_kes", "staff_agent_limit_kes", "staff_dual_limit_kes"].map((id) => [id, ["KE"] as Market[]])),
+  ...Object.fromEntries(["replacement_fee_zar", "card_limit_max_zar", "recall_cap_zar", "recall_cap_personal_zar", "dispute_cap_zar", "reversal_cap_zar", "waiver_cap_zar", "staff_agent_limit_zar", "staff_dual_limit_zar"].map((id) => [id, ["ZA"] as Market[]])),
 };
 
 /** Rules that were replaced (Nov 27: nip_pending became transfer_pending): removed from a database that has them. */

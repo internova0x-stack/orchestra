@@ -9,7 +9,7 @@ import { tenantId } from "../tenant.ts";
 
 // Use case 1: card issues. Look up a card, freeze it (tier 2), order a replacement (tier 3).
 
-const FEE_RULE: Record<string, string> = { USD: "replacement_fee_usd", GBP: "replacement_fee_gbp", NGN: "replacement_fee_ngn" };
+const FEE_RULE: Record<string, string> = { USD: "replacement_fee_usd", GBP: "replacement_fee_gbp", NGN: "replacement_fee_ngn", KES: "replacement_fee_kes", ZAR: "replacement_fee_zar" };
 
 /** The address on file, shortened so the full address isn't repeated in chat. */
 const maskAddress = (a: string | null) => {
@@ -25,7 +25,7 @@ async function findCard(ctx: ToolCtx, last4?: string): Promise<Card | null> {
 
 const onOff = (v: boolean) => (v ? "On" : "Off");
 const SETTING_WORDS: Record<string, string> = { online_payments: "online payments", international_payments: "international payments", contactless: "contactless payments" };
-const LIMIT_MAX: Record<string, string> = { USD: "card_limit_max_usd", GBP: "card_limit_max_gbp", NGN: "card_limit_max_ngn" };
+const LIMIT_MAX: Record<string, string> = { USD: "card_limit_max_usd", GBP: "card_limit_max_gbp", NGN: "card_limit_max_ngn", KES: "card_limit_max_kes", ZAR: "card_limit_max_zar" };
 
 const cardInput = z.object({ last4: z.string().regex(/^\d{4}$/).optional().describe("The card's last 4 digits, if the customer has more than one card") });
 
@@ -101,8 +101,11 @@ export const orderReplacement = {
     const [{ n }] = await ctx.sql<{ n: number }[]>`
       select count(*)::int as n from card_replacements where tenant_id = ${tenantId()} and holder_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 365 * 86_400_000)}`;
     if (n >= limit && !ctx.staffAction) return refuseForReview(ctx, T, input, `${limit} replacement cards have been ordered in the last 12 months, so another needs a person to review it.`, "Another replacement card needs a person on the team to review it. Hand off.", "replacement limit reached");
-    const feeId = FEE_RULE[card.currency];
-    const fee = rules.num(feeId, 0);
+    const feeId = FEE_RULE[card.currency] ?? `replacement_fee_${card.currency.toLowerCase()}`;
+    const setFee = rules.cap(feeId);
+    // No fee set for this currency: a person orders it, rather than telling the customer it's free.
+    if (setFee === null && !ctx.staffAction) return refuseForReview(ctx, T, input, `No replacement card fee is set for ${card.currency}, so a person orders this card.`, "A person on the team must order this replacement. Hand off (card_problem).", `no ${card.currency} fee set`);
+    const fee = setFee ?? 0;
     await ruleRead(ctx, rules, feeId);
     const feeText = money(fee, card.currency);
     const waiting = await confirmFirst(
@@ -212,7 +215,7 @@ export const changeCardSettings = {
     if (input.daily_limit !== undefined && Number(card.daily_limit ?? 0) !== input.daily_limit) {
       await ruleRead(ctx, rules, "card_limit_change");
       if (!rules.on("card_limit_change")) return refuse(ctx, T, input, "Changing a card's daily limit isn't something you can do here for this institution. Say the customer can change it in the app if it allows, or hand off (card_problem).", "limit changes switched off");
-      const maxId = LIMIT_MAX[card.currency];
+      const maxId = LIMIT_MAX[card.currency] ?? `card_limit_max_${card.currency.toLowerCase()}`;
       const max = rules.num(maxId, 0);
       await ruleRead(ctx, rules, maxId, `Highest daily card limit (${card.currency})`);
       const maxText = money(max, card.currency).replace(/\.00$/, "");

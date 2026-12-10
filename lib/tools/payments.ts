@@ -110,7 +110,7 @@ export const getReversalStatus = {
   },
 };
 
-const CAP: Record<string, string> = { USD: "reversal_cap_usd", GBP: "reversal_cap_gbp", NGN: "reversal_cap_ngn" };
+const CAP: Record<string, string> = { USD: "reversal_cap_usd", GBP: "reversal_cap_gbp", NGN: "reversal_cap_ngn", KES: "reversal_cap_kes", ZAR: "reversal_cap_zar" };
 
 export const requestReversal = {
   name: "request_reversal",
@@ -139,12 +139,13 @@ export const requestReversal = {
       select ((select count(*) from reversals where tenant_id = ${tenantId()} and holder_id = ${user.business_id} and not automatic and requested_at > ${new Date(ctx.now.getTime() - 30 * 86_400_000)})
             + (select count(*) from recalls where tenant_id = ${tenantId()} and business_id = ${user.business_id} and created_at > ${new Date(ctx.now.getTime() - 30 * 86_400_000)}))::int as n`;
     if (n >= limit && !ctx.staffAction) return refuseForReview(ctx, T, input, `${limit} recalls or reversal requests in 30 days; another needs a person to review it.`, "Another reversal request needs a person on the team to review it. Escalate.", "reversal limit reached");
-    const capId = CAP[p.currency];
-    const cap = rules.num(capId, Infinity);
+    const capId = CAP[p.currency] ?? `reversal_cap_${p.currency.toLowerCase()}`;
+    const cap = rules.cap(capId);
     await ruleRead(ctx, rules, capId, `Reversal cap (${p.currency})`);
     const amount = money(p.amount, p.currency);
-    const capText = money(cap, p.currency).replace(/\.00$/, "");
-    if (Number(p.amount) > cap && !ctx.staffAction) return refuseForReview(ctx, T, input, `${amount} is above the ${capText} reversal cap.`, "A person on the team must request this reversal. Escalate with the payment details.", `above cap ${capText}`);
+    const capText = cap === null ? `no ${p.currency} cap set` : money(cap, p.currency).replace(/\.00$/, "");
+    if (cap === null && !ctx.staffAction) return refuseForReview(ctx, T, input, `No reversal cap is set for ${p.currency}, so a person decides this reversal.`, "A person on the team must request this reversal. Escalate with the payment details.", `no ${p.currency} cap set`);
+    if (cap !== null && Number(p.amount) > cap && !ctx.staffAction) return refuseForReview(ctx, T, input, `${amount} is above the ${capText} reversal cap.`, "A person on the team must request this reversal. Escalate with the payment details.", `above cap ${capText}`);
     const win = windowRule(p);
     const hours = rules.num(win, 72);
     const pastWindow = (ctx.now.getTime() - new Date(p.at).getTime()) / 3_600_000 > hours;

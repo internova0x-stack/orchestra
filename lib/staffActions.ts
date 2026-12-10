@@ -121,13 +121,16 @@ export async function runStaffAction(
   let approvedBy: string | null = null;
   if (money_) {
     const cur = CUR(money_.currency);
-    const agentLimit = rules.num(`staff_agent_limit_${cur}`, Infinity);
-    const dualLimit = rules.num(`staff_dual_limit_${cur}`, Infinity);
+    // No limit set for this currency (Dec 10): a supervisor acts, and a second supervisor approves; never no limit at all.
+    const agentLimit = rules.cap(`staff_agent_limit_${cur}`);
+    const dualLimit = rules.cap(`staff_dual_limit_${cur}`);
     const amount = money(money_.amount, money_.currency);
-    if (staff.role === "support_agent" && money_.amount > agentLimit) {
-      return { status: "needs_supervisor", message: `${amount} is above the ${money(agentLimit, money_.currency).replace(/\.00$/, "")} a support agent can act on alone. Ask a supervisor to take the conversation over.` };
+    if (staff.role === "support_agent" && (agentLimit === null || money_.amount > agentLimit)) {
+      return { status: "needs_supervisor", message: agentLimit === null
+        ? `No ${money_.currency} limit is set for a support agent acting alone. Ask a supervisor to take the conversation over.`
+        : `${amount} is above the ${money(agentLimit, money_.currency).replace(/\.00$/, "")} a support agent can act on alone. Ask a supervisor to take the conversation over.` };
     }
-    if (money_.amount > dualLimit) {
+    if (dualLimit === null || money_.amount > dualLimit) {
       const [ok] = await sql<{ approved_by: string }[]>`
         select e.action->>'approved_by' as approved_by from escalations e
         where e.tenant_id = ${tenantId()} and e.conversation_id = ${conv.id} and e.status = 'approved' and e.action->>'type' = 'staff_action' and e.action->>'key' = ${key}

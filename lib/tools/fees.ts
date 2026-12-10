@@ -8,7 +8,7 @@ import { tenantId } from "../tenant.ts";
 
 // Use case 5 (the rest): waiving a fee. Use case 15 (the rest): account limits and tiers.
 
-const CAP: Record<string, string> = { USD: "waiver_cap_usd", GBP: "waiver_cap_gbp", NGN: "waiver_cap_ngn" };
+const CAP: Record<string, string> = { USD: "waiver_cap_usd", GBP: "waiver_cap_gbp", NGN: "waiver_cap_ngn", KES: "waiver_cap_kes", ZAR: "waiver_cap_zar" };
 
 const waiveInput = z.object({ fee_id: z.string().describe("The fee's id from get_fees, e.g. FE-P0101") });
 
