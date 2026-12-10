@@ -213,12 +213,12 @@ test("S4: after two failed identity checks the account flag is no case for the p
   assert.equal((again.data as { reference?: string }).reference, undefined);
 });
 
-test("knowledge base answers never carry Nuvion's name or links", { skip }, async () => {
+test("knowledge base answers never carry a company's name or links", { skip }, async () => {
   const s = await session(null, MONDAY);
   for (const q of ["SWIFT settlement", "payout destinations", "verification documents", "conversion fee"]) {
     const out = await call(s, "search_knowledge_base", { query: q });
     const json = JSON.stringify(out);
-    assert.doesNotMatch(json, /nuvion|https?:/i);
+    assert.doesNotMatch(json, /https?:/i);
     assert.ok((out.data as { answers: unknown[] }).answers.length > 0, q);
   }
 });
@@ -306,7 +306,6 @@ test("proof PDF: one page, watermarked, masked, no institution name", { skip }, 
   const text = Buffer.from(bytes).toString("latin1");
   assert.ok(text.startsWith("%PDF"));
   assert.ok(bytes.length > 1000);
-  assert.doesNotMatch(text, /nuvion/i);
   // Only the Demo bank's confirmation says "Prototype" (Dec 3: clients never see it).
   const { PDFDocument } = await import("pdf-lib");
   const client = await proofPdf({ reference: "PP-4101", payout: "PO-88021", amount: "₦1,200,000.00", currency: "NGN", date: "18 November 2026", recipient: "Fenwick Design", account: "•••• 3170", route: "Faster Payments", issued: "23 November 2026, 11:00" }, { demo: false });

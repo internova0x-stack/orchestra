@@ -5,8 +5,8 @@ checked, is in `docs/STATUS.md`; the PRD's full detail is in `docs/source/`. Not
 
 ## Waiting on Tomi or a client
 
-- **Nuvion's real rules**: replace the sample rule set with Nuvion's own fees, limits and timelines (the list at the end of
-  `docs/KNOWLEDGE-BASE.md`). Needs Nuvion to supply them.
+- **A client's real rules**: replace a banking and payments client's sample rule set with its own fees, limits and timelines
+  (the list at the end of `docs/KNOWLEDGE-BASE.md`). Needs the client to supply them.
 - **Helpdesk sign-in details**: Orkestra's own app credentials for Zoho Desk (`ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`), HubSpot
   (`HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET`) and Zendesk (`ZENDESK_CLIENT_ID`, `ZENDESK_CLIENT_SECRET`), set in Vercel. Until
   then the three "Sign in with…" buttons can't complete.

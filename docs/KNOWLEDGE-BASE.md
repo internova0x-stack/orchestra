@@ -1,7 +1,7 @@
 # The dummy rule set
 
 Transcribed from `docs/source/6-Knowledge-Base.pdf` (Nov 23, 2026). The seed script loads every entry
-below into the `rules` table. Orchestra AI ships with no fixed facts about fees, timelines or limits; a
+below into the `rules` table. Orkestra ships with no fixed facts about fees, timelines or limits; a
 business replaces all of these through the Rules screen.
 
 Each rule: `category`, `name`, `value`, `kind` (answer | limit), `origin` (sourced | sample),
@@ -9,21 +9,14 @@ Each rule: `category`, `name`, `value`, `kind` (answer | limit), `origin` (sourc
 
 - **Answer rules** say what Alexis may say. Alexis looks them up (`search_knowledge_base`).
 - **Limit rules** say what Alexis may do. The tools read them and enforce them in code.
-- **Sourced** entries come from Nuvion's public docs (checked Nov 23, 2026): Alexis states them as the
-  normal expectation, never a guarantee. **Sample** entries are invented: used only inside the
-  simulated data, never presented as Nuvion's real fee, limit or policy; on screen they sit under the
-  "Prototype - simulated data" label.
+- **Sourced** entries come from a payments provider's public documentation (checked Nov 23, 2026; the
+  provider is never named): Alexis states them as the normal expectation, never a guarantee. **Sample**
+  entries are invented: used only inside the simulated data, never presented as any real company's fee,
+  limit or policy; on screen they sit under the "Prototype - simulated data" label.
 
-**Nuvion's name never appears (owner, Nov 23).** Rule values say "the platform", never "Nuvion". The
-`source_url` column is stored but never shown on the Rules screen (a "Sourced" tag instead) and never
-returned to the model by `search_knowledge_base`, so Alexis can't quote it.
-
-Sources:
-[intro](https://docs.nuvion.co/introduction) ·
-[send a payout](https://docs.nuvion.co/guides/send-a-payout) ·
-[accept a payment](https://docs.nuvion.co/guides/accept-a-payment.md) ·
-[entities](https://docs.nuvion.co/core-concepts/entities.md) ·
-[payout product page](https://www.nuvion.co/products/payout)
+**No real company is named (owner, Nov 23; Scope, Dec 10).** Rule values say "the platform", never a company's
+name. The `source_url` column is empty for the seeded rules (Dec 10: the source links were taken out) and is never
+shown on the Rules screen (a "Sourced" tag instead) or returned to the model by `search_knowledge_base`.
 
 ## Platform (sourced)
 
@@ -141,7 +134,7 @@ document unreadable, name or address does not match, document expired.
 
 A fee question: the fee, what triggered it and the date, from the customer's own records. A conversion
 question: rate applied, time, amounts in both currencies; no predictions or advice on when to convert.
-"What are your fees?" in general: the sample values (a live version uses Nuvion's real schedule).
+"What are your fees?" in general: the sample values (a client's live version uses its own schedule).
 
 ## Response targets (sample)
 
@@ -190,9 +183,9 @@ gives it to her (`tell_customer_now`). Edit to match the institution's own advic
 The Guardrails' fixed rules are not rules in this table and can't be changed on the Rules screen:
 identity before any account data, no secrets, no tipping off, the audit log, saying it's an AI.
 
-## Optional: real values from Nuvion
+## Optional: a client's real values
 
-None block the demo. Worth asking contacts for only if the pitch should run on real answers: payout fee
+None block anything. What a banking and payments client can supply to replace the sample values: payout fee
 schedule by route and currency; FX pricing; account and payout limits; payout failure and return
 reasons as their systems record them; how recalls and cancellations work and their time limits; how
 incoming payments are matched and what happens to a wrong reference; whether they issue

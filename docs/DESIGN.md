@@ -22,8 +22,8 @@
 >   a missing value becomes a token.
 
 
-Transcribed from `docs/source/8-Conversation-Design-System.pdf` (Nov 23, 2026). The 2-day demo only.
-The look is Orchestra AI's own: never Nuvion's logo, colours or brand.
+Transcribed from `docs/source/8-Conversation-Design-System.pdf` (Nov 23, 2026). Written for the first build.
+This is Orkestra's own look. Do not use any real company's name, logo or colours in the interface or the sample data.
 
 ## Principles
 
@@ -42,7 +42,7 @@ separate **customer app** at `/customer` for playing the customer.
 | Region | Contents |
 |---|---|
 | Prototype banner | Full width at the very top, 32 px: "Prototype - simulated data". Always visible, never dismissible. |
-| Top bar | 56 px. "Orchestra AI · Support console" left; tabs Inbox, Staff queue, Rules in the centre; right: "Open customer app ↗" (a new tab), theme switch (dark by default) and "Reset demo" (restores the sample data, and starts the customer app over in its tab). |
+| Top bar | 56 px. "Orkestra · Support console" left; tabs Inbox, Staff queue, Rules in the centre; right: "Open customer app ↗" (a new tab), theme switch (dark by default) and "Reset demo" (restores the sample data, and starts the customer app over in its tab). |
 | Page area | The rest: page background, content in raised panels. |
 
 ## Screens
