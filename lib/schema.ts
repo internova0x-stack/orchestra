@@ -1504,6 +1504,8 @@ create table if not exists signups (
 create index if not exists signups_recent on signups (created_at);
 -- The business lines an online commerce company chose at sign-up (Dec 10; null: all of them).
 alter table signups add column if not exists lines text[];
+-- No source links on rules (Dec 10, Scope: no single company); only the seed ever set them.
+update rules set source_url = null where source_url is not null;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
     revoke all on signups from orchestra_tenant;

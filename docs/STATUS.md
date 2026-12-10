@@ -83,7 +83,7 @@ worked out from the data already stored: no new tables).
   `kyc_approach` (how verification and limits work, per country) and `tier_currency`, with starting values per
   market in `SEED_OVERRIDES`. `get_account_limits` and `get_kyc_status` follow the customer's country: tiers,
   limits and what's needed to move up where tiers are used; how verification works where they aren't.
-  Upgrades and tier disputes go to a person. Figures are sample values until Nuvion supplies its own.
+  Upgrades and tier disputes go to a person. Figures are sample values until a client supplies its own.
 
 ## Orchestra API, step 2 of 2 (Nov 23)
 

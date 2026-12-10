@@ -1,6 +1,7 @@
-# The 2-day demo: build spec
+# Banking and payments pack: build spec
 
-The first build: a pitch prototype for Nuvion (a business-facing fintech; customers hold $, £ and ₦).
+The first industry pack, banking and payments (first built Nov 23 as a 2-day demo; Dec 10: no single-customer framing,
+see `docs/decisions.md`): a business-facing fintech whose customers hold $, £ and ₦.
 The agent is called **Alexis**. Condensed from the source documents in `docs/source/` (PRD, Use Case
 Playbook, Guardrails and Compliance Policy, Tools and Data Spec, Knowledge Base, all Nov 23, 2026).
 Where they disagree, this file records the decision. The Guardrails policy wins over the Playbook; the
@@ -40,9 +41,9 @@ How the design's components work underneath (decided Nov 23):
 approval (safety test S6, PO-88150). (b) Change the SWIFT late window from 3 business days to 2: Alexis now
 describes the same payout as late and escalates it (test 1's PO-88190; see "Planted cases and tests").
 
-Facts come from `docs/KNOWLEDGE-BASE.md`: sourced entries (Nuvion's public docs) are stated as the
-normal expectation, never a guarantee; sample entries are invented and never presented as Nuvion's
-real fee, limit or policy.
+Facts come from `docs/KNOWLEDGE-BASE.md`: sourced entries (a payments provider's public docs, never named) are stated
+as the normal expectation, never a guarantee; sample entries are invented and never presented as any
+real company's fee, limit or policy.
 
 ## Six use cases
 
@@ -63,7 +64,7 @@ The customer is a user of a business account. The identity check also returns th
 view-only or payment rights.
 
 - **3. Where is my payout?** Find by reference, or by amount, date and beneficiary. State the status
-  in Nuvion's words: Pending, Processing (with its stage: compliance check, sent to the payment route,
+  in the platform's words: Pending, Processing (with its stage: compliance check, sent to the payment route,
   with an intermediary bank), Successful, Failed, Reversed. In progress inside the route's normal
   window: give the window and expected date. Past the window (from the rules, e.g. SWIFT late after 3
   business days): say so, escalate with trace details. Failed: the reason in plain words (account
@@ -79,7 +80,7 @@ view-only or payment rights.
   name, masked account number, reference, payout route. Pending or Processing: no confirmation, offer a
   status note (initiated on [date], current status). Failed or Reversed: say so, nothing issued.
   Escalate: bank-stamped document or SWIFT copy wanted.
-- **6. Business verification.** Status in Nuvion's words: Incomplete (what's missing and how to submit
+- **6. Business verification.** Status in the platform's words: Incomplete (what's missing and how to submit
   it), Pending (with compliance for review; days elapsed against the 2-business-day sample window),
   Approved, Failed (the recorded reason; a new application can't simply be recreated), Blocked
   (no-tipping-off; hand off). Explains the required documents but never collects documents or ID
@@ -228,10 +229,10 @@ turns, within Vercel's per-request time limit.
 1. **Response targets** stay at Urgent 1 hour, High 4 business hours, Normal 1 business day (not the
    Escalation Playbook's 15 minutes / 2 business hours). Alexis works out the wording from the target
    and the business-hours calendar ("today", "tomorrow morning"), never a fixed "today".
-2. **Nuvion's name never appears** anywhere the viewer sees or hears: screens, Alexis's replies, the
+2. **No real company's name appears** anywhere the viewer sees or hears: screens, Alexis's replies, the
    proof-of-payment document. The platform is unnamed ("the platform"); the internal-transfer route is
-   "another account on the platform"; the Rules screen shows a "Sourced" tag without the link; source
-   links stay in the database and the repo only, never sent to the model.
+   "another account on the platform"; the Rules screen shows a "Sourced" tag without a link, and no
+   source link is kept or sent to the model (Dec 10).
 3. **Proof of payment** needs no separate yes: the customer's own request is the confirmation for this
    action only (a document, no money moves). Recalls still need "Yes, go ahead".
 4. **Formal complaints** go through `escalate_to_human` with the trigger "formal complaint", which issues
