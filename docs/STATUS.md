@@ -1719,3 +1719,11 @@ UK billed in pounds (Dec 10, Tomi: "fix uk billing"): a client whose home countr
 the price list has Starter £120, Growth £200, Scale £475 a month, £0.16 / £0.12 a conversation and £800 setup (sample values, the
 dollar prices at 0.79); AI cost turns into pounds at that rate. Existing UK clients' dollar prices were turned into pounds once
 (`billUkInPounds` in lib/seed.ts, `uk_pounds_dec10`, through rule history and the audit log). Test: `tests/ukBilling.test.ts`.
+Starter at sign-up (Dec 10, Tomi: "yes"): a self-signed-up company starts on Starter from its country's price list, in its own
+currency (`applyListedPlan` in `createFrom`, lib/signup.ts). Tests: `tests/signup.test.ts` (Kenya), `tests/signupLines.test.ts` (UK).
+Gaming age and helplines by market (Dec 10, Tomi: "gaming and helpline next"): `GAMING_MARKET_WORDING` in `lib/ruleSet.ts` gives
+the UK, the USA and South Africa their national helpline (National Gambling Helpline 0808 8020 133; 1-800-GAMBLER; National
+Responsible Gambling Programme 0800 006 008, each checked against its own or a government source) and the USA its minimum age (21
+in most states, set by the state). Kenya and Nigeria keep the default (18, helpline placeholder) until Tomi confirms a national
+helpline: reported but not confirmed from an official source were Kenya's Ministry of Health line 719 and Nigeria's ARGN line
+0800-0043-84357. Existing databases get the values once (`gaming_market_dec10`). Test: `tests/localWording.test.ts`.

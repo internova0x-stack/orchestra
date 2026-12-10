@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Sql } from "./db.ts";
 import { SCHEMA, TABLES_TO_WIPE } from "./schema.ts";
-import { AI_PRICE_UPDATE, BILLING_INCLUDED_NAME, LOCAL_WORDING_RULES, LOCAL_WORDING_UPDATE, RETIRED_RULES, RULE_MARKETS, RULE_SET, SEED_OVERRIDES } from "./ruleSet.ts";
+import { AI_PRICE_UPDATE, BILLING_INCLUDED_NAME, GAMING_MARKET_RULES, LOCAL_WORDING_RULES, LOCAL_WORDING_UPDATE, RETIRED_RULES, RULE_MARKETS, RULE_SET, SEED_OVERRIDES } from "./ruleSet.ts";
 import { fromLocal, lastWeekday, local, subtractBusinessDays } from "./time.ts";
 import { acrossClients } from "./tenant.ts";
 import { MARKETS } from "./rules.ts";
@@ -501,6 +501,16 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
                 select r.tenant_id, r.id, ${o.market}, ${o.value}, 'Seed' from rules r where r.id = ${o.rule} on conflict do nothing`;
             }
             await tx`insert into app_meta (key, value) values ('local_wording_dec10', 'done') on conflict (key) do nothing`;
+          }
+          // Minimum age and helplines by market (Dec 10): once, every client with the rule gets each market's own value unless it
+          // already has one for that market.
+          const [aged] = await tx<{ value: string }[]>`select value from app_meta where key = 'gaming_market_dec10'`;
+          if (!aged) {
+            for (const o of SEED_OVERRIDES.filter((x) => GAMING_MARKET_RULES.includes(x.rule))) {
+              await tx`insert into rule_overrides (tenant_id, rule_id, market, value, updated_by)
+                select r.tenant_id, r.id, ${o.market}, ${o.value}, 'Seed' from rules r where r.id = ${o.rule} on conflict do nothing`;
+            }
+            await tx`insert into app_meta (key, value) values ('gaming_market_dec10', 'done') on conflict (key) do nothing`;
           }
           // A new rule's market values come with it; a market value someone removed stays removed.
           for (const a of added) {

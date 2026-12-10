@@ -45,3 +45,15 @@ test("local wording: the demo gaming and food clients answer with the customer's
     assert.doesNotMatch((await Rules.load(sql!, "ZA")).get("food_partner_payouts")!.value, /M-Pesa/);
   });
 });
+
+// Minimum age and helplines by market (Dec 10, Tomi: "gaming and helpline next").
+test("gaming by market: the UK, US and South Africa name their national helpline, and the US its own minimum age", { skip }, async () => {
+  await withTenant(DEMO_GAMING, async () => {
+    assert.match((await Rules.load(sql!, "UK")).get("gam_support_line")!.value, /0808 8020 133/);
+    assert.match((await Rules.load(sql!, "US")).get("gam_support_line")!.value, /1-800-GAMBLER/);
+    assert.match((await Rules.load(sql!, "ZA")).get("gam_support_line")!.value, /0800 006 008/);
+    assert.match((await Rules.load(sql!, "US")).get("gam_minimum_age")!.value, /21/);
+    assert.match((await Rules.load(sql!, "KE")).get("gam_minimum_age")!.value, /18/);
+    assert.doesNotMatch((await Rules.load(sql!, "UK")).get("gam_support_line")!.value, /sample/i);
+  });
+});
