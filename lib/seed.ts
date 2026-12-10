@@ -232,10 +232,22 @@ function feesAndConversions(now: Date, transfers: Transfer[]) {
   return rows;
 }
 
+/** Postgres's background cleanup (autovacuum) can deadlock with the schema's and Reset demo's table locks (Dec 10: seen
+ * in the test runs). A deadlock rolls the whole transaction back, so running it again is safe. */
+async function retryDeadlock<T>(run: () => Promise<T>, tries = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await run();
+    } catch (e) {
+      if (i >= tries || (e as { code?: string })?.code !== "40P01") throw e;
+    }
+  }
+}
+
 /** Wipe everything and load the starting data. Used by Reset demo and on first run. */
 async function seedAcross(sql: Sql, now = new Date()) {
   if (copyMode()) throw new Error("Reset demo isn't part of a dedicated copy");
-  await sql.begin(async (tx) => {
+  await retryDeadlock(() => sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(4207)`;
     await tx.unsafe(SCHEMA);
     await seedPriceList(tx);
@@ -246,7 +258,7 @@ async function seedAcross(sql: Sql, now = new Date()) {
     await setUpDemoRides(tx, now, true);
     await setUpDemoFood(tx, now, true);
     await setUpDemoGaming(tx, now, true);
-  });
+  }));
 }
 
 /** Orkestra's price list (lib/pricing.ts): its first values; a price changed later is kept. */
@@ -398,7 +410,7 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
       }
       // Schema and first seed in one transaction under one lock: the schema's ALTERs and the seed's
       // TRUNCATE take table locks in different orders, so they must never overlap between processes.
-      await sql.begin(async (tx) => {
+      await retryDeadlock(() => sql.begin(async (tx) => {
         await tx`select pg_advisory_xact_lock(4207)`;
         await tx`set local lock_timeout = '20s'`;
         await tx.unsafe(SCHEMA);
@@ -470,7 +482,7 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
           on conflict (key) do update set value = excluded.value`;
         await tx`insert into app_meta (key, value) values ('schema_version', ${SCHEMA_VERSION})
           on conflict (key) do update set value = excluded.value`;
-      });
+      }));
     })().catch((err) => {
       ready.__orchestraReady = undefined; // try again on the next request
       throw err;
@@ -762,10 +774,14 @@ async function seedCheckouts(tx: any, now: Date) {
 /** Which markets each rule applies in (RULE_MARKETS): metadata the code owns, so it's set again on every upgrade. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function setRuleMarkets(tx: any) {
-  await tx`update rules set markets = null where markets is not null`;
-  for (const [id, markets] of Object.entries(RULE_MARKETS)) {
-    await tx`update rules set markets = ${markets} where id = ${id}`;
-  }
+  // One statement that touches only the rows whose markets change (Dec 10): a statement per rule, on every upgrade, held row
+  // locks across every client long enough to deadlock with other requests.
+  const map = JSON.stringify(RULE_MARKETS);
+  await tx`update rules set markets = m.markets
+    from (select r.tenant_id, r.id,
+            case when ${map}::text::jsonb ? r.id then array(select jsonb_array_elements_text(${map}::text::jsonb -> r.id)) end as markets
+          from rules r) m
+    where rules.tenant_id = m.tenant_id and rules.id = m.id and rules.markets is distinct from m.markets`;
 }
 
 /** Across all clients (lib/tenant.ts acrossClients): seed is how a request's client is found, or sets the database up. */
