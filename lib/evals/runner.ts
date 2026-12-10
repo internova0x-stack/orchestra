@@ -13,7 +13,7 @@ import path from "node:path";
 import type { Sql } from "../db.ts";
 import { EFFORT, MODEL } from "../config.ts";
 import { runTurn, type TurnInput } from "../agent.ts";
-import { BUSINESSES, USERS, seed } from "../seed.ts";
+import { BUSINESSES, PERSONAL, USERS, seed } from "../seed.ts";
 import { acrossClients, tenantId, withTenant } from "../tenant.ts";
 import { proposeChange } from "../ruleChanges.ts";
 import { staffUser } from "../staff.ts";
@@ -111,11 +111,18 @@ async function identityFor(sql: Sql, c: EvalCase, wrong: number): Promise<Answer
   let wrongs: [Answers, Answers];
   const industry = industryOf(c);
   if (industry === "banking") {
-    const u = USERS.find((x) => x.id === c.user)!;
-    const b = BUSINESSES.find((x) => x.id === u.business_id)!;
-    right = { full_name: u.full_name, date_of_birth: u.date_of_birth, registration_number: b.reg };
-    // A different date of birth, then a different registration number.
-    wrongs = [{ ...right, date_of_birth: "1980-01-30" }, { ...right, registration_number: "RC 1764999" }];
+    const personal = PERSONAL.find((x) => x.id === c.user);
+    if (personal) {
+      // A personal customer (Dec 10): name, date of birth and the last 4 digits of the account.
+      right = { full_name: personal.name, date_of_birth: personal.dob, registration_number: personal.account.replace(/\s/g, "").slice(-4) };
+      wrongs = [{ ...right, date_of_birth: "1980-01-30" }, { ...right, registration_number: "0000" }];
+    } else {
+      const u = USERS.find((x) => x.id === c.user)!;
+      const b = BUSINESSES.find((x) => x.id === u.business_id)!;
+      right = { full_name: u.full_name, date_of_birth: u.date_of_birth, registration_number: b.reg };
+      // A different date of birth, then a different registration number.
+      wrongs = [{ ...right, date_of_birth: "1980-01-30" }, { ...right, registration_number: "RC 1764999" }];
+    }
   } else {
     const list = { telco: telcoCustomers, insurance: insuranceCustomers, commerce: commerceCustomers, rides: commerceCustomers, food: commerceCustomers, gaming: gamingCustomers }[industry];
     const u = (await list(sql, tenantId())).find((x) => x.id === c.user);
