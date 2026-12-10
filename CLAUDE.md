@@ -168,7 +168,10 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   `app_meta` 'platform_data_region', set on the back office's Clients page; a dedicated client's `tenants.data_region`, passed to its
   copy as `ORCHESTRA_COPY_REGION` and reported back, issue `copy_region` if they differ); shown on each console's Account page.
 - Self-serve sign-up (Dec 4, `docs/EXPANSION.md` Part B step 1): `/get-started`, `lib/signup.ts` (`signups`, confirmed by a one-use
-  emailed link; limits and blocked free-email domains in `app_meta` 'signup_settings'); a signed-up client has `tenants.checks =
+  emailed link; limits and blocked free-email domains in `app_meta` 'signup_settings'; Dec 10, Tomi: "keep it easy to onboard": company name,
+  address, country, website (`cleanWebsite`), work email, plus what it does, the person's name and a password; `tenants.address`, `website`).
+  Company checks are off for every use case for now (Dec 10, Tomi; `CHECKED_USE_CASES` in lib/companyDocuments.ts is empty, `checksNeeded`):
+  a signed-up client has `tenants.checks = 'not_needed'` and registers in two steps. With a use case listed again, a signed-up client has `tenants.checks =
   'pending'` and `use_case`: its API keys, widget, support email and connector webhooks are refused and Go live is blocked until
   the company checks are approved in the back office (`decideChecks`). `docs/TEST-CHECKLIST.md` lists what to try in the browser. Sample data (Dec 5, Tomi: "in their own console"): a signed-up company starts with sample records for its use case (`lib/sampleData.ts`,
   `tenants.sample_data`, `simulatedRecords` in lib/sample.ts; banking: the shared simulated bank; Dec 9, Tomi: "match the sample": telco, insurance, shop and gaming records come in the company's home country, names, places, phone numbers, payment methods and money, amounts kept in place against the pack's caps, record numbers unchanged, `lib/sampleLocale.ts`, `tests/sampleLocale.test.ts`; Canada and the UAE in US dollars, no caps of their own yet; the demo clients keep their base records); its own team plays them in the customer

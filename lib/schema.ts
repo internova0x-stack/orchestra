@@ -1504,6 +1504,12 @@ create table if not exists signups (
 create index if not exists signups_recent on signups (created_at);
 -- The business lines an online commerce company chose at sign-up (Dec 10; null: all of them).
 alter table signups add column if not exists lines text[];
+-- Easy onboarding (Tomi, Dec 10: "name of company, address, country, work email, URL"): the company's address and website,
+-- kept on the sign-up and on the client.
+alter table signups add column if not exists address text;
+alter table signups add column if not exists website text;
+alter table tenants add column if not exists address text;
+alter table tenants add column if not exists website text;
 -- No source links on rules (Dec 10, Scope: no single company); only the seed ever set them.
 update rules set source_url = null where source_url is not null;
 do $$ begin
@@ -1605,6 +1611,11 @@ create table if not exists price_list (
   updated_at timestamptz not null default now(),
   primary key (currency, plan)
 );
+-- No company checks for now (Dec 10, CHECKED_USE_CASES in lib/companyDocuments.ts): 'not_needed' for a company that signed
+-- itself up; one still waiting from before is released (a rejected one stays rejected).
+alter table tenants drop constraint if exists tenants_checks_check;
+alter table tenants add constraint tenants_checks_check check (checks in ('pending','approved','rejected','not_needed'));
+update tenants set checks = 'not_needed', checks_by = 'Company checks switched off', checks_at = now() where checks = 'pending';
 `;
 
 /** Tables in dependency order, children first, for wiping on Reset demo. */

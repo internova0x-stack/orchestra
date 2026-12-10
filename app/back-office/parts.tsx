@@ -343,7 +343,7 @@ export function AccessLogSection() {
 }
 
 interface Client {
-  id: string; name: string; kind: string; hosting: string; status: string; plan: string | null; markets: string[];
+  id: string; name: string; address?: string | null; website?: string | null; kind: string; hosting: string; status: string; plan: string | null; markets: string[];
   country: string | null; currency: string;
   data_region: string | null; reported_region: string | null;
   use_case: string | null; lines: string[] | null; checks: string | null; checks_by: string | null; checks_at: string | null;
@@ -691,9 +691,11 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
           <div><dt>Alexis</dt><dd>{packs.includes(c.use_case ?? "payments_banking")
             ? `${USE_CASE_NAME[c.use_case ?? "payments_banking"]} pack`
             : "No pack for this use case yet: Alexis doesn't answer, every message waits for its team, and it can't go live"}</dd></div>
+          {c.address && <div><dt>Address</dt><dd>{c.address}</dd></div>}
+          {c.website && <div><dt>Website</dt><dd><a className="bo-link" href={c.website} target="_blank" rel="noopener noreferrer">{c.website.replace(/^https:\/\//, "")}</a></dd></div>}
           <div><dt>Markets</dt><dd>{c.markets.join(", ") || "—"}</dd></div>
           <div><dt>Home country</dt><dd>{markets.find((m) => m.id === c.country)?.name ?? "—"} · billed in {c.currency}</dd></div>
-          {c.checks && <div><dt>Company checks</dt><dd>{c.checks === "approved" ? `Approved${c.checks_by ? ` by ${c.checks_by}` : ""} ${when(c.checks_at)}` : c.checks === "pending" ? "Waiting for approval (it signed itself up): its website chat, support email and API keys don't work and it can't go live until then" : "Rejected"}</dd></div>}
+          {c.checks && <div><dt>Company checks</dt><dd>{c.checks === "approved" ? `Approved${c.checks_by ? ` by ${c.checks_by}` : ""} ${when(c.checks_at)}` : c.checks === "pending" ? "Waiting for approval (it signed itself up): its website chat, support email and API keys don't work and it can't go live until then" : c.checks === "not_needed" ? "Not needed (switched off for sign-ups)" : "Rejected"}</dd></div>}
           <div><dt>Plan</dt><dd>{c.plan ?? "—"}</dd></div>
           <div><dt>Hosting</dt><dd>{c.hosting === "dedicated" ? "Dedicated copy (enterprise)" : "Shared platform"}</dd></div>
           <div><dt>Data stored in</dt><dd>{c.hosting === "dedicated"
@@ -780,7 +782,7 @@ function CompanyChecks({ c, onDecided }: { c: { id: string; name: string; checks
   const waiting = c.checks === "pending" || c.checks === "rejected";
   return (
     <div className="bo-onb">
-      <h4 className="int-lbl">Company checks{c.checks ? ` · ${c.checks === "pending" ? "waiting for approval" : c.checks}` : " · not needed (set up by Orkestra)"}</h4>
+      <h4 className="int-lbl">Company checks{c.checks === "not_needed" ? " · not needed" : c.checks ? ` · ${c.checks === "pending" ? "waiting for approval" : c.checks}` : " · not needed (set up by Orkestra)"}</h4>
       {!open ? (
         <div className="dev-row"><button className="btn" onClick={() => setOpen(true)}>Open its company details and documents</button><span className="label">Opening them is in the access log, which their admins see.</span></div>
       ) : (

@@ -25,7 +25,7 @@ export const STATUS_NAME: Record<(typeof STATUSES)[number], string> = { onboardi
 const MARKET_IDS = MARKETS.map((m) => m.id as string);
 
 export interface ClientRow {
-  id: string; name: string; kind: string; hosting: string; status: string; plan: string | null; markets: string[];
+  id: string; name: string; address?: string | null; website?: string | null; kind: string; hosting: string; status: string; plan: string | null; markets: string[];
   /** Its home country (a market id, Dec 4): sets the bill's currency (lib/pricing.ts). */
   country: string | null; currency: string;
   /** Where its data is stored (Dec 4, lib/dataRegion.ts): a dedicated client's own region (null for shared clients, who use
@@ -41,7 +41,7 @@ export interface ClientRow {
 
 async function rows(sql: Sql, id?: string): Promise<ClientRow[]> {
   const list = await acrossClients(async () => sql<(ClientRow & { report_client: { team?: number; bank?: string; lastActivity?: string | null; dataRegion?: string | null } | null })[]>`
-    select t.id, t.name, t.kind, t.hosting, t.status, t.plan, t.markets, t.country, t.data_region, t.use_case, t.lines, t.checks, t.checks_by, t.checks_at, t.created_at, t.created_by, t.paused_at, t.paused_by, t.pause_reason,
+    select t.id, t.name, t.address, t.website, t.kind, t.hosting, t.status, t.plan, t.markets, t.country, t.data_region, t.use_case, t.lines, t.checks, t.checks_by, t.checks_at, t.created_at, t.created_by, t.paused_at, t.paused_by, t.pause_reason,
       t.hosting_fee::float8 as hosting_fee, o.last_report_at as report_at, o.report->'client' as report_client,
       (select count(*)::int from staff_users u where u.tenant_id = t.id and u.active) as team,
       case when exists (select 1 from bank_connectors b where b.tenant_id = t.id) then 'own' when t.id = ${DEMO_TENANT} then 'demo' else 'none' end as bank,

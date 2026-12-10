@@ -10,7 +10,7 @@ import { SetCard } from "../Card";
 
 interface Who {
   permissions: string[];
-  organisation: { name: string; useCase: string; country: string | null; markets: string[]; status: string } | null;
+  organisation: { name: string; address?: string | null; website?: string | null; useCase: string; country: string | null; markets: string[]; status: string } | null;
   dataRegion: { name: string | null; hosting: string } | null;
   checks: string | null;
   registration?: { given: number; total: number; sent: boolean; more: boolean } | null;
@@ -23,6 +23,7 @@ const STATUS: Record<string, string> = { onboarding: "Setting up", listening: "L
 /** Where the company's registration stands, in words (Dec 5). */
 function checksText(w: Who) {
   if (w.checks === null) return "Done by the Orkestra team when it set up your company";
+  if (w.checks === "not_needed") return "Not needed";
   if (w.checks === "approved") return "Approved by Orkestra";
   if (w.checks === "rejected") return "Not approved";
   const r = w.registration;
@@ -54,16 +55,18 @@ export default function OrganisationSettings() {
       <SetCard title="Organisation" intro="Your company as Orkestra knows it. Orkestra sets the markets and where your data is stored.">
       <dl className="summary">
         <div><dt>Name</dt><dd>{o?.name ?? "—"}</dd></div>
+        {o?.address && <div><dt>Address</dt><dd>{o.address}</dd></div>}
+        {o?.website && <div><dt>Website</dt><dd><a className="case-link" href={o.website} target="_blank" rel="noopener noreferrer">{o.website.replace(/^https:\/\//, "")}</a></dd></div>}
         {o && <div><dt>What it does</dt><dd>{o.useCase}</dd></div>}
         {o?.country && <div><dt>Home country</dt><dd>{o.country}<span className="label"> · sets the currency you're billed in</span></dd></div>}
         {o && o.markets.length > 0 && <div><dt>Markets</dt><dd>{o.markets.join(", ")}<span className="label"> · where your customers are; Orkestra adds markets</span></dd></div>}
         {o && <div><dt>Status</dt><dd>{STATUS[o.status] ?? o.status}</dd></div>}
         {who.dataRegion && <div><dt>Your data is stored in</dt><dd>{who.dataRegion.name ?? "Not recorded yet: ask Orkestra"}<span className="label"> · {who.dataRegion.hosting === "dedicated" ? "your own dedicated copy" : "Orkestra's shared platform"}. Your customers' conversations and the activity log are kept there.</span></dd></div>}
-        <div><dt>Company checks</dt><dd>{checksText(who)}{who.checks && can("company_checks") && <> · <a className="case-link" href="#checks">See below</a></>}</dd></div>
+        {who.checks !== "not_needed" && <div><dt>Company checks</dt><dd>{checksText(who)}{who.checks && who.checks !== "not_needed" && can("company_checks") && <> · <a className="case-link" href="#checks">See below</a></>}</dd></div>}
         {can("billing_view") && <div><dt>Plan and usage</dt><dd><a className="case-link" href="/billing">Open plan and usage</a></dd></div>}
       </dl>
       </SetCard>
-      {who.checks && can("company_checks") && (
+      {who.checks && who.checks !== "not_needed" && can("company_checks") && (
         <SetCard id="checks" title="Company checks" intro="What Orkestra checks before Alexis answers your customers: your registration, who runs and owns the company, and your licence where one is needed.">
           <CompanyForm api="/api/company" embedded />
         </SetCard>

@@ -38,7 +38,7 @@ test("sample data: a signed-up telco gets its own sample subscribers, played onl
   delete process.env.RESEND_API_KEY;
   try {
     // Signed up (practice mode, so the Orkestra team creates the account): it starts with sample data for its use case.
-    assert.ok((await su.requestSignup(sql!, { company: "Lakeside Mobile", market: "KE", useCase: "telco", name: "Achieng Otieno", email: "achieng@lakeside.example", password: "lakeside-pass-1" }, "v1")).ok);
+    assert.ok((await su.requestSignup(sql!, { company: "Lakeside Mobile", address: "Lakeside Towers, Kisumu", website: "lakeside.example", market: "KE", useCase: "telco", name: "Achieng Otieno", email: "achieng@lakeside.example", password: "lakeside-pass-1" }, "v1")).ok);
     const w = (await su.waitingSignups(sql!)).find((x) => x.email === "achieng@lakeside.example")!;
     const owner = { id: "o", name: "Tomi Owner", email: "t@o.example", role: "owner" as const, must_change: false };
     const made = await su.createSignupAccount(sql!, owner, w.id);
