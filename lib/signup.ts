@@ -27,6 +27,7 @@ export const CONFIRM_HOURS = 24;
 const KEEP_DAYS = 7;
 
 import { USE_CASES } from "./companyDocuments.ts";
+import { cleanLines } from "./packs/index.ts";
 export { USE_CASES };
 export const useCaseName = (id: string | null | undefined) => USE_CASES.find((u) => u.id === id)?.name ?? null;
 
@@ -84,6 +85,9 @@ export async function requestSignup(sql: Sql, input: Record<string, unknown>, vi
   if (!market) return { ok: false, error: "Choose your market.", field: "market" };
   const useCase = USE_CASES.find((u) => u.id === input.useCase);
   if (!useCase) return { ok: false, error: "Choose what your company does.", field: "useCase" };
+  // An online commerce company says which of its lines it runs (shop, ride-hailing, food delivery): its tools, rules and sample records.
+  const lines = cleanLines(useCase.id, Array.isArray(input.lines) ? input.lines : useCase.id === "commerce" ? [] : undefined);
+  if (!lines.ok) return { ok: false, error: lines.error, field: "lines" };
   const name = text(input.name, 80);
   if (name.length < 2) return { ok: false, error: "Give your name.", field: "name" };
   const email = cleanEmail(input.email);
@@ -106,8 +110,8 @@ export async function requestSignup(sql: Sql, input: Record<string, unknown>, vi
     // An email is one console account on the whole platform: someone who has one is reminded to sign in instead.
     const [taken] = await tx`select 1 from staff_users where email = ${email}`;
     await tx`update signups set cancelled_at = now() where email = ${email} and confirmed_at is null and cancelled_at is null`;
-    await tx`insert into signups (token_hash, company, market, use_case, name, email, password_hash, visitor, practice, existing, expires_at)
-      values (${sha(token)}, ${company}, ${market.id}, ${useCase.id}, ${name}, ${email}, ${taken ? null : hash}, ${visitor}, ${practice}, ${Boolean(taken)},
+    await tx`insert into signups (token_hash, company, market, use_case, lines, name, email, password_hash, visitor, practice, existing, expires_at)
+      values (${sha(token)}, ${company}, ${market.id}, ${useCase.id}, ${lines.lines}, ${name}, ${email}, ${taken ? null : hash}, ${visitor}, ${practice}, ${Boolean(taken)},
         ${new Date(Date.now() + CONFIRM_HOURS * 3_600_000)})`;
     return { existing: Boolean(taken) };
   }));
@@ -130,7 +134,7 @@ export async function requestSignup(sql: Sql, input: Record<string, unknown>, vi
   return { ok: true, practice };
 }
 
-interface SignupRow { id: number; company: string; market: string; use_case: string; name: string; email: string; password_hash: string | null; existing: boolean }
+interface SignupRow { id: number; company: string; market: string; use_case: string; lines: string[] | null; name: string; email: string; password_hash: string | null; existing: boolean }
 
 /** A unique short name for the new client ("Savanna Pay Ltd" → "savanna-pay-ltd", then "-2", "-3"…). */
 async function freeId(tx: Sql, company: string): Promise<string> {
@@ -154,8 +158,8 @@ async function createFrom(sql: Sql, s: SignupRow, how: string): Promise<{ ok: tr
     const [taken] = await tx`select 1 from staff_users where email = ${s.email}`;
     if (taken) return "taken" as const;
     const id = await freeId(tx as unknown as Sql, s.company);
-    await tx`insert into tenants (id, name, kind, hosting, status, markets, country, use_case, checks, created_by)
-      values (${id}, ${s.company}, ${s.use_case === "payments_banking" ? "fintech" : "other"}, 'shared', 'onboarding', ${[s.market]}, ${s.market}, ${s.use_case}, 'pending', ${`${s.name} (sign-up)`})`;
+    await tx`insert into tenants (id, name, kind, hosting, status, markets, country, use_case, lines, checks, created_by)
+      values (${id}, ${s.company}, ${s.use_case === "payments_banking" ? "fintech" : "other"}, 'shared', 'onboarding', ${[s.market]}, ${s.market}, ${s.use_case}, ${s.lines ?? null}, 'pending', ${`${s.name} (sign-up)`})`;
     await tx`insert into staff_users (tenant_id, id, name, email, role, password_hash, must_change)
       values (${id}, ${`u-${randomBytes(4).toString("hex")}`}, ${s.name}, ${s.email}, 'operations_admin', ${s.password_hash}, false)`;
     await tx`insert into audit_log (tenant_id, kind, tool, summary, staff) values (${id}, 'rule_edit', 'console_account',
@@ -176,7 +180,7 @@ async function createFrom(sql: Sql, s: SignupRow, how: string): Promise<{ ok: tr
 /** The confirmation link from the email. */
 export async function confirmSignup(sql: Sql, token: string) {
   if (!token || token.length < 20 || token.length > 100) return { ok: false as const, error: "This link isn't complete. Open it from the email again." };
-  const [s] = await acrossClients(async () => sql<SignupRow[]>`select id, company, market, use_case, name, email, password_hash, existing from signups
+  const [s] = await acrossClients(async () => sql<SignupRow[]>`select id, company, market, use_case, lines, name, email, password_hash, existing from signups
     where token_hash = ${sha(token)} and confirmed_at is null and cancelled_at is null and expires_at > now()`);
   if (!s) return { ok: false as const, error: "This link has been used, has expired or was replaced. Sign up again, or sign in if your account is ready." };
   return createFrom(sql, s, "email confirmed");
@@ -191,7 +195,7 @@ export async function waitingSignups(sql: Sql) {
 
 /** The Orkestra team creates a waiting sign-up's account (for example when the email couldn't be sent), after checking it. */
 export async function createSignupAccount(sql: Sql, by: OpsUser, id: unknown) {
-  const [s] = await acrossClients(async () => sql<SignupRow[]>`select id, company, market, use_case, name, email, password_hash, existing from signups
+  const [s] = await acrossClients(async () => sql<SignupRow[]>`select id, company, market, use_case, lines, name, email, password_hash, existing from signups
     where id = ${Number(id) || 0} and confirmed_at is null and cancelled_at is null and created_at > now() - make_interval(days => ${KEEP_DAYS})`);
   if (!s) return { ok: false as const, error: "That sign-up isn't waiting any more." };
   const out = await createFrom(sql, s, `account created by ${by.name} (Orkestra)`);

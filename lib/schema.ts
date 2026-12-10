@@ -1502,6 +1502,8 @@ create table if not exists signups (
   client_id text references tenants(id) on delete set null
 );
 create index if not exists signups_recent on signups (created_at);
+-- The business lines an online commerce company chose at sign-up (Dec 10; null: all of them).
+alter table signups add column if not exists lines text[];
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'orchestra_tenant') then
     revoke all on signups from orchestra_tenant;

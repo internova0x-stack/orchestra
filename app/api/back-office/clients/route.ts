@@ -1,3 +1,4 @@
+import { linesOf } from "@/lib/packs/index.ts";
 import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { requireOps } from "@/lib/backoffice/auth.ts";
@@ -26,6 +27,8 @@ async function handleGET(req: Request) {
     regions: DATA_REGIONS, platformRegion: await platformRegion(sql),
     // The use cases Alexis has a pack for (lib/packs/): a client in any other use case has Alexis off for now.
     packs: Object.keys(PACKS),
+    // The business lines a use case offers (the online commerce kit's shop, rides and food).
+    lines: Object.fromEntries(Object.keys(PACKS).map((u) => [u, linesOf(u)]).filter(([, l]) => l.length)),
   }, { headers: { "Cache-Control": "no-store" } });
 }
 

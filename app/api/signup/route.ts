@@ -2,6 +2,7 @@ import { db } from "@/lib/db.ts";
 import { ensureSeeded } from "@/lib/seed.ts";
 import { requestSignup, signupVisitor, USE_CASES } from "@/lib/signup.ts";
 import { MARKETS } from "@/lib/rules.ts";
+import { linesOf } from "@/lib/packs/index.ts";
 import { isCopy, notInCopy } from "@/lib/copy.ts";
 import { tenantRequest } from "@/lib/tenant.ts";
 
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 /** What the Get started form offers (outside the site password). */
 async function handleGET() {
   if (isCopy()) return notInCopy();
-  return Response.json({ markets: MARKETS.map((m) => ({ id: m.id, name: m.name })), useCases: USE_CASES }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ markets: MARKETS.map((m) => ({ id: m.id, name: m.name })), useCases: USE_CASES, lines: Object.fromEntries(USE_CASES.map((u) => [u.id, linesOf(u.id)]).filter(([, l]) => l.length)) }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /** A company signs up: the confirmation link is emailed (lib/signup.ts). */

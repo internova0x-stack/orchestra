@@ -952,6 +952,26 @@ export async function seedClientRules(sql: Sql, tenant: string) {
   await acrossClients(() => sql.begin(async (tx) => seedRulesInto(tx as unknown as Sql, tenant)));
 }
 
+/**
+ * A client's rules for what it does now (Dec 10): the rules of its use case and business lines that it doesn't have yet, after
+ * the back office changes its lines. Values it already has are kept; a dropped line's rules stay (its tools are gone).
+ */
+export async function addMissingRules(sql: Sql, tenant: string): Promise<number> {
+  return acrossClients(() => sql.begin(async (tx) => {
+    let sort = 0, added = 0;
+    for (const r of RULE_SET) {
+      const line = lineOfRule(r.id);
+      const ins = await tx`insert into rules (tenant_id, id, category, name, kind, origin, value, unit, source_url, sort)
+        select t.id, ${r.id}, ${r.category}, ${r.name}, ${r.kind}, ${r.origin}, ${r.value}, ${r.unit ?? null}, ${r.source_url ?? null}, ${sort++} from tenants t
+        where t.id = ${tenant} and t.use_case = any(${useCasesOfRule(r, USE_CASES)}) and (${line}::text is null or t.lines is null or ${line} = any(t.lines))
+        on conflict (tenant_id, id) do nothing returning id`;
+      added += ins.length;
+    }
+    if (added) await setRuleMarkets(tx);
+    return added;
+  }));
+}
+
 /** The standard rule set for one client, inside a transaction (nothing when it already has rules). */
 async function seedRulesInto(tx: Sql, tenant: string) {
   {

@@ -346,7 +346,7 @@ interface Client {
   id: string; name: string; kind: string; hosting: string; status: string; plan: string | null; markets: string[];
   country: string | null; currency: string;
   data_region: string | null; reported_region: string | null;
-  use_case: string | null; checks: string | null; checks_by: string | null; checks_at: string | null;
+  use_case: string | null; lines: string[] | null; checks: string | null; checks_by: string | null; checks_at: string | null;
   created_at: string; created_by: string | null; paused_at: string | null; paused_by: string | null; pause_reason: string | null;
   team: number; bank: "own" | "demo" | "none"; last_activity: string | null;
   hosting_fee: number | null; report_at: string | null;
@@ -359,7 +359,8 @@ const whatItDoes = (c: { use_case: string | null; kind: string }, kindName: (k: 
   `${USE_CASE_NAME[c.use_case ?? "payments_banking"] ?? c.use_case}${(c.use_case ?? "payments_banking") === "payments_banking" && c.kind !== "other" ? ` · ${kindName(c.kind)}` : ""}`;
 
 /** The use case, then the kind of institution only for payments and banking (any other use case is kind "other"). */
-function UseCasePick({ useCase, setUseCase, kind, setKind, kinds }: { useCase: string; setUseCase: (v: string) => void; kind: string; setKind: (v: string) => void; kinds: Opt[] }) {
+function UseCasePick({ useCase, setUseCase, kind, setKind, kinds, offered = [], lines, setLines }: { useCase: string; setUseCase: (v: string) => void; kind: string; setKind: (v: string) => void; kinds: Opt[];
+  offered?: Opt[]; lines?: string[]; setLines?: (v: string[]) => void }) {
   return (
     <>
       <label><span className="label">Use case</span>
@@ -368,6 +369,13 @@ function UseCasePick({ useCase, setUseCase, kind, setKind, kinds }: { useCase: s
         </select></label>
       {useCase === "payments_banking" && <label><span className="label">Kind</span>
         <select className="team-select" value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.filter((k) => k.id !== "other").map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>}
+      {offered.length > 0 && lines && setLines && <>
+        <span className="label">Business lines (each brings its tools, rules and sample customers)</span>
+        <div className="bo-checks" role="group" aria-label="Business lines">{offered.map((l) => (
+          <label key={l.id} className="team-check"><input type="checkbox" checked={lines.includes(l.id)}
+            onChange={() => setLines(lines.includes(l.id) ? lines.filter((x) => x !== l.id) : [...lines, l.id])} /> {l.name}</label>
+        ))}</div>
+      </>}
     </>
   );
 }
@@ -384,6 +392,7 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
   const [plans, setPlans] = useState<string[]>([]);
   const [regions, setRegions] = useState<Opt[]>([]);
   const [packs, setPacks] = useState<string[]>([]);
+  const [lineOpts, setLineOpts] = useState<Record<string, Opt[]>>({});
   const [platformRegion, setPlatformRegion] = useState("");
   const [open, setOpen] = useState<Client | null>(null);
   const [openAct, setOpenAct] = useState<Act | null>(null);
@@ -402,6 +411,7 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
     setPlans(j.plans ?? []);
     setRegions(j.regions ?? []);
     setPacks(j.packs ?? []);
+    setLineOpts(j.lines ?? {});
     setPlatformRegion(j.platformRegion ?? "");
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -431,9 +441,9 @@ export function Clients({ canManage, canRead, onChange }: { canManage: boolean; 
       <PlatformRegion regions={regions} value={platformRegion} canManage={canManage} onSaved={async (name) => { setErr(null); setMsg(`Recorded: the shared platform's data is stored in ${name}.`); await load(); }} onError={setErr} />
       {err && <div className="case-error" role="alert">{err}</div>}
       {msg && <div className="label" role="status">{msg}</div>}
-      {adding && <AddClient kinds={kinds} markets={markets} plans={plans} regions={regions} onCancel={() => setAdding(false)}
+      {adding && <AddClient kinds={kinds} lineOpts={lineOpts} markets={markets} plans={plans} regions={regions} onCancel={() => setAdding(false)}
         onAdded={async (id, name) => { setAdding(false); setMsg(`${name} added, with the standard rule set. Next: its onboarding.`); await load(); await openClient(id); onChange(); }} />}
-      {open && <ClientPanel c={open} act0={openAct} issues={openIssues} copy={openCopy} canRead={canRead} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} plans={plans} regions={regions} platformRegion={platformRegion} packs={packs} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
+      {open && <ClientPanel c={open} act0={openAct} issues={openIssues} copy={openCopy} canRead={canRead} canManage={canManage} kindName={kindName} statuses={statuses} kinds={kinds} markets={markets} plans={plans} regions={regions} platformRegion={platformRegion} packs={packs} lineOpts={lineOpts} onClose={() => setOpen(null)} act={act} onReload={async () => { await load(); await openClient(open.id); onChange(); }} />}
       <div className="bo-wrap">
         <table className="bo-table">
           <thead><tr><th scope="col">Client</th><th scope="col">Use case</th><th scope="col">Markets</th><th scope="col">Billed in</th><th scope="col">Status</th><th scope="col">Bank Connector</th><th scope="col">Team</th><th scope="col">Last activity</th></tr></thead>
@@ -604,10 +614,11 @@ function HomeAndPlan({ markets, picked, country, setCountry, plan, setPlan, plan
   );
 }
 
-function AddClient({ kinds, markets, plans, regions, onCancel, onAdded }: { kinds: Opt[]; markets: Opt[]; plans: string[]; regions: Opt[]; onCancel: () => void; onAdded: (id: string, name: string) => void }) {
+function AddClient({ kinds, lineOpts, markets, plans, regions, onCancel, onAdded }: { kinds: Opt[]; lineOpts: Record<string, Opt[]>; markets: Opt[]; plans: string[]; regions: Opt[]; onCancel: () => void; onAdded: (id: string, name: string) => void }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState("bank");
   const [useCase, setUseCase] = useState("payments_banking");
+  const [lines, setLines] = useState<string[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [country, setCountry] = useState("");
   const [plan, setPlan] = useState("");
@@ -620,7 +631,7 @@ function AddClient({ kinds, markets, plans, regions, onCancel, onAdded }: { kind
       e.preventDefault();
       setBusy(true);
       setErr(null);
-      const out = await post("/api/back-office/clients", { name, kind, useCase, markets: picked, country: picked.includes(country) ? country : picked[0], plan, hosting, ...(hosting === "dedicated" ? { dataRegion: region } : {}) });
+      const out = await post("/api/back-office/clients", { name, kind, useCase, ...((lineOpts[useCase] ?? []).length ? { lines } : {}), markets: picked, country: picked.includes(country) ? country : picked[0], plan, hosting, ...(hosting === "dedicated" ? { dataRegion: region } : {}) });
       setBusy(false);
       if (!out.ok) { setErr(out.j.error ?? "That didn't go through."); return; }
       onAdded(String(out.j.id), name);
@@ -628,7 +639,7 @@ function AddClient({ kinds, markets, plans, regions, onCancel, onAdded }: { kind
       <h4 className="int-lbl">Add a client</h4>
       <p className="label">It starts in onboarding with the standard rule set. Its first admin is invited in the next step.</p>
       <label><span className="label">Name</span><input className="filter-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="For example North Bank plc" /></label>
-      <UseCasePick useCase={useCase} setUseCase={setUseCase} kind={kind} setKind={setKind} kinds={kinds} />
+      <UseCasePick useCase={useCase} setUseCase={(u) => { setUseCase(u); setLines((lineOpts[u] ?? []).map((l) => l.id)); }} kind={kind} setKind={setKind} kinds={kinds} offered={lineOpts[useCase] ?? []} lines={lines} setLines={setLines} />
       <span className="label">Markets</span>
       <MarketPicks markets={markets} value={picked} onChange={setPicked} />
       <HomeAndPlan markets={markets} picked={picked} country={country} setCountry={setCountry} plan={plan} setPlan={setPlan} plans={plans} />
@@ -646,21 +657,23 @@ function AddClient({ kinds, markets, plans, regions, onCancel, onAdded }: { kind
   );
 }
 
-function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, statuses, kinds, markets, plans, regions, platformRegion, packs, onClose, act, onReload }: {
-  c: Client; act0: Act | null; issues: IssueRow[]; copy: CopyInfo | null; canRead: boolean; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[]; plans: string[]; regions: Opt[]; platformRegion: string; packs: string[];
+function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, statuses, kinds, markets, plans, regions, platformRegion, packs, lineOpts, onClose, act, onReload }: {
+  c: Client; act0: Act | null; issues: IssueRow[]; copy: CopyInfo | null; canRead: boolean; canManage: boolean; kindName: (k: string) => string; statuses: Record<string, string>; kinds: Opt[]; markets: Opt[]; plans: string[]; regions: Opt[]; platformRegion: string; packs: string[]; lineOpts: Record<string, Opt[]>;
   onClose: () => void; act: (body: object, done: string) => Promise<void>; onReload: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(c.name);
   const [kind, setKind] = useState(c.kind);
   const [useCase, setUseCase] = useState(c.use_case ?? "payments_banking");
+  const allLines = (u: string | null) => (lineOpts[u ?? ""] ?? []).map((l) => l.id);
+  const [lines, setLines] = useState<string[]>(c.lines ?? allLines(c.use_case));
   const [picked, setPicked] = useState<string[]>(c.markets);
   const [plan, setPlan] = useState(c.plan ?? "");
   const [country, setCountry] = useState(c.country ?? "");
   const [fee, setFee] = useState(c.hosting_fee != null ? String(c.hosting_fee) : "");
   const [region, setRegion] = useState(c.data_region ?? "");
   const [reason, setReason] = useState("");
-  useEffect(() => { setName(c.name); setKind(c.kind); setUseCase(c.use_case ?? "payments_banking"); setPicked(c.markets); setPlan(c.plan ?? ""); setCountry(c.country ?? ""); setRegion(c.data_region ?? ""); setEditing(false); setReason(""); }, [c]);
+  useEffect(() => { setName(c.name); setKind(c.kind); setUseCase(c.use_case ?? "payments_banking"); setLines(c.lines ?? allLines(c.use_case)); setPicked(c.markets); setPlan(c.plan ?? ""); setCountry(c.country ?? ""); setRegion(c.data_region ?? ""); setEditing(false); setReason(""); }, [c]);
   return (
     <section className="panel bo-panel" aria-label={c.name}>
       <div className="bo-row">
@@ -674,6 +687,7 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
         <dl className="summary">
           <div><dt>Short name</dt><dd className="ref">{c.id}</dd></div>
           <div><dt>Use case</dt><dd>{whatItDoes(c, kindName)}</dd></div>
+          {(lineOpts[c.use_case ?? ""] ?? []).length > 0 && <div><dt>Business lines</dt><dd>{(lineOpts[c.use_case ?? ""] ?? []).filter((l) => !c.lines || c.lines.includes(l.id)).map((l) => l.name).join(", ")}</dd></div>}
           <div><dt>Alexis</dt><dd>{packs.includes(c.use_case ?? "payments_banking")
             ? `${USE_CASE_NAME[c.use_case ?? "payments_banking"]} pack`
             : "No pack for this use case yet: Alexis doesn't answer, every message waits for its team, and it can't go live"}</dd></div>
@@ -696,14 +710,14 @@ function ClientPanel({ c, act0, issues, copy, canRead, canManage, kindName, stat
       ) : (
         <div className="int-form">
           <label><span className="label">Name</span><input className="filter-input" value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <UseCasePick useCase={useCase} setUseCase={setUseCase} kind={kind} setKind={setKind} kinds={kinds} />
+          <UseCasePick useCase={useCase} setUseCase={(u) => { setUseCase(u); setLines(allLines(u)); }} kind={kind} setKind={setKind} kinds={kinds} offered={lineOpts[useCase] ?? []} lines={lines} setLines={setLines} />
           <span className="label">Markets</span>
           <MarketPicks markets={markets} value={picked} onChange={setPicked} />
           <HomeAndPlan markets={markets} picked={picked} country={country} setCountry={setCountry} plan={plan} setPlan={setPlan} plans={plans} />
           {c.hosting === "dedicated" && <RegionSelect regions={regions} value={region} onChange={setRegion} />}
           {c.hosting === "dedicated" && <label><span className="label">Monthly hosting charge (in its billing currency)</span><input className="filter-input" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="For example 500" /></label>}
           <div className="dev-row">
-            <button className="btn btn-primary" onClick={() => act({ action: "edit", name, kind, useCase, markets: picked, country: picked.includes(country) ? country : picked[0], plan, ...(c.hosting === "dedicated" ? { hostingFee: fee, dataRegion: region } : {}) }, "Saved.")}>Save</button>
+            <button className="btn btn-primary" onClick={() => act({ action: "edit", name, kind, useCase, ...((lineOpts[useCase] ?? []).length ? { lines } : {}), markets: picked, country: picked.includes(country) ? country : picked[0], plan, ...(c.hosting === "dedicated" ? { hostingFee: fee, dataRegion: region } : {}) }, "Saved.")}>Save</button>
             <button className="btn" onClick={() => setEditing(false)}>Cancel</button>
           </div>
         </div>

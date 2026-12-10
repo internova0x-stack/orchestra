@@ -1871,3 +1871,10 @@ summary.tester-id-h::-webkit-details-marker { display: none; }
 .customer-page.in-panel .phone-head { padding: 10px 14px; }
 .customer-page.in-panel .phone .attach-bar { flex-wrap: nowrap; padding: 0 12px 12px; }
 .customer-page.in-panel .phone .attach-bar select { min-width: 0; flex: 1; }
+/* Get started: an online commerce company ticks its business lines (Dec 10). */
+.auth-checks { border: 0; margin: 0; padding: 0; min-width: 0; }
+.auth-checks legend { padding: 0; margin-bottom: var(--space-2); font-size: var(--size-sm); font-weight: 600; color: var(--text-1); }
+.auth-field .auth-check { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface-50); font-weight: 400; cursor: pointer; }
+.auth-field .auth-check:has(input:checked) { border-color: var(--brand-500); box-shadow: 0 0 0 3px var(--brand-100); }
+.auth-field .auth-check input { width: 18px; height: 18px; padding: 0; margin: 0; accent-color: var(--brand-500); box-shadow: none; }
