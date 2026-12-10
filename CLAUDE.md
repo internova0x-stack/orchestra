@@ -23,8 +23,9 @@ and does not write or edit code.
   that were not asked for. If something seems missing, ask first.
 
 ## Read first
-- `docs/DEMO-SPEC.md`: what the 2-day demo builds (six use cases, eleven tools, the tests in TESTS.md,
-  the Rules screen) and the decisions taken on Nov 23. **Build only what is in it.**
+- `docs/DEMO-SPEC.md`: the spec of the first industry pack, banking and payments (six use cases, eleven tools,
+  the tests in TESTS.md, the Rules screen, the decisions taken on Nov 23), and the "Rules every turn follows" and
+  order of checks that every pack keeps. Its single-company, 2-day-demo framing is out of date (see Scope).
 - `docs/DESIGN.md`: the screens, components, reply patterns and states; its top note sets the design system
   (`docs/design-system/`, loaded from `app/design/`: tokens, components, sidebar layout; black by default
   with the system's light theme as the alternative). Use the tokens, never raw colours. This is Orkestra's own look. Do not use any
@@ -48,7 +49,8 @@ and does not write or edit code.
 - `docs/EXPANSION.md`: the plan (Dec 4) for company onboarding with checks, Kenya and South Africa and country
   segmentation, and five use cases; not built yet.
 - `docs/source/`: the source documents, numbered as in the PRD's document set. The Guardrails policy
-  wins over the Playbook; DEMO-SPEC wins over all of them.
+  wins over the Playbook; DEMO-SPEC wins over them on how the banking and payments pack behaves. The Scope
+  section above and `docs/decisions.md` win over any document's framing.
 
 ## Stack
 Next.js 16 (App Router, TypeScript) on Vercel; Supabase Postgres for the simulated bank and the audit
