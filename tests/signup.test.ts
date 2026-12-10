@@ -69,6 +69,9 @@ test("sign-up: checked, limited, confirmed by email into a client in onboarding 
     assert.equal(client, "savanna-pay-ltd");
     const [t] = await raw!`select status, checks, markets, country, use_case, kind from tenants where id = ${client}`;
     assert.deepEqual({ ...(await raw!`select address, website from tenants where id = ${client}`)[0] }, { address: "Riverside Drive 14, Nairobi", website: "https://www.savannapay.example" });
+    // Starter from the price list in its own currency (Dec 10): Kenya, shillings.
+    assert.equal((await raw!`select plan from tenants where id = ${client}`)[0].plan, "Starter");
+    assert.deepEqual({ ...(await raw!`select value, unit from rules where tenant_id = ${client} and id = 'billing_platform_fee'`)[0] }, { value: "19500", unit: "KSh " });
     assert.deepEqual({ ...t }, { status: "onboarding", checks: "pending", markets: ["KE"], country: "KE", use_case: "payments_banking", kind: "fintech" });
     const [{ n: rules }] = await raw!`select count(*)::int as n from rules where tenant_id = ${client}`;
     assert.ok(rules > 50);

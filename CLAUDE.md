@@ -162,8 +162,8 @@ fallbacks, in `lib/config.ts`. Check each library's current documentation before
   check): USD, GBP, NGN, KES and ZAR for recalls, disputes, reversals, waivers, card fee and limit, staff limits; `Rules.cap(id)`
   is null when a currency has none, and the tool then sends the case to the team (never "no limit").
 - Home country and price (Dec 4, `docs/EXPANSION.md` Part A step 2): `tenants.country` (one of the client's markets) sets the
-  billing currency (`lib/pricing.ts`: NG naira, KE shillings, ZA rand, else dollars); `price_list` (Starter, Growth, Scale per
-  currency, sample values) sets a listed plan's Billing rules through `proposeChange`; AI cost converted at the list's rate.
+  billing currency (`lib/pricing.ts`: NG naira, KE shillings, ZA rand, UK pounds (Dec 10, `billUkInPounds` moved UK clients once), else dollars); `price_list` (Starter, Growth, Scale per
+  currency, sample values) sets a listed plan's Billing rules through `proposeChange`; a self-signed-up company starts on Starter from its country's list (Dec 10, `createFrom` in lib/signup.ts); AI cost converted at the list's rate.
 - Where data is stored (Dec 4, `docs/EXPANSION.md` Part A step 4): `lib/dataRegion.ts` (`DATA_REGIONS`; the shared platform's region in
   `app_meta` 'platform_data_region', set on the back office's Clients page; a dedicated client's `tenants.data_region`, passed to its
   copy as `ORCHESTRA_COPY_REGION` and reported back, issue `copy_region` if they differ); shown on each console's Account page.

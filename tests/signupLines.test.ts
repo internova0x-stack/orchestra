@@ -67,6 +67,8 @@ test("lines: a UK company that ticks ride-hailing and food delivery gets those l
     client = (done as { client: string }).client;
 
     const [t] = await raw!`select lines, country, sample_data from tenants where id = ${client}`;
+    // A UK company starts on Starter in pounds (Dec 10).
+    assert.deepEqual({ ...(await raw!`select value, unit from rules where tenant_id = ${client} and id = 'billing_platform_fee'`)[0] }, { value: "120", unit: "£" });
     assert.deepEqual({ ...t }, { lines: ["rides", "food"], country: "UK", sample_data: true });
 
     // Only the chosen lines' rules: rides and food categories, no shop rules.

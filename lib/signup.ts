@@ -7,7 +7,7 @@ import { resend } from "./email/provider.ts";
 import { MARKETS } from "./rules.ts";
 import { seedClientRules } from "./seed.ts";
 import { acrossClients } from "./tenant.ts";
-import { useCurrencyUnits } from "./pricing.ts";
+import { applyListedPlan, useCurrencyUnits } from "./pricing.ts";
 import { idFrom } from "./backoffice/clients.ts";
 import { logAccess, type OpsUser } from "./backoffice/auth.ts";
 
@@ -186,6 +186,9 @@ async function createFrom(sql: Sql, s: SignupRow, how: string): Promise<{ ok: tr
   if (out === null) return { ok: false, error: "This link has been used, has expired or was replaced. Sign up again, or sign in if your account is ready." };
   if (out === "taken") return { ok: false, error: "This email already has an account. Sign in instead." };
   await seedClientRules(sql, out);
+  // Starter for its country (Dec 10, Tomi): its Billing rules from the price list in its own currency, not the general sample.
+  await applyListedPlan(sql, out, "Starter", s.market, "Sign-up");
+  await acrossClients(async () => sql`update tenants set plan = 'Starter' where id = ${out} and plan is null`);
   await useCurrencyUnits(sql, out, s.market);
   // Sample records for its use case, to explore with until it connects its own system (lib/sampleData.ts).
   await loadSampleData(sql, out, s.use_case);
