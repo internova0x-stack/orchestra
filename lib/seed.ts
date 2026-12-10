@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Sql } from "./db.ts";
 import { SCHEMA, TABLES_TO_WIPE } from "./schema.ts";
-import { AI_PRICE_UPDATE, BILLING_INCLUDED_NAME, RETIRED_RULES, RULE_MARKETS, RULE_SET, SEED_OVERRIDES } from "./ruleSet.ts";
+import { AI_PRICE_UPDATE, BILLING_INCLUDED_NAME, LOCAL_WORDING_RULES, LOCAL_WORDING_UPDATE, RETIRED_RULES, RULE_MARKETS, RULE_SET, SEED_OVERRIDES } from "./ruleSet.ts";
 import { fromLocal, lastWeekday, local, subtractBusinessDays } from "./time.ts";
 import { acrossClients } from "./tenant.ts";
 import { MARKETS } from "./rules.ts";
@@ -376,7 +376,8 @@ async function seedInto(tx: any, now: Date) {
         values (${r.id}, ${r.category}, ${r.name}, ${r.kind}, ${r.origin}, ${r.value}, ${r.unit ?? null}, ${r.source_url ?? null}, ${sort++}, 'Seed', ${now})`;
     }
     await setRuleMarkets(tx);
-    for (const o of SEED_OVERRIDES) {
+    const bankRules = new Set(RULE_SET.filter((x) => ruleInUseCase(x, "payments_banking")).map((x) => x.id));
+    for (const o of SEED_OVERRIDES.filter((x) => bankRules.has(x.rule))) {
       await tx`insert into rule_overrides (rule_id, market, value, updated_by, updated_at) values (${o.rule}, ${o.market}, ${o.value}, 'Seed', ${now})`;
     }
   }
@@ -454,6 +455,27 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
               }
             }
             await tx`insert into app_meta (key, value) values ('ai_prices_dec9', 'done') on conflict (key) do nothing`;
+          }
+          // How people pay and are paid, by market (Dec 10, market gap check): once, a default still at its old one-country
+          // value takes the new neutral one (with its history and an audit row), and every client with the rule gets each key
+          // market's own value unless it already has one for that market.
+          const [worded] = await tx<{ value: string }[]>`select value from app_meta where key = 'local_wording_dec10'`;
+          if (!worded) {
+            for (const p of LOCAL_WORDING_UPDATE) {
+              const name = RULE_SET.find((r) => r.id === p.id)?.name ?? p.id;
+              const changed = await tx<{ tenant_id: string }[]>`update rules set value = ${p.value}, updated_by = 'Market wording update', updated_at = now()
+                where id = ${p.id} and value = ${p.old} returning tenant_id`;
+              for (const c of changed) {
+                await tx`insert into rule_changes (tenant_id, rule_id, old_value, new_value, changed_by, changed_at) values (${c.tenant_id}, ${p.id}, ${p.old}, ${p.value}, 'Market wording update', now())`;
+                await tx`insert into audit_log (tenant_id, kind, tool, summary, input, result)
+                  values (${c.tenant_id}, 'rule_edit', 'rules', ${`rule edited · ${name} · ${p.old} → ${p.value}`}, ${tx.json({ rule: p.id })}, ${tx.json({ old: p.old, new: p.value })})`;
+              }
+            }
+            for (const o of SEED_OVERRIDES.filter((x) => LOCAL_WORDING_RULES.includes(x.rule))) {
+              await tx`insert into rule_overrides (tenant_id, rule_id, market, value, updated_by)
+                select r.tenant_id, r.id, ${o.market}, ${o.value}, 'Seed' from rules r where r.id = ${o.rule} on conflict do nothing`;
+            }
+            await tx`insert into app_meta (key, value) values ('local_wording_dec10', 'done') on conflict (key) do nothing`;
           }
           // A new rule's market values come with it; a market value someone removed stays removed.
           for (const a of added) {

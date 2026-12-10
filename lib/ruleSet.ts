@@ -431,6 +431,41 @@ export const SEED_OVERRIDES: { rule: string; market: Market; value: string }[] =
 ];
 
 /**
+ * How people pay and are paid, in each key market (Dec 10, market gap check; Tomi: "fix 1 first"). The default values
+ * (lib/packs/gamingRules.ts, commerceRules.ts) name no country's method; each market below has its own. Sample values.
+ */
+const W = "Withdrawals go only to a payment method in the player's own name";
+const LOCAL_PAYMENT_WORDING: { rule: string; market: Market; value: string }[] = [
+  { rule: "gam_deposit_times", market: "NG", value: "Card, bank transfer and USSD deposits usually show in the balance within a few minutes" },
+  { rule: "gam_deposit_times", market: "KE", value: "M-Pesa and card deposits usually show in the balance within a few minutes" },
+  { rule: "gam_deposit_times", market: "ZA", value: "Card and instant EFT deposits usually show in the balance within a few minutes; an ordinary EFT can take 1 to 2 business days" },
+  { rule: "gam_deposit_times", market: "US", value: "Card and online banking deposits usually show in the balance within a few minutes; an ACH bank transfer can take 1 to 3 business days" },
+  { rule: "gam_deposit_times", market: "UK", value: "Debit card and open banking deposits usually show in the balance within a few minutes" },
+  { rule: "gam_withdrawal_times", market: "NG", value: `Withdrawals to a bank account usually arrive within 1 hour; to a card, within 1 to 3 business days. ${W}` },
+  { rule: "gam_withdrawal_times", market: "KE", value: `M-Pesa withdrawals usually arrive within 1 hour; bank withdrawals within 1 to 3 business days. ${W}` },
+  { rule: "gam_withdrawal_times", market: "ZA", value: `Withdrawals to a bank account usually arrive within 1 to 2 business days, or within minutes where the bank offers PayShap. ${W}` },
+  { rule: "gam_withdrawal_times", market: "US", value: `Withdrawals to a bank account by ACH usually arrive within 1 to 3 business days; to a debit card, within 1 business day. ${W}` },
+  { rule: "gam_withdrawal_times", market: "UK", value: `Withdrawals to a debit card or bank account usually arrive within a few hours by Faster Payments, and within 1 to 3 business days at most. ${W}` },
+  { rule: "com_payment_methods", market: "NG", value: "By card, bank transfer, USSD or store credit; vouchers are entered at checkout" },
+  { rule: "com_payment_methods", market: "KE", value: "By M-Pesa, card or store credit; vouchers are entered at checkout" },
+  { rule: "com_payment_methods", market: "ZA", value: "By card, instant EFT or store credit; vouchers are entered at checkout" },
+  { rule: "com_payment_methods", market: "US", value: "By card, digital wallet or store credit; vouchers are entered at checkout" },
+  { rule: "com_payment_methods", market: "UK", value: "By card, digital wallet, open banking or store credit; vouchers are entered at checkout" },
+  ...(["NG", "ZA", "US", "UK"] as Market[]).map((market) => ({ rule: "food_partner_payouts", market, value: "Couriers are paid weekly for the previous week's deliveries and tips, to the bank account on their courier account. Restaurants are paid weekly for the previous week's orders" })),
+  { rule: "food_partner_payouts", market: "KE", value: "Couriers are paid weekly for the previous week's deliveries and tips, to the M-Pesa number or bank account on their courier account. Restaurants are paid weekly for the previous week's orders" },
+];
+SEED_OVERRIDES.push(...LOCAL_PAYMENT_WORDING);
+
+/** The values those rules had before Dec 10 (one country's methods): an untouched old value takes the new default once. */
+export const LOCAL_WORDING_UPDATE: { id: string; old: string; value: string }[] = [
+  { id: "gam_deposit_times", old: "M-Pesa and card deposits usually show in the balance within a few minutes", value: "Card, bank and mobile money deposits usually show in the balance within a few minutes" },
+  { id: "gam_withdrawal_times", old: `M-Pesa withdrawals usually arrive within 1 hour; bank withdrawals within 1 to 3 business days. ${W}`, value: `Mobile money and e-wallet withdrawals usually arrive within 1 hour; bank withdrawals within 1 to 3 business days. ${W}` },
+  { id: "com_payment_methods", old: "By card, instant EFT or store credit; vouchers are entered at checkout", value: "By card, bank transfer or store credit; vouchers are entered at checkout" },
+  { id: "food_partner_payouts", old: "Couriers are paid weekly for the previous week's deliveries and tips, to the M-Pesa number or bank account on their courier account. Restaurants are paid weekly for the previous week's orders", value: "Couriers are paid weekly for the previous week's deliveries and tips, to the bank account or mobile money number on their courier account. Restaurants are paid weekly for the previous week's orders" },
+];
+export const LOCAL_WORDING_RULES = [...new Set(LOCAL_PAYMENT_WORDING.map((o) => o.rule))];
+
+/**
  * Rules that apply in some markets only (Tomi, Nov 30: "when the region filter is changed, the issues don't filter to be
  * region relevant"). A rule not listed applies everywhere: payout routes and their fees are about where money goes, and a
  * customer in any market can send by SWIFT or hold dollars, pounds, euros, Canadian dollars or dirhams, so those stay in

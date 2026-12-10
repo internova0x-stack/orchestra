@@ -31,7 +31,7 @@ export const COMMERCE_RULES: RuleSeed[] = [
   // Payments
   a("com_double_charge", "Payments", "Charged twice", "If one order was charged twice, the second charge is refunded the way it was paid, usually within 3 to 5 business days for a card"),
   a("com_failed_order_payment", "Payments", "Paid but the order failed", "If an order failed but the payment was taken, it is refunded the way it was paid"),
-  a("com_payment_methods", "Payments", "How to pay", "By card, instant EFT or store credit; vouchers are entered at checkout"),
+  a("com_payment_methods", "Payments", "How to pay", "By card, bank transfer or store credit; vouchers are entered at checkout"),
   l("action_refund_payment", "Payments", "Alexis may refund a duplicate charge or a failed order's payment (switched on)", "on"),
   // Vouchers
   a("com_vouchers", "Vouchers", "Vouchers and store credit", "A voucher works once, before its expiry date, on orders above its minimum spend. Store credit doesn't expire and is used automatically at checkout. An expired voucher can't be extended in chat"),
@@ -52,7 +52,7 @@ export const COMMERCE_RULES: RuleSeed[] = [
   a("food_cancellations", "Food delivery", "Cancelling a food order", "A food order can be cancelled free until the restaurant accepts it. Once it's being prepared it can't be cancelled"),
   a("food_late", "Food delivery", "Late food orders", "Delivery times are estimates. If an order is more than 20 minutes past its estimate, the food orders team checks with the courier"),
   a("food_wrong_or_spoiled", "Food delivery", "Wrong, spilled or spoiled food", "The food orders team reviews it with the restaurant; a photo of the order helps"),
-  a("food_partner_payouts", "Food delivery", "When couriers and restaurants are paid", "Couriers are paid weekly for the previous week's deliveries and tips, to the M-Pesa number or bank account on their courier account. Restaurants are paid weekly for the previous week's orders"),
+  a("food_partner_payouts", "Food delivery", "When couriers and restaurants are paid", "Couriers are paid weekly for the previous week's deliveries and tips, to the bank account or mobile money number on their courier account. Restaurants are paid weekly for the previous week's orders"),
   l("food_missing_hours", "Food delivery", "Hours after delivery that Alexis may still refund missing items", "24", "hours"),
   l("food_late_minutes", "Food delivery", "Minutes past the estimate before Alexis hands a late food order to the team", "20", "minutes"),
   l("action_cancel_food_order", "Food delivery", "Alexis may cancel a food order the restaurant hasn't accepted (switched on)", "on"),
