@@ -9,6 +9,15 @@ export const USE_CASES = [
   { id: "gaming", name: "Gaming and prediction markets" },
 ] as const;
 
+/**
+ * The use cases whose companies Orkestra checks (registration, directors and owners, documents, licence) before they go
+ * live. None for now (Tomi, Dec 10: "remove the registration documents, licenses, directors for all categories for now"):
+ * a company signs up with a confirmed work email and goes live without them, like a helpdesk. The checks stay in the code;
+ * listing a use case here (for example "payments_banking", "gaming") turns them back on for new sign-ups in it.
+ */
+export const CHECKED_USE_CASES: string[] = [];
+export const checksNeeded = (useCase: string | null | undefined) => !!useCase && CHECKED_USE_CASES.includes(useCase);
+
 export interface DocType { market: string; use_case: string; id: string; name: string; sort: number }
 
 /** The markets with their own list; every other market uses the "other" list. */

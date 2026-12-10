@@ -46,7 +46,7 @@ test("lines: a UK company that ticks ride-hailing and food delivery gets those l
   await seed(raw!, new Date());
   await raw!`delete from signups`;
   await raw!`delete from app_meta where key = 'signup_settings'`;
-  const form = (over: Record<string, unknown> = {}) => ({ company: "Moto Lines Ltd", market: "UK", useCase: "commerce", name: "Hannah Price", email: "hannah@motolines.example",
+  const form = (over: Record<string, unknown> = {}) => ({ company: "Moto Lines Ltd", address: "12 Wharf Road, London", website: "motolines.example", market: "UK", useCase: "commerce", name: "Hannah Price", email: "hannah@motolines.example",
     password: "moto-pass-2026", lines: ["rides", "food"], ...over });
   let client = "";
   try {

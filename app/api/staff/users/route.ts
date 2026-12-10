@@ -31,7 +31,7 @@ async function handleGET(req: Request) {
   // Where the organisation's conversations and activity log are kept (Dec 4, lib/dataRegion.ts): shown on the Account page.
   const region = await clientRegion(sql, me.tenant ?? DEMO_TENANT);
   // A company that signed itself up and isn't approved yet (lib/signup.ts): the console says what doesn't work yet.
-  const [t] = await acrossClients(async () => sql<{ checks: string | null; name: string; use_case: string; country: string | null; markets: string[]; status: string }[]>`select checks, name, use_case, country, markets, status from tenants where id = ${me.tenant ?? DEMO_TENANT}`);
+  const [t] = await acrossClients(async () => sql<{ checks: string | null; name: string; address: string | null; website: string | null; use_case: string; country: string | null; markets: string[]; status: string }[]>`select checks, name, address, website, use_case, country, markets, status from tenants where id = ${me.tenant ?? DEMO_TENANT}`);
   // What the organisation does (Part C step 1): shown on the Account page.
   // A sample client (the Demo telco, Part C step 4) runs on simulated records too: its console says so, with its name.
   const sampleNote = demo ? "Demo bank · sample data" : !copyMode() && (await simulatedRecords(sql, me.tenant ?? DEMO_TENANT)) ? `${t?.name ?? "Sample client"} · sample data` : null;
@@ -41,7 +41,7 @@ async function handleGET(req: Request) {
   const view = sampleData ? await viewFor(sql, req, me.tenant ?? DEMO_TENANT) : null;
   // Settings → Organisation (Dec 5): where it is, its markets and whether it is live.
   const marketName = (id: string | null) => MARKETS.find((m) => m.id === id)?.name ?? id;
-  const organisation = t ? { name: t.name, useCase: USE_CASES.find((u) => u.id === t.use_case)?.name ?? t.use_case,
+  const organisation = t ? { name: t.name, address: t.address, website: t.website, useCase: USE_CASES.find((u) => u.id === t.use_case)?.name ?? t.use_case,
     country: marketName(t.country), markets: t.markets.map(marketName), status: t.status } : null;
   // Registration still to finish or under review (Dec 5): the count the console's note and the Company checks link show.
   let registration: { given: number; total: number; sent: boolean; more: boolean } | null = null;

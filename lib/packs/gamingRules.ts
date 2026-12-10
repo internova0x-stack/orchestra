@@ -10,8 +10,8 @@ const l = (id: string, category: string, name: string, value: string, unit?: str
 
 export const GAMING_RULES: RuleSeed[] = [
   // Deposits and withdrawals
-  a("gam_deposit_times", "Deposits and withdrawals", "How long a deposit takes", "M-Pesa and card deposits usually show in the balance within a few minutes"),
-  a("gam_withdrawal_times", "Deposits and withdrawals", "How long a withdrawal takes", "M-Pesa withdrawals usually arrive within 1 hour; bank withdrawals within 1 to 3 business days. Withdrawals go only to a payment method in the player's own name"),
+  a("gam_deposit_times", "Deposits and withdrawals", "How long a deposit takes", "Card, bank and mobile money deposits usually show in the balance within a few minutes"),
+  a("gam_withdrawal_times", "Deposits and withdrawals", "How long a withdrawal takes", "Mobile money and e-wallet withdrawals usually arrive within 1 hour; bank withdrawals within 1 to 3 business days. Withdrawals go only to a payment method in the player's own name"),
   a("gam_deposit_taken", "Deposits and withdrawals", "Deposit taken but not credited", "If the payment provider took the money but the balance wasn't credited, the payments team checks it with the provider and credits or refunds it, usually within 1 business day"),
   l("gam_withdrawal_hours", "Deposits and withdrawals", "Hours a withdrawal may stay pending or processing before Alexis hands it to the payments team", "24", "hours"),
   l("action_retry_withdrawal", "Deposits and withdrawals", "Alexis may send a failed withdrawal again (switched on)", "on"),

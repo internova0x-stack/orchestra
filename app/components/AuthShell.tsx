@@ -35,10 +35,12 @@ export function AuthMessage({ title, children }: { title: string; children: Reac
  *  (Tomi: "Apple level design"): numbered circles joined by a line, white on the brand band; a finished step's circle holds a
  *  check, the current one is solid. On a phone only the current step's name shows. Styles: `.reg-*` in globals.css. */
 const REG_STEPS = ["Your account", "Confirm your email", "Your company"];
-export function RegSteps({ at }: { at: 1 | 2 | 3 }) {
+export function RegSteps({ at, company = true }: { at: 1 | 2 | 3; company?: boolean }) {
+  // A company whose use case needs no company checks (Dec 10, `checksNeeded`) registers in two steps.
+  const steps = company ? REG_STEPS : REG_STEPS.slice(0, 2);
   return (
-    <ol className="reg-steps" aria-label={`Registration, step ${at} of ${REG_STEPS.length}`}>
-      {REG_STEPS.map((s, i) => {
+    <ol className="reg-steps" aria-label={`Registration, step ${at} of ${steps.length}`}>
+      {steps.map((s, i) => {
         const n = i + 1, done = n < at, on = n === at;
         return (
           <li key={s} className={done ? "done" : on ? "on" : ""} aria-current={on ? "step" : undefined}>

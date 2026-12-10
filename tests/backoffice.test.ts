@@ -167,7 +167,8 @@ test("back office clients: add with the standard rule set, open (logged), edit, 
     const [{ n }] = await raw!`select count(*)::int as n from rules where tenant_id = 'north-bank-plc'`;
     assert.equal(n, RULE_SET.filter((r) => !TELCO_RULES.some((t) => t.id === r.id) && !INSURANCE_RULES.some((t) => t.id === r.id) && !COMMERCE_RULES.some((t) => t.id === r.id) && !GAMING_RULES.some((t) => t.id === r.id)).length, "the banking set: every rule but the other packs'");
     assert.equal((await raw!`select value from rules where tenant_id = 'north-bank-plc' and id = 'recall_cap_usd'`)[0].value, RULE_SET.find((r) => r.id === "recall_cap_usd")!.value);
-    assert.equal((await raw!`select count(*)::int as n from rule_overrides where tenant_id = 'north-bank-plc'`)[0].n, SEED_OVERRIDES.length);
+    assert.equal((await raw!`select count(*)::int as n from rule_overrides where tenant_id = 'north-bank-plc'`)[0].n,
+      SEED_OVERRIDES.filter((o) => ![...TELCO_RULES, ...INSURANCE_RULES, ...COMMERCE_RULES, ...GAMING_RULES].some((t) => t.id === o.rule)).length, "the banking rules' market values only");
 
     // The list and a page; opening the page is logged with the client.
     const list = await cl.listClients(sql!);

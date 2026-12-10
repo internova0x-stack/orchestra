@@ -120,7 +120,7 @@ const retryInput = z.object({ transaction_id: z.string() });
 export const retryWithdrawal = {
   name: "retry_withdrawal",
   tier: 2 as Tier,
-  description: "Send one of the verified player's failed withdrawals again, to the same payment method in their name (once the reason it failed is fixed, such as M-Pesa's daily limit resetting). Needs the player's yes. The account must be verified. Once per withdrawal.",
+  description: "Send one of the verified player's failed withdrawals again, to the same payment method in their name (once the reason it failed is fixed, such as a mobile money daily limit resetting). Needs the player's yes. The account must be verified. Once per withdrawal.",
   schema: retryInput,
   async run(input: z.infer<typeof retryInput>, ctx: ToolCtx, rules: Rules): Promise<ToolResult> {
     const T = "retry_withdrawal";

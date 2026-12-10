@@ -146,7 +146,7 @@ function RuleRow({ rule, market, marketName, staff, onSaved, onMessage }: { rule
           <span className="rule-title">{rule.name}</span>
           <span className="rule-meta">
             <span>{rule.kind === "limit" ? "Limit" : "Answer"}</span>
-            <span>{rule.origin === "sourced" ? "Sourced" : "Sample value"}</span>
+            <span>Sample value</span>
             <span>{rule.updated_by === "Seed" || rule.updated_by === "Standard rule set" ? "Starting value" : `Changed ${when(rule.updated_at)} by ${rule.updated_by}`}</span>
             {market && rule.overridden && <span className="rule-own">{marketName}&apos;s own value</span>}
             {!market && rule.markets_with_own > 0 && <span>{rule.markets_with_own} market{rule.markets_with_own === 1 ? " has its" : "s have their"} own value</span>}

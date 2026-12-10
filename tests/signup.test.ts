@@ -11,7 +11,7 @@ const sql = raw ? walled(raw) : null;
 const skip = !sql && "TEST_DATABASE_URL not set";
 after(async () => { await raw?.end(); });
 
-const form = (over: Record<string, unknown> = {}) => ({ company: "Savanna Pay Ltd", market: "KE", useCase: "payments_banking", name: "Wanjiru Kamau", email: "wanjiru@savannapay.example", password: "savanna-pass-1", ...over });
+const form = (over: Record<string, unknown> = {}) => ({ company: "Savanna Pay Ltd", address: "Riverside Drive 14, Nairobi", website: "https://www.SavannaPay.example/", market: "KE", useCase: "payments_banking", name: "Wanjiru Kamau", email: "wanjiru@savannapay.example", password: "savanna-pass-1", ...over });
 
 test("sign-up: checked, limited, confirmed by email into a client in onboarding whose checks wait; nothing works or goes live before approval", { skip }, async () => {
   const su = await import("../lib/signup.ts");
@@ -20,6 +20,11 @@ test("sign-up: checked, limited, confirmed by email into a client in onboarding 
   const ob = await import("../lib/backoffice/onboarding.ts");
   const { checkApiKey, createApiKey } = await import("../lib/api/keys.ts");
   const { withTenant } = await import("../lib/tenant.ts");
+  const docs = await import("../lib/companyDocuments.ts");
+  // Company checks are off for every use case for now (Tomi, Dec 10); this test turns them on for payments and banking
+  // to check that they still hold everything back when a use case is listed again.
+  assert.equal(docs.checksNeeded("payments_banking"), false, "no use case has company checks by default");
+  docs.CHECKED_USE_CASES.push("payments_banking");
   await seed(raw!, new Date());
   await raw!`delete from signups`;
   await raw!`delete from app_meta where key = 'signup_settings'`;
@@ -30,6 +35,12 @@ test("sign-up: checked, limited, confirmed by email into a client in onboarding 
     // The form is checked: market, use case, a work email (free domains refused), a password.
     assert.equal((await su.requestSignup(sql!, form({ market: "XX" }), "v1") as { field?: string }).field, "market");
     assert.equal((await su.requestSignup(sql!, form({ useCase: "" }), "v1") as { field?: string }).field, "useCase");
+    // Easy onboarding (Dec 10): the company's address and website are asked for; a website is kept as its home page's address.
+    assert.equal((await su.requestSignup(sql!, form({ address: "" }), "v1") as { field?: string }).field, "address");
+    assert.equal((await su.requestSignup(sql!, form({ website: "not a website" }), "v1") as { field?: string }).field, "website");
+    assert.equal(su.cleanWebsite("savannapay.example"), "https://savannapay.example");
+    assert.equal(su.cleanWebsite("http://Shop.Example/ke/"), "https://shop.example/ke");
+    assert.equal(su.cleanWebsite("javascript:alert(1)"), null);
     assert.match((await su.requestSignup(sql!, form({ email: "wanjiru@gmail.com" }), "v1") as { error: string }).error, /work email/);
     assert.equal((await su.requestSignup(sql!, form({ password: "short" }), "v1") as { field?: string }).field, "password");
     const [{ n: none }] = await raw!`select count(*)::int as n from signups`;
@@ -50,11 +61,14 @@ test("sign-up: checked, limited, confirmed by email into a client in onboarding 
     assert.ok(row.token_hash !== token && row.password_hash && !row.password_hash.includes("savanna-pass-1"), "only hashes are stored");
 
     // Confirmed: a client in onboarding, checks pending, its market and home country, the standard rules, its first admin.
+    assert.equal(await su.signupNeedsChecks(sql!, token), true, "a payments company has the company step");
     const done = await su.confirmSignup(sql!, token);
-    assert.ok(done.ok);
+    assert.ok(done.ok && done.checks);
+    assert.equal(await su.signupNeedsChecks(sql!, token), null, "a used link says nothing");
     client = (done as { client: string }).client;
     assert.equal(client, "savanna-pay-ltd");
     const [t] = await raw!`select status, checks, markets, country, use_case, kind from tenants where id = ${client}`;
+    assert.deepEqual({ ...(await raw!`select address, website from tenants where id = ${client}`)[0] }, { address: "Riverside Drive 14, Nairobi", website: "https://www.savannapay.example" });
     assert.deepEqual({ ...t }, { status: "onboarding", checks: "pending", markets: ["KE"], country: "KE", use_case: "payments_banking", kind: "fintech" });
     const [{ n: rules }] = await raw!`select count(*)::int as n from rules where tenant_id = ${client}`;
     assert.ok(rules > 50);
@@ -111,13 +125,17 @@ test("sign-up: checked, limited, confirmed by email into a client in onboarding 
     const made = await su.createSignupAccount(sql!, owner, w.id);
     assert.ok(made.ok);
     const [p] = await raw!`select kind, use_case, checks, country from tenants where id = ${(made as { client: string }).client}`;
-    assert.deepEqual({ ...p }, { kind: "other", use_case: "insurance", checks: "pending", country: "ZA" });
+    // A use case without company checks (Dec 10): nothing waits for Orkestra's approval.
+    assert.deepEqual({ ...p }, { kind: "other", use_case: "insurance", checks: "not_needed", country: "ZA" });
+    assert.equal(made.ok && made.checks, false);
+    assert.doesNotMatch((await ob.goLive(sql!, owner, "protea-pay")).error ?? "", /company checks/);
     const [log] = await raw!`select who from ops_access_log where action = 'created a signed-up company''s account' order by id desc limit 1`;
     assert.equal(log.who, "Tomi Owner");
     await raw!`delete from staff_users where email = 'thabo@proteapay.example'`;
     for (const tb of ["audit_log", "rule_changes", "rule_overrides", "rules", "ins_actions", "ins_claims", "ins_premiums", "ins_documents", "ins_wording", "ins_policies", "ins_customers", "ins_holders"]) await raw!`delete from ${raw!(tb)} where tenant_id = 'protea-pay'`;
     await raw!`delete from tenants where id = 'protea-pay'`;
   } finally {
+    docs.CHECKED_USE_CASES.length = 0;
     delete process.env.RESEND_API_KEY;
     delete process.env.ORCHESTRA_NOTIFY_FROM;
     await raw!`delete from signups`;

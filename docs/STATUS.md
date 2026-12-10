@@ -1703,3 +1703,15 @@ Test: "caps by currency" in `tests/tools.test.ts`. Still open from the check (To
 country (gaming and food payouts say M-Pesa, the shop says instant EFT), gaming's age (18) and helpline placeholder, no eval
 cases for telco, insurance or gaming and none in the USA or UK, US and UK sign-up documents generic, UK billed in dollars, the
 USA on New York time only, banking sample customers mostly Nigerian.
+Relabelled (Dec 10, Tomi: "relabel as sample value"): the Rules screen shows every rule as "Sample value" (`app/rules/page.tsx`).
+Payment wording by market (Dec 10, Tomi: "fix 1 first"): gaming's deposit and withdrawal times, the shop's ways to pay and food
+couriers' payouts named one country's methods (M-Pesa, instant EFT). Their default values now name no country's method, and
+Nigeria, Kenya, South Africa, the USA and the UK each have their own value (`LOCAL_PAYMENT_WORDING` in `lib/ruleSet.ts`, sample
+values); `prompts/gaming.md` and the resend tool's description no longer assume M-Pesa. Existing databases: once, a default still
+at its old value is updated (history and audit row, 'Market wording update') and every client with the rule gets the market values
+(`local_wording_dec10`). Test: `tests/localWording.test.ts`.
+Easy onboarding (Dec 10, Tomi: "remove the registration documents, licenses, directors for all categories for now", then "name of
+company, address, country, work email, URL"): company checks are off for every use case (`CHECKED_USE_CASES` empty; `tenants.checks =
+'not_needed'`; waiting ones released on upgrade); registration is two steps; sign-up asks for the address and website
+(`tenants.address`, `website`), shown in Settings → Organisation and on the back office's client. Tests: `tests/signup.test.ts`
+(turns checks on for payments and banking to check they still hold everything back).
