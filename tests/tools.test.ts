@@ -655,7 +655,7 @@ test("first run: two visitors at once on an empty database seed it exactly once"
   }
   assert.equal((await sql!`select count(*)::int as n from rules where id = 'late_swift'`)[0].n, 1);
   assert.equal((await sql!`select count(*)::int as n from businesses where kind = 'business'`)[0].n, 13); // 8 + the Canada, EU and UAE merchants (Nov 27) + Kenya and South Africa (Dec 4)
-  assert.equal((await sql!`select count(*)::int as n from businesses where kind = 'personal'`)[0].n, 5);
+  assert.equal((await sql!`select count(*)::int as n from businesses where kind = 'personal'`)[0].n, 7, "five, then Kenya and South Africa (Dec 10)");
 
   // A later server process with the same schema runs no DDL: it holds no table locks, so a transaction
   // already holding a table lock doesn't block it.
@@ -765,6 +765,28 @@ test("personal accounts: identity uses the last 4 digits of the account number",
   assert.equal(await checkIdentity(sql!, { full_name: "Chioma Eze", date_of_birth: "1991-04-12", registration_number: "6789" }), "chioma");
   assert.equal(await checkIdentity(sql!, { full_name: "Grace Mensah", date_of_birth: "1990-02-27", registration_number: "5432" }), "grace");
   assert.equal(await checkIdentity(sql!, { full_name: "Chioma Eze", date_of_birth: "1991-04-12", registration_number: "0123456789" }), null);
+});
+
+// Dec 10 (Tomi: "banking sample customers next"): Kenya and South Africa have personal customers, and every market's business
+// someone to play, with a phone number in its own country.
+test("sample customers: Kenya and South Africa in their own money; business users' phones in their own country", { skip }, async () => {
+  await seed(sql!, MONDAY);
+  assert.equal(await checkIdentity(sql!, { full_name: "Wanjiku Mwangi", date_of_birth: "1992-05-18", registration_number: "9215" }), "wanjiku");
+  assert.equal(await checkIdentity(sql!, { full_name: "Sipho Dlamini", date_of_birth: "1987-02-09", registration_number: "8903" }), "sipho");
+  const w = await session("wanjiku", MONDAY);
+  const wb = (await call(w, "get_balance", {})).data as { balances: { currency: string }[] };
+  assert.deepEqual(wb.balances.map((b) => b.currency), ["KES"]);
+  assert.equal(((await call(w, "get_card", {})).data as Record<string, string>).card, "•••• 6624");
+  const z = await session("sipho", MONDAY);
+  assert.deepEqual(((await call(z, "get_balance", {})).data as { balances: { currency: string }[] }).balances.map((b) => b.currency), ["ZAR"]);
+  const [ke] = await sql!<{ country: string }[]>`select country from businesses where id = 'wanjiku'`;
+  assert.equal(ke.country, "Kenya");
+  const phones = Object.fromEntries((await sql!<{ id: string; phone: string }[]>`select id, phone from business_users where id in ('ada', 'chidi', 'kiprotich', 'naidoo', 'claire')`).map((r) => [r.id, r.phone]));
+  assert.match(phones.ada, /^\+44 /);
+  assert.match(phones.chidi, /^\+234 /);
+  assert.match(phones.kiprotich, /^\+254 /);
+  assert.match(phones.naidoo, /^\+27 /);
+  assert.match(phones.claire, /^\+1 /);
 });
 
 // ---------------------------------------------------------------- use cases 1 and 2: cards and disputes
