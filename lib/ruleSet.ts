@@ -456,6 +456,20 @@ const LOCAL_PAYMENT_WORDING: { rule: string; market: Market; value: string }[] =
 ];
 SEED_OVERRIDES.push(...LOCAL_PAYMENT_WORDING);
 
+/**
+ * Minimum age and where to get help with gambling, by market (Dec 10, Tomi: "gaming and helpline next"). Each helpline is the
+ * national, free service checked against its own or a government source on Dec 10. Kenya and Nigeria keep the default
+ * until Tomi confirms a national helpline. Sample values: the operator replaces them with its licence's own.
+ */
+const GAMING_MARKET_WORDING: { rule: string; market: Market; value: string }[] = [
+  { rule: "gam_minimum_age", market: "US", value: "Players must be 21 or older in most states; a few states allow 18 or 19, and the state where the player is located decides. The account is verified with a government-issued photo ID before the first withdrawal" },
+  { rule: "gam_support_line", market: "UK", value: "Free, confidential support with gambling is available 24 hours a day from the National Gambling Helpline on 0808 8020 133" },
+  { rule: "gam_support_line", market: "US", value: "Free, confidential support with gambling is available 24 hours a day from the National Problem Gambling Helpline: call or text 1-800-GAMBLER" },
+  { rule: "gam_support_line", market: "ZA", value: "Free, confidential support with gambling is available 24 hours a day from the National Responsible Gambling Programme on 0800 006 008" },
+];
+SEED_OVERRIDES.push(...GAMING_MARKET_WORDING);
+export const GAMING_MARKET_RULES = [...new Set(GAMING_MARKET_WORDING.map((o) => o.rule))];
+
 /** The values those rules had before Dec 10 (one country's methods): an untouched old value takes the new default once. */
 export const LOCAL_WORDING_UPDATE: { id: string; old: string; value: string }[] = [
   { id: "gam_deposit_times", old: "M-Pesa and card deposits usually show in the balance within a few minutes", value: "Card, bank and mobile money deposits usually show in the balance within a few minutes" },
