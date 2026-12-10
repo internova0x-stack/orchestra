@@ -1715,3 +1715,7 @@ company, address, country, work email, URL"): company checks are off for every u
 'not_needed'`; waiting ones released on upgrade); registration is two steps; sign-up asks for the address and website
 (`tenants.address`, `website`), shown in Settings → Organisation and on the back office's client. Tests: `tests/signup.test.ts`
 (turns checks on for payments and banking to check they still hold everything back).
+UK billed in pounds (Dec 10, Tomi: "fix uk billing"): a client whose home country is the UK is billed in GBP (`lib/pricing.ts`);
+the price list has Starter £120, Growth £200, Scale £475 a month, £0.16 / £0.12 a conversation and £800 setup (sample values, the
+dollar prices at 0.79); AI cost turns into pounds at that rate. Existing UK clients' dollar prices were turned into pounds once
+(`billUkInPounds` in lib/seed.ts, `uk_pounds_dec10`, through rule history and the audit log). Test: `tests/ukBilling.test.ts`.

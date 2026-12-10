@@ -6,21 +6,22 @@ import type { StaffUser } from "./staff.ts";
 
 // A client's home country, currency and price (Tomi, Dec 4: "Segmenting platform by country"; docs/EXPANSION.md, Part A
 // step 2). Each client has a home country (`tenants.country`, one of MARKETS); it is billed in that country's currency
-// (Nigeria in naira, Kenya in shillings, South Africa in rand, everyone else in US dollars). Orkestra's price list
+// (Nigeria in naira, Kenya in shillings, South Africa in rand, the UK in pounds (Dec 10, Tomi: "fix uk billing"), everyone
+// else in US dollars). Orkestra's price list
 // (`price_list`, the pricing slides of Dec 3, sample rates) holds Starter, Growth and Scale in each currency; choosing one
 // of them for a client in the back office sets that client's Billing rules from it (its Rules screen still shows them, and
 // Orkestra can agree other values). Enterprise is agreed with each client and billed in US dollars. AI is priced in US
 // dollars (the ai_price_* rules), so its cost is turned into the bill's currency at the price list's sample rate.
 
-export type BillingCurrency = "USD" | "NGN" | "KES" | "ZAR";
+export type BillingCurrency = "USD" | "GBP" | "NGN" | "KES" | "ZAR";
 
 /** The currency each home country is billed in; any other market, and no home country, is billed in US dollars. */
-const CURRENCY_OF: Partial<Record<Market, BillingCurrency>> = { NG: "NGN", KE: "KES", ZA: "ZAR" };
+const CURRENCY_OF: Partial<Record<Market, BillingCurrency>> = { UK: "GBP", NG: "NGN", KE: "KES", ZA: "ZAR" };
 export const billingCurrencyOf = (country: string | null | undefined): BillingCurrency =>
   (country && CURRENCY_OF[country as Market]) || "USD";
 
 /** How an amount in each currency is shown (the bill, the Rules screen's units). */
-export const CURRENCY_SYMBOL: Record<BillingCurrency, string> = { USD: "$", NGN: "₦", KES: "KSh ", ZAR: "R" };
+export const CURRENCY_SYMBOL: Record<BillingCurrency, string> = { USD: "$", GBP: "£", NGN: "₦", KES: "KSh ", ZAR: "R" };
 
 /** The plans the price list holds, in order. Enterprise is agreed with each client, in US dollars. */
 export const LISTED_PLANS = ["Starter", "Growth", "Scale"] as const;
@@ -37,6 +38,10 @@ export const PRICE_LIST_SEED: PriceRow[] = [
   { currency: "USD", plan: "Starter", platform_fee: 150, included: 800, per_conversation: 0.2, setup_fee: 1000, usd_rate: 1 },
   { currency: "USD", plan: "Growth", platform_fee: 250, included: 1500, per_conversation: 0.2, setup_fee: 1000, usd_rate: 1 },
   { currency: "USD", plan: "Scale", platform_fee: 600, included: 4000, per_conversation: 0.15, setup_fee: 1000, usd_rate: 1 },
+  // Pounds (Dec 10): the dollar prices at a sample 0.79 to the dollar, rounded.
+  { currency: "GBP", plan: "Starter", platform_fee: 120, included: 800, per_conversation: 0.16, setup_fee: 800, usd_rate: 0.79 },
+  { currency: "GBP", plan: "Growth", platform_fee: 200, included: 1500, per_conversation: 0.16, setup_fee: 800, usd_rate: 0.79 },
+  { currency: "GBP", plan: "Scale", platform_fee: 475, included: 4000, per_conversation: 0.12, setup_fee: 800, usd_rate: 0.79 },
   { currency: "NGN", plan: "Starter", platform_fee: 200000, included: 800, per_conversation: 250, setup_fee: 1500000, usd_rate: 1500 },
   { currency: "NGN", plan: "Growth", platform_fee: 350000, included: 1500, per_conversation: 250, setup_fee: 1500000, usd_rate: 1500 },
   { currency: "NGN", plan: "Scale", platform_fee: 900000, included: 4000, per_conversation: 200, setup_fee: 1500000, usd_rate: 1500 },
@@ -57,7 +62,7 @@ const toRow = (r: Record<string, unknown>): PriceRow => ({
 /** The whole price list (for the back office). It belongs to Orkestra, not to any client. */
 export async function priceList(sql: Sql): Promise<PriceRow[]> {
   const rows = await acrossClients(async () => sql`select currency, plan, platform_fee, included, per_conversation, setup_fee, usd_rate from price_list`);
-  const order = (r: PriceRow) => `${["USD", "NGN", "KES", "ZAR"].indexOf(r.currency)}${LISTED_PLANS.indexOf(r.plan as never)}`;
+  const order = (r: PriceRow) => `${["USD", "GBP", "NGN", "KES", "ZAR"].indexOf(r.currency)}${LISTED_PLANS.indexOf(r.plan as never)}`;
   return rows.map(toRow).sort((a, b) => order(a).localeCompare(order(b)));
 }
 

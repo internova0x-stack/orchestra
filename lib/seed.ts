@@ -274,6 +274,31 @@ async function seedPriceList(tx: any) {
   }
 }
 
+/**
+ * The UK is billed in pounds (Dec 10, Tomi: "fix uk billing"; lib/pricing.ts). Once, a UK client's prices still in dollars
+ * are turned into pounds at the price list's rate, each through its rule history and the audit log like any rule edit.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function billUkInPounds(tx: any) {
+  const [done] = await tx`select value from app_meta where key = 'uk_pounds_dec10'`;
+  if (done) return;
+  const [rate] = await tx`select usd_rate from price_list where currency = 'GBP' order by plan limit 1`;
+  const gbp = Number(rate?.usd_rate) || 0.79;
+  const rows = await tx<{ tenant_id: string; id: string; name: string; value: string }[]>`select r.tenant_id, r.id, r.name, r.value from rules r
+    join tenants t on t.id = r.tenant_id where t.country = 'UK' and r.unit = '$'
+      and r.id in ('billing_platform_fee', 'billing_price_conversation', 'billing_setup_fee', 'billing_price_listened')`;
+  for (const r of rows) {
+    const was = Number(r.value);
+    if (!Number.isFinite(was)) continue;
+    const value = String(Math.round(was * gbp * 100) / 100);
+    await tx`update rules set value = ${value}, unit = '£', updated_by = 'Billed in pounds', updated_at = now() where tenant_id = ${r.tenant_id} and id = ${r.id}`;
+    await tx`insert into rule_changes (tenant_id, rule_id, old_value, new_value, changed_by, changed_at) values (${r.tenant_id}, ${r.id}, ${r.value}, ${value}, 'Billed in pounds', now())`;
+    await tx`insert into audit_log (tenant_id, kind, tool, summary, input, result)
+      values (${r.tenant_id}, 'rule_edit', 'rules', ${`rule edited · ${r.name} · $${r.value} → £${value} (billed in pounds)`}, ${tx.json({ rule: r.id })}, ${tx.json({ old: r.value, new: value })})`;
+  }
+  await tx`insert into app_meta (key, value) values ('uk_pounds_dec10', 'done') on conflict (key) do nothing`;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function seedInto(tx: any, now: Date) {
   {
@@ -493,6 +518,7 @@ function ensureSeededAcross(sql: Sql): Promise<void> {
           }
         }
         await seedPriceList(tx);
+        await billUkInPounds(tx);
         // The Demo telco (Part C step 4) beside the Demo bank: set up once, kept as it is on later upgrades.
         if (!copy) await setUpDemoTelco(tx, new Date(), false);
         if (!copy) await setUpDemoInsurer(tx, new Date(), false);
