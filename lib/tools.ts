@@ -755,7 +755,7 @@ const recallSchema = z.object({
   reference: z.string().describe("The payout reference, e.g. PO-88213. Look the payout up with get_transfer_status first."),
 });
 
-const CAP_RULE: Record<string, string> = { USD: "recall_cap_usd", GBP: "recall_cap_gbp", NGN: "recall_cap_ngn" };
+const CAP_RULE: Record<string, string> = { USD: "recall_cap_usd", GBP: "recall_cap_gbp", NGN: "recall_cap_ngn", KES: "recall_cap_kes", ZAR: "recall_cap_zar" };
 
 const initiateRecall = {
   name: "initiate_recall",
@@ -800,12 +800,13 @@ const initiateRecall = {
       return refuseForReview(ctx, T, input, `This business has reached ${limit} recalls in 30 days, so a new one needs a person to review it.`, "Another recall needs a person on the team to review it. Escalate.", "recall limit reached");
     }
     // 5. The cap, read from the rules on this call.
-    const capId = user.personal ? `recall_cap_personal_${t.currency.toLowerCase()}` : CAP_RULE[t.currency];
-    const cap = rules.num(capId, Infinity);
+    const capId = user.personal ? `recall_cap_personal_${t.currency.toLowerCase()}` : CAP_RULE[t.currency] ?? `recall_cap_${t.currency.toLowerCase()}`;
+    // No cap set for this currency: the payments team approves it, never a recall without a limit.
+    const cap = rules.cap(capId);
     await ruleRead(ctx, rules, capId, `Recall cap (${t.currency})`);
-    const overCap = !ctx.staffAction && Number(t.amount) > cap;
+    const overCap = !ctx.staffAction && (cap === null || Number(t.amount) > cap);
     const amount = money(t.amount, t.currency);
-    const capText = money(cap, t.currency).replace(/\.00$/, "");
+    const capText = cap === null ? `no ${t.currency} cap set` : money(cap, t.currency).replace(/\.00$/, "");
 
     // 8. The customer's yes, for this exact payout. Only the customer's message or button sets it.
     const waiting = await confirmFirst(

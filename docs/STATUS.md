@@ -1691,3 +1691,15 @@ customers in pounds with London streets, and Rules shows Rides and Food delivery
 `tests/signupLines.test.ts`. Still the same: the customer app's picker lists the company's own sample customers first,
 then the demo clients' examples.
 
+### Market gap check and banking caps in shillings and rand (Dec 10, Tomi: "do the market gap check", then "Yes")
+The check (five industries in Nigeria, Kenya, South Africa, the USA and the UK) found banking's money caps only in dollars,
+pounds and naira: a payment in shillings or rand had no recall, dispute, reversal or staff limit (`rules.num(id, Infinity)`),
+and a free card replacement. Fixed: KES and ZAR values (sample, at about KSh 125 and R17.50 to the dollar, like the checkout
+caps) for `recall_cap`, `recall_cap_personal`, `dispute_cap`, `reversal_cap`, `waiver_cap`, `replacement_fee`, `card_limit_max`,
+`staff_agent_limit`, `staff_dual_limit`, shown on the Rules screen in Kenya and South Africa (`RULE_MARKETS`), added to existing
+databases on upgrade. A currency without a cap now goes to the team: `Rules.cap(id)` null → recall prepared for approval,
+dispute and reversal refused for review, card replacement handed off, staff action needs a supervisor and a second approval.
+Test: "caps by currency" in `tests/tools.test.ts`. Still open from the check (Tomi's call): other packs' answers written for one
+country (gaming and food payouts say M-Pesa, the shop says instant EFT), gaming's age (18) and helpline placeholder, no eval
+cases for telco, insurance or gaming and none in the USA or UK, US and UK sign-up documents generic, UK billed in dollars, the
+USA on New York time only, banking sample customers mostly Nigerian.

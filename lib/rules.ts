@@ -70,6 +70,13 @@ export class Rules {
   }
 
   /** A limit rule's number; the fallback only if the rule is missing or unreadable. */
+  /** A money cap or limit, or null when none is set for it (no rule for that currency, or no number): the tools then send the
+   *  case to the team, never act without a limit (Dec 10, market gap check). */
+  cap(id: string | undefined): number | null {
+    const n = id ? this.num(id, NaN) : NaN;
+    return Number.isFinite(n) ? n : null;
+  }
+
   num(id: string, fallback: number): number {
     const v = this.byId.get(id)?.value.replace(/[^0-9.\-]/g, "");
     const n = v ? Number(v) : NaN;

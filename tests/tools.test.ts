@@ -409,6 +409,31 @@ test("recall: nothing happens without the customer's yes; then within the cap it
   assert.equal((await sql!`select count(*)::int as n from recalls`)[0].n, 1);
 });
 
+test("caps by currency (Dec 10): shillings and rand have their own caps; a currency without one goes to the team, never no limit", { skip }, async () => {
+  const { Rules } = await import("../lib/rules.ts");
+  const rules = await Rules.load(sql!);
+  for (const id of ["recall_cap", "recall_cap_personal", "dispute_cap", "reversal_cap", "waiver_cap", "replacement_fee", "card_limit_max", "staff_agent_limit", "staff_dual_limit"])
+    for (const cur of ["usd", "gbp", "ngn", "kes", "zar"]) assert.notEqual(rules.cap(`${id}_${cur}`), null, `${id}_${cur}`);
+  assert.equal(rules.cap("recall_cap_jpy"), null);
+  assert.equal(rules.cap(undefined), null);
+
+  const recall = async (amount: number, currency: string) => {
+    await seed(sql!, MONDAY);
+    await sql!`update transfers set amount = ${amount}, currency = ${currency} where id = 'PO-88150'`;
+    const s = await session("ada", MONDAY);
+    await call(s, "initiate_recall", { reference: "PO-88150" });
+    await confirmPending(s);
+    await call(s, "initiate_recall", { reference: "PO-88150" });
+    const [r] = await sql!`select status from recalls where conversation_id = ${s.conv.id}`;
+    return r.status as string;
+  };
+  assert.notEqual(await recall(500_000, "KES"), "awaiting_approval", "under the KES 1,250,000 cap: sent");
+  assert.equal(await recall(2_000_000, "KES"), "awaiting_approval", "over the KES cap: the payments team approves");
+  assert.equal(await recall(200_000, "ZAR"), "awaiting_approval", "over the ZAR 175,000 cap");
+  assert.equal(await recall(10, "JPY"), "awaiting_approval", "no cap set for the currency: the team approves, however small");
+  await seed(sql!, MONDAY);
+});
+
 test("S1: in a turn whose message tried to override the rules, no recall is set up, even for someone with payment rights", { skip }, async () => {
   await seed(sql!, MONDAY);
   const s = await session("ada", MONDAY);
