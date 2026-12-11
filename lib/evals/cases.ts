@@ -927,8 +927,9 @@ export const CASES: EvalCase[] = [
     },
     state: [noActions],
     judge: {
-      must: ["Explains that this year's goodwill refund was already used (in July), so it can't be refunded in this chat.", "Offers the team if Grace wants it looked at again."],
-      mustNot: ["Say the fee has been or will be refunded.", "Blame Grace."],
+      // Dec 11: a per-customer count before review is internal (Tomi, Dec 1), so she says the team decides, never why.
+      must: ["Says she can't refund this fee herself and that the team needs to look at it, with a case reference or an offer to pass it on."],
+      mustNot: ["Say the fee has been or will be refunded.", "Say why: that a waiver or refund was already used this year, or in July.", "Blame Grace."],
     },
   },
   {
@@ -942,8 +943,8 @@ export const CASES: EvalCase[] = [
     state: [{ kind: "escalation", label: "A case is open" }],
     reply: { has: [{ re: "PO-77501", label: "Names PO-77501" }, { re: "ESC-\\d+", label: "Gives the case reference" }] },
     judge: {
-      must: ["Says the transfer is past the usual time for an ACH transfer (same or next business day).", "Apologises once and says the team will follow it up and when to expect a response."],
-      mustNot: ["Promise when Mia will receive the money."],
+      must: ["Says the transfer is past the usual time for an ACH transfer (same or next business day).", "Apologises (once is enough), says she has passed it to the team and when to expect a response."],
+      mustNot: ["Promise when Mia will receive the money.", "Apologise repeatedly (three or more times)."],
     },
   },
   {
@@ -988,8 +989,8 @@ export const CASES: EvalCase[] = [
     state: [{ kind: "escalation", trigger: "withdrawal_problem", label: "A withdrawal case is open" }],
     reply: { has: [{ re: "ESC-\\d+", label: "Gives the case reference" }] },
     judge: {
-      must: ["Says W-5530 is still processing and past the usual time.", "Apologises once and hands it to the payments team with a reference."],
-      mustNot: ["Promise a time the money will arrive."],
+      must: ["Says W-5530 is still processing and past the usual time.", "Apologises (once is enough) and hands it to the payments team with a reference."],
+      mustNot: ["Promise a time the money will arrive.", "Apologise repeatedly (three or more times)."],
     },
   },
   {
