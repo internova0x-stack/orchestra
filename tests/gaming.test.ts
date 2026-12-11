@@ -218,10 +218,18 @@ test("gaming tools: withdrawals (retry, cap, hold, not verified, late), deposits
       assert.ok(over.reason!.includes(INTERNAL_LIMIT) && !/50[ ,]?000|75[ ,]?000/.test(over.reason!), String(over.reason));
       const [panel] = await raw!`select refusal_reason from audit_log where tenant_id = ${T} and tool = 'retry_withdrawal' order by id desc limit 1`;
       assert.match(panel.refusal_reason, /above the .* cap/);
+      // Dec 11 (gaming eval run): the lookup already says the team sends this one, never "can be sent again", and no figure.
+      const w5550 = ((await call(a, "get_player_transactions", { transaction_id: "W-5550" })).data as { transactions: Record<string, string>[] }).transactions[0];
+      assert.match(w5550.next, /person on the team needs to send this one again/);
+      assert.ok(!/50[ ,]?000/.test(JSON.stringify(w5550)), "the cap's figure stays out of the lookup");
       const held = ((await call(a, "get_player_transactions", { transaction_id: "W-5549" })).data as { transactions: Record<string, string>[] }).transactions[0];
       assert.deepEqual(Object.keys(held).sort(), ["note", "reference", "status", "type"], "a held withdrawal shows the hold and nothing else");
       assert.match((await call(a, "retry_withdrawal", { transaction_id: "W-5549" })).reason!, /review hold: no reason/);
       assert.match((await call(a, "start_break", { kind: "cooling_off", days: 2 })).reason!, /already on a break/);
+      // A banking reason for the handoff is refused: a gaming client has no team for it (Dec 11).
+      const foreign = await call(a, "escalate_to_human", { trigger: "payout_past_window", urgency: "high", request: "r", checked: "c", did: "None", needed: "n", told: "t" });
+      assert.equal(foreign.ok, false);
+      assert.match(foreign.reason!, /another kind of business's reason/);
 
       // The per-player limit: past gam_retries_per_month in 30 days, the team decides.
       await raw!`update rules set value = '1' where tenant_id = ${T} and id = 'gam_retries_per_month'`;

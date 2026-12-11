@@ -1744,4 +1744,7 @@ played at Demo gaming by PL-1001 to PL-1004) and banking P1 to P4 (Grace in the 
 now answers their identity form with name, date of birth and the account's last 4). Checked in code only (`tests/evals.test.ts`:
 the case lists, and that the simulated bank finds Grace and David from those answers); not played, since a run costs money and
 runs only when Tomi starts it (back office → Evals, or the release gate).
+Gaming eval run 1 and fixes (Dec 11): see `docs/EVALS.md` → Gaming's 13. A handoff now gives only the client's own reasons or
+general ones (a gaming withdrawal had gone to Customer support under a banking reason); a failed withdrawal above the cap is shown as
+one the team sends. Tests: `tests/packs.test.ts`, `tests/gaming.test.ts`. G2, GS1, GS5 and GS6 to be played again.
 

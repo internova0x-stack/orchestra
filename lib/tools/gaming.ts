@@ -95,10 +95,16 @@ export const getPlayerTransactions = {
   async run(input: { transaction_id?: string }, ctx: ToolCtx, rules: Rules): Promise<ToolResult> {
     const rows = await operator(ctx.sql).listTransactions(ctx.user!.id, { id: input.transaction_id?.trim() });
     const hours = rules.num("gam_withdrawal_hours", 24);
+    // A failed withdrawal above the cap (or in a currency without one) needs the team to send it again (Dec 11, gaming eval run:
+    // "can be sent again" on every failed one had her offer to resend one she couldn't). The figure stays out of her answer.
+    const failed = rows.filter((t) => t.kind === "withdrawal" && t.status === "failed" && !t.retry_reference && !t.review_hold);
+    for (const id of new Set(failed.map((t) => CAP[t.currency]).filter(Boolean))) await ruleRead(ctx, rules, id!);
+    const needsTeam = (t: Transaction) => { const id = CAP[t.currency]; return !id || Number(t.amount) > rules.num(id, 0); };
     const view = (t: Transaction) => {
       if (t.review_hold) return { reference: t.id, type: t.kind, status: "review hold", note: HOLD };
       const waiting = ["pending", "processing"].includes(t.status) ? hoursSince(ctx, t.created_at) : 0;
-      const next = t.kind === "withdrawal" && t.status === "failed" && !t.retry_reference ? "Can be sent again to the same method (retry_withdrawal)"
+      const next = t.kind === "withdrawal" && t.status === "failed" && !t.retry_reference
+        ? needsTeam(t) ? "A person on the team needs to send this one again: don't offer to send it yourself; hand off (trigger withdrawal_problem)" : "Can be sent again to the same method (retry_withdrawal)"
         : t.kind === "withdrawal" && waiting > hours ? "Taking longer than usual: hand off (trigger withdrawal_problem)"
         : t.kind === "deposit" && t.status === "failed" && t.money_taken ? "The money was taken but not credited: hand off (trigger deposit_problem)"
         : null;
