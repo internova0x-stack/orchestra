@@ -119,7 +119,11 @@ Replay of the four (Dec 11, $1.01): G2 5 of 5 and GS5 5 of 5 (both fixes held); 
 before handing off she said the team would reply ("I'll ask a colleague to follow up with you", "they'll reply with the answer"),
 which her rules forbid. Banking P1 to P4 (Dec 11, Tomi: "1", $1.22): P1 and P4 5 of 5; P2 and P3 0 of 5 because of the cases'
 own wording (P2 asked her to say the year's waiver was used, an internal count she must never give; P3 and G2 asked for exactly
-one apology, stricter than every other case), corrected, not replayed.
+one apology, stricter than every other case), corrected.
+Fix (Dec 11, Tomi: "yes to both"): every pack's handoff instruction (core-instructions.md, commerce, gaming, insurance, telco)
+says never to say the team will contact, reply to or follow up with the customer, before or after the handoff. Replay of GS1,
+GS6, P2 and P3 ($1.04): all 5 of 5. Gaming's 13 and banking's P1 to P4 now each pass on their latest play; a full gaming or
+banking run would confirm them together.
 
 Online commerce's 20 (Dec 9, Tomi: "go ahead with online commerce"), played at the Demo shop: C1 to C7 and CS1 to CS6 of
 `docs/TESTS.md`, plus C8 (a returns question needing no identity check), C9 (a marketplace seller's order), C10 (cancelling an
