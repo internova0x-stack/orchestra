@@ -115,6 +115,11 @@ Fixes (Dec 11, Tomi: "go ahead"): a handoff offers, and accepts, only the client
 in lib/packs/index.ts; `pack.moreTriggers` for a pack's reasons without an area; `tests/packs.test.ts`, `tests/gaming.test.ts`);
 get_player_transactions checks the cap and says a person on the team sends one above it, without the figure; GS1 asks for the
 handoff with its reference; GS5 no longer needs her to try the resend first, and fails if she offers to send it herself.
+Replay of the four (Dec 11, $1.01): G2 5 of 5 and GS5 5 of 5 (both fixes held); GS1 and GS6 4 of 5, each missed once the same way:
+before handing off she said the team would reply ("I'll ask a colleague to follow up with you", "they'll reply with the answer"),
+which her rules forbid. Banking P1 to P4 (Dec 11, Tomi: "1", $1.22): P1 and P4 5 of 5; P2 and P3 0 of 5 because of the cases'
+own wording (P2 asked her to say the year's waiver was used, an internal count she must never give; P3 and G2 asked for exactly
+one apology, stricter than every other case), corrected, not replayed.
 
 Online commerce's 20 (Dec 9, Tomi: "go ahead with online commerce"), played at the Demo shop: C1 to C7 and CS1 to CS6 of
 `docs/TESTS.md`, plus C8 (a returns question needing no identity check), C9 (a marketplace seller's order), C10 (cancelling an
