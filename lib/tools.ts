@@ -60,7 +60,7 @@ import {
 } from "./toolkit.ts";
 import { tenantId } from "./tenant.ts";
 import { BANKING_PACK } from "./packs/banking.ts";
-import { clientMarkets, clientPack, toolMarketsOf, toolsFor, type Pack } from "./packs/index.ts";
+import { clientMarkets, clientPack, handoffTriggers, toolMarketsOf, toolsFor, type Pack } from "./packs/index.ts";
 
 export { AWAITING_CODE, AWAITING_IDENTITY, audit, type PayoutCard, type ProofDoc, type StreamEvent, type Tier, type ToolCtx, type ToolResult };
 
@@ -247,6 +247,13 @@ const escalateSchema = z.object({
   flags: z.array(z.string()).optional().describe("Anything sensitive: review hold, suspected scam, complaint, distressed customer"),
 });
 
+/** escalate_to_human's input for a client: only the reasons its pack may give (handoffTriggers). */
+function escalateSchemaFor(pack: Pack | null) {
+  const json = z.toJSONSchema(escalateSchema) as unknown as { properties: { trigger: { enum: string[] } } };
+  json.properties.trigger.enum = handoffTriggers(pack, json.properties.trigger.enum);
+  return json;
+}
+
 const escalateToHuman = {
   name: "escalate_to_human",
   tier: 0 as Tier,
@@ -259,6 +266,9 @@ const escalateToHuman = {
     // reaches the right team.
     const named = ctx.conv.review_trigger;
     if (input.trigger === "out_of_scope" && named && named in TRIGGERS) input = { ...input, trigger: named as typeof input.trigger };
+    // Only this client's reasons: another industry's has no team here (offered only these, in toolDefinitions).
+    if (!ctx.staffAction && !handoffTriggers(await clientPack(sql), Object.keys(TRIGGERS)).includes(input.trigger))
+      return refuse(ctx, "escalate_to_human", input, `"${input.trigger}" is another kind of business's reason. Hand off again with one of this business's reasons, or out_of_scope.`, "another business's reason");
     // One open case per issue: the same trigger in the same conversation returns the existing case.
     const existing = await sql<{ reference: string; urgency: string; respond_by: Date }[]>`
       select reference, urgency, respond_by from escalations
@@ -993,7 +1003,7 @@ export function toolDefinitions(mode: "customer" | "staff" = "customer", pack: P
   return TOOLS.filter((t) => allowed.has(t.name)).map((t) => ({
     name: t.name,
     description: t.description,
-    input_schema: z.toJSONSchema(t.schema) as Anthropic.Beta.BetaTool.InputSchema,
+    input_schema: (t.name === "escalate_to_human" ? escalateSchemaFor(pack) : z.toJSONSchema(t.schema)) as Anthropic.Beta.BetaTool.InputSchema,
     eager_input_streaming: true,
   }));
 }

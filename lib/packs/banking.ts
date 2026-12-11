@@ -118,6 +118,7 @@ export const BANKING_PACK: Pack = {
   rules: "all others",
   categoryByTool: CATEGORY_BY_TOOL,
   areaByTrigger: AREA_BY_TRIGGER,
+  moreTriggers: ["claim_draft", "checkout_refund_over_cap", "checkout_payment_problem"],
   categoryByWords: CATEGORY_BY_WORDS,
   categoryExamples: CATEGORY_EXAMPLES,
   dataKinds: DATA_KINDS,

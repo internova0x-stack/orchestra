@@ -45,6 +45,22 @@ test("packs: every tool is the engine's or exactly one pack's; banking keeps eve
   assert.deepEqual(Object.keys(PACKS), ["payments_banking", "telco", "insurance", "commerce", "gaming"]);
 });
 
+test("packs: a handoff gives only the client's own reasons or general ones, never another industry's (Dec 11, gaming eval run)", () => {
+  const reasons = (pack: Parameters<typeof toolDefinitions>[1]) => {
+    const t = (toolDefinitions("customer", pack) as unknown as { name: string; input_schema: { properties: { trigger: { enum: string[] } } } }[]).find((d) => d.name === "escalate_to_human")!;
+    return t.input_schema.properties.trigger.enum;
+  };
+  const gaming = reasons(PACKS.gaming);
+  const banking = reasons(BANKING_PACK);
+  for (const t of ["withdrawal_problem", "responsible_play", "formal_complaint", "out_of_scope", "customer_asked_for_human", "review_hold", "scam_in_progress"]) assert.ok(gaming.includes(t), t);
+  for (const t of ["payout_past_window", "recall_over_cap", "claim_draft", "delivery_problem", "claim_started", "line_fault"]) assert.ok(!gaming.includes(t), t);
+  for (const t of ["payout_past_window", "claim_draft", "checkout_refund_over_cap", "formal_complaint"]) assert.ok(banking.includes(t), t);
+  for (const t of ["withdrawal_problem", "delivery_problem"]) assert.ok(!banking.includes(t), t);
+  // Every reason is still offered to some client.
+  const all = new Set(ALL_PACKS().flatMap((p) => reasons(p)));
+  assert.deepEqual(reasons(null).filter((t) => !all.has(t)), []);
+});
+
 test("packs: a client whose use case has no pack has Alexis off, engine rules only, banking tools refused, Go live blocked", { skip }, async () => {
   const cl = await import("../lib/backoffice/clients.ts");
   const ob = await import("../lib/backoffice/onboarding.ts");

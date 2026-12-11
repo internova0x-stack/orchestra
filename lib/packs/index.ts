@@ -55,6 +55,18 @@ export const packFor = (useCase: string | null | undefined): Pack | null => PACK
 
 /** Every pack's pieces together, for what doesn't depend on the client (a tool's category, a data switch). */
 export const ALL_PACKS = (): Pack[] => Object.values(PACKS);
+
+/** A pack's own handoff reasons. */
+const ownTriggers = (p: Pack): string[] => [...Object.keys(p.areaByTrigger), ...(p.moreTriggers ?? [])];
+
+/** The handoff reasons Alexis may give for a client (Dec 11, gaming eval run: she handed a late withdrawal off as banking's
+ *  "payout past its window", which a gaming client has no team for): every reason except another pack's own. The general
+ *  ones (a complaint, fraud, a review hold, asked for a human, out of scope...) belong to no pack and stay for everyone. */
+export function handoffTriggers(pack: Pack | null, all: readonly string[]): string[] {
+  const mine = new Set(pack ? ownTriggers(pack) : []);
+  const others = new Set(ALL_PACKS().filter((p) => p !== pack && p.useCase !== pack?.useCase).flatMap(ownTriggers));
+  return all.filter((t) => mine.has(t) || !others.has(t));
+}
 export const allDataKinds = (): DataKind[] => ALL_PACKS().flatMap((p) => p.dataKinds);
 
 /** The current client's use case (tenants.use_case). */

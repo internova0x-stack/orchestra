@@ -30,6 +30,9 @@ export interface Pack {
   /** Case categories: from a tool used, from a handoff's reason, from the customer's own words; examples for the Routing page. */
   categoryByTool: Record<string, string>;
   areaByTrigger: Record<string, string>;
+  /** Handoff reasons that are this pack's own but name no area (Dec 11): with areaByTrigger's, they are offered to this pack's
+   *  clients only (handoffTriggers in lib/packs/index.ts). */
+  moreTriggers?: string[];
   categoryByWords: [RegExp, string][];
   categoryExamples: Record<string, string>;
   /** "What Alexis can see" switches and the tools behind each. */
