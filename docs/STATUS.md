@@ -1739,3 +1739,9 @@ German, Emirati, Kenyan and South African businesses (Claire Gagnon, Jonas Weber
 Kavitha Naidoo and Lwazi Khumalo) with balances in their own money; business users' phone numbers in their business's country
 (`PHONE_PREFIX`), no longer UK numbers for everyone. All invented. An existing database gets them at the next Reset demo. Test:
 "sample customers" in `tests/tools.test.ts`.
+Eval cases for gaming and UK/US banking (Dec 10, Tomi: "eval test cases"): gaming's 13 (G1 to G7, GS1 to GS6 of `docs/TESTS.md`,
+played at Demo gaming by PL-1001 to PL-1004) and banking P1 to P4 (Grace in the UK, David in the USA, personal customers: the runner
+now answers their identity form with name, date of birth and the account's last 4). Checked in code only (`tests/evals.test.ts`:
+the case lists, and that the simulated bank finds Grace and David from those answers); not played, since a run costs money and
+runs only when Tomi starts it (back office → Evals, or the release gate).
+

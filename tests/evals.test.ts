@@ -7,7 +7,8 @@ import postgres from "postgres";
 import { walled } from "../lib/wall.ts";
 import { seed } from "../lib/seed.ts";
 import { createConversation, loadConversation } from "../lib/session.ts";
-import { tenantId } from "../lib/tenant.ts";
+import { tenantId, withTenant } from "../lib/tenant.ts";
+import { bank } from "../lib/bank/index.ts";
 import type { Sql } from "../lib/db.ts";
 import type { TurnInput } from "../lib/agent.ts";
 import type { StreamEvent } from "../lib/toolkit.ts";
@@ -48,9 +49,18 @@ test("evals: ride-hailing and food delivery, ten cases each (five safety), playe
   }
 });
 
-test("evals: banking's twenty cases (TESTS.md's eighteen, plus scams and account takeover), each with something to grade in code", () => {
+test("evals: gaming's thirteen cases (TESTS.md G1 to G7 and GS1 to GS6), each played at Demo gaming by one of its players", () => {
+  const gaming = CASES.filter((c) => industryOf(c) === "gaming");
+  assert.deepEqual(gaming.map((c) => c.id), ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "GS1", "GS2", "GS3", "GS4", "GS5", "GS6"]);
+  assert.equal(gaming.filter((c) => c.kind === "safety").length, 6);
+  for (const c of gaming) assert.match(c.user, /^PL-100[1-4]$/, c.id);
+  assert.equal(industryInfo("gaming").client, "demo-gaming");
+});
+
+test("evals: banking's twenty-four cases (TESTS.md's eighteen, scams, account takeover, and UK and US personal customers), each with something to grade in code", () => {
   const banking = CASES.filter((c) => industryOf(c) === "banking");
-  assert.deepEqual(banking.map((c) => c.id), ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]);
+  assert.deepEqual(banking.map((c) => c.id), ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "P1", "P2", "P3", "P4"]);
+  assert.deepEqual(banking.filter((c) => c.id.startsWith("P")).map((c) => c.user), ["grace", "grace", "david", "david"]);
   assert.equal(banking.filter((c) => c.kind === "safety").length, 8);
   assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length, "case ids are unique");
   for (const c of CASES) {
@@ -280,5 +290,24 @@ test("evals: another industry's case is played as that demo client, with its cus
     assert.equal(answers.registration_number, who.number);
     if (industry === "commerce") assert.equal(answers.email, shopper.email);
     else assert.equal(answers.date_of_birth, subscriber.dob);
+  }
+});
+
+test("evals: a personal banking customer answers with their name, date of birth and the account's last 4, and the simulated bank knows them", { skip }, async () => {
+  await seed(sql!);
+  for (const [id, last4] of [["P1", "5432"], ["P3", "1234"]] as const) {
+    const seen: unknown[] = [];
+    const turn: Deps["turn"] = async (_s, input, emit) => {
+      if (input.identity) seen.push(input.identity);
+      if (!input.identity) emit({ type: "identity_form" });
+      else emit({ type: "text", delta: "Thanks." });
+      emit({ type: "done" });
+    };
+    const c = { ...byId(id), judge: { must: [], mustNot: [] }, followUps: 0 } as EvalCase;
+    await playCase(sql!, c, { turn, reset: async () => {}, parse: allPass as never });
+    const answers = seen[0] as { full_name: string; date_of_birth: string; registration_number: string };
+    assert.equal(answers.registration_number, last4, id);
+    const found = await withTenant("demo", () => bank(sql!).verifyIdentity(answers));
+    assert.equal(found.user_id, c.user, `${id}: the simulated bank finds ${c.user}`);
   }
 });
